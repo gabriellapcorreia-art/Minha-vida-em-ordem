@@ -126,3 +126,68 @@
   });
 })();
 </script>
+
+<style>
+body:not(.authenticated) #aurora,
+body:not(.authenticated) #agenda,
+body:not(.authenticated) #habitos,
+body:not(.authenticated) #compras,
+body:not(.authenticated) #status,
+body:not(.authenticated) #undo,
+body:not(.authenticated) nav {
+  display: none !important;
+}
+</style>
+
+<script>
+(() => {
+  const login = document.getElementById('loginArea');
+  const notes = document.getElementById('notesArea');
+
+  function protect() {
+    const connected = login.hidden && !notes.hidden;
+
+    document.body.classList.toggle(
+      'authenticated', connected
+    );
+
+    if (!connected) {
+      try {
+        localStorage.removeItem('mveo-demo-v1');
+      } catch (error) {
+        console.error(error);
+      }
+
+      s = {
+        events: [],
+        habits: ['leitura', 'beber água', 'exercício'],
+        logs: {},
+        items: [],
+        undo: null
+      };
+
+      document.getElementById('cmd').value = '';
+      document.getElementById('reply').textContent =
+        'Experimente um dos comandos abaixo.';
+      document.getElementById('status').textContent = '';
+
+      render();
+    }
+  }
+
+  const observer = new MutationObserver(protect);
+
+  observer.observe(login, {
+    attributes: true,
+    attributeFilter: ['hidden']
+  });
+
+  observer.observe(notes, {
+    attributes: true,
+    attributeFilter: ['hidden']
+  });
+
+  protect();
+})();
+</script>
+
