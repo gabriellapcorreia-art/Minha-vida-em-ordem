@@ -145,4 +145,12 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   await variant.locator('nav a[href="#perfil"]').click();
   await variant.getByLabel('Fuso horário').waitFor();
   assert.equal(await variant.getByLabel('Fuso horário').inputValue(), 'America/Sao_Paulo');
+  assert.equal(await variant.evaluate(() => document.activeElement.textContent), 'Perfil');
+  await variant.evaluate(() => {
+    localStorage.setItem('test-auth-revoked', 'yes');
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await variant.getByText('Sessão encerrada. Entre novamente.').waitFor();
+  assert.equal(await variant.locator('#view').textContent(), '');
+  assert.equal(await variant.evaluate(() => document.activeElement.name), 'email');
 });

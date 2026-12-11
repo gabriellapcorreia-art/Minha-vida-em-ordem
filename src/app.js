@@ -68,7 +68,17 @@ export function mount(db, options = productDefaults) {
     applyProfile();
   }
 
-  async function render(message, highlight) {
+  function expireSession() {
+    authVersion++;
+    requestedUserId = undefined;
+    reset();
+    loginForm.reset();
+    login.hidden = false;
+    say('Sessão encerrada. Entre novamente.');
+    loginForm.elements.email.focus();
+  }
+
+  async function render(message, highlight, focusHeading = false) {
     if (!store) return;
     const activeStore = store;
     const version = ++renderVersion;
@@ -80,7 +90,9 @@ export function mount(db, options = productDefaults) {
     const today = dayInZone(new Date(), zone);
     const heading = el('header', null, 'hero');
     const headingText = route === 'inicio' && profile.nome_exibicao ? 'Olá, ' + profile.nome_exibicao : label;
-    heading.append(el('h1', headingText));
+    const title = el('h1', headingText);
+    title.tabIndex = -1;
+    heading.append(title);
     if (route === 'inicio') {
       const day = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: zone }).format(new Date());
       heading.prepend(el('p', day));
@@ -90,22 +102,24 @@ export function mount(db, options = productDefaults) {
       else link.removeAttribute('aria-current');
     }
     const body = el('div', null, 'stack');
+    body.setAttribute('aria-busy', 'true');
     body.append(el('p', 'Carregando…'));
     view.replaceChildren(heading, body);
+    if (focusHeading) title.focus();
     say();
     const ctx = {
       store: activeStore, profile, zone, today, date: selectedDate && selectedDate <= today ? selectedDate : today, highlight, enabledModules: product.enabledModules,
-      saved: (notice, id) => stillHere() && render(notice, id),
+      saved: (notice, id) => stillHere() && render(notice, id, true),
       dateChanged: day => {
         if (!stillHere()) return;
         selectedDate = day;
-        return render();
+        return render(undefined, undefined, true);
       },
       profileSaved: value => {
         if (store !== activeStore) return;
         profile = normalizeProfile(value);
         applyProfile();
-        if (stillHere()) return render('Perfil salvo.');
+        if (stillHere()) return render('Perfil salvo.', undefined, true);
       },
     };
     try {
@@ -115,17 +129,19 @@ export function mount(db, options = productDefaults) {
         profile = normalizeProfile(rows[0]);
         profileFailed = false;
         applyProfile();
-        return render(message, highlight);
+        return render(message, highlight, focusHeading);
       }
       const result = await createView(ctx);
       if (!stillHere()) return;
       body.replaceChildren(...[result].flat());
+      body.removeAttribute('aria-busy');
       if (message) say(message);
     } catch {
       if (!stillHere()) return;
       const retry = el('button', 'Tentar novamente', 'quiet');
       retry.onclick = () => void render();
       body.replaceChildren(el('p', 'Não foi possível carregar esta área.'), retry);
+      body.removeAttribute('aria-busy');
       say(message);
     }
   }
@@ -135,12 +151,13 @@ export function mount(db, options = productDefaults) {
       const { data, error } = await db.auth.getUser();
       if (version !== authVersion) return;
       if (error || data.user?.id !== expected) throw new Error('Sessão inválida');
-      const nextStore = createStore(db, expected);
+      const nextStore = createStore(db, expected, () => {
+        if (store === nextStore || version === authVersion) expireSession();
+      });
       try {
         const rows = await nextStore.list('perfil');
         if (version !== authVersion) return;
         profile = normalizeProfile(rows[0]);
-
       } catch {
         if (version !== authVersion) return;
         profileFailed = true;
@@ -205,5 +222,8 @@ export function mount(db, options = productDefaults) {
     }
   });
 
-  window.addEventListener('hashchange', () => void render());
+  window.addEventListener('hashchange', () => void render(undefined, undefined, true));
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && store) void store.verifySession().catch(() => {});
+  });
 }

@@ -1,3 +1,5 @@
+import { UserError } from './errors.js';
+
 export function el(tag, text, className) {
   const node = document.createElement(tag);
   if (text != null) node.textContent = text;
@@ -26,7 +28,7 @@ export async function run(control, action) {
     await action();
   } catch (error) {
     if (scope && scope.firstElementChild !== view) return;
-    const message = error instanceof Error && error.name === 'Error'
+    const message = error instanceof UserError
       ? error.message : 'Não foi possível concluir. Tente novamente.';
     document.getElementById('status').textContent = message;
   } finally {
@@ -65,7 +67,7 @@ export function values(node, fields) {
 
 export function required(value) {
   const text = value.trim();
-  if (!text) throw new Error('Preencha os campos obrigatórios.');
+  if (!text) throw new UserError('Preencha os campos obrigatórios.');
   return text;
 }
 

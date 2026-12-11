@@ -1,3 +1,4 @@
+import { UserError } from '../errors.js';
 import { dayInZone } from '../domain.js';
 import { form, card, values, required, photo } from '../ui.js';
 import { line, file } from './fields.js';
@@ -12,7 +13,7 @@ export function profile(ctx) {
     try {
       dayInZone(new Date(), fields.fuso_horario);
     } catch {
-      throw new Error('Informe um fuso válido, como America/Sao_Paulo.');
+      throw new UserError('Informe um fuso válido, como America/Sao_Paulo.');
     }
     if (data.foto.size) fields.foto_path = await ctx.store.upload('fotos-perfil', data.foto);
     const updated = await ctx.store.profile(fields);

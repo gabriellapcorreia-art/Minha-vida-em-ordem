@@ -1,3 +1,4 @@
+import { UserError } from '../errors.js';
 import { localDateTime, toInstant } from '../domain.js';
 import { el, form, card, list, edit, values, required } from '../ui.js';
 import { title, category, line, area, optional, dateTime, entry } from './fields.js';
@@ -18,10 +19,10 @@ export async function agenda(ctx) {
         const encode = (day, time) => toInstant(day + 'T' + (allDay ? '12:00' : time), zone);
         const inicio = encode(data.inicio, data.hora_inicio);
         if (!allDay && Boolean(data.fim) !== Boolean(data.hora_fim)) {
-          throw new Error('Informe a data e a hora do fim ou deixe os dois campos vazios.');
+          throw new UserError('Informe a data e a hora do fim ou deixe os dois campos vazios.');
         }
         const fim = data.fim ? encode(data.fim, data.hora_fim) : null;
-        if (fim && fim < inicio) throw new Error('O fim precisa ser igual ou posterior ao início.');
+        if (fim && fim < inicio) throw new UserError('O fim precisa ser igual ou posterior ao início.');
         const payload = {
           titulo: required(data.titulo), categoria: optional(data.categoria) ?? 'Pessoal', inicio, fim,
           dia_inteiro: allDay, local: optional(data.local), descricao: optional(data.descricao),

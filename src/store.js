@@ -1,19 +1,35 @@
+import { UserError, sessionRejected } from './errors.js';
 // Camada de dados do protótipo 004, originalmente criada pela Aurora.
 const tables = new Set(['agenda', 'habitos', 'habitos_registros', 'compras', 'perfil', 'conquistas', 'test_notes']);
 const bucketLimits = new Map([['fotos-perfil', 5], ['fotos-conquistas', 10]]);
 const extensions = new Map([['image/jpeg', 'jpg'], ['image/png', 'png'], ['image/webp', 'webp']]);
 const pageSize = 500;
 
-export function createStore(db, expectedUserId) {
+async function declaredImageMatches(file) {
+  const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const at = (offset, signature) => signature.every((byte, index) => bytes[offset + index] === byte);
+  switch (file.type) {
+    case 'image/jpeg': return at(0, [255, 216, 255]);
+    case 'image/png': return at(0, [137, 80, 78, 71, 13, 10, 26, 10]);
+    case 'image/webp': return at(0, [82, 73, 70, 70]) && at(8, [87, 69, 66, 80]);
+    default: return false;
+  }
+}
+
+
+export function createStore(db, expectedUserId, onSessionRejected) {
   async function owner() {
     const { data, error } = await db.auth.getUser();
-    if (error || !data?.user) throw new Error('Sessão inválida. Entre novamente.');
-    if (expectedUserId && data.user.id !== expectedUserId) throw new Error('A sessão mudou.');
+    if (error && !sessionRejected(error)) throw error;
+    if (!data?.user || (expectedUserId && data.user.id !== expectedUserId) || error) {
+      onSessionRejected?.();
+      throw new UserError('Sessão inválida. Entre novamente.');
+    }
     return data.user.id;
   }
 
   function table(name) {
-    if (!tables.has(name)) throw new Error('Tabela inválida.');
+    if (!tables.has(name)) throw new UserError('Tabela inválida.');
     return db.from(name);
   }
 
@@ -23,6 +39,7 @@ export function createStore(db, expectedUserId) {
   }
 
   return {
+    verifySession: owner,
     async list(name) {
       const uid = await owner();
       const key = name === 'perfil' ? 'user_id' : 'id';
@@ -55,18 +72,19 @@ export function createStore(db, expectedUserId) {
     async upload(bucket, file) {
       const uid = await owner();
       const limit = bucketLimits.get(bucket);
-      if (!limit) throw new Error('Destino inválido.');
+      if (!limit) throw new UserError('Destino inválido.');
       const ext = extensions.get(file.type);
       if (!ext || !file.size || file.size > limit * 1024 * 1024) {
-        throw new Error('Use uma imagem JPEG, PNG ou WebP de até ' + limit + ' MB.');
+        throw new UserError('Use uma imagem JPEG, PNG ou WebP de até ' + limit + ' MB.');
       }
+      if (!await declaredImageMatches(file)) throw new UserError('O conteúdo do arquivo não corresponde ao formato da imagem.');
       const path = uid + '/' + crypto.randomUUID() + '.' + ext;
       unwrap(await db.storage.from(bucket).upload(path, file, { upsert: false, contentType: file.type }));
       return path;
     },
     async photo(bucket, path) {
       const uid = await owner();
-      if (!bucketLimits.has(bucket) || !path.startsWith(uid + '/')) throw new Error('Foto inválida.');
+      if (!bucketLimits.has(bucket) || !path.startsWith(uid + '/')) throw new UserError('Foto inválida.');
       return unwrap(await db.storage.from(bucket).createSignedUrl(path, 300)).signedUrl;
     },
   };

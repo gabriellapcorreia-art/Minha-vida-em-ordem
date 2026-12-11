@@ -1,3 +1,4 @@
+import { UserError } from '../errors.js';
 import { statusLabels } from '../domain.js';
 import { el, form, card, list, edit, values, required, checkbox } from '../ui.js';
 import { name, category, line, optional, sorted, newest, brDay, entry } from './fields.js';
@@ -21,7 +22,7 @@ export async function habits(ctx) {
     await saved('Hábito salvo.');
   }), row ? { ...row, ativo: row.ativo !== false } : { categoria: 'Pessoal', periodo: 'manha' });
   const picker = values(form(line('Data do checklist', 'dia', 'date', 'required'), 'Ver dia', data => {
-    if (data.dia > today) throw new Error('Escolha hoje ou uma data anterior.');
+    if (data.dia > today) throw new UserError('Escolha hoje ou uma data anterior.');
     return dateChanged(data.dia);
   }), { dia: date });
   picker.elements.dia.max = today;

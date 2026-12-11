@@ -1,3 +1,4 @@
+import { UserError } from './errors.js';
 export const defaultZone = 'America/Sao_Paulo';
 
 export function dayInZone(date = new Date(), timeZone = defaultZone) {
@@ -25,7 +26,7 @@ export function localDateTime(iso, timeZone) {
 
 export function toInstant(value, timeZone) {
   const naive = Date.parse(value + 'Z');
-  if (!Number.isFinite(naive)) throw new Error('Informe uma data e hora válidas.');
+  if (!Number.isFinite(naive)) throw new UserError('Informe uma data e hora válidas.');
   const offsets = new Set([-86400000, 0, 86400000].map(delta => {
     const sample = naive + delta;
     return Date.parse(localDateTime(new Date(sample), timeZone) + 'Z') - sample;
@@ -34,7 +35,7 @@ export function toInstant(value, timeZone) {
     .map(offset => naive - offset)
     .filter(instant => localDateTime(new Date(instant), timeZone) === value)
     .sort((a, b) => a - b);
-  if (!candidates.length) throw new Error('Esse horário não existe no fuso escolhido.');
+  if (!candidates.length) throw new UserError('Esse horário não existe no fuso escolhido.');
   return new Date(candidates[0]).toISOString();
 }
 
@@ -57,7 +58,7 @@ export function parseCommand(input, today) {
   if (!match) return null;
   const hour = Number(match[3]);
   const minute = Number(match[4] ?? match[5] ?? 0);
-  if (hour > 23 || minute > 59) throw new Error('Informe um horário válido.');
+  if (hour > 23 || minute > 59) throw new UserError('Informe um horário válido.');
   const day = normalize(match[2]) === 'hoje' ? today : nextDay(today);
   const time = [hour, minute].map(part => String(part).padStart(2, '0')).join(':');
   return { type: 'event', name: match[1].trim(), start: day + 'T' + time };

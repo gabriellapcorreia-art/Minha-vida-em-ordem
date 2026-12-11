@@ -29,6 +29,9 @@ export function createClient(options) {
         queueMicrotask(() => emit('INITIAL_SESSION'));
       },
       async getUser() {
+        if (!demo && localStorage.getItem('test-auth-revoked') === 'yes') {
+          return { data: { user: null }, error: { status: 403, code: 'session_not_found' } };
+        }
         return result({ user: user ? { id: user } : null });
       },
       async signInWithPassword({ email, password }) {
