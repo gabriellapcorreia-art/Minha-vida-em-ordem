@@ -30,6 +30,7 @@ async function database(t) {
   `);
   await db.exec(schema);
   await db.exec(await readFile(new URL('../supabase/migrations/20261211175709_planner_privado.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261211183010_rotinas_bem_estar.sql', import.meta.url), 'utf8'));
   await db.query('insert into auth.users(id) values ($1), ($2)', [a, b]);
   // Concede SELECT para verificar a política em si, independentemente da configuração de grants do gateway.
   await db.exec('grant select on public.test_notes to anon');
@@ -129,4 +130,19 @@ test('uma tarefa atualiza um só compromisso sem conceder acesso ao responsável
   assert.equal(visible[0].inicio.toISOString(), '2027-01-18T20:00:00.000Z');
   await asUser(db, a, "update planner_tasks set state='cancelada' where id=$1", [task.id]);
   assert.deepEqual(await asUser(db, a, 'select id,status from agenda'), [{ id: task.id, status: 'cancelado' }]);
+});
+
+test('extensão protege prontuário, diário, rituais e fila de notificações', async t => {
+  const db = await database(t);
+  for (const kind of ['atendimentos', 'tratamentos', 'diario', 'desejos', 'rituais', 'espiritual', 'social']) {
+    const [row] = await asUser(db, a, "insert into planner_records(kind,title,payload) values ($1,'Fictício',$2) returning id", [kind, { date: '2027-02-03' }]);
+    assert.deepEqual(await asUser(db, b, 'select id from planner_records where id=$1', [row.id]), []);
+  }
+  await assert.rejects(asUser(db, a, "insert into planner_records(kind,title,payload) values ('rituais','Duplicada',$1)", [{ date: '2027-02-03' }]), { code: '23505' });
+  const [reminder] = await asUser(db, a, "insert into planner_records(kind,title) values ('reminders','Fictício') returning id");
+  const record = [a, reminder.id, '2027-02-03T08:00:00Z'];
+  await assert.rejects(asUser(db, a, "insert into planner_notification_deliveries(user_id,reminder_id,occurs_at,channel) values ($1,$2,$3,'push')", record), { code: '42501' });
+  await db.query("insert into planner_notification_deliveries(user_id,reminder_id,occurs_at,channel) values ($1,$2,$3,'push')", record);
+  assert.deepEqual(await asUser(db, b, 'select reminder_id from planner_notification_deliveries'), []);
+  assert.deepEqual(await asUser(db, a, 'select reminder_id from planner_notification_deliveries'), [{ reminder_id: reminder.id }]);
 });

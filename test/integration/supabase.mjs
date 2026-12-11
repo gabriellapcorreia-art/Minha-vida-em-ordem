@@ -172,6 +172,17 @@ export async function verify(config, fetcher = fetch) {
       const crossed = await request('/rest/v1/planner_records?id=eq.' + document.id, { token: tokenB });
       status(crossed, 'Leitura cruzada de documento', [200]);
       assert.ok((await crossed.json()).length === 0, 'Documento oculto para outra conta');
+      for (const kind of ['atendimentos','tratamentos','sintomas','diario','espiritual','social','destinos','roteiros','desejos','rituais','reminders','reminderMarks','auroraHistory']) {
+        const payload = { date: '2027-01-02', reminder: randomUUID() };
+        const created = await insert('planner_records', { kind, title: 'Registro fictício', payload });
+        status(created, 'Persistência da coleção ' + kind, [201]);
+        const id = (await created.json())[0].id;
+        const denied = await request('/rest/v1/planner_records?id=eq.' + id, { token: tokenB });
+        status(denied, 'Leitura cruzada da coleção ' + kind, [200]);
+        assert.ok((await denied.json()).length === 0, 'Novo registro isolado');
+      }
+      const secondRitual = await insert('planner_records', { kind: 'rituais', title: 'Ritual duplicado', payload: { date: '2027-01-02' } });
+      status(secondRitual, 'Bloqueio de ritual duplicado', [409]);
       const objectName = a.user.id + '/' + document.id + '/' + id + '.png';
       const objectPath = '/storage/v1/object/documentos-privados/' + objectName;
       const upload = token => request(objectPath, { token, method: 'POST', body: png, headers: { 'Content-Type': 'image/png' } });

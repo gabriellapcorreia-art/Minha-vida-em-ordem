@@ -75,7 +75,11 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - Migração preparada para PostgreSQL descartável com RLS, vínculos de mesmo proprietário, chaves de deduplicação, dependências e agenda de tarefas, além de bucket privado de documentos sem exclusão definitiva pelo cliente.
 - Os testes cobrem isolamento, agenda, arquivos assinados, cálculos e fluxos das novas áreas. Regras, limites da prévia e decisões futuras estão em `docs/EXPANSAO-PRIVADA.md`.
 
-### Resultado da expansão privada
+## Rotinas, bem-estar e evolução — 11 de dezembro de 2026
 
-- Os 26 testes passaram no workspace e no GitHub Actions. A pilha descartável aplicou a migração e verificou, por HTTP, criação e atualização da agenda de tarefas, bloqueio entre contas, upload privado e download assinado de documento fictício. [Execução](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/48842993259)
-- A prévia em Chromium abriu com conta fictícia e sem requisições externas. A nova persistência permanece disponível para avaliação apenas em ambiente isolado.
+- A prévia ganhou Saúde, Desenvolvimento pessoal, Espiritualidade, Vida social, Viagens, Desejos, Evolução e uma página inicial com rituais diários.
+- Lembretes recorrentes e exportação iCalendar com título genérico. Lembretes médicos refletem os horários registrados. O envio de push e as notificações nativas ficam planejados para avaliação posterior.
+- A Aurora aceita resumo entre módulos e confirmação de reflexão privada, com histórico sem texto pessoal. Fontes oficiais e limites de ChatGPT e iPhone documentados.
+- Backup restaurável do planejador com pré-validação por conta e mesclagem idempotente. Exportação legível separada dos registros legados, sem anexos.
+- Migração aditiva para as novas coleções e fila futura de entregas, com isolamento e deduplicação verificados em ambiente descartável.
+- Consulte [Rotinas 2027](docs/ROTINAS-2027.md) para requisitos, limites e decisões pendentes.
