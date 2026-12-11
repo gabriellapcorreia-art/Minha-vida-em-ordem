@@ -74,3 +74,8 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - Central financeira, Universo Antonella, Fitness, Beleza e autocuidado, Organização da casa e Central de documentos implementados na prévia com dados fictícios e operações tipadas para futura Aurora.
 - Migração preparada para PostgreSQL descartável com RLS, vínculos de mesmo proprietário, chaves de deduplicação, dependências e agenda de tarefas, além de bucket privado de documentos sem exclusão definitiva pelo cliente.
 - Os testes cobrem isolamento, agenda, arquivos assinados, cálculos e fluxos das novas áreas. Regras, limites da prévia e decisões futuras estão em `docs/EXPANSAO-PRIVADA.md`.
+
+### Resultado da expansão privada
+
+- Os 26 testes passaram no workspace e no GitHub Actions. A pilha descartável aplicou a migração e verificou, por HTTP, criação e atualização da agenda de tarefas, bloqueio entre contas, upload privado e download assinado de documento fictício. [Execução](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/48842993259)
+- A prévia em Chromium abriu com conta fictícia e sem requisições externas. A nova persistência permanece disponível para avaliação apenas em ambiente isolado.
