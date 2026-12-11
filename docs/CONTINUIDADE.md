@@ -60,3 +60,4 @@ Com Node.js 24 e Chromium disponíveis, execute `npm ci` e `npm test`. Playwrigh
 - [Preparação para comercialização](COMERCIALIZACAO.md) para decisões de isolamento, configuração e operação.
 - [Diagnóstico do Docker](TESTES-DOCKER.md) para escolher um ambiente de integração com capacidade adequada.
 - [Planejador 2027 em ambiente isolado](PLANEJADOR-ISOLADO.md) para escopo implementado, testes completos e limites da prévia.
+- [Expansão privada](EXPANSAO-PRIVADA.md) para os seis domínios, a migração isolada e o contrato de operações para Aurora.

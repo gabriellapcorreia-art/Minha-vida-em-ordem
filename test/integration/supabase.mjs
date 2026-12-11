@@ -33,7 +33,7 @@ export function configuration(env) {
     accounts[0].email.toLowerCase() === accounts[1].email.toLowerCase())) {
     throw new Error('Forneça duas contas fictícias diferentes e já confirmadas.');
   }
-  return { base: target.origin, key, accounts, provision };
+  return { base: target.origin, key, accounts, provision, plannerMigration: provision && env.MVO_TEST_PLANNER_MIGRATION === 'yes' };
 }
 
 function jwtPayload(key) {
@@ -145,6 +145,49 @@ export async function verify(config, fetcher = fetch) {
     const absent = await request(api, { token: tokenA });
     status(absent, 'Verificação da exclusão', [200]);
     assert.ok((await absent.json()).length === 0, 'Registro não encontrado');
+
+    if (provision && config.plannerMigration) {
+      // Só esta pilha descartável recebe registros para as novas migrações.
+      const insert = (table, fields) => request('/rest/v1/' + table, mutation(tokenA, 'POST', fields));
+      const doc = await insert('planner_records', { kind: 'documentos', title: 'Documento de teste' });
+      status(doc, 'Documento fictício', [201]);
+      const document = (await doc.json())[0];
+      const project = await insert('planner_records', { kind: 'projects', title: 'Projeto de teste' });
+      status(project, 'Projeto fictício', [201]);
+      const taskId = randomUUID();
+      const task = await insert('planner_tasks', { id: taskId, project_id: (await project.json())[0].id,
+        title: 'Tarefa fictícia', scheduled_at: '2027-01-10T14:00:00Z' });
+      status(task, 'Tarefa com agenda', [201]);
+      const taskPath = '/rest/v1/planner_tasks?id=eq.' + taskId;
+      const agendaPath = '/rest/v1/agenda?id=eq.' + taskId;
+      const change = async (fields, expected) => {
+        status(await request(taskPath, mutation(tokenA, 'PATCH', fields)), 'Atualização de tarefa', [200]);
+        const response = await request(agendaPath, { token: tokenA });
+        status(response, 'Agenda da tarefa', [200]);
+        const events = await response.json();
+        assert.ok(events.length === 1 && events[0].status === expected, 'Compromisso único e sincronizado');
+      };
+      await change({ scheduled_at: '2027-01-12T18:00:00Z', state: 'concluida' }, 'concluido');
+      await change({ state: 'cancelada' }, 'cancelado');
+      const crossed = await request('/rest/v1/planner_records?id=eq.' + document.id, { token: tokenB });
+      status(crossed, 'Leitura cruzada de documento', [200]);
+      assert.ok((await crossed.json()).length === 0, 'Documento oculto para outra conta');
+      const objectName = a.user.id + '/' + document.id + '/' + id + '.png';
+      const objectPath = '/storage/v1/object/documentos-privados/' + objectName;
+      const upload = token => request(objectPath, { token, method: 'POST', body: png, headers: { 'Content-Type': 'image/png' } });
+      status(await upload(tokenB), 'Bloqueio de arquivo cruzado', [400, 401, 403, 404]);
+      status(await upload(tokenA), 'Arquivo privado do proprietário', [200, 201]);
+      const signed = token => request('/storage/v1/object/sign/documentos-privados/' + objectName,
+        json({ expiresIn: 60 }, { token, method: 'POST' }));
+      status(await signed(tokenB), 'Bloqueio de assinatura cruzada de documento', [400, 401, 403, 404]);
+      const own = await signed(tokenA);
+      status(own, 'Assinatura de documento pelo proprietário', [200]);
+      const signedURL = (await own.json()).signedURL;
+      assert.ok(typeof signedURL === 'string' && signedURL.startsWith('/object/sign/'), 'Documento recebe URL assinada');
+      const file = await request('/storage/v1' + signedURL);
+      status(file, 'Download de documento', [200]);
+      assert.ok(Buffer.from(await file.arrayBuffer()).equals(png), 'Documento íntegro');
+    }
 
     for (const bucket of buckets) {
       const object = '/storage/v1/object/' + bucket + '/' + path;

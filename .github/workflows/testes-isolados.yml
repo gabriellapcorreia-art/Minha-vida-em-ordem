@@ -5,6 +5,8 @@ on:
     branches: [desenvolvimento-2027]
     paths:
       - '.github/workflows/testes-isolados.yml'
+      - 'supabase/migrations/**'
+      - 'test/integration/**'
   workflow_dispatch:
     inputs:
       supabase:

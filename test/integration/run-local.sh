@@ -24,6 +24,10 @@ if ! supabase start -x realtime,imgproxy,mailpit,postgres-meta,studio,edge-runti
   exit 1
 fi
 docker exec -i "supabase_db_$project" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -1 <"$tests_dir/local-schema.sql" >/dev/null
+for migration in "$tests_dir"/../../supabase/migrations/*.sql; do
+  docker exec -i "supabase_db_$project" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -1 <"$migration" >/dev/null
+done
+docker exec -i "supabase_db_$project" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "notify pgrst, 'reload schema';" >/dev/null
 supabase status -o json >"$scratch/status.json" 2>"$scratch/status.log"
 MVO_TEST_PUBLIC_KEY="$(node --input-type=module - "$scratch/status.json" <<'NODE'
 import { readFileSync } from 'node:fs';
@@ -41,5 +45,5 @@ const found = publicKey(status);
 if (!found) throw new Error('O CLI não reportou uma chave pública local.');
 process.stdout.write(found);
 NODE
-)" MVO_TEST_URL=http://127.0.0.1:54321 MVO_PROVISION_LOCAL=yes \
+)" MVO_TEST_URL=http://127.0.0.1:54321 MVO_PROVISION_LOCAL=yes MVO_TEST_PLANNER_MIGRATION=yes \
   node "$tests_dir/supabase.mjs"

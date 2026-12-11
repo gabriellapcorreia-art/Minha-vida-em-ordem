@@ -68,7 +68,9 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - Suíte ampliada com regras de progresso, dependências, estudos, URLs, idempotência da agenda e fluxo dos cinco módulos em Chromium com duas contas fictícias. A integração completa ganhou um executor local reutilizável e configuração para runner Linux público do GitHub Actions.
 - Regras assumidas, instruções para avaliação, limites da simulação e aprovações futuras estão em `docs/PLANEJADOR-ISOLADO.md`.
 
-### Resultado da verificação
+## Expansão privada — 11 de dezembro de 2026
 
-- Os 20 testes passaram na nuvem de desenvolvimento e no GitHub Actions.
-- O teste HTTP de Auth, PostgREST e Storage passou no Supabase descartável do runner Linux público. Ele verificou login, CRUD, isolamento entre contas e fotos privadas usando dados fictícios. A pilha hospedada não foi utilizada. [Execução do GitHub Actions](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/48839978939)
+- Responsáveis são referências privadas e rótulos. Sincronização de prazo, reagendamento, conclusão e cancelamento conserva um único compromisso por tarefa.
+- Central financeira, Universo Antonella, Fitness, Beleza e autocuidado, Organização da casa e Central de documentos implementados na prévia com dados fictícios e operações tipadas para futura Aurora.
+- Migração preparada para PostgreSQL descartável com RLS, vínculos de mesmo proprietário, chaves de deduplicação, dependências e agenda de tarefas, além de bucket privado de documentos sem exclusão definitiva pelo cliente.
+- Os testes cobrem isolamento, agenda, arquivos assinados, cálculos e fluxos das novas áreas. Regras, limites da prévia e decisões futuras estão em `docs/EXPANSAO-PRIVADA.md`.

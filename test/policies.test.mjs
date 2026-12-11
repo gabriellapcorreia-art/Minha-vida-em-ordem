@@ -29,6 +29,7 @@ async function database(t) {
     grant select, insert, update, delete on storage.objects to authenticated, anon;
   `);
   await db.exec(schema);
+  await db.exec(await readFile(new URL('../supabase/migrations/20261211175709_planner_privado.sql', import.meta.url), 'utf8'));
   await db.query('insert into auth.users(id) values ($1), ($2)', [a, b]);
   // Concede SELECT para verificar a política em si, independentemente da configuração de grants do gateway.
   await db.exec('grant select on public.test_notes to anon');
@@ -91,4 +92,41 @@ test('políticas dos dois buckets impedem que outra conta leia ou grave a foto',
     assert.deepEqual(await asUser(db, b, 'delete from storage.objects where bucket_id=$1 returning name', [bucket]), []);
     assert.deepEqual(await asUser(db, a, 'delete from storage.objects where bucket_id=$1 returning name', [bucket]), [{ name: path }]);
   }
+});
+
+test('migração isola os novos registros, vínculos e documentos privados', async t => {
+  const db = await database(t);
+  const [doc] = await asUser(db, a, "insert into planner_records(kind,title) values ('documentos','Documento fictício') returning id");
+  const [note] = await asUser(db, b, "insert into planner_records(kind,title) values ('familia','Rotina fictícia') returning id");
+  assert.deepEqual(await asUser(db, b, 'select id from planner_records where id=$1', [doc.id]), []);
+  assert.deepEqual(await asUser(db, b, "update planner_records set title='indevido' where id=$1 returning id", [doc.id]), []);
+  await assert.rejects(asUser(db, b, "insert into planner_links(source_id,target_id,relation) values ($1,$2,'attachment')", [note.id, doc.id]), { code: '23503' });
+  await assert.rejects(asUser(db, a, 'delete from planner_records where id=$1', [doc.id]), { code: '42501' });
+  const path = a + '/' + doc.id + '/12345678-0000-4000-8000-000000000001.png';
+  await assert.rejects(asUser(db, b, "insert into storage.objects values ('documentos-privados',$1)", [path]), { code: '42501' });
+  await asUser(db, a, "insert into storage.objects values ('documentos-privados',$1)", [path]);
+  assert.deepEqual(await asUser(db, a, 'select name from storage.objects where name=$1', [path]), [{ name: path }]);
+  assert.deepEqual(await asUser(db, b, 'select name from storage.objects where name=$1', [path]), []);
+  assert.deepEqual(await asUser(db, a, 'delete from storage.objects where name=$1 returning name', [path]), []);
+  await asUser(db, a, "insert into planner_records(kind,title,payload) values ('faturas','Março',$1)", [{ card: 'cartoes:ficticio', month: '2027-03' }]);
+  await assert.rejects(asUser(db, a, "insert into planner_records(kind,title,payload) values ('faturas','Duplicada',$1)", [{ card: 'cartoes:ficticio', month: '2027-03' }]), { code: '23505' });
+});
+
+test('uma tarefa atualiza um só compromisso sem conceder acesso ao responsável', async t => {
+  const db = await database(t);
+  const [project] = await asUser(db, a, "insert into planner_records(kind,title) values ('projects','Projeto fictício') returning id");
+  const [task] = await asUser(db, a, "insert into planner_tasks(project_id,title,assignee_label,scheduled_at) values ($1,'Tarefa','Apelido fictício','2027-01-10T15:00:00Z') returning id", [project.id]);
+  const [dependency] = await asUser(db, a, "insert into planner_tasks(project_id,title) values ($1,'Dependência') returning id", [project.id]);
+  await asUser(db, a, 'insert into planner_dependencies(project_id,task_id,prerequisite_id) values ($1,$2,$3)', [project.id, task.id, dependency.id]);
+  await assert.rejects(asUser(db, a, 'insert into planner_dependencies(project_id,task_id,prerequisite_id) values ($1,$2,$3)', [project.id, dependency.id, task.id]), { code: '23514' });
+  await assert.rejects(asUser(db, a, "update planner_tasks set state='concluida' where id=$1", [task.id]), { code: '23514' });
+  assert.deepEqual(await asUser(db, b, 'select id from planner_tasks'), []);
+  await asUser(db, a, "update planner_tasks set state='concluida' where id=$1", [dependency.id]);
+  await asUser(db, a, "update planner_tasks set scheduled_at='2027-01-18T20:00:00Z', state='concluida' where id=$1", [task.id]);
+  const visible = await asUser(db, a, 'select id,status,inicio from agenda');
+  assert.equal(visible.length, 1);
+  assert.equal(visible[0].status, 'concluido');
+  assert.equal(visible[0].inicio.toISOString(), '2027-01-18T20:00:00.000Z');
+  await asUser(db, a, "update planner_tasks set state='cancelada' where id=$1", [task.id]);
+  assert.deepEqual(await asUser(db, a, 'select id,status from agenda'), [{ id: task.id, status: 'cancelado' }]);
 });
