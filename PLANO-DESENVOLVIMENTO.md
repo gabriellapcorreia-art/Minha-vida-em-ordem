@@ -49,3 +49,12 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - Confirmar o primeiro fluxo, os campos e as relações de metas, projetos, estudos e biblioteca. O plano menciona a expansão em alto nível. O registro modular está pronto para receber essas áreas quando seus requisitos forem definidos.
 - Validar o executor HTTP com o stack Supabase completo e decidir se a integração hospedada será autorizada antes da revisão de publicação e privacidade.
 - Consultar `docs/CONTINUIDADE.md` para requisitos, decisões, configuração por implantação e instruções reproduzíveis de testes.
+
+## Revisão de sessão, experiência e preparação de produto — 11 de dezembro de 2026
+
+- A área privada agora é limpa quando uma requisição identifica sessão rejeitada ou usuário alterado. Uma falha temporária de rede não encerra a sessão por si só. Ao voltar à aba, o aplicativo revalida a sessão.
+- Navegação e gravação devolvem o foco ao título da área. A região de conteúdo sinaliza carregamento a tecnologias assistivas. Mensagens de validação próprias são exibidas, enquanto erros externos recebem texto genérico.
+- Upload de fotos valida os bytes de identificação do formato após conferir extensão derivada, MIME e tamanho. A validação do cliente melhora o retorno do formulário. A política do bucket continua sendo a fronteira de acesso.
+- Treze testes passaram em Node.js, Chromium e PGlite. A regressão cobre revogação de sessão, foco da navegação, restauração da tela de entrada e incompatibilidade entre a foto e seu tipo declarado. O `npm audit` das dependências declaradas não encontrou vulnerabilidades nesta execução.
+- Pilha completa e compacta em Docker esbarraram no limite da área do driver `vfs`, inclusive com dados do PostgreSQL em memória. A suíte leve permanece disponível. O diagnóstico e as opções de ambiente estão em `docs/TESTES-DOCKER.md`.
+- Reunidas as propostas de campos, estados, fluxos, relações e critérios de aceite para os quatro novos módulos em `docs/PROPOSTA-MODULOS.md`. O plano de preparação para comercialização está em `docs/COMERCIALIZACAO.md`. Essas propostas aguardam decisões de produto antes de virar telas, tabelas ou alterações no projeto hospedado.

@@ -53,3 +53,9 @@ Com Node.js 24 e Chromium disponíveis, execute `npm ci` e `npm test`. Playwrigh
 3. Execute `npm run test:supabase`. O teste valida senha inválida, sessão, criação, leitura, atualização, exclusão, bloqueios entre contas, acesso anônimo, upload nos dois buckets e leitura por URL assinada. O script limita a limpeza aos IDs e caminhos gerados nessa execução. Descarte o stack local ao concluir.
 
 **Projeto hospedado, somente após autorização.** Forneça duas contas fictícias já confirmadas em `MVO_TEST_EMAIL_A`, `MVO_TEST_PASSWORD_A`, `MVO_TEST_EMAIL_B` e `MVO_TEST_PASSWORD_B` por variáveis protegidas. Forneça também `MVO_TEST_URL`, `MVO_TEST_PUBLIC_KEY`, a referência exata em `MVO_APPROVED_PROJECT` e `MVO_APPROVED_WRITES=yes`. O script recusa criar contas hospedadas e recusa chaves de serviço. A execução inclui uma nota temporária e uma foto em cada bucket, com limpeza dos próprios artefatos. Não coloque senhas em argumentos de shell, arquivos versionados ou mensagens.
+
+## Documentos para a próxima etapa
+
+- [Proposta dos quatro módulos](PROPOSTA-MODULOS.md) para aprovação de campos, fluxos e relações.
+- [Preparação para comercialização](COMERCIALIZACAO.md) para decisões de isolamento, configuração e operação.
+- [Diagnóstico do Docker](TESTES-DOCKER.md) para escolher um ambiente de integração com capacidade adequada.
