@@ -183,6 +183,20 @@ export async function verify(config, fetcher = fetch) {
       }
       const secondRitual = await insert('planner_records', { kind: 'rituais', title: 'Ritual duplicado', payload: { date: '2027-01-02' } });
       status(secondRitual, 'Bloqueio de ritual duplicado', [409]);
+      const memory = await insert('aurora_memory', { category: 'preferencia', title: 'Fictícia', content: 'Preferência de teste' });
+      status(memory, 'Memória fictícia da Aurora', [201]);
+      const memoryPath = '/rest/v1/aurora_memory?id=eq.' + (await memory.json())[0].id;
+      const foreign = await request(memoryPath, { token: tokenB });
+      status(foreign, 'Memória de outra conta', [200]);
+      assert.ok((await foreign.json()).length === 0, 'Memória da Aurora isolada');
+      status(await request(memoryPath, mutation(tokenA, 'PATCH', { content: 'Revisada em teste' })), 'Correção da memória', [200]);
+      status(await request(memoryPath, remove(tokenA)), 'Exclusão da memória fictícia', [200]);
+      const forgedJob = await insert('aurora_check_jobs', { user_id: a.user.id, window_key: 'ficticia', due_at: '2027-03-01T00:00:00Z' });
+      status(forgedJob, 'Bloqueio de escrita na fila pelo cliente', [403]);
+      const directExecutor = await request('/rest/v1/rpc/aurora_apply_record_batch', json({
+        owner_id: a.user.id, command_id: randomUUID(), actions: [{ type: 'hydration', date: '2027-01-02', value: 200 }], approved: true,
+      }, { token: tokenA, method: 'POST' }));
+      status(directExecutor, 'Cliente não pode invocar o executor privado', [403, 404]);
       const objectName = a.user.id + '/' + document.id + '/' + id + '.png';
       const objectPath = '/storage/v1/object/documentos-privados/' + objectName;
       const upload = token => request(objectPath, { token, method: 'POST', body: png, headers: { 'Content-Type': 'image/png' } });

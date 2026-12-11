@@ -84,7 +84,9 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - Migração aditiva para as novas coleções e fila futura de entregas, com isolamento e deduplicação verificados em ambiente descartável.
 - Consulte [Rotinas 2027](docs/ROTINAS-2027.md) para requisitos, limites e decisões pendentes.
 
-### Resultado da verificação
+## Consolidação da Aurora — 11 de dezembro de 2026
 
-- 32 testes passaram no workspace e no GitHub Actions. O Supabase descartável aplicou as duas migrações e verificou leitura cruzada negada das novas coleções e deduplicação dos rituais por dia. [Execução](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/48849780649)
-- A prévia móvel foi conferida em Chromium com uma conta fictícia e sem chamadas externas. iPhone nativo, push, interpretação por IA, importação de conversas e restauração das tabelas legadas permanecem fora da validação desta etapa.
+- Diretrizes vigentes em [Aurora 2027](docs/AURORA-REQUISITOS.md). Em caso de conflito, prevalece essa especificação.
+- Prévia com lotes locais validados, confirmação sensível, desfazer com controle de concorrência, memória editável por conta e balanços por período.
+- Monitor determinístico com preferências e deduplicação, acionado durante a sessão independentemente de conversa. Persistência da memória, auditabilidade e fila preparadas em Supabase descartável.
+- Integração com IA real, execução persistente de todos os módulos, worker com app fechado e canais externos continuam pendentes.

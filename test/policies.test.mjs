@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { processAuroraJobs } from '../server/aurora-worker.mjs';
 import { PGlite } from '@electric-sql/pglite';
 
 const a = 'ae000000-0000-4000-8000-000000000001';
@@ -13,6 +14,7 @@ async function database(t) {
   await db.exec(`
     create role authenticated nologin;
     create role anon nologin;
+    create role service_role nologin bypassrls;
     create schema auth;
     create schema storage;
     create table auth.users (id uuid primary key);
@@ -31,6 +33,7 @@ async function database(t) {
   await db.exec(schema);
   await db.exec(await readFile(new URL('../supabase/migrations/20261211175709_planner_privado.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261211183010_rotinas_bem_estar.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261211194456_aurora_operacoes.sql', import.meta.url), 'utf8'));
   await db.query('insert into auth.users(id) values ($1), ($2)', [a, b]);
   // Concede SELECT para verificar a política em si, independentemente da configuração de grants do gateway.
   await db.exec('grant select on public.test_notes to anon');
@@ -145,4 +148,71 @@ test('extensão protege prontuário, diário, rituais e fila de notificações',
   await db.query("insert into planner_notification_deliveries(user_id,reminder_id,occurs_at,channel) values ($1,$2,$3,'push')", record);
   assert.deepEqual(await asUser(db, b, 'select reminder_id from planner_notification_deliveries'), []);
   assert.deepEqual(await asUser(db, a, 'select reminder_id from planner_notification_deliveries'), [{ reminder_id: reminder.id }]);
+});
+
+test('Aurora isola memória e preferências e impede a falsificação de auditoria e agenda de verificações', async t => {
+  const db = await database(t);
+  const [memory] = await asUser(db, a, "insert into aurora_memory(category,title,content) values ('preferencia','Fictícia','Texto fictício') returning id");
+  await asUser(db, a, 'insert into aurora_settings(enabled) values (true)');
+  assert.deepEqual(await asUser(db, b, 'select id from aurora_memory'), []);
+  assert.deepEqual(await asUser(db, b, 'select enabled from aurora_settings'), []);
+  assert.deepEqual(await asUser(db, b, 'delete from aurora_memory where id=$1 returning id', [memory.id]), []);
+  await assert.rejects(asUser(db, b, "insert into aurora_memory(user_id,category,title,content) values ($1,'preferencia','Fictícia','Forjada')", [a]), { code: '42501' });
+  await assert.rejects(asUser(db, a, "insert into aurora_check_jobs(user_id,window_key,due_at) values ($1,'dia:2027-01-02','2027-01-02T10:00:00Z')", [a]), { code: '42501' });
+  await assert.rejects(asUser(db, a, "insert into aurora_operation_runs(operation_id,action_count,state) values (gen_random_uuid(),1,'executada')"), { code: '42501' });
+  assert.deepEqual(await asUser(db, a, 'delete from aurora_memory where id=$1 returning id', [memory.id]), [{ id: memory.id }]);
+});
+
+test('worker fora da conversa reivindica uma janela e recusa finalização com lease velho', async t => {
+  const db = await database(t);
+  const date = '2000-01-01T00:00:00Z';
+  await db.query("insert into aurora_check_jobs(user_id,window_key,due_at) values ($1,'dia:ficticio',$2)", [a, date]);
+  await assert.rejects(asUser(db, a, 'select * from aurora_claim_checks(10)'), { code: '42501' });
+  const service = (sql, params) => db.transaction(async tx => {
+    await tx.exec('set local role service_role');
+    return (await tx.query(sql, params)).rows;
+  });
+  const old = (await service('select * from aurora_claim_checks(10)'))[0];
+  assert.ok(old.lease_id);
+  assert.deepEqual(await service('select * from aurora_claim_checks(10)'), []);
+  await db.exec("update aurora_check_jobs set lease_until='2000-02-01T00:00:00Z'");
+  let evaluated = 0;
+  const result = await processAuroraJobs({
+    claim: limit => service('select * from aurora_claim_checks($1)', [limit]),
+    async evaluate({ owner, window }) {
+      assert.equal(owner, a);
+      assert.equal(window, 'dia:ficticio');
+      const failed = await service('select aurora_finish_check($1,$2,$3,true) as ok', [owner, window, old.lease_id]);
+      assert.equal(failed[0].ok, false);
+      evaluated++;
+    },
+    async finish(owner, window, lease, success) {
+      return (await service('select aurora_finish_check($1,$2,$3,$4) as ok', [owner, window, lease, success]))[0].ok;
+    },
+  });
+  assert.equal(evaluated, 1);
+  assert.deepEqual(result, { completed: 1, retry: 0, leaseLost: 0 });
+  assert.deepEqual(await service('select * from aurora_claim_checks(10)'), []);
+});
+
+test('executor persistente cadastra dois módulos e desfaz a transação se faltar aprovação', async t => {
+  const db = await database(t);
+  const sql = 'select aurora_apply_record_batch($1,$2,$3,$4) as count';
+  const command = 'ae000000-0000-4000-8000-000000000005';
+  const actions = JSON.stringify([
+    { type: 'hydration', date: '2027-03-03', value: 250 },
+    { type: 'expense', date: '2027-03-03', value: 13, title: 'Despesa fictícia' },
+  ]);
+  const params = [a, command, actions];
+  const service = allowed => db.transaction(async tx => {
+    await tx.exec('set local role service_role');
+    return (await tx.query(sql, [...params, allowed])).rows;
+  });
+  await assert.rejects(asUser(db, a, sql, [...params, true]), { code: '42501' });
+  await assert.rejects(service(false), { code: '22023' });
+  assert.deepEqual(await asUser(db, a, 'select kind from planner_records'), []);
+  assert.deepEqual(await service(true), [{ count: 2 }]);
+  assert.deepEqual(await service(true), [{ count: 0 }]);
+  assert.deepEqual(await asUser(db, a, 'select kind from planner_records order by kind'), [{ kind: 'hidratacao' }, { kind: 'movimentacoes' }]);
+  assert.deepEqual(await asUser(db, b, 'select kind from planner_records'), []);
 });
