@@ -9,7 +9,7 @@ const mock = readFileSync(resolve(__dirname, 'fake-supabase.mjs'), 'utf8');
 
 test('fluxo autenticado do protótipo em Chromium', async t => {
   const browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_PATH ?? '/usr/bin/chromium', args: ['--no-sandbox'],
+    executablePath: process.env.CHROMIUM_PATH === '' ? undefined : process.env.CHROMIUM_PATH ?? '/usr/bin/chromium', args: ['--no-sandbox'],
   });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', reducedMotion: 'reduce' });

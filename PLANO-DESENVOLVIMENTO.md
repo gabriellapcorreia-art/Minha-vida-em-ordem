@@ -58,3 +58,12 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - Treze testes passaram em Node.js, Chromium e PGlite. A regressão cobre revogação de sessão, foco da navegação, restauração da tela de entrada e incompatibilidade entre a foto e seu tipo declarado. O `npm audit` das dependências declaradas não encontrou vulnerabilidades nesta execução.
 - Pilha completa e compacta em Docker esbarraram no limite da área do driver `vfs`, inclusive com dados do PostgreSQL em memória. A suíte leve permanece disponível. O diagnóstico e as opções de ambiente estão em `docs/TESTES-DOCKER.md`.
 - Reunidas as propostas de campos, estados, fluxos, relações e critérios de aceite para os quatro novos módulos em `docs/PROPOSTA-MODULOS.md`. O plano de preparação para comercialização está em `docs/COMERCIALIZACAO.md`. Essas propostas aguardam decisões de produto antes de virar telas, tabelas ou alterações no projeto hospedado.
+
+## Implementação isolada do Planejador 2027 — 11 de dezembro de 2026
+
+- Rotinas por período e checklists personalizados reutilizam compromissos da agenda e registros de hábitos. Itens avulsos têm marcação por dia.
+- Metas possuem progresso manual, numérico e automático por tarefas ou hábitos, com histórico e vínculos. Projetos incluem ideias, etapas, tarefas, dependências, prioridades, responsáveis descritivos, prazos, orçamento e vínculo idempotente com agenda.
+- Estudos organizam curso, disciplina e assunto e registram sessões, prazos, minutos, questões e avaliações. Biblioteca acompanha estados de leitura, páginas, percentual, avaliações, resenhas, citações, referências e metas anuais.
+- Os novos módulos ficam restritos à prévia fictícia. A persistência é injetada, isolada por identidade no navegador e separada da inicialização padrão. Nenhuma tabela, conta ou registro foi criado no projeto hospedado.
+- Suíte ampliada com regras de progresso, dependências, estudos, URLs, idempotência da agenda e fluxo dos cinco módulos em Chromium com duas contas fictícias. A integração completa ganhou um executor local reutilizável e configuração para runner Linux público do GitHub Actions.
+- Regras assumidas, instruções para avaliação, limites da simulação e aprovações futuras estão em `docs/PLANEJADOR-ISOLADO.md`.

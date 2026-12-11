@@ -59,3 +59,4 @@ Com Node.js 24 e Chromium disponíveis, execute `npm ci` e `npm test`. Playwrigh
 - [Proposta dos quatro módulos](PROPOSTA-MODULOS.md) para aprovação de campos, fluxos e relações.
 - [Preparação para comercialização](COMERCIALIZACAO.md) para decisões de isolamento, configuração e operação.
 - [Diagnóstico do Docker](TESTES-DOCKER.md) para escolher um ambiente de integração com capacidade adequada.
+- [Planejador 2027 em ambiente isolado](PLANEJADOR-ISOLADO.md) para escopo implementado, testes completos e limites da prévia.
