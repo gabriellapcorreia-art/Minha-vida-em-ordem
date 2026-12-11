@@ -83,3 +83,8 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - Backup restaurável do planejador com pré-validação por conta e mesclagem idempotente. Exportação legível separada dos registros legados, sem anexos.
 - Migração aditiva para as novas coleções e fila futura de entregas, com isolamento e deduplicação verificados em ambiente descartável.
 - Consulte [Rotinas 2027](docs/ROTINAS-2027.md) para requisitos, limites e decisões pendentes.
+
+### Resultado da verificação
+
+- 32 testes passaram no workspace e no GitHub Actions. O Supabase descartável aplicou as duas migrações e verificou leitura cruzada negada das novas coleções e deduplicação dos rituais por dia. [Execução](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/48849780649)
+- A prévia móvel foi conferida em Chromium com uma conta fictícia e sem chamadas externas. iPhone nativo, push, interpretação por IA, importação de conversas e restauração das tabelas legadas permanecem fora da validação desta etapa.
