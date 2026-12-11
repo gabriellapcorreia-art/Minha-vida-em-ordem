@@ -67,3 +67,8 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - Os novos módulos ficam restritos à prévia fictícia. A persistência é injetada, isolada por identidade no navegador e separada da inicialização padrão. Nenhuma tabela, conta ou registro foi criado no projeto hospedado.
 - Suíte ampliada com regras de progresso, dependências, estudos, URLs, idempotência da agenda e fluxo dos cinco módulos em Chromium com duas contas fictícias. A integração completa ganhou um executor local reutilizável e configuração para runner Linux público do GitHub Actions.
 - Regras assumidas, instruções para avaliação, limites da simulação e aprovações futuras estão em `docs/PLANEJADOR-ISOLADO.md`.
+
+### Resultado da verificação
+
+- Os 20 testes passaram na nuvem de desenvolvimento e no GitHub Actions.
+- O teste HTTP de Auth, PostgREST e Storage passou no Supabase descartável do runner Linux público. Ele verificou login, CRUD, isolamento entre contas e fotos privadas usando dados fictícios. A pilha hospedada não foi utilizada. [Execução do GitHub Actions](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/48839978939)
