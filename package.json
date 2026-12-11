@@ -1,0 +1,17 @@
+{
+  "name": "minha-vida-em-ordem",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-isolation=none test/*.test.*",
+    "preview": "node test/preview.mjs",
+    "test:supabase": "node test/integration/supabase.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "playwright": "1.62.1"
+  }
+}

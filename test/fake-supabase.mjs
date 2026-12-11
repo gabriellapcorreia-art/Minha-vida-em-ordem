@@ -1,11 +1,24 @@
-export function createClient() {
+export function createClient(options) {
+  const demo = options?.demo === true;
+  const storagePrefix = demo ? 'mvo-preview-2027' : 'test';
+  const dbKey = storagePrefix + '-db';
+  const authKey = storagePrefix + '-auth';
+  const photosKey = storagePrefix + '-photos';
   const tables = ['agenda', 'habitos', 'habitos_registros', 'compras', 'perfil', 'conquistas', 'test_notes'];
   const seed = Object.fromEntries(tables.map(table => [table, []]));
   seed.test_notes.push({ id: 'note-1', user_id: 'a', content: 'Nota anterior <b>preservada</b>', created_at: '2026-12-10T00:00:00Z' });
-  const data = JSON.parse(localStorage.getItem('test-db') ?? JSON.stringify(seed));
-  let user = localStorage.getItem('test-auth');
+  if (demo) {
+    const today = new Date().toISOString();
+    const common = { user_id: 'a', created_at: today };
+    seed.agenda.push({ ...common, id: 'agenda-1', titulo: 'Planejar a semana', inicio: today, categoria: 'Pessoal', status: 'agendado' });
+    seed.habitos.push({ ...common, id: 'habito-1', nome: 'Leitura', ativo: true, periodo: 'noite', categoria: 'Pessoal' });
+    seed.compras.push({ ...common, id: 'compra-1', nome: 'Café', quantidade: 1, unidade: 'pacote', comprado: false });
+  }
+  const data = JSON.parse(localStorage.getItem(dbKey) ?? JSON.stringify(seed));
+  const photos = JSON.parse(localStorage.getItem(photosKey) ?? '{}');
+  let user = localStorage.getItem(authKey);
   let listener;
-  const save = () => localStorage.setItem('test-db', JSON.stringify(data));
+  const save = () => localStorage.setItem(dbKey, JSON.stringify(data));
   const emit = event => listener(event, user ? { user: { id: user } } : null);
   const result = data => ({ data, error: null });
 
@@ -19,15 +32,15 @@ export function createClient() {
         return result({ user: user ? { id: user } : null });
       },
       async signInWithPassword({ email, password }) {
-        if (password !== 'teste') return { error: {} };
+        if (password !== 'teste' || !['a@example.invalid', 'b@example.invalid'].includes(email)) return { error: {} };
         user = email[0];
-        localStorage.setItem('test-auth', user);
+        localStorage.setItem(authKey, user);
         emit('SIGNED_IN');
         return result({});
       },
       async signOut() {
         user = null;
-        localStorage.removeItem('test-auth');
+        localStorage.removeItem(authKey);
         emit('SIGNED_OUT');
         return result({});
       },
@@ -74,12 +87,19 @@ export function createClient() {
       return query;
     },
     storage: {
-      from() {
+      from(bucket) {
         return {
-          async upload(path) { return path.startsWith(user + '/') ? result({ path }) : { error: {} }; },
+          async upload(path, file) {
+            if (!user || !path.startsWith(user + '/')) return { error: {} };
+            const body = new Uint8Array(await file.arrayBuffer());
+            const base64 = btoa(Array.from(body, byte => String.fromCharCode(byte)).join(''));
+            photos[bucket + '/' + path] = 'data:' + file.type + ';base64,' + base64;
+            localStorage.setItem(photosKey, JSON.stringify(photos));
+            return result({ path });
+          },
           async createSignedUrl(path) {
-            if (!path.startsWith(user + '/')) return { error: {} };
-            return result({ signedUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jQMcAAAAASUVORK5CYII=' });
+            if (!user || !path.startsWith(user + '/') || !photos[bucket + '/' + path]) return { error: {} };
+            return result({ signedUrl: photos[bucket + '/' + path] });
           },
         };
       },

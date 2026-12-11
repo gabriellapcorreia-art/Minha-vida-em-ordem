@@ -26,3 +26,26 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - Cinco testes passaram. Cobertura de datas e horário de verão, comandos locais, paginação, troca de sessão, validação de imagens e fluxo no Chromium. O teste de navegador cobre senha inválida, entrada e saída, isolamento entre contas fictícias, notas antigas, perfil e temas, agenda, hábitos, compras, conquistas com foto, persistência após recarregar e layout em dois tamanhos de tela.
 - O Chromium precisou ser lançado fora do sandbox de comandos, que bloqueava sua inicialização. Os testes de navegador interceptam o SDK e usam armazenamento fictício sem contatar o projeto real.
 - Antes de publicar, validar entrada, CRUD permitido pelas políticas e uploads com duas contas de teste em ambiente autorizado. A confirmação do esquema e do acesso anônimo não substitui essa validação autenticada. Avaliar retenção de fotos sem vínculo em caso de falha após upload e revisar recuperação de conta, privacidade e comercialização.
+
+## Revisão do Protótipo 004 — 11 de dezembro de 2026
+
+### Concluído
+
+- Corrigidos a leitura de perfis com fuso inválido e o retorno à data atual quando o fuso muda e a data selecionada do checklist se torna futura.
+- Agenda com campos de data e hora separados, edição de dias inteiros sem preenchimento de horas, validação de início e fim e rótulos de situação.
+- Checklist permite registrar as quatro situações já aceitas pelo Supabase. A desativação de um hábito mantém os registros anteriores.
+- Áreas separadas em módulos e configuração por implantação para nome, título e módulos habilitados. O visual, os temas, as notas e os comandos locais existentes foram preservados.
+- Prévia privada de avaliação com duas contas fictícias. O simulador usa dados locais no navegador; a prévia foi verificada em Chromium sem requisições externas.
+
+### Verificação
+
+- Os 11 testes da suíte passaram. A cobertura de navegador e unidade inclui o fluxo do 004, as mudanças na agenda e no checklist, a recuperação de perfil, a marca alternativa e as travas do executor de integração.
+- O PostgreSQL embutido (PGlite) executa o esquema de teste com duas identidades. Valida CRUD completo de nota fictícia, bloqueio entre contas e para acesso anônimo, acesso aos seis outros módulos, vínculo de hábito e checklist e isolamento de caminhos nos dois buckets.
+- O stack Supabase completo em Docker não iniciou porque o ambiente ficou sem espaço ao extrair as imagens. O simulador e o PostgreSQL embutido foram executados. A integração com os serviços reais de Auth, PostgREST e Storage está preparada e aguarda execução em um ambiente adequado.
+- O projeto hospedado foi consultado somente para obter metadados do esquema. Nenhuma conta, nota ou foto foi criada nele. A execução hospedada requer autorização específica e duas contas fictícias confirmadas.
+
+### Próximas etapas
+
+- Confirmar o primeiro fluxo, os campos e as relações de metas, projetos, estudos e biblioteca. O plano menciona a expansão em alto nível. O registro modular está pronto para receber essas áreas quando seus requisitos forem definidos.
+- Validar o executor HTTP com o stack Supabase completo e decidir se a integração hospedada será autorizada antes da revisão de publicação e privacidade.
+- Consultar `docs/CONTINUIDADE.md` para requisitos, decisões, configuração por implantação e instruções reproduzíveis de testes.

@@ -60,12 +60,28 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   await page.getByLabel('Título').fill('Consulta fictícia');
   await page.getByRole('button', { name: 'Adicionar compromisso' }).click();
   await page.getByRole('heading', { name: 'Consulta fictícia' }).waitFor();
+  const newEvent = page.getByRole('heading', { name: 'Novo compromisso' }).locator('..');
+  await newEvent.getByLabel('Título').fill('Dia de planejamento');
+  await newEvent.getByLabel('Dia inteiro').check();
+  assert.equal(await newEvent.getByLabel('Hora de início').isVisible(), false);
+  await newEvent.getByRole('button', { name: 'Adicionar compromisso' }).click();
+  const allDay = page.getByRole('heading', { name: 'Dia de planejamento' }).locator('..');
+  await allDay.getByText('Dia inteiro', { exact: false }).filter({ visible: true }).first().waitFor();
+  await allDay.getByText('Editar compromisso').click();
+  await allDay.getByLabel('Situação').selectOption('cancelado');
+  await allDay.getByRole('button', { name: 'Salvar compromisso' }).click();
+  await allDay.getByText('Cancelado', { exact: false }).filter({ visible: true }).first().waitFor();
 
   await navigate('habitos', 'Novo hábito');
   await page.getByLabel('Nome', { exact: true }).fill('Leitura');
   await page.getByRole('button', { name: 'Criar hábito' }).click();
   await page.getByLabel('Leitura', { exact: true }).check();
   await page.getByRole('heading', { name: 'Leitura', exact: true }).waitFor();
+  await page.getByText('Mudar situação do dia', { exact: true }).click();
+  await page.getByLabel('Situação diária').selectOption('nao_programado');
+  await page.getByRole('button', { name: 'Salvar situação' }).click();
+  await page.getByText('Não programado', { exact: false }).filter({ visible: true }).first().waitFor();
+  assert.equal(await page.getByLabel('Leitura', { exact: true }).isChecked(), false);
 
   await navigate('aurora', 'Comandos da Aurora');
   const command = async (input, result) => {
@@ -102,4 +118,31 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   await navigate('notas', 'Minhas notas');
   await page.getByText('Nenhuma nota cadastrada.').waitFor();
   assert.deepEqual(failures, []);
+
+  const variant = await browser.newPage();
+  await variant.addInitScript(() => {
+    localStorage.setItem('test-auth', 'a');
+    localStorage.setItem('test-db', JSON.stringify({
+      agenda: [], habitos: [], habitos_registros: [], compras: [], conquistas: [], test_notes: [],
+      perfil: [{ user_id: 'a', tema: 'automatico', fuso_horario: 'Inválido/Fuso' }],
+    }));
+  });
+  await variant.route('https://cdn.jsdelivr.net/**', route => route.fulfill({ contentType: 'text/javascript', body: mock }));
+  await variant.route('https://app.example.invalid/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/src/deployment.js') {
+      const code = readFileSync(resolve(root, 'src/deployment.js'), 'utf8')
+        .replace('product: {}', "product: { name: 'Equipe Exemplo', title: 'Agenda da equipe', enabledModules: ['agenda', 'perfil'] }");
+      return route.fulfill({ contentType: 'text/javascript', body: code });
+    }
+    return route.fulfill({ path: resolve(root, '.' + (path === '/' ? '/index.html' : path)) });
+  });
+  await variant.goto('https://app.example.invalid/#compras');
+  await variant.getByRole('heading', { name: 'Visão geral' }).waitFor();
+  assert.equal(await variant.title(), 'Agenda da equipe');
+  await variant.getByRole('link', { name: 'Equipe Exemplo' }).waitFor();
+  assert.equal(await variant.locator('nav a[href="#compras"]').count(), 0);
+  await variant.locator('nav a[href="#perfil"]').click();
+  await variant.getByLabel('Fuso horário').waitFor();
+  assert.equal(await variant.getByLabel('Fuso horário').inputValue(), 'America/Sao_Paulo');
 });
