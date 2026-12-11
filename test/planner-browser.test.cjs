@@ -211,6 +211,88 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   assert.equal(await heading('Limpeza fictícia').count(), 2);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
+  const health = await openNew('saude', 'Prescrições, medicamentos e suplementos');
+  await field('Título', health).fill('Orientação fictícia');
+  await field('Horário informado', health).fill('08:00');
+  await health.getByLabel('Frequência').selectOption('diaria');
+  await field('Orientação recebida (transcrição)', health).fill('Horário exemplo para teste');
+  await click('Adicionar registro', health);
+  await heading('Orientação fictícia').waitFor();
+  await nav('lembretes', 'Novo lembrete');
+  await field('Título do lembrete').fill('Rotina privada fictícia');
+  await page.getByLabel('Registro de origem').selectOption({ label: 'Orientação fictícia' });
+  await click('Criar lembrete');
+  const reminder = box('Rotina privada fictícia');
+  await reminder.getByText(/08:00 · Diário/).waitFor();
+  const receipt = page.waitForEvent('download');
+  await click('Exportar para calendário', reminder);
+  const calendar = await receipt;
+  assert.equal(calendar.suggestedFilename(), 'lembrete.ics');
+  assert.doesNotMatch(readFileSync(await calendar.path(), 'utf8'), /Orientação fictícia|Rotina privada/);
+
+  await nav('aurora', 'Comandos da Aurora');
+  await field('Comando').fill('registrar reflexão: pensamento fictício');
+  await click('Enviar');
+  await click('Confirmar registro privado');
+  await page.getByText('Reflexão guardada no diário.', { exact: true }).waitFor();
+  await nav('pessoal', 'Diário, humor e reflexões');
+  await box('Reflexão da Aurora').getByText(/pensamento fictício/).waitFor();
+  await click('Celebrar no Pote', box('Reflexão da Aurora'));
+  await page.getByText('Conquista registrada no Pote.', { exact: true }).waitFor();
+
+  const spirit = await openNew('espiritualidade', 'Orações, gratidão e estudos');
+  await field('Título', spirit).fill('Gratidão fictícia');
+  await spirit.getByLabel('Tipo').selectOption('gratidao');
+  await click('Adicionar registro', spirit);
+  await heading('Gratidão fictícia').waitFor();
+
+  const social = await openNew('social', 'Datas, aniversários e memórias');
+  await field('Título', social).fill('Aniversário fictício');
+  await social.getByLabel('Tipo').selectOption('aniversario');
+  await click('Adicionar registro', social);
+  await box('Aniversário fictício').getByText(/Próximo aniversário/).waitFor();
+
+  const trip = await openNew('viagens', 'Destinos desejados e viagens');
+  await field('Título', trip).fill('Viagem fictícia');
+  await field('Destino', trip).fill('Destino de teste');
+  await click('Adicionar registro', trip);
+  await heading('Viagem fictícia').first().waitFor();
+  const itinerary = await openNew('viagens', 'Roteiros, reservas e experiências');
+  await field('Título', itinerary).fill('Passeio fictício');
+  await itinerary.getByLabel('Viagem vinculada').selectOption({ label: 'Viagem fictícia' });
+  await itinerary.getByLabel('Tipo').selectOption('familia');
+  await click('Adicionar registro', itinerary);
+  await heading('Passeio fictício').waitFor();
+
+  const wish = await openNew('desejos', 'Produtos desejados');
+  await field('Título', wish).fill('Item fictício de desejo');
+  await field('Valor (R$)', wish).fill('53');
+  await field('Data planejada', wish).fill('2027-09-10');
+  await click('Adicionar registro', wish);
+  await click('Atualizar previsão financeira', box('Item fictício de desejo'));
+  await page.getByText('Previsão financeira atualizada.', { exact: true }).waitFor();
+  await nav('evolucao', 'Período do balanço');
+  await page.getByLabel('Período').selectOption('mes');
+  await click('Atualizar balanço');
+  await page.getByText(/sem registro · .* não programado/).waitFor();
+  await nav('inicio', 'Ritual matinal');
+  await field('Intenção da manhã').fill('Intenção fictícia');
+  await click('Salvar intenção da manhã');
+  await page.getByText('Registro do dia salvo.', { exact: true }).waitFor();
+  await nav('backup', 'Restaurar o planejador');
+  const exportBox = box('Exportar dados');
+  await exportBox.getByRole('checkbox').first().check();
+  const exported = page.waitForEvent('download');
+  await click('Baixar cópia restaurável do planejador', exportBox);
+  const backup = await exported;
+  const restoreBox = box('Restaurar o planejador');
+  await field('Cópia do planejador', restoreBox).setInputFiles(await backup.path());
+  await click('Validar cópia', restoreBox);
+  await restoreBox.getByText(/registro\(s\) validados/).waitFor();
+  await restoreBox.getByRole('checkbox').check();
+  await click('Confirmar restauração', restoreBox);
+  await restoreBox.getByText(/0 incluído/).waitFor();
+
   await nav('biblioteca', 'Nova referência');
   await page.reload();
   await heading('Livro Fictício').waitFor();
@@ -222,5 +304,9 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   assert.equal(await heading('Rotina pessoal').count(), 0);
   await nav('documentos', 'Documentos privados');
   assert.equal(await heading('Foto fictícia da evolução').count(), 0);
+  await nav('saude', 'Prescrições, medicamentos e suplementos');
+  assert.equal(await heading('Orientação fictícia').count(), 0);
+  await nav('pessoal', 'Diário, humor e reflexões');
+  assert.equal(await heading('Reflexão da Aurora').count(), 0);
   assert.deepEqual(failures, []);
 });

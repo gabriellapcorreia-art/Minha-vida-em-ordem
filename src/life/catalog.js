@@ -6,10 +6,87 @@ const date = input('Data', 'date', true);
 const due = input('Vencimento', 'date');
 const value = input('Valor (R$)', 'money', true);
 const optionalValue = input('Valor (R$)', 'money');
-const routine = choice('Frequência', { nenhuma: 'Sem repetição', diaria: 'Diária', semanal: 'Semanal', mensal: 'Mensal' });
+const routine = choice('Frequência', { nenhuma: 'Sem repetição', diaria: 'Diária', semanal: 'Semanal', mensal: 'Mensal', anual: 'Anual' });
 const status = choice('Situação', { previsto: 'Previsto', realizado: 'Realizado', cancelado: 'Cancelado' });
 
 export const groups = {
+  saude: {
+    title: 'Saúde',
+    entities: {
+      atendimentos: ['Consultas, exames e retornos', {
+        type: choice('Tipo', { consulta: 'Consulta', exame: 'Exame', retorno: 'Retorno', vacina: 'Vacina' }),
+        specialty: input('Especialidade', 'text', true), date, time: input('Hora', 'time'), status,
+        result: input('Resultado ou orientação recebida', 'textarea'), document: reference('Documento privado', ['documentos']), ...notes,
+      }],
+      tratamentos: ['Prescrições, medicamentos e suplementos', {
+        type: choice('Tipo', { prescricao: 'Prescrição registrada', medicamento: 'Medicamento registrado', suplemento: 'Suplemento registrado' }),
+        specialty: input('Especialidade'), date, end: input('Fim informado', 'date'), time: input('Horário informado', 'time'), recurring: routine,
+        instruction: input('Orientação recebida (transcrição)', 'textarea', true),
+        document: reference('Documento privado', ['documentos']), ...notes,
+      }],
+      sintomas: ['Sintomas e ciclo menstrual', {
+        type: choice('Tipo', { sintoma: 'Sintoma', ciclo: 'Registro do ciclo menstrual' }), date,
+        intensity: input('Intensidade informada (0–10)', 'scale'), end: input('Fim observado', 'date'), ...notes,
+      }],
+    },
+  },
+  pessoal: {
+    title: 'Desenvolvimento pessoal e emocional',
+    entities: {
+      diario: ['Diário, humor e reflexões', {
+        type: choice('Tipo', { diario: 'Diário', humor: 'Humor', reflexao: 'Reflexão', autoestima: 'Autoestima', afirmacao: 'Afirmação', carta: 'Carta para o futuro' }),
+        date, mood: choice('Como me senti', { sem_registro: 'Sem registro', baixo: 'Baixo', neutro: 'Neutro', bom: 'Bom', otimo: 'Ótimo' }),
+        future: input('Data para reler', 'date'), note: input('Texto privado', 'textarea', true),
+      }],
+    },
+  },
+  espiritualidade: {
+    title: 'Espiritualidade',
+    entities: {
+      espiritual: ['Orações, gratidão e estudos', {
+        type: choice('Tipo', { oracao: 'Oração', gratidao: 'Gratidão', reflexao: 'Reflexão', estudo: 'Estudo', compromisso: 'Compromisso' }),
+        date, time: input('Hora', 'time'), status, recurring: routine, source: input('Referência de estudo'), ...notes,
+      }],
+    },
+  },
+  social: {
+    title: 'Relacionamentos e vida social',
+    entities: {
+      social: ['Datas, aniversários e memórias', {
+        type: choice('Tipo', { data: 'Data importante', aniversario: 'Aniversário anual', presente: 'Presente', programa: 'Programa', compromisso: 'Compromisso', memoria: 'Memória' }),
+        date, time: input('Hora', 'time'), nickname: input('Apelido (opcional)'), value: optionalValue,
+        document: reference('Documento ou foto privada', ['documentos']), status, ...notes,
+      }],
+    },
+  },
+  viagens: {
+    title: 'Viagens e experiências',
+    entities: {
+      destinos: ['Destinos desejados e viagens', {
+        city: input('Destino', 'text', true), date: input('Ida', 'date'), end: input('Volta', 'date'),
+        state: choice('Etapa', { desejado: 'Desejada', planejado: 'Planejada', reservado: 'Reservada', realizado: 'Realizada', cancelado: 'Cancelada' }),
+        budget: input('Orçamento (R$)', 'money'), ...notes,
+      }],
+      roteiros: ['Roteiros, reservas e experiências', {
+        trip: reference('Viagem vinculada', ['destinos'], true),
+        type: choice('Tipo', { roteiro: 'Roteiro', reserva: 'Reserva', familia: 'Experiência em família' }),
+        date, time: input('Hora', 'time'), value: optionalValue, status,
+        document: reference('Documento privado', ['documentos']), finance: reference('Despesa já registrada', ['movimentacoes']), ...notes,
+      }],
+    },
+  },
+  desejos: {
+    title: 'Lista de desejos',
+    entities: {
+      desejos: ['Produtos desejados', {
+        category: input('Categoria'), value: optionalValue, reference: input('Link do produto', 'url'),
+        priority: choice('Prioridade', { baixa: 'Baixa', normal: 'Normal', alta: 'Alta' }),
+        state: choice('Situação', { desejado: 'Desejado', planejado: 'Planejado', adquirido: 'Adquirido', arquivado: 'Arquivado' }),
+        photo: reference('Foto vinculada', ['documentos']), due: input('Data planejada', 'date'), ...notes,
+      }],
+    },
+  },
+
   financeiro: {
     title: 'Central financeira',
     entities: {
@@ -62,7 +139,7 @@ export const groups = {
     title: 'Central de documentos',
     entities: {
       documentos: ['Documentos privados', { category: input('Categoria'), date: input('Data do documento', 'date'), reference: input('Referência externa opcional', 'url'),
-        related: reference('Vínculo com registro', ['familia', 'treinos', 'medidas', 'cuidados', 'tarefasdomesticas', 'movimentacoes', 'projetos', 'metas', 'books']),
+        related: reference('Vínculo com registro', ['familia', 'treinos', 'medidas', 'cuidados', 'tarefasdomesticas', 'movimentacoes', 'projetos', 'metas', 'books', 'atendimentos', 'tratamentos', 'diario', 'espiritual', 'social', 'destinos', 'roteiros', 'desejos']),
         file: input('Foto fictícia opcional', 'file'), ...notes }],
     },
   },

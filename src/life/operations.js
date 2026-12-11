@@ -3,7 +3,7 @@ import { nextDay, toInstant } from '../domain.js';
 import { number, safeLink } from '../planner/rules.js';
 import { templates } from './catalog.js';
 
-const limits = { day: [1, 31], integer: [0, 10000000], positive: [1, 10000000], parts: [1, 120], percent: [0, 100], decimal: [0, 10000000], money: [0, 100000000] };
+const limits = { day: [1, 31], integer: [0, 10000000], positive: [1, 10000000], parts: [1, 120], percent: [0, 100], scale: [0, 10], decimal: [0, 10000000], money: [0, 100000000] };
 export const cents = value => Math.round(value * 100);
 
 export function expensePlan(centsValue, parts) {
@@ -20,6 +20,7 @@ export function advanceMonth(day, offset) {
 }
 
 export function periodDate(day, frequency) {
+  if (frequency === 'anual') return advanceMonth(day, 12);
   if (frequency === 'mensal') return advanceMonth(day, 1);
   if (frequency === 'semanal') for (let i = 0; i < 6; i++) day = nextDay(day);
   return nextDay(day);
@@ -35,8 +36,9 @@ async function fakePhoto(file) {
   if (!file?.size) return undefined;
   const signatures = { 'image/png': [137,80,78,71,13,10,26,10], 'image/jpeg': [255,216,255] };
   const signature = signatures[file.type];
+  if (!signature || file.size > 256 * 1024) throw new UserError('Use uma foto fictícia PNG ou JPEG de até 256 KB.');
   const bytes = new Uint8Array(await file.arrayBuffer());
-  if (!signature || bytes.length > 256 * 1024 || !signature.every((byte, i) => bytes[i] === byte)) {
+  if (!signature.every((byte, i) => bytes[i] === byte)) {
     throw new UserError('Use uma foto fictícia PNG ou JPEG de até 256 KB.');
   }
   return 'data:' + file.type + ';base64,' + btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''));
@@ -66,6 +68,7 @@ export async function lifeFields(kind, input) {
       values[key] = number(value, { min, max, integer: !['money', 'decimal', 'percent'].includes(field.type) });
     } else values[key] = field.type === 'url' ? safeLink(value) : value.slice(0, 2000);
   }
+  if (values.end && values.date && values.end < values.date) throw new UserError('O fim deve ser igual ou posterior à data inicial.');
   return values;
 }
 
@@ -86,6 +89,9 @@ export async function saveLife(ctx, kind, input, id, identity = {}) {
     const peers = rows(kind).filter(other => other.id !== row.id);
     if (kind === 'faturas' && row.card && peers.some(other => other.card === row.card && other.month === row.month)) {
       throw new UserError('Já existe uma fatura deste cartão nessa competência.');
+    }
+    if (row.originKind === 'wish' && peers.some(other => other.originKind === 'wish' && other.origin === row.origin)) {
+      throw new UserError('O desejo já tem previsão. Atualize a tela antes de tentar novamente.');
     }
     if (row.origin && peers.some(other => other.origin === row.origin && other.date === row.date)) {
       throw new UserError('A próxima ocorrência já está registrada.');

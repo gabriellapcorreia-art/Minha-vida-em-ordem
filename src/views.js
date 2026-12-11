@@ -16,6 +16,11 @@ import { library } from './planner/library.js';
 import { groups } from './life/catalog.js';
 import { lifeView } from './life/views.js';
 
+import { evolution } from './planner/evolution.js';
+import { reminders } from './planner/reminders.js';
+
+import { backupView } from './planner/backup-view.js';
+
 export const modules = new Map([
   ['inicio', { label: 'Visão geral', render: home }],
   ['agenda', { label: 'Agenda', render: agenda }],
@@ -26,6 +31,9 @@ export const modules = new Map([
   ['estudos', { label: 'Estudos', isolated: true, render: studies }],
   ['biblioteca', { label: 'Biblioteca', isolated: true, render: library }],
   ...Object.entries(groups).map(([key, group]) => [key, { label: group.title, isolated: true, render: lifeView(key) }]),
+  ['evolucao', { label: 'Evolução', isolated: true, render: evolution }],
+  ['lembretes', { label: 'Lembretes', isolated: true, render: reminders }],
+  ['backup', { label: 'Backup', isolated: true, render: backupView }],
   ['compras', { label: 'Compras', render: shopping }],
   ['conquistas', { label: 'Pote das Conquistas', render: achievements }],
   ['notas', { label: 'Notas', render: notes }],

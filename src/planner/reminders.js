@@ -1,0 +1,80 @@
+import { run } from '../ui.js';
+import { UserError } from '../errors.js';
+import { card, list, el, required, checkbox, line, select, editor, editForm, entry } from './fields.js';
+import { reminderOccurs, makeCalendar, reminderFrequencies } from './reminder-rules.js';
+
+export function downloadFile(name, data, type) {
+  const url = URL.createObjectURL(new Blob([data], { type }));
+  const link = el('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+export async function reminders(ctx) {
+  const { planner, today, saved } = ctx;
+  const [reminders, marks] = await Promise.all([planner.list('reminders'), planner.list('reminderMarks')]);
+  const collections = {
+    atendimentos: 'saude', tratamentos: 'saude', social: 'social', espiritual: 'espiritualidade', roteiros: 'viagens',
+  };
+  const origins = new Map();
+  for (const [kind, route] of Object.entries(collections)) {
+    if (!ctx.enabledModules.includes(route)) continue;
+    for (const row of await planner.list(kind)) origins.set(kind + ':' + row.id, row);
+  }
+  const choices = new Map([...origins].map(([key, row]) => [key, row.name]));
+  const fields = line('Título do lembrete', 'name', 'text', 'required maxlength="150"') +
+    select('Registro de origem', 'source', choices, 'Lembrete independente') +
+    line('Data inicial', 'date', 'date') + line('Hora', 'time', 'time') + line('Até', 'end', 'date') +
+    select('Repetição', 'frequency', reminderFrequencies) +
+    '<label class="check"><input type="checkbox" name="archived"> Arquivado</label>';
+  function currentRule(row) {
+    if (!/^(atendimentos|tratamentos):/.test(row.source)) return row;
+    const source = origins.get(row.source);
+    if (!source?.time || source.status === 'cancelado') return { ...row, archived: true };
+    return { ...row, date: source.date, time: source.time, end: source.end, frequency: source.recurring ?? 'nenhuma' };
+  }
+  async function save(data, old) {
+    if (data.source && !origins.has(data.source)) throw new UserError('Origem indisponível.');
+    const medical = /^(atendimentos|tratamentos):/.test(data.source);
+    const source = origins.get(data.source);
+    if (medical && !source.time) throw new UserError('Registre primeiro o horário informado no módulo de Saúde.');
+    const date = medical ? source.date : data.date || source?.date;
+    const time = medical ? source.time : data.time || source?.time;
+    const end = medical ? source.end : data.end;
+    if (!date || end && end < date) throw new UserError('Confira o intervalo do lembrete.');
+    await planner.save('reminders', {
+      name: required(data.name), source: data.source, date, time, end,
+      frequency: medical ? source.recurring ?? 'nenhuma' : source?.type === 'aniversario' ? 'anual' : data.frequency,
+      archived: Boolean(data.archived),
+    }, old?.id, (record, rows) => {
+      if (record.source && rows('reminders').some(other => other.id !== record.id && other.source === record.source)) {
+        throw new UserError('Já existe lembrete para este registro. Edite o lembrete existente.');
+      }
+    });
+    await saved('Lembrete salvo.');
+  }
+  return [card('Lembretes de hoje', list(reminders.map(currentRule).filter(row => reminderOccurs(row, today)), 'Nenhum lembrete hoje.', row => {
+    const node = entry();
+    node.append(checkbox([row.name, row.time].filter(Boolean).join(' · '), marks.some(mark => mark.reminder === row.id && mark.date === today && mark.done), async done => {
+      await planner.markReminder(row.id, today, done);
+      await saved('Lembrete atualizado.');
+    }));
+    return node;
+  })), card('Novo lembrete', el('p', 'Para orientações de Saúde, o lembrete usa os horários e a frequência do registro original.'),
+    editor(fields, 'Criar lembrete', { date: today }, data => save(data))),
+  card('Calendário e lembretes cadastrados', el('p', 'O arquivo de calendário usa um título genérico. Importe pelo app Calendário e confirme o alerta no iPhone.'),
+    list(reminders, 'Nenhum lembrete cadastrado.', persisted => {
+      const row = currentRule(persisted);
+      const node = entry(row.name);
+      node.append(el('p', [row.date, row.time, reminderFrequencies[row.frequency], row.archived ? 'Arquivado' : null].filter(Boolean).join(' · ')),
+        editForm('Editar lembrete', fields, 'Salvar lembrete', persisted, data => save(data, persisted)));
+      if (!row.archived) {
+        const button = el('button', 'Exportar para calendário', 'quiet');
+        button.onclick = () => run(button, async () => downloadFile('lembrete.ics', makeCalendar(row), 'text/calendar'));
+        node.append(button);
+      }
+      return node;
+    }))];
+}

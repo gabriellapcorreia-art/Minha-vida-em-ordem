@@ -1,0 +1,68 @@
+import { UserError } from '../errors.js';
+import { safeLink } from './rules.js';
+import { templates } from '../life/catalog.js';
+
+export const limitBackup = 4 * 1024 * 1024;
+const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function naturalKey(kind, row) {
+  if (kind === 'checklistMarks') return row.item && row.date ? row.item + ':' + row.date : '';
+  if (kind === 'reminderMarks') return row.reminder && row.date ? row.reminder + ':' + row.date : '';
+  if (kind === 'rituais') return row.date;
+  if (kind === 'reminders' && row.source) return row.source;
+  if (kind === 'readingGoals') return String(row.year);
+  if (kind === 'faturas') return row.card && row.month ? row.card + ':' + row.month : '';
+  return row.origin && row.date ? row.origin + ':' + row.date : '';
+}
+
+function sanitize(kind, row) {
+  if (!row || Object.getPrototypeOf(row) !== Object.prototype) throw new UserError('Registro de backup inválido.');
+  if (!['checklistMarks', 'reminderMarks'].includes(kind) && !idPattern.test(row.id ?? '')) {
+    throw new UserError('Registro de backup sem identificador válido.');
+  }
+  if (['checklistMarks', 'reminderMarks'].includes(kind) && !naturalKey(kind, row)) throw new UserError('Marcação inválida no backup.');
+  for (const [key, value] of Object.entries(row)) {
+    if (['__proto__', 'prototype', 'constructor'].includes(key) ||
+        value && typeof value === 'object' && (!Array.isArray(value) || value.some(item => item != null && typeof item === 'object'))) {
+      throw new UserError('Formato interno do backup inválido.');
+    }
+    if (value && (templates[kind]?.[1]?.[key]?.type === 'url' || kind === 'books' && key === 'link')) safeLink(value);
+    if (value && key === 'image' && !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(value)) {
+      throw new UserError('Imagem inválida no backup.');
+    }
+  }
+  return row;
+}
+
+export function readBackup(value, owner, collections) {
+  const invalid = () => new UserError('Use uma cópia do planejador desta conta, versão 1.');
+  if (typeof value !== 'string' || new TextEncoder().encode(value).length > limitBackup) throw invalid();
+  let backup;
+  try { backup = JSON.parse(value); } catch { throw invalid(); }
+  if (backup?.format !== 'mvo-planner' || backup.version !== 1 || backup.owner !== owner ||
+      !backup.records || Object.getPrototypeOf(backup.records) !== Object.prototype) throw invalid();
+  for (const [kind, rows] of Object.entries(backup.records)) {
+    if (!collections.has(kind) || !Array.isArray(rows)) throw invalid();
+    for (const row of rows) sanitize(kind, row);
+  }
+  return backup.records;
+}
+
+export function mergeBackup(current, records) {
+  let added = 0;
+  let skipped = 0;
+  for (const [kind, rows] of Object.entries(records)) {
+    const active = current[kind] ??= [];
+    const ids = new Set(active.map(row => row.id).filter(Boolean));
+    const keys = new Set(active.map(row => naturalKey(kind, row)).filter(Boolean));
+    for (const row of rows) {
+      const key = naturalKey(kind, row);
+      if (ids.has(row.id) || key && keys.has(key)) { skipped++; continue; }
+      active.push(row);
+      if (row.id) ids.add(row.id);
+      if (key) keys.add(key);
+      added++;
+    }
+  }
+  return { added, skipped };
+}

@@ -1,5 +1,6 @@
 import { el, card, list, run } from '../ui.js';
 import { area, line, entry, editor, editForm, select } from '../planner/fields.js';
+import { wishForecast, celebrateEntry, annualNext } from '../planner/wellbeing.js';
 import { groups } from './catalog.js';
 import { advanceMonth, cents, collection, executeLifeOperation, expensePlan, periodDate } from './operations.js';
 
@@ -10,7 +11,7 @@ function fieldMarkup(field, name, references) {
   if (field.collections) return select(field.label, name, references, 'Sem vínculo');
   if (field.type === 'textarea') return area(field.label, name);
   if (field.type === 'file') return line(field.label, name, 'file', 'accept="image/png,image/jpeg"');
-  const numeric = ['money', 'day', 'integer', 'positive', 'parts', 'percent', 'decimal'].includes(field.type);
+  const numeric = ['money', 'day', 'integer', 'positive', 'parts', 'percent', 'decimal', 'scale'].includes(field.type);
   const step = ['money', 'decimal', 'percent'].includes(field.type) ? 'min="0" step="0.01" ' : 'min="0" step="1" ';
   return line(field.label, name, numeric ? 'number' : field.type, (numeric ? step : '') + (field.required ? 'required' : ''));
 }
@@ -84,79 +85,121 @@ export function lifeView(group) {
     }
     function section(kind, label, fields) {
       const rows = datasets[kind];
-      const items = list(rows, 'Nenhum registro nesta categoria.', row => {
-        const node = entry(row.name);
-        for (const [key, field] of Object.entries(fields)) {
-          const value = row[key];
-          if (value === '' || value == null || field.type === 'file') continue;
-          const display = field.options?.[value] ?? (field.collections ? canonical.get(value)?.name : field.type === 'money' ? currency(cents(value)) : value);
-          if (display != null) node.append(el('p', field.label + ' · ' + display));
-        }
-        const photo = row.image || (row.photo && canonical.get(row.photo)?.image);
-        if (photo) {
-          const image = el('img', null, 'photo');
-          image.src = photo;
-          image.alt = 'Foto fictícia de ' + row.name;
-          node.append(image);
-        }
-        if (row.reference && kind === 'documentos') {
-          const link = el('a', 'Abrir referência externa');
-          link.href = row.reference;
-          link.rel = 'noopener noreferrer';
-          link.target = '_blank';
-          node.append(link);
-        }
-        if (kind === 'faturas') {
-          const total = datasets.movimentacoes.filter(item => item.invoice === 'faturas:' + row.id && item.type === 'despesa' && item.status !== 'cancelado')
-            .reduce((sum, item) => sum + cents(item.value), 0);
-          node.append(el('p', 'Total em despesas · ' + currency(total)));
-        }
-        if (kind === 'obrigacoes' && row.due && row.parts > 1) {
-          const parts = expensePlan(cents(row.value), row.parts);
-          node.append(el('h4', 'Parcelas'));
-          // A obrigação é a origem de suas parcelas. Alterar a situação de uma parcela não cria outro lançamento.
-          const installments = el('ol', null, 'entries');
-          parts.forEach((value, index) => {
-            const part = entry();
-            part.append(el('p', (index + 1) + '/' + parts.length + ' · ' + advanceMonth(row.due, index) + ' · ' + currency(value)));
-            if (row.status === 'previsto') {
-              const button = el('button', row.settled?.includes(index) ? 'Reabrir parcela ' + (index + 1) : 'Liquidar parcela ' + (index + 1), 'quiet');
-              button.onclick = () => run(button, async () => {
-                  const old = row.settled ?? [];
-                  await ctx.planner.save(kind, { settled: old.includes(index) ? old.filter(value => value !== index) : [...old, index] }, row.id);
-                  await ctx.saved('Parcela atualizada.');
-              });
-              part.append(button);
-            }
-            installments.append(part);
-          });
-          node.append(installments);
-        }
-        if (kind === 'produtos' && row.quantity !== '' && row.minimum !== '' && row.quantity <= row.minimum) {
-          node.append(el('p', 'Reposição necessária.'));
-        }
-        node.append(editForm('Editar registro', markup(fields), 'Salvar registro', row, data => save(kind, data, row)));
-        if (row.date && row.recurring && row.recurring !== 'nenhuma' && ['familia', 'cuidados', 'tarefasdomesticas'].includes(kind)) {
-          node.append(editor('', 'Criar próxima ocorrência', {}, async () => {
-            const root = row.origin ?? row.id;
-            const date = periodDate(row.date, row.recurring);
-            await executeLifeOperation(ctx, { type: 'salvar_registro', kind, fields: { ...row, date, status: 'previsto' }, identity: { origin: root } });
-            await ctx.saved('Próxima ocorrência criada.');
-          }));
-        }
-        if (row.date && ctx.enabledModules.includes('agenda') &&
-            (kind === 'familia' && ['compromisso', 'escolar', 'extra', 'conexao'].includes(row.type) || ['cuidados', 'tarefasdomesticas'].includes(kind))) {
-          node.append(editor('', 'Enviar para agenda', {}, async () => {
-            await executeLifeOperation(ctx, { type: 'sincronizar_compromisso', record: row, category: groups[group].title });
-            await ctx.planner.save(kind, { scheduled: true }, row.id);
-            await ctx.saved('Compromisso sincronizado.');
-          }));
-        }
-        return node;
-      });
-      return card(label, items, editForm('Novo registro', markup(fields), 'Adicionar registro', { date: ctx.today }, data => save(kind, data)));
+      function recordsList(members) {
+        return list(members, 'Nenhum registro nesta categoria.', row => {
+          const node = entry(row.name);
+          for (const [key, field] of Object.entries(fields)) {
+            const value = row[key];
+            if (value === '' || value == null || field.type === 'file') continue;
+            const display = field.options?.[value] ?? (field.collections ? canonical.get(value)?.name : field.type === 'money' ? currency(cents(value)) : value);
+            if (display != null) node.append(el('p', field.label + ' · ' + display));
+          }
+          const photo = row.image || (row.photo && canonical.get(row.photo)?.image);
+          if (photo) {
+            const image = el('img', null, 'photo');
+            image.src = photo;
+            image.alt = 'Foto fictícia de ' + row.name;
+            node.append(image);
+          }
+          if (row.reference && ['documentos', 'desejos'].includes(kind)) {
+            const link = el('a', 'Abrir referência externa');
+            link.href = row.reference;
+            link.rel = 'noopener noreferrer';
+            link.target = '_blank';
+            node.append(link);
+          }
+          if (kind === 'faturas') {
+            const total = datasets.movimentacoes.filter(item => item.invoice === 'faturas:' + row.id && item.type === 'despesa' && item.status !== 'cancelado')
+              .reduce((sum, item) => sum + cents(item.value), 0);
+            node.append(el('p', 'Total em despesas · ' + currency(total)));
+          }
+          if (kind === 'obrigacoes' && row.due && row.parts > 1) {
+            const parts = expensePlan(cents(row.value), row.parts);
+            node.append(el('h4', 'Parcelas'));
+            // A obrigação é a origem de suas parcelas. Alterar a situação de uma parcela não cria outro lançamento.
+            const installments = el('ol', null, 'entries');
+            parts.forEach((value, index) => {
+              const part = entry();
+              part.append(el('p', (index + 1) + '/' + parts.length + ' · ' + advanceMonth(row.due, index) + ' · ' + currency(value)));
+              if (row.status === 'previsto') {
+                const button = el('button', row.settled?.includes(index) ? 'Reabrir parcela ' + (index + 1) : 'Liquidar parcela ' + (index + 1), 'quiet');
+                button.onclick = () => run(button, async () => {
+                    const old = row.settled ?? [];
+                    await ctx.planner.save(kind, { settled: old.includes(index) ? old.filter(value => value !== index) : [...old, index] }, row.id);
+                    await ctx.saved('Parcela atualizada.');
+                });
+                part.append(button);
+              }
+              installments.append(part);
+            });
+            node.append(installments);
+          }
+          if (kind === 'produtos' && row.quantity !== '' && row.minimum !== '' && row.quantity <= row.minimum) {
+            node.append(el('p', 'Reposição necessária.'));
+          }
+          node.append(editForm('Editar registro', markup(fields), 'Salvar registro', row, data => save(kind, data, row)));
+          if (kind === 'diario' && ctx.enabledModules.includes('conquistas')) {
+            node.append(editor('', 'Celebrar no Pote', {}, async () => {
+              await celebrateEntry(ctx, row);
+              await ctx.saved('Conquista registrada no Pote.');
+            }));
+          }
+          if (kind === 'social' && row.type === 'aniversario') {
+            node.append(el('p', 'Próximo aniversário · ' + annualNext(row.date, ctx.today)));
+          }
+          if (kind === 'desejos' && ctx.enabledModules.includes('financeiro') && row.value !== '' && row.due && !['adquirido', 'arquivado'].includes(row.state)) {
+            node.append(editor('', 'Atualizar previsão financeira', {}, async () => {
+              await wishForecast(ctx, row);
+              await ctx.saved('Previsão financeira atualizada.');
+            }));
+          }
+          if (['atendimentos', 'tratamentos', 'social', 'espiritual', 'roteiros'].includes(kind) &&
+              ctx.enabledModules.includes('lembretes') && row.date) {
+            const link = el('a', 'Lembrete vinculado');
+            link.href = '#lembretes';
+            node.append(link);
+          }
+          if (row.date && row.recurring && row.recurring !== 'nenhuma' && ['familia', 'cuidados', 'tarefasdomesticas', 'espiritual'].includes(kind)) {
+            node.append(editor('', 'Criar próxima ocorrência', {}, async () => {
+              const root = row.origin ?? row.id;
+              const date = periodDate(row.date, row.recurring);
+              await executeLifeOperation(ctx, { type: 'salvar_registro', kind, fields: { ...row, date, status: 'previsto' }, identity: { origin: root } });
+              await ctx.saved('Próxima ocorrência criada.');
+            }));
+          }
+          if (row.date && ctx.enabledModules.includes('agenda') &&
+              (kind === 'familia' && ['compromisso', 'escolar', 'extra', 'conexao'].includes(row.type) || ['cuidados', 'tarefasdomesticas', 'atendimentos', 'social', 'roteiros'].includes(kind) || kind === 'espiritual' && row.type === 'compromisso')) {
+            node.append(editor('', 'Enviar para agenda', {}, async () => {
+              await executeLifeOperation(ctx, { type: 'sincronizar_compromisso', record: row, category: groups[group].title });
+              await ctx.planner.save(kind, { scheduled: true }, row.id);
+              await ctx.saved('Compromisso sincronizado.');
+            }));
+          }
+          return node;
+        });
+      }
+      const entries = group === 'saude' && ['atendimentos','tratamentos'].includes(kind) && rows.length
+        ? [...new Set(rows.map(row => row.specialty || 'Sem especialidade'))].flatMap(specialty =>
+          [el('h3', specialty), recordsList(rows.filter(row => (row.specialty || 'Sem especialidade') === specialty))])
+        : [recordsList(rows)];
+      return card(label, ...entries, editForm('Novo registro', markup(fields), 'Adicionar registro', { date: ctx.today }, data => save(kind, data)));
     }
     const result = [];
+    if (group === 'saude') {
+      result.push(card('Registros pessoais', el('p', 'Registre apenas orientações recebidas. A agenda e os lembretes não geram prescrições nem alteram tratamentos.')));
+      for (const type of ['atendimentos', 'tratamentos']) {
+        datasets[type].sort((a, b) => (a.specialty || '').localeCompare(b.specialty || '', 'pt-BR') || b.date.localeCompare(a.date));
+      }
+    }
+    if (group === 'viagens') {
+      result.push(card('Orçamento das viagens', list(datasets.destinos, 'Nenhuma viagem cadastrada.', trip => {
+        const node = entry(trip.name);
+        const sum = datasets.roteiros.filter(row => row.trip === 'destinos:' + trip.id && row.status !== 'cancelado')
+          .reduce((total, item) => total + (item.value === '' ? 0 : cents(item.value)), 0);
+        node.append(el('p', 'Planejado: ' + currency(sum) + (trip.budget !== '' ? ' de ' + currency(cents(trip.budget)) : '')));
+        return node;
+      })));
+    }
     if (group === 'financeiro') {
       const preview = el('p');
       function update(month) {

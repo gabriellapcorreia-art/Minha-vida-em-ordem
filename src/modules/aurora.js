@@ -1,14 +1,15 @@
 import { parseCommand, toInstant, normalize } from '../domain.js';
-import { el, form, card, required } from '../ui.js';
-import { executeLifeOperation } from '../life/operations.js';
+import { interpretPlan, applyPlan } from '../planner/aurora-plan.js';
+import { el, form, card, required, run, list } from '../ui.js';
+import { lifeFields } from '../life/operations.js';
 import { line } from './fields.js';
 
 export async function executeCommand(ctx, input) {
   const hydration = input.trim().match(/^registrar hidrata[çc][ãa]o\s+(\d+)\s*ml$/i);
   if (hydration) {
     if (!ctx.planner || !ctx.enabledModules.includes('fitness')) return 'Este módulo está desativado nesta configuração.';
-    await executeLifeOperation(ctx, { type: 'salvar_registro', kind: 'hidratacao',
-      fields: { name: 'Hidratação', date: ctx.today, volume: hydration[1] } });
+    const fields = await lifeFields('hidratacao', { name: 'Hidratação', date: ctx.today, volume: hydration[1] });
+    await ctx.planner.recordAction('hidratacao', fields, 'registrar_hidratacao', crypto.randomUUID());
     return 'Hidratação registrada.';
   }
   const command = parseCommand(input, ctx.today);
@@ -40,12 +41,54 @@ export async function executeCommand(ctx, input) {
 export function aurora(ctx) {
   const reply = el('p', 'Digite um comando para começar.');
   reply.setAttribute('role', 'status');
+  let pending;
+  const confirm = el('button', 'Confirmar registro privado');
+  confirm.type = 'button';
+  confirm.hidden = true;
+  const discard = el('button', 'Cancelar confirmação', 'quiet');
+  discard.type = 'button';
+  discard.hidden = true;
+  function resetConfirmation() {
+    pending = undefined;
+    confirm.hidden = true;
+    discard.hidden = true;
+  }
+  discard.onclick = () => {
+    resetConfirmation();
+    reply.textContent = 'Operação cancelada.';
+  };
+  confirm.onclick = () => run(confirm, async () => {
+    if (!pending) return;
+    reply.textContent = await applyPlan(ctx, pending, true);
+    resetConfirmation();
+  });
   const editor = form(line('Comando', 'comando', 'text', 'required maxlength="220"'), 'Enviar', async (data, node) => {
-    reply.textContent = await executeCommand(ctx, data.comando);
+    resetConfirmation();
+    const action = ctx.planner && interpretPlan(data.comando);
+    if (action?.confirm) {
+      pending = action;
+      confirm.hidden = false;
+      discard.hidden = false;
+      reply.textContent = 'Confirme para guardar o texto como reflexão privada no diário.';
+    } else reply.textContent = action ? await applyPlan(ctx, action) : await executeCommand(ctx, data.comando);
     node.reset();
   });
+  const history = el('div');
+  if (ctx.planner) {
+    const button = el('button', 'Mostrar alterações da Aurora', 'quiet');
+    button.onclick = () => run(button, async () => {
+      const rows = await ctx.planner.list('auroraHistory');
+      history.replaceChildren(list(rows.slice(-10).reverse(), 'Sem alterações sensíveis registradas.', row => {
+        const item = el('li');
+        const labels = { registrar_reflexao: 'Reflexão guardada', registrar_hidratacao: 'Hidratação registrada' };
+        item.textContent = (labels[row.action] ?? 'Alteração registrada') + ' · ' + row.date.slice(0, 10);
+        return item;
+      }));
+    });
+    return card('Comandos da Aurora', el('p', 'A Aurora usa regras locais. A IA ainda não está integrada. Para falar, use o ditado do teclado do dispositivo e revise o texto antes de enviar.'),
+      el('p', 'Experimente “resumo de hoje”, “registrar hidratação 250 ml” ou “registrar reflexão: meu texto”.'),
+      editor, reply, confirm, discard, button, history);
+  }
   return card('Comandos da Aurora', el('p', 'A Aurora usa regras locais. A IA ainda não está integrada. Os comandos salvam alterações na sua conta.'),
-    el('p', 'Experimente “adicionar café à lista de compras”, “concluí leitura” ou “marcar dentista amanhã às 14h”.'),
-    ...(ctx.planner && ctx.enabledModules.includes('fitness') ? [el('p', 'No Fitness, experimente “registrar hidratação 250 ml”.')] : []),
-    editor, reply);
+    el('p', 'Experimente “adicionar café à lista de compras”, “concluí leitura” ou “marcar dentista amanhã às 14h”.'), editor, reply);
 }
