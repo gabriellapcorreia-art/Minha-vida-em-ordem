@@ -84,3 +84,5 @@ img { display: block; max-width: 100%; }
 
 progress { display: block; margin: .5rem 0; width: min(100%, 25rem); accent-color: var(--accent); }
 blockquote { margin: .4rem 0; padding-inline-start: .65rem; border-inline-start: 3px solid var(--line); }
+
+.aurora-reply { white-space: pre-line; }

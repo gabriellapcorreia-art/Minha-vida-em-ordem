@@ -1,8 +1,9 @@
+import { normalize } from '../domain.js';
 import { templates } from '../life/catalog.js';
 import { mergeBackup, readBackup } from './backup.js';
 import { UserError } from '../errors.js';
 
-const collections = new Set(['checklists', 'checklistItems', 'checklistMarks', 'goals', 'progress', 'projects', 'tasks', 'courses', 'subjects', 'topics', 'sessions', 'books', 'quotes', 'readingGoals', 'rituais', 'reminders', 'reminderMarks', 'auroraHistory', ...Object.keys(templates)]);
+const collections = new Set(['checklists', 'checklistItems', 'checklistMarks', 'goals', 'progress', 'projects', 'tasks', 'courses', 'subjects', 'topics', 'sessions', 'books', 'quotes', 'readingGoals', 'rituais', 'reminders', 'reminderMarks', 'auroraHistory', 'auroraOperations', 'auroraPreferences', 'auroraMemory', 'auroraAlerts', ...Object.keys(templates)]);
 
 export function createPlanner(storage, verifyOwner, locks = globalThis.navigator?.locks) {
   function key(owner) { return 'mvo-planner-2027:' + owner; }
@@ -25,7 +26,9 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
   return {
     async exportBackup() {
       const owner = await verifyOwner();
-      return { format: 'mvo-planner', version: 1, owner, records: read(owner) };
+      const records = read(owner);
+      delete records.auroraOperations;
+      return { format: 'mvo-planner', version: 1, owner, records };
     },
     async inspectBackup(raw) {
       const data = readBackup(raw, await verifyOwner(), collections);
@@ -45,6 +48,67 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
         if (id) rows[index] = row;
         else rows.push(row);
         return row;
+      });
+    },
+    commitAurora(operation, changes) {
+      return change(data => {
+        const operations = bucket(data, 'auroraOperations');
+        if (operations.some(row => row.id === operation)) return { applied: 0, duplicate: true };
+        const journal = [];
+        for (const patch of changes) {
+          const rows = bucket(data, patch.kind);
+          const index = rows.findIndex(item => item.id === patch.id);
+          const before = rows[index] ?? null;
+          if (JSON.stringify(before) !== JSON.stringify(patch.before)) {
+            throw new UserError('Um registro mudou desde o planejamento. Revise o plano e tente novamente.');
+          }
+          const after = { ...before, ...patch.fields, id: patch.id };
+          if (index < 0 && patch.kind === 'movimentacoes' && rows.some(row => row.date === after.date &&
+              row.value === after.value && row.type === after.type && row.status === after.status && normalize(row.name) === normalize(after.name))) {
+            throw new UserError('Já existe uma despesa igual hoje. Confira na Central financeira.');
+          }
+          if (index < 0) rows.push(after);
+          else rows[index] = after;
+          journal.push({ kind: patch.kind, id: patch.id, before, after });
+        }
+        const date = new Date().toISOString();
+        operations.push({ id: operation, date, count: journal.length, journal });
+        bucket(data, 'auroraHistory').push({ id: operation, action: 'lote', target: operation, date });
+        return { applied: journal.length, duplicate: false };
+      });
+    },
+    undoAurora(operation) {
+      return change(data => {
+        const audit = bucket(data, 'auroraOperations').find(row => row.id === operation);
+        if (!audit || audit.undone) throw new UserError('Operação indisponível para desfazer.');
+        for (const patch of [...audit.journal].reverse()) {
+          const rows = bucket(data, patch.kind);
+          const index = rows.findIndex(row => row.id === patch.id);
+          if (JSON.stringify(rows[index]) !== JSON.stringify(patch.after)) {
+            throw new UserError('Há alterações posteriores. Nenhum registro foi desfeito.');
+          }
+          if (patch.before) rows[index] = patch.before;
+          else rows.splice(index, 1);
+        }
+        audit.undone = true;
+        audit.journal = [];
+      });
+    },
+    forgetAurora(id) {
+      return change(data => {
+        const records = bucket(data, 'auroraMemory');
+        const index = records.findIndex(row => row.id === id);
+        if (index < 0) throw new UserError('Memória indisponível.');
+        records.splice(index, 1);
+      });
+    },
+    saveAuroraAlerts(window, candidates) {
+      return change(data => {
+        const alerts = bucket(data, 'auroraAlerts');
+        if (alerts.some(row => row.window === window)) return false;
+        alerts.push({ id: crypto.randomUUID(), window, alerts: candidates.map(row => row.message), keys: candidates.map(row => row.key) });
+        if (alerts.length > 100) alerts.splice(0, alerts.length - 100);
+        return true;
       });
     },
     recordAction(kind, fields, action, actionId) {

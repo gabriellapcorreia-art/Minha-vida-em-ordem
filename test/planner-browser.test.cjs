@@ -293,6 +293,24 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await click('Confirmar restauração', restoreBox);
   await restoreBox.getByText(/0 incluído/).waitFor();
 
+  await nav('aurora', 'Comandos da Aurora');
+  await field('Comando').fill('registrar hidratação 180 ml; registrar despesa 33 reais: Material de teste');
+  await click('Enviar');
+  await click('Confirmar e executar lote');
+  await page.getByText('2 alteração(ões) realizada(s).', { exact: true }).waitFor();
+  await nav('aurora-config', 'Histórico de lotes');
+  await click('Desfazer lote');
+  await page.getByText('Lote desfeito.', { exact: true }).waitFor();
+  await page.getByText('Nova memória', { exact: true }).click();
+  await field('Título da memória').fill('Rotina fictícia');
+  await field('O que a Aurora pode lembrar').fill('Revisar o plano pela manhã');
+  await click('Guardar memória');
+  await heading('Rotina fictícia').waitFor();
+  await nav('aurora', 'Comandos da Aurora');
+  await field('Comando').fill('balanço anual');
+  await click('Enviar');
+  await page.getByText(/ml registrados.*conquista/).waitFor();
+
   await nav('biblioteca', 'Nova referência');
   await page.reload();
   await heading('Livro Fictício').waitFor();
@@ -308,5 +326,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   assert.equal(await heading('Orientação fictícia').count(), 0);
   await nav('pessoal', 'Diário, humor e reflexões');
   assert.equal(await heading('Reflexão da Aurora').count(), 0);
+  await nav('aurora-config', 'Memória da Aurora');
+  assert.equal(await heading('Rotina fictícia').count(), 0);
   assert.deepEqual(failures, []);
 });

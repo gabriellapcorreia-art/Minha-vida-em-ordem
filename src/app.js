@@ -1,3 +1,4 @@
+import { runAuroraCheck } from './planner/aurora-monitor.js';
 import { createPlanner } from './planner/store.js';
 import { createStore } from './store.js';
 import { dayInZone, defaultZone } from './domain.js';
@@ -46,6 +47,7 @@ export function mount(db, options = productDefaults, { plannerStorage } = {}) {
   let profileFailed = false;
   let selectedDate;
   let planner;
+  let monitor;
 
   function say(message = '') {
     status.textContent = message;
@@ -61,6 +63,7 @@ export function mount(db, options = productDefaults, { plannerStorage } = {}) {
     userId = undefined;
     store = undefined;
     planner = undefined;
+    clearInterval(monitor);
     profile = defaults;
     profileFailed = false;
     selectedDate = undefined;
@@ -166,7 +169,16 @@ export function mount(db, options = productDefaults, { plannerStorage } = {}) {
         profileFailed = true;
       }
       store = nextStore;
-      if (plannerStorage) planner = createPlanner(plannerStorage, store.verifySession);
+      if (plannerStorage) {
+        planner = createPlanner(plannerStorage, store.verifySession);
+        const activePlanner = planner;
+        const tick = () => {
+          if (planner !== activePlanner || !routes.has('aurora-config')) return;
+          void runAuroraCheck({ planner, store, zone: profile.fuso_horario, enabledModules: [...routes.keys()] }).catch(() => {});
+        };
+        tick();
+        monitor = setInterval(tick, 5 * 60 * 1000);
+      }
       userId = expected;
       login.hidden = true;
       account.hidden = false;

@@ -1,3 +1,4 @@
+import { prepareBatch, parseOperation, executeBatch } from '../planner/aurora-executor.js';
 import { parseCommand, toInstant, normalize } from '../domain.js';
 import { interpretPlan, applyPlan } from '../planner/aurora-plan.js';
 import { el, form, card, required, run, list } from '../ui.js';
@@ -39,7 +40,7 @@ export async function executeCommand(ctx, input) {
 }
 
 export function aurora(ctx) {
-  const reply = el('p', 'Digite um comando para começar.');
+  const reply = el('p', 'Digite um comando para começar.', 'aurora-reply');
   reply.setAttribute('role', 'status');
   let pending;
   const confirm = el('button', 'Confirmar registro privado');
@@ -59,14 +60,34 @@ export function aurora(ctx) {
   };
   confirm.onclick = () => run(confirm, async () => {
     if (!pending) return;
-    reply.textContent = await applyPlan(ctx, pending, true);
+    if (pending.batch) {
+      const result = await executeBatch(ctx.planner, pending.batch, true);
+      reply.textContent = result.duplicate ? 'Lote já executado.' : result.applied + ' alteração(ões) realizada(s).';
+    } else reply.textContent = await applyPlan(ctx, pending, true);
     resetConfirmation();
   });
-  const editor = form(line('Comando', 'comando', 'text', 'required maxlength="220"'), 'Enviar', async (data, node) => {
+  const editor = form(line('Comando', 'comando', 'text', 'required maxlength="1200"'), 'Enviar', async (data, node) => {
     resetConfirmation();
     const action = ctx.planner && interpretPlan(data.comando);
+    const supported = ctx.planner && parseOperation(data.comando.trim());
+    if (ctx.planner && (data.comando.includes(';') || supported && ['expense', 'reading', 'routine', 'finish-care'].includes(supported.type))) {
+      const batch = await prepareBatch(ctx, data.comando);
+      if (batch.requiresConfirmation) {
+        pending = { batch };
+        confirm.textContent = 'Confirmar e executar lote';
+        confirm.hidden = false;
+        discard.hidden = false;
+        reply.textContent = 'Revise o lote antes de executar\n' + batch.steps.map(step => '• ' + step).join('\n');
+      } else {
+        const result = await executeBatch(ctx.planner, batch);
+        reply.textContent = result.applied + ' alteração(ões) realizada(s).';
+      }
+      node.reset();
+      return;
+    }
     if (action?.confirm) {
       pending = action;
+      confirm.textContent = 'Confirmar registro privado';
       confirm.hidden = false;
       discard.hidden = false;
       reply.textContent = 'Confirme para guardar o texto como reflexão privada no diário.';
@@ -85,9 +106,12 @@ export function aurora(ctx) {
         return item;
       }));
     });
+    const settings = el('a', 'Configurar memória, alertas e histórico');
+    settings.href = '#aurora-config';
     return card('Comandos da Aurora', el('p', 'A Aurora usa regras locais. A IA ainda não está integrada. Para falar, use o ditado do teclado do dispositivo e revise o texto antes de enviar.'),
-      el('p', 'Experimente “resumo de hoje”, “registrar hidratação 250 ml” ou “registrar reflexão: meu texto”.'),
-      editor, reply, confirm, discard, button, history);
+      el('p', 'Experimente “resumo de hoje”, “registrar hidratação 250 ml” “balanço semanal” ou “registrar reflexão: meu texto”.'),
+      el('p', 'Separe operações por ponto e vírgula. Exemplo: “registrar hidratação 250 ml; registrar despesa 25 reais: material”.'),
+      editor, reply, confirm, discard, button, history, settings);
   }
   return card('Comandos da Aurora', el('p', 'A Aurora usa regras locais. A IA ainda não está integrada. Os comandos salvam alterações na sua conta.'),
     el('p', 'Experimente “adicionar café à lista de compras”, “concluí leitura” ou “marcar dentista amanhã às 14h”.'), editor, reply);

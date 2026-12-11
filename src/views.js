@@ -21,6 +21,8 @@ import { reminders } from './planner/reminders.js';
 
 import { backupView } from './planner/backup-view.js';
 
+import { auroraSettings } from './planner/aurora-settings.js';
+
 export const modules = new Map([
   ['inicio', { label: 'Visão geral', render: home }],
   ['agenda', { label: 'Agenda', render: agenda }],
@@ -38,5 +40,6 @@ export const modules = new Map([
   ['conquistas', { label: 'Pote das Conquistas', render: achievements }],
   ['notas', { label: 'Notas', render: notes }],
   ['aurora', { label: 'Aurora', render: aurora }],
+  ['aurora-config', { label: 'Configurar Aurora', isolated: true, render: auroraSettings }],
   ['perfil', { label: 'Perfil', render: profile }],
 ]);

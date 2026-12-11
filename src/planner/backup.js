@@ -8,6 +8,8 @@ const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 function naturalKey(kind, row) {
   if (kind === 'checklistMarks') return row.item && row.date ? row.item + ':' + row.date : '';
   if (kind === 'reminderMarks') return row.reminder && row.date ? row.reminder + ':' + row.date : '';
+  if (kind === 'auroraPreferences') return 'preferencias';
+  if (kind === 'auroraAlerts') return row.window;
   if (kind === 'rituais') return row.date;
   if (kind === 'reminders' && row.source) return row.source;
   if (kind === 'readingGoals') return String(row.year);
@@ -42,7 +44,7 @@ export function readBackup(value, owner, collections) {
   if (backup?.format !== 'mvo-planner' || backup.version !== 1 || backup.owner !== owner ||
       !backup.records || Object.getPrototypeOf(backup.records) !== Object.prototype) throw invalid();
   for (const [kind, rows] of Object.entries(backup.records)) {
-    if (!collections.has(kind) || !Array.isArray(rows)) throw invalid();
+    if (!collections.has(kind) || kind === 'auroraOperations' || !Array.isArray(rows)) throw invalid();
     for (const row of rows) sanitize(kind, row);
   }
   return backup.records;
