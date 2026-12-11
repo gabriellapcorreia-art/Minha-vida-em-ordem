@@ -35,7 +35,7 @@ a { color: var(--accent); }
   background: var(--paper);
 }
 .brand { font: 1.35rem Georgia, serif; text-decoration: none; color: var(--ink); }
-.brand span { color: var(--accent); margin-right: .3rem; }
+.brand span[aria-hidden] { color: var(--accent); margin-right: .3rem; }
 #account { display: flex; align-items: center; gap: .8rem; min-width: 0; }
 #account-profile { overflow-wrap: anywhere; }
 #main { max-width: 1220px; margin: auto; padding: 1rem 20px 3rem; }

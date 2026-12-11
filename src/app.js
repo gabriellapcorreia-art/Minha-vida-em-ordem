@@ -1,22 +1,23 @@
 import { createStore } from './store.js';
 import { dayInZone, defaultZone } from './domain.js';
 import { el, run } from './ui.js';
-import * as views from './views.js';
-
-const routes = {
-  inicio: ['Visão geral', views.home],
-  agenda: ['Agenda', views.agenda],
-  habitos: ['Hábitos', views.habits],
-  compras: ['Compras', views.shopping],
-  conquistas: ['Pote das Conquistas', views.achievements],
-  notas: ['Notas', views.notes],
-  aurora: ['Aurora', views.aurora],
-  perfil: ['Perfil', views.profile],
-};
+import { modules } from './views.js';
+import { productDefaults, configureProduct } from './product.js';
 
 const defaults = { nome_exibicao: '', tema: 'automatico', fuso_horario: defaultZone };
 
-export function mount(db) {
+function normalizeProfile(row) {
+  const value = { ...defaults, ...row };
+  try {
+    dayInZone(new Date(), value.fuso_horario);
+  } catch {
+    value.fuso_horario = defaultZone;
+  }
+  return value;
+}
+
+export function mount(db, options = productDefaults) {
+  const product = configureProduct(options);
   const byId = id => document.getElementById(id);
   const status = byId('status');
   const login = byId('login');
@@ -24,6 +25,17 @@ export function mount(db) {
   const workspace = byId('workspace');
   const account = byId('account');
   const view = byId('view');
+  const routes = new Map([...modules].filter(([key]) => product.enabledModules.includes(key)));
+  const navigation = byId('navigation');
+  for (const [key, { label }] of routes) {
+    const link = el('a', label);
+    link.href = '#' + key;
+    navigation.append(link);
+  }
+  document.title = product.title;
+  byId('brand-name').textContent = product.name;
+  byId('login-title').textContent = product.name;
+  byId('account-profile').hidden = !routes.has('perfil');
   let userId;
   let requestedUserId;
   let authVersion = 0;
@@ -62,8 +74,8 @@ export function mount(db) {
     const version = ++renderVersion;
     const stillHere = () => store === activeStore && renderVersion === version;
     const requested = location.hash.slice(1);
-    const route = Object.hasOwn(routes, requested) ? requested : 'inicio';
-    const [label, createView] = routes[route];
+    const route = routes.has(requested) ? requested : 'inicio';
+    const { label, render: createView } = routes.get(route);
     const zone = profile.fuso_horario;
     const today = dayInZone(new Date(), zone);
     const heading = el('header', null, 'hero');
@@ -73,7 +85,7 @@ export function mount(db) {
       const day = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: zone }).format(new Date());
       heading.prepend(el('p', day));
     }
-    for (const link of byId('navigation').querySelectorAll('a')) {
+    for (const link of navigation.querySelectorAll('a')) {
       if (link.hash === '#' + route) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
@@ -82,7 +94,7 @@ export function mount(db) {
     view.replaceChildren(heading, body);
     say();
     const ctx = {
-      store: activeStore, profile, zone, today, date: selectedDate ?? today, highlight,
+      store: activeStore, profile, zone, today, date: selectedDate && selectedDate <= today ? selectedDate : today, highlight, enabledModules: product.enabledModules,
       saved: (notice, id) => stillHere() && render(notice, id),
       dateChanged: day => {
         if (!stillHere()) return;
@@ -91,7 +103,7 @@ export function mount(db) {
       },
       profileSaved: value => {
         if (store !== activeStore) return;
-        profile = value;
+        profile = normalizeProfile(value);
         applyProfile();
         if (stillHere()) return render('Perfil salvo.');
       },
@@ -100,7 +112,7 @@ export function mount(db) {
       if (route === 'perfil' && profileFailed) {
         const rows = await activeStore.list('perfil');
         if (!stillHere()) return;
-        profile = { ...defaults, ...rows[0] };
+        profile = normalizeProfile(rows[0]);
         profileFailed = false;
         applyProfile();
         return render(message, highlight);
@@ -127,12 +139,8 @@ export function mount(db) {
       try {
         const rows = await nextStore.list('perfil');
         if (version !== authVersion) return;
-        profile = { ...defaults, ...rows[0] };
-        try {
-          dayInZone(new Date(), profile.fuso_horario);
-        } catch {
-          profile.fuso_horario = defaultZone;
-        }
+        profile = normalizeProfile(rows[0]);
+
       } catch {
         if (version !== authVersion) return;
         profileFailed = true;

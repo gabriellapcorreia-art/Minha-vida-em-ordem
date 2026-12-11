@@ -1,9 +1,7 @@
-const defaultConfig = {
-  url: 'https://xzcqbndncpuyermlierp.supabase.co',
-  publishableKey: 'sb_publishable_ivGC-JvGTJJDqF8NNE8VCg_cD-MduV-',
-};
+import { deployment } from './deployment.js';
 
-export async function connect(config = defaultConfig) {
+
+export async function connect(config = deployment.supabase) {
   if (!config.publishableKey.startsWith('sb_publishable_')) {
     throw new Error('Configure uma chave publicável do Supabase.');
   }
