@@ -1,0 +1,39 @@
+name: Testes isolados
+
+on:
+  push:
+    branches: [desenvolvimento-2027]
+    paths:
+      - '.github/workflows/testes-isolados.yml'
+  workflow_dispatch:
+    inputs:
+      supabase:
+        description: Executar também Auth, PostgREST e Storage locais
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    if: ${{ !github.event.repository.private && github.ref == 'refs/heads/desenvolvimento-2027' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+        env:
+          CHROMIUM_PATH: ''
+      - if: ${{ github.event_name == 'push' || inputs.supabase }}
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.6.0
+      - if: ${{ github.event_name == 'push' || inputs.supabase }}
+        run: bash test/integration/run-local.sh
