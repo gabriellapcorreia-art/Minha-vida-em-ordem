@@ -90,3 +90,8 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - Prévia com lotes locais validados, confirmação sensível, desfazer com controle de concorrência, memória editável por conta e balanços por período.
 - Monitor determinístico com preferências e deduplicação, acionado durante a sessão independentemente de conversa. Persistência da memória, auditabilidade e fila preparadas em Supabase descartável.
 - Integração com IA real, execução persistente de todos os módulos, worker com app fechado e canais externos continuam pendentes.
+
+### Verificação da Aurora
+
+- O GitHub Actions concluiu com sucesso os 41 testes e a integração no Supabase descartável. Os testes cobrem confirmação, rejeição atômica, deduplicação, desfazer com conflitos, configurações e memória isoladas, processamento sem conversa e bloqueio de acesso ao executor para o cliente. [Execução](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/48863101480)
+- A prévia móvel foi conferida com conta fictícia e sem chamadas externas. O worker completo contínuo, a IA real e a entrega externa permanecem desativados.
