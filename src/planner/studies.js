@@ -1,0 +1,88 @@
+import { UserError } from '../errors.js';
+import { number, studyKinds } from './rules.js';
+import { card, el, list, line, area, select, options, editor, editForm, entry, required } from './fields.js';
+
+export function studyMetrics(data) {
+  const int = value => number(value === '' ? 0 : value, { integer: true });
+  const questions = int(data.questions);
+  const correct = int(data.correct);
+  const wrong = int(data.wrong);
+  if (correct + wrong > questions) throw new UserError('Acertos e erros não podem superar o total de questões.');
+  const score = data.score === '' ? null : number(data.score);
+  const maximum = data.maximum === '' ? null : number(data.maximum, { min: .01 });
+  if ((score === null) !== (maximum === null) || score > maximum) {
+    throw new UserError('Informe a pontuação obtida e o máximo, com valor obtido dentro do limite.');
+  }
+  return { minutes: number(data.minutes, { min: 1, integer: true }), questions, correct, wrong, score, maximum };
+}
+
+export async function studies(ctx) {
+  const { planner, today, saved } = ctx;
+  const [courses, subjects, topics, sessions] = await Promise.all([
+    planner.list('courses'), planner.list('subjects'), planner.list('topics'), planner.list('sessions'),
+  ]);
+  const courseName = id => courses.find(course => course.id === id)?.name ?? '';
+  const subjectLabel = subject => [courseName(subject.course), subject.name].join(' / ');
+  const topicLabel = topic => {
+    const subject = subjects.find(row => row.id === topic.subject);
+    return [subject && subjectLabel(subject), topic.name].filter(Boolean).join(' / ');
+  };
+  const subjectOptions = new Map(subjects.map(row => [row.id, subjectLabel(row)]));
+  const topicOptions = new Map(topics.map(row => [row.id, topicLabel(row)]));
+  const fields = (label, other = '') => line(label, 'name', 'text', 'required maxlength="150"') + other;
+  const sessionFields = select('Assunto', 'topic', topicOptions) + select('Tipo de estudo', 'kind', studyKinds) +
+    line('Data da sessão', 'day', 'date', 'required max="' + today + '"') +
+    line('Minutos estudados', 'minutes', 'number', 'required min="1"') +
+    line('Questões', 'questions', 'number', 'min="0"') + line('Acertos', 'correct', 'number', 'min="0"') +
+    line('Erros', 'wrong', 'number', 'min="0"') + line('Avaliação', 'assessment', 'text', 'maxlength="120"') +
+    line('Pontos obtidos', 'score', 'number', 'min="0" step="any"') + line('Pontos possíveis', 'maximum', 'number', 'min="0.01" step="any"') +
+    line('Prazo associado', 'deadline', 'date') + area('Observações', 'note');
+  async function saveSession(data, row) {
+    if (!topicOptions.has(data.topic) || data.day > today) throw new UserError('Confira o assunto e a data da sessão.');
+    await planner.save('sessions', { ...data, ...studyMetrics(data) }, row?.id);
+    await saved('Sessão de estudo salva.');
+  }
+  async function addTo(kind, data, message) {
+    await planner.save(kind, { ...data, name: required(data.name) });
+    await saved(message);
+  }
+  return [card('Organização de estudos', list(courses, 'Cadastre um curso para começar.', course => {
+    const node = entry(course.name);
+    const courseSubjects = subjects.filter(subject => subject.course === course.id);
+    const ids = new Set(courseSubjects.map(row => row.id));
+    const allTopics = topics.filter(topic => ids.has(topic.subject));
+    node.append(el('p', allTopics.filter(topic => topic.done).length + '/' + allTopics.length + ' assuntos concluídos'),
+      list(courseSubjects, 'Sem disciplinas.', subject => {
+        const li = entry(subject.name);
+        li.append(list(topics.filter(topic => topic.subject === subject.id), 'Sem assuntos.', topic => {
+          const item = entry(topic.name);
+          const total = sessions.filter(session => session.topic === topic.id).reduce((sum, session) => sum + session.minutes, 0);
+          item.append(el('p', total + ' min · ' + (topic.done ? 'Concluído' : 'Em estudo') + (topic.deadline ? ' · Prazo ' + topic.deadline : '')),
+            editForm('Editar assunto', fields('Nome do assunto', line('Prazo do assunto', 'deadline', 'date') +
+              select('Progresso do assunto', 'state', { aberto: 'Em estudo', feito: 'Concluído' })),
+            'Salvar assunto', { ...topic, state: topic.done ? 'feito' : 'aberto' }, async data => {
+              await planner.save('topics', { name: required(data.name), deadline: data.deadline, done: data.state === 'feito' }, topic.id);
+              await saved('Assunto salvo.');
+            }));
+          return item;
+        }));
+        return li;
+      }));
+    return node;
+  })),
+    card('Novo curso', editor(fields('Nome do curso'), 'Criar curso', {}, data => addTo('courses', data, 'Curso criado.'))),
+    ...(courses.length ? [card('Nova disciplina', editor(fields('Nome da disciplina', select('Curso', 'course', options(courses))),
+      'Criar disciplina', {}, data => addTo('subjects', data, 'Disciplina criada.')))] : []),
+    ...(subjects.length ? [card('Novo assunto', editor(fields('Nome do assunto', select('Disciplina', 'subject', subjectOptions) +
+      line('Prazo do assunto', 'deadline', 'date')), 'Criar assunto', {}, data => addTo('topics', data, 'Assunto criado.')))] : []),
+    ...(topics.length ? [card('Nova sessão', editor(sessionFields, 'Registrar sessão', { day: today }, data => saveSession(data))),
+      card('Histórico de estudos', list([...sessions].sort((a, b) => b.day.localeCompare(a.day)), 'Nenhuma sessão registrada.', row => {
+        const node = entry(topicOptions.get(row.topic) ?? 'Sessão de estudo');
+        node.append(el('p', [row.day, studyKinds[row.kind], row.minutes + ' min', row.questions + ' questões',
+          row.correct + ' acertos', row.wrong + ' erros', row.score == null ? null : row.score + '/' + row.maximum + ' pontos',
+          row.assessment, row.deadline, row.note].filter(Boolean).join(' · ')),
+        editForm('Editar sessão', sessionFields, 'Salvar sessão', row, data => saveSession(data, row)));
+        return node;
+      }))] : []),
+  ];
+}

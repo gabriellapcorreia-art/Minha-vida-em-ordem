@@ -60,7 +60,9 @@ export function values(node, fields) {
     const input = node.elements.namedItem(name);
     if (!input) continue;
     if (input.type === 'checkbox') input.checked = Boolean(value);
-    else input.value = value ?? '';
+    else if (input.multiple && Array.isArray(value)) {
+      for (const option of input.options) option.selected = value.includes(option.value);
+    } else input.value = value ?? '';
   }
   return node;
 }

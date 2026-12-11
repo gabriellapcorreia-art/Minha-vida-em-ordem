@@ -1,0 +1,73 @@
+import { UserError } from '../errors.js';
+import { goalModes, goalStates, goalProgress, number } from './rules.js';
+import { card, el, list, line, area, editor, editForm, select, multiSelect, options, entry, required, text, fromStore } from './fields.js';
+
+export async function goals(ctx) {
+  const { planner, today, saved } = ctx;
+  const [goals, logs, projects, tasks, habits, records] = await Promise.all([
+    planner.list('goals'), planner.list('progress'), planner.list('projects'), planner.list('tasks'),
+    fromStore(ctx, 'habitos', 'habitos'), fromStore(ctx, 'habitos_registros', 'habitos'),
+  ]);
+  const activeHabits = options(habits, 'nome');
+  const modes = Object.fromEntries(Object.entries(goalModes).filter(([mode]) =>
+    mode === 'projetos' ? ctx.enabledModules.includes('projetos') :
+      mode === 'habitos' ? ctx.enabledModules.includes('habitos') : true));
+  const fields = line('Nome da meta', 'name', 'text', 'required maxlength="150"') + area('Descrição', 'description') +
+    line('Prazo', 'deadline', 'date') + select('Cálculo', 'mode', modes) +
+    line('Alvo numérico', 'target', 'number', 'min="0.01" step="any"') + line('Unidade', 'unit', 'text') +
+    multiSelect('Projetos vinculados', 'projects', options(projects)) +
+    select('Situação da meta', 'state', goalStates);
+  async function save(data, row, node) {
+    const linkedProjects = new FormData(node).getAll('projects');
+    if (data.mode === 'projetos' && !linkedProjects.length) throw new UserError('Vincule um projeto para calcular por tarefas.');
+    const target = ['numerico', 'habitos'].includes(data.mode) ? number(data.target, { min: .01, integer: data.mode === 'habitos' }) : 100;
+    if (row?.mode && row.mode !== data.mode && logs.some(log => log.goal === row.id)) {
+      throw new UserError('Crie outra meta para trocar o tipo de cálculo sem perder o histórico.');
+    }
+    await planner.save('goals', {
+      name: required(data.name), description: text(data.description), deadline: data.deadline, mode: data.mode,
+      target, unit: data.mode === 'manual' ? '%' : text(data.unit), projects: linkedProjects,
+      state: data.state, habits: row?.habits ?? [], createdDay: row?.createdDay ?? today,
+    }, row?.id);
+    await saved('Meta salva.');
+  }
+  return [card('Minhas metas', list(goals, 'Nenhuma meta cadastrada.', row => {
+    const node = entry(row.name);
+    const { value, target, unit } = goalProgress(row, { logs, tasks, records, habits, today });
+    node.append(el('p', goalStates[row.state] + ' · ' + (target ? value + ' de ' + target + ' ' + unit : 'Sem tarefas no projeto')),
+      el('p', row.description));
+    const linked = row.habits.map(id => activeHabits.get(id)).filter(Boolean);
+    if (linked.length) node.append(el('p', 'Hábitos vinculados: ' + linked.join(', ')));
+    const linkedProjects = projects.filter(item => (row.projects ?? [row.project]).includes(item.id));
+    if (linkedProjects.length) node.append(el('p', 'Projetos vinculados: ' + linkedProjects.map(item => item.name).join(', ')));
+    if (target) {
+      const progress = el('progress');
+      progress.max = target;
+      progress.value = Math.min(value, target);
+      progress.setAttribute('aria-label', 'Progresso de ' + row.name);
+      node.append(progress);
+    }
+    node.append(editForm('Editar meta', fields, 'Salvar meta', { ...row, projects: row.projects ?? [row.project] }, (data, form) => save(data, row, form)));
+    if (activeHabits.size) {
+      node.append(editForm('Vincular ou remover hábito', select('Hábito', 'habit', activeHabits), 'Atualizar vínculo', {}, async data => {
+        if (!activeHabits.has(data.habit)) throw new UserError('Hábito indisponível.');
+        const current = row.habits.includes(data.habit) ? row.habits.filter(id => id !== data.habit) : [...row.habits, data.habit];
+        await planner.save('goals', { habits: current }, row.id);
+        await saved('Vínculo atualizado.');
+      }));
+    }
+    if (['manual', 'numerico'].includes(row.mode)) {
+      node.append(editForm('Registrar progresso', line('Valor do progresso', 'value', 'number', 'required min="0" step="any"') +
+        area('Observação', 'note'), 'Registrar', {}, async data => {
+        await planner.save('progress', { goal: row.id, date: today, value: number(data.value, { max: row.mode === 'manual' ? 100 : Infinity }), note: text(data.note) });
+        await saved('Progresso registrado.');
+      }));
+      node.append(list(logs.filter(log => log.goal === row.id).reverse(), 'Sem registros de progresso.', item => {
+        const li = entry();
+        li.append(el('p', [item.date, item.value, item.note].filter(value => value !== '').join(' · ')));
+        return li;
+      }));
+    }
+    return node;
+  })), card('Nova meta', editor(fields, 'Criar meta', {}, (data, form) => save(data, undefined, form)))];
+}

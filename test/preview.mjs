@@ -6,7 +6,7 @@ const root = new URL('../', import.meta.url);
 const types = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css' };
 const bootstrap = `import { mount } from './app.js';
 import { createClient } from '/fake-supabase.mjs';
-mount(createClient({ demo: true }));`;
+mount(createClient({ demo: true }), undefined, { plannerStorage: localStorage });`;
 
 const demoNotice = `<aside class="muted" aria-label="Ambiente de demonstração">
   Prévia com dados fictícios. Use <strong>a@example.invalid</strong> ou <strong>b@example.invalid</strong>
@@ -27,7 +27,7 @@ createServer(async (request, response) => {
       body = bootstrap;
     } else if (path === '/fake-supabase.mjs') {
       body = await readFile(new URL('fake-supabase.mjs', import.meta.url));
-    } else if (/^\/src\/(?:modules\/)?[a-z-]+\.(?:js|css)$/.test(path) && !['/src/client.js', '/src/deployment.js'].includes(path)) {
+    } else if (/^\/src\/(?:(?:modules|planner)\/)?[a-z-]+\.(?:js|css)$/.test(path) && !['/src/client.js', '/src/deployment.js'].includes(path)) {
       body = await readFile(new URL('.' + path, root));
     } else {
       response.writeHead(404).end();

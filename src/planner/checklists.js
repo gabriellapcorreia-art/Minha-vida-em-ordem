@@ -1,0 +1,91 @@
+import { dayInZone, localDateTime } from '../domain.js';
+import { UserError } from '../errors.js';
+import { card, list, el, required, checkbox, line, select, options, editor, entry, brDay, fromStore } from './fields.js';
+import { eventOnDay, periods } from './rules.js';
+
+export async function checklists(ctx) {
+  const { planner, store, date, today, zone, saved, dateChanged } = ctx;
+  const [lists, custom, marks, habits, records, agenda] = await Promise.all([
+    planner.list('checklists'), planner.list('checklistItems'), planner.list('checklistMarks'),
+    fromStore(ctx, 'habitos', 'habitos'), fromStore(ctx, 'habitos_registros', 'habitos'), fromStore(ctx, 'agenda', 'agenda'),
+  ]);
+  const localDay = value => dayInZone(new Date(value), zone);
+  const events = agenda.filter(event => eventOnDay(event, date, localDay));
+  const markHabit = habit => checkbox(habit.nome, records.some(row => row.habito_id === habit.id && row.data === date && row.status === 'concluido'), async done => {
+    await store.record(habit.id, date, done ? 'concluido' : 'nao_concluido');
+    await saved('Hábito atualizado.');
+  });
+  function markEvent(event) {
+    const label = event.titulo + (event.dia_inteiro ? ' · Dia inteiro' : ' · ' + localDateTime(event.inicio, zone).slice(11));
+    if (event.status === 'cancelado') return el('p', label + ' · Cancelado', 'muted');
+    return checkbox(label, event.status === 'concluido', async done => {
+      await store.update('agenda', event.id, { status: done ? 'concluido' : 'agendado' });
+      await saved('Compromisso atualizado.');
+    });
+  }
+  const grouped = new Map([...Object.keys(periods), 'livre'].map(key => [key, []]));
+  for (const habit of habits.filter(row => row.ativo !== false)) {
+    const period = Object.hasOwn(periods, habit.periodo) ? habit.periodo : 'livre';
+    grouped.get(period).push(markHabit(habit));
+  }
+  for (const event of events) {
+    const hour = Number(localDateTime(event.inicio, zone).slice(11, 13));
+    const period = event.dia_inteiro || localDay(event.inicio) !== date ? 'livre' : hour < 12 ? 'manha' : hour < 18 ? 'tarde' : 'noite';
+    grouped.get(period).push(markEvent(event));
+  }
+  const dateForm = editor(line('Data da rotina', 'day', 'date', 'required max="' + today + '"'), 'Ver rotina', { day: date }, data => {
+    if (data.day > today) throw new UserError('Escolha hoje ou uma data anterior.');
+    return dateChanged(data.day);
+  });
+  const routine = el('div', null, 'grid');
+  for (const [period, items] of grouped) {
+    routine.append(card(periods[period] ?? 'Sem horário', list(items, 'Nenhum item neste período.', control => {
+      const row = entry();
+      row.append(control);
+      return row;
+    })));
+  }
+  const source = new Map([
+    ...habits.filter(row => row.ativo !== false).map(row => ['habit:' + row.id, 'Hábito · ' + row.nome]),
+    ...agenda.map(row => ['event:' + row.id, 'Agenda · ' + row.titulo]),
+  ]);
+  function renderCustom(row) {
+    const node = entry();
+    if (row.kind === 'habit') {
+      const habit = habits.find(item => item.id === row.reference && item.ativo !== false);
+      node.append(habit ? markHabit(habit) : el('p', 'Hábito indisponível.', 'muted'));
+    } else if (row.kind === 'event') {
+      const event = events.find(item => item.id === row.reference);
+      const original = agenda.find(item => item.id === row.reference);
+      node.append(event ? markEvent(event) : el('p', (original?.titulo ?? 'Compromisso') + ' · Fora da data selecionada', 'muted'));
+    } else {
+      node.append(checkbox(row.name, marks.some(mark => mark.item === row.id && mark.date === date && mark.done), async done => {
+        await planner.mark(row.id, date, done);
+        await saved('Checklist atualizado.');
+      }));
+    }
+    return node;
+  }
+  const customCards = lists.map(row => {
+    const fields = line('Título do item avulso', 'name', 'text', 'maxlength="150"') +
+      select('Ou vincular registro existente', 'source', source, 'Item avulso');
+    return card(row.name, list(custom.filter(item => item.list === row.id), 'Nenhum item nesta lista.', renderCustom),
+      editor(fields, 'Adicionar à lista', {}, async data => {
+        const [kind, reference] = data.source.split(':');
+        const fields = data.source ? { kind, reference } : { kind: 'manual', name: required(data.name) };
+        if (data.source && !source.has(data.source)) throw new UserError('Vínculo indisponível.');
+        await planner.save('checklistItems', { ...fields, list: row.id }, undefined, (item, rows) => {
+          if (item.reference && rows('checklistItems').filter(other => other.list === row.id &&
+              other.kind === item.kind && other.reference === item.reference).length > 0) {
+            throw new UserError('Este registro já está na lista.');
+          }
+        });
+        await saved('Item adicionado.');
+      }));
+  });
+  return [card('Rotina de ' + brDay(date), dateForm), routine, card('Nova lista personalizada',
+    editor(line('Nome da lista', 'name', 'text', 'required maxlength="100"'), 'Criar lista', {}, async data => {
+      await planner.save('checklists', { name: required(data.name) });
+      await saved('Lista criada.');
+    })), ...customCards];
+}

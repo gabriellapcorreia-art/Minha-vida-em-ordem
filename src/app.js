@@ -1,3 +1,4 @@
+import { createPlanner } from './planner/store.js';
 import { createStore } from './store.js';
 import { dayInZone, defaultZone } from './domain.js';
 import { el, run } from './ui.js';
@@ -16,7 +17,7 @@ function normalizeProfile(row) {
   return value;
 }
 
-export function mount(db, options = productDefaults) {
+export function mount(db, options = productDefaults, { plannerStorage } = {}) {
   const product = configureProduct(options);
   const byId = id => document.getElementById(id);
   const status = byId('status');
@@ -25,7 +26,7 @@ export function mount(db, options = productDefaults) {
   const workspace = byId('workspace');
   const account = byId('account');
   const view = byId('view');
-  const routes = new Map([...modules].filter(([key]) => product.enabledModules.includes(key)));
+  const routes = new Map([...modules].filter(([key, module]) => product.enabledModules.includes(key) && (!module.isolated || plannerStorage)));
   const navigation = byId('navigation');
   for (const [key, { label }] of routes) {
     const link = el('a', label);
@@ -44,6 +45,7 @@ export function mount(db, options = productDefaults) {
   let profile = defaults;
   let profileFailed = false;
   let selectedDate;
+  let planner;
 
   function say(message = '') {
     status.textContent = message;
@@ -58,6 +60,7 @@ export function mount(db, options = productDefaults) {
     renderVersion++;
     userId = undefined;
     store = undefined;
+    planner = undefined;
     profile = defaults;
     profileFailed = false;
     selectedDate = undefined;
@@ -108,7 +111,7 @@ export function mount(db, options = productDefaults) {
     if (focusHeading) title.focus();
     say();
     const ctx = {
-      store: activeStore, profile, zone, today, date: selectedDate && selectedDate <= today ? selectedDate : today, highlight, enabledModules: product.enabledModules,
+      store: activeStore, planner, profile, zone, today, date: selectedDate && selectedDate <= today ? selectedDate : today, highlight, enabledModules: [...routes.keys()],
       saved: (notice, id) => stillHere() && render(notice, id, true),
       dateChanged: day => {
         if (!stillHere()) return;
@@ -163,6 +166,7 @@ export function mount(db, options = productDefaults) {
         profileFailed = true;
       }
       store = nextStore;
+      if (plannerStorage) planner = createPlanner(plannerStorage, store.verifySession);
       userId = expected;
       login.hidden = true;
       account.hidden = false;
