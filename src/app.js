@@ -1,0 +1,201 @@
+import { createStore } from './store.js';
+import { dayInZone, defaultZone } from './domain.js';
+import { el, run } from './ui.js';
+import * as views from './views.js';
+
+const routes = {
+  inicio: ['Visão geral', views.home],
+  agenda: ['Agenda', views.agenda],
+  habitos: ['Hábitos', views.habits],
+  compras: ['Compras', views.shopping],
+  conquistas: ['Pote das Conquistas', views.achievements],
+  notas: ['Notas', views.notes],
+  aurora: ['Aurora', views.aurora],
+  perfil: ['Perfil', views.profile],
+};
+
+const defaults = { nome_exibicao: '', tema: 'automatico', fuso_horario: defaultZone };
+
+export function mount(db) {
+  const byId = id => document.getElementById(id);
+  const status = byId('status');
+  const login = byId('login');
+  const loginForm = byId('login-form');
+  const workspace = byId('workspace');
+  const account = byId('account');
+  const view = byId('view');
+  let userId;
+  let requestedUserId;
+  let authVersion = 0;
+  let renderVersion = 0;
+  let store;
+  let profile = defaults;
+  let profileFailed = false;
+  let selectedDate;
+
+  function say(message = '') {
+    status.textContent = message;
+  }
+
+  function applyProfile() {
+    document.documentElement.dataset.theme = profile.tema;
+    byId('account-profile').textContent = profile.nome_exibicao || 'Meu perfil';
+  }
+
+  function reset() {
+    renderVersion++;
+    userId = undefined;
+    store = undefined;
+    profile = defaults;
+    profileFailed = false;
+    selectedDate = undefined;
+    account.hidden = true;
+    workspace.hidden = true;
+    byId('account-profile').textContent = 'Meu perfil';
+    view.replaceChildren();
+    applyProfile();
+  }
+
+  async function render(message, highlight) {
+    if (!store) return;
+    const activeStore = store;
+    const version = ++renderVersion;
+    const stillHere = () => store === activeStore && renderVersion === version;
+    const requested = location.hash.slice(1);
+    const route = Object.hasOwn(routes, requested) ? requested : 'inicio';
+    const [label, createView] = routes[route];
+    const zone = profile.fuso_horario;
+    const today = dayInZone(new Date(), zone);
+    const heading = el('header', null, 'hero');
+    const headingText = route === 'inicio' && profile.nome_exibicao ? 'Olá, ' + profile.nome_exibicao : label;
+    heading.append(el('h1', headingText));
+    if (route === 'inicio') {
+      const day = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: zone }).format(new Date());
+      heading.prepend(el('p', day));
+    }
+    for (const link of byId('navigation').querySelectorAll('a')) {
+      if (link.hash === '#' + route) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
+    const body = el('div', null, 'stack');
+    body.append(el('p', 'Carregando…'));
+    view.replaceChildren(heading, body);
+    say();
+    const ctx = {
+      store: activeStore, profile, zone, today, date: selectedDate ?? today, highlight,
+      saved: (notice, id) => stillHere() && render(notice, id),
+      dateChanged: day => {
+        if (!stillHere()) return;
+        selectedDate = day;
+        return render();
+      },
+      profileSaved: value => {
+        if (store !== activeStore) return;
+        profile = value;
+        applyProfile();
+        if (stillHere()) return render('Perfil salvo.');
+      },
+    };
+    try {
+      if (route === 'perfil' && profileFailed) {
+        const rows = await activeStore.list('perfil');
+        if (!stillHere()) return;
+        profile = { ...defaults, ...rows[0] };
+        profileFailed = false;
+        applyProfile();
+        return render(message, highlight);
+      }
+      const result = await createView(ctx);
+      if (!stillHere()) return;
+      body.replaceChildren(...[result].flat());
+      if (message) say(message);
+    } catch {
+      if (!stillHere()) return;
+      const retry = el('button', 'Tentar novamente', 'quiet');
+      retry.onclick = () => void render();
+      body.replaceChildren(el('p', 'Não foi possível carregar esta área.'), retry);
+      say(message);
+    }
+  }
+
+  async function establish(version, expected) {
+    try {
+      const { data, error } = await db.auth.getUser();
+      if (version !== authVersion) return;
+      if (error || data.user?.id !== expected) throw new Error('Sessão inválida');
+      const nextStore = createStore(db, expected);
+      try {
+        const rows = await nextStore.list('perfil');
+        if (version !== authVersion) return;
+        profile = { ...defaults, ...rows[0] };
+        try {
+          dayInZone(new Date(), profile.fuso_horario);
+        } catch {
+          profile.fuso_horario = defaultZone;
+        }
+      } catch {
+        if (version !== authVersion) return;
+        profileFailed = true;
+      }
+      store = nextStore;
+      userId = expected;
+      login.hidden = true;
+      account.hidden = false;
+      workspace.hidden = false;
+      applyProfile();
+      await render();
+    } catch {
+      if (version !== authVersion) return;
+      reset();
+      requestedUserId = undefined;
+      login.hidden = false;
+      say('Não foi possível verificar a sessão. Entre novamente.');
+    }
+  }
+
+  db.auth.onAuthStateChange((_event, session) => {
+    const nextId = session?.user?.id;
+    if (nextId && (nextId === userId || nextId === requestedUserId)) return;
+    const version = ++authVersion;
+    reset();
+    requestedUserId = nextId;
+    loginForm.reset();
+    if (!nextId) {
+      login.hidden = false;
+      say();
+      return;
+    }
+    login.hidden = true;
+    say('Verificando sua sessão…');
+    setTimeout(() => void establish(version, nextId), 0);
+  });
+
+  loginForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const button = loginForm.querySelector('button');
+    const { email, password } = Object.fromEntries(new FormData(loginForm));
+    void run(button, async () => {
+      say('Entrando…');
+      try {
+        const { error } = await db.auth.signInWithPassword({ email: email.trim(), password });
+        if (error) throw error;
+      } catch {
+        say('Não foi possível entrar. Confira seus dados e tente novamente.');
+      } finally {
+        loginForm.elements.password.value = '';
+      }
+    });
+  });
+
+  const logout = byId('logout');
+  logout.onclick = () => run(logout, async () => {
+    try {
+      const { error } = await db.auth.signOut({ scope: 'local' });
+      if (error) throw error;
+    } catch {
+      say('Não foi possível sair. Tente novamente.');
+    }
+  });
+
+  window.addEventListener('hashchange', () => void render());
+}
