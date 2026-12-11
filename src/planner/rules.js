@@ -2,12 +2,12 @@ import { UserError } from '../errors.js';
 
 export const periods = { manha: 'Manhã', tarde: 'Tarde', noite: 'Noite' };
 export const projectStates = { ideia: 'Banco de ideias', planejado: 'Planejamento', em_andamento: 'Execução', pausado: 'Pausado', concluido: 'Concluído', arquivado: 'Arquivado' };
-export const taskStates = { aberta: 'A fazer', em_andamento: 'Em andamento', concluida: 'Concluída', arquivada: 'Arquivada' };
+export const taskStates = { aberta: 'A fazer', em_andamento: 'Em andamento', concluida: 'Concluída', cancelada: 'Cancelada', arquivada: 'Arquivada' };
 export const priorities = { baixa: 'Baixa', normal: 'Normal', alta: 'Alta' };
 export const studyKinds = { novo: 'Conteúdo novo', revisao: 'Revisão', diagnostico: 'Diagnóstico', fixacao: 'Fixação' };
 export const bookStates = { desejado: 'Desejado', leitura: 'Em leitura', concluido: 'Concluído', abandonado: 'Abandonado' };
 export const goalModes = { manual: 'Manual (%)', numerico: 'Numérico', projetos: 'Automático por tarefas', habitos: 'Automático por hábitos' };
-export const goalStates = { ativa: 'Ativa', pausada: 'Pausada', concluida: 'Concluída', arquivada: 'Arquivada' };
+export const goalStates = { ativa: 'Ativa', pausada: 'Pausada', concluida: 'Concluída', cancelada: 'Cancelada', arquivada: 'Arquivada' };
 
 export function number(value, { min = 0, max = Infinity, integer = false } = {}) {
   const n = Number(value);
@@ -29,7 +29,7 @@ export function safeLink(text) {
 
 export function goalProgress(goal, { logs, tasks, records, habits, today }) {
   if (goal.mode === 'projetos') {
-    const active = tasks.filter(task => (goal.projects ?? [goal.project]).includes(task.project) && task.state !== 'arquivada');
+    const active = tasks.filter(task => (goal.projects ?? [goal.project]).includes(task.project) && !['arquivada', 'cancelada'].includes(task.state));
     return { value: active.filter(task => task.state === 'concluida').length, target: active.length, unit: 'tarefas' };
   }
   if (goal.mode === 'habitos') {

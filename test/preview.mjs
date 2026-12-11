@@ -27,7 +27,7 @@ createServer(async (request, response) => {
       body = bootstrap;
     } else if (path === '/fake-supabase.mjs') {
       body = await readFile(new URL('fake-supabase.mjs', import.meta.url));
-    } else if (/^\/src\/(?:(?:modules|planner)\/)?[a-z-]+\.(?:js|css)$/.test(path) && !['/src/client.js', '/src/deployment.js'].includes(path)) {
+    } else if (/^\/src\/(?:(?:modules|planner|life)\/)?[a-z-]+\.(?:js|css)$/.test(path) && !['/src/client.js', '/src/deployment.js'].includes(path)) {
       body = await readFile(new URL('.' + path, root));
     } else {
       response.writeHead(404).end();

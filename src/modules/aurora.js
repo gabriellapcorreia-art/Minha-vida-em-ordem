@@ -1,8 +1,16 @@
 import { parseCommand, toInstant, normalize } from '../domain.js';
 import { el, form, card, required } from '../ui.js';
+import { executeLifeOperation } from '../life/operations.js';
 import { line } from './fields.js';
 
 export async function executeCommand(ctx, input) {
+  const hydration = input.trim().match(/^registrar hidrata[çc][ãa]o\s+(\d+)\s*ml$/i);
+  if (hydration) {
+    if (!ctx.planner || !ctx.enabledModules.includes('fitness')) return 'Este módulo está desativado nesta configuração.';
+    await executeLifeOperation(ctx, { type: 'salvar_registro', kind: 'hidratacao',
+      fields: { name: 'Hidratação', date: ctx.today, volume: hydration[1] } });
+    return 'Hidratação registrada.';
+  }
   const command = parseCommand(input, ctx.today);
   if (!command) return 'Comando não reconhecido. Use um dos exemplos.';
   const route = { purchase: 'compras', habit: 'habitos', event: 'agenda' }[command.type];
@@ -38,5 +46,6 @@ export function aurora(ctx) {
   });
   return card('Comandos da Aurora', el('p', 'A Aurora usa regras locais. A IA ainda não está integrada. Os comandos salvam alterações na sua conta.'),
     el('p', 'Experimente “adicionar café à lista de compras”, “concluí leitura” ou “marcar dentista amanhã às 14h”.'),
+    ...(ctx.planner && ctx.enabledModules.includes('fitness') ? [el('p', 'No Fitness, experimente “registrar hidratação 250 ml”.')] : []),
     editor, reply);
 }

@@ -1,0 +1,115 @@
+import { UserError } from '../errors.js';
+import { nextDay, toInstant } from '../domain.js';
+import { number, safeLink } from '../planner/rules.js';
+import { templates } from './catalog.js';
+
+const limits = { day: [1, 31], integer: [0, 10000000], positive: [1, 10000000], parts: [1, 120], percent: [0, 100], decimal: [0, 10000000], money: [0, 100000000] };
+export const cents = value => Math.round(value * 100);
+
+export function expensePlan(centsValue, parts) {
+  const base = Math.floor(centsValue / parts);
+  return Array.from({ length: parts }, (_, index) => base + (index < centsValue % parts ? 1 : 0));
+}
+
+export function advanceMonth(day, offset) {
+  const [year, month, date] = day.split('-').map(Number);
+  const next = new Date(Date.UTC(year, month - 1 + offset, 1));
+  const last = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate();
+  next.setUTCDate(Math.min(date, last));
+  return next.toISOString().slice(0, 10);
+}
+
+export function periodDate(day, frequency) {
+  if (frequency === 'mensal') return advanceMonth(day, 1);
+  if (frequency === 'semanal') for (let i = 0; i < 6; i++) day = nextDay(day);
+  return nextDay(day);
+}
+
+function validDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + 'T00:00:00Z');
+  return !isNaN(date) && date.toISOString().slice(0, 10) === value;
+}
+
+async function fakePhoto(file) {
+  if (!file?.size) return undefined;
+  const signatures = { 'image/png': [137,80,78,71,13,10,26,10], 'image/jpeg': [255,216,255] };
+  const signature = signatures[file.type];
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (!signature || bytes.length > 256 * 1024 || !signature.every((byte, i) => bytes[i] === byte)) {
+    throw new UserError('Use uma foto fictícia PNG ou JPEG de até 256 KB.');
+  }
+  return 'data:' + file.type + ';base64,' + btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''));
+}
+
+export async function lifeFields(kind, input) {
+  const template = templates[kind];
+  if (!template) throw new UserError('Módulo indisponível.');
+  const name = input.name?.trim();
+  if (!name || name.length > 150) throw new UserError('Informe um título de até 150 caracteres.');
+  const values = { name };
+  for (const [key, field] of Object.entries(template[1])) {
+    const raw = input[key];
+    if (field.type === 'file') {
+      const image = await fakePhoto(raw);
+      if (image) values.image = image;
+      continue;
+    }
+    const value = String(raw ?? '').trim();
+    if (!value && !field.required && !field.options) { values[key] = ''; continue; }
+    if (!value || (field.options && !Object.hasOwn(field.options, value))) throw new UserError('Confira o campo ' + field.label + '.');
+    if (field.type === 'date' && !validDate(value)) throw new UserError('Informe uma data válida.');
+    if (field.type === 'month' && !/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) throw new UserError('Informe uma competência válida.');
+    if (field.type === 'time' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) throw new UserError('Informe uma hora válida.');
+    if (limits[field.type]) {
+      const [min, max] = limits[field.type];
+      values[key] = number(value, { min, max, integer: !['money', 'decimal', 'percent'].includes(field.type) });
+    } else values[key] = field.type === 'url' ? safeLink(value) : value.slice(0, 2000);
+  }
+  return values;
+}
+
+const aliases = { projetos: 'projects', metas: 'goals' };
+export const collection = key => aliases[key] ?? key;
+
+export async function saveLife(ctx, kind, input, id, identity = {}) {
+  const values = await lifeFields(kind, input);
+  return ctx.planner.save(kind, { ...values, ...identity }, id, (row, rows) => {
+    for (const [field, definition] of Object.entries(templates[kind][1])) {
+      if (definition.collections && row[field]) {
+        const [type, target] = row[field].split(':');
+        if (!definition.collections.includes(type) || !rows(collection(type)).some(item => item.id === target)) {
+          throw new UserError('Vínculo não disponível nesta conta.');
+        }
+      }
+    }
+    const peers = rows(kind).filter(other => other.id !== row.id);
+    if (kind === 'faturas' && row.card && peers.some(other => other.card === row.card && other.month === row.month)) {
+      throw new UserError('Já existe uma fatura deste cartão nessa competência.');
+    }
+    if (row.origin && peers.some(other => other.origin === row.origin && other.date === row.date)) {
+      throw new UserError('A próxima ocorrência já está registrada.');
+    }
+  });
+}
+
+export async function syncLifeEvent(ctx, row, category) {
+  const fields = { titulo: row.name, categoria: category, inicio: toInstant(row.date + 'T' + (row.time || '12:00'), ctx.zone),
+    dia_inteiro: !row.time, status: { previsto: 'agendado', realizado: 'concluido', cancelado: 'cancelado' }[row.status] };
+  const exists = async () => (await ctx.store.list('agenda')).some(item => item.id === row.id);
+  if (await exists()) return ctx.store.update('agenda', row.id, fields);
+  try { return await ctx.store.add('agenda', { ...fields, id: row.id }); }
+  catch (error) {
+    if (error.code !== '23505' || !await exists()) throw error;
+    return ctx.store.update('agenda', row.id, fields);
+  }
+}
+
+export async function executeLifeOperation(ctx, action) {
+  // A Aurora pode construir ações tipadas por regras locais. A interface usa o mesmo contrato.
+  switch (action.type) {
+    case 'salvar_registro': return saveLife(ctx, action.kind, action.fields, action.id, action.identity);
+    case 'sincronizar_compromisso': return syncLifeEvent(ctx, action.record, action.category);
+    default: throw new UserError('Operação indisponível.');
+  }
+}

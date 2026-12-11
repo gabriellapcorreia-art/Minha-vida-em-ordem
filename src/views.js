@@ -13,6 +13,9 @@ import { projects } from './planner/projects.js';
 import { studies } from './planner/studies.js';
 import { library } from './planner/library.js';
 
+import { groups } from './life/catalog.js';
+import { lifeView } from './life/views.js';
+
 export const modules = new Map([
   ['inicio', { label: 'Visão geral', render: home }],
   ['agenda', { label: 'Agenda', render: agenda }],
@@ -22,6 +25,7 @@ export const modules = new Map([
   ['projetos', { label: 'Projetos', isolated: true, render: projects }],
   ['estudos', { label: 'Estudos', isolated: true, render: studies }],
   ['biblioteca', { label: 'Biblioteca', isolated: true, render: library }],
+  ...Object.entries(groups).map(([key, group]) => [key, { label: group.title, isolated: true, render: lifeView(key) }]),
   ['compras', { label: 'Compras', render: shopping }],
   ['conquistas', { label: 'Pote das Conquistas', render: achievements }],
   ['notas', { label: 'Notas', render: notes }],

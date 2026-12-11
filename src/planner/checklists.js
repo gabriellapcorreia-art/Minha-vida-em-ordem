@@ -1,3 +1,4 @@
+import { saveSyncedTask } from './task-agenda.js';
 import { dayInZone, localDateTime } from '../domain.js';
 import { UserError } from '../errors.js';
 import { card, list, el, required, checkbox, line, select, options, editor, entry, brDay, fromStore } from './fields.js';
@@ -5,9 +6,9 @@ import { eventOnDay, periods } from './rules.js';
 
 export async function checklists(ctx) {
   const { planner, store, date, today, zone, saved, dateChanged } = ctx;
-  const [lists, custom, marks, habits, records, agenda] = await Promise.all([
+  const [lists, custom, marks, habits, records, agenda, tasks, projects] = await Promise.all([
     planner.list('checklists'), planner.list('checklistItems'), planner.list('checklistMarks'),
-    fromStore(ctx, 'habitos', 'habitos'), fromStore(ctx, 'habitos_registros', 'habitos'), fromStore(ctx, 'agenda', 'agenda'),
+    fromStore(ctx, 'habitos', 'habitos'), fromStore(ctx, 'habitos_registros', 'habitos'), fromStore(ctx, 'agenda', 'agenda'), planner.list('tasks'), planner.list('projects'),
   ]);
   const localDay = value => dayInZone(new Date(value), zone);
   const events = agenda.filter(event => eventOnDay(event, date, localDay));
@@ -19,6 +20,13 @@ export async function checklists(ctx) {
     const label = event.titulo + (event.dia_inteiro ? ' · Dia inteiro' : ' · ' + localDateTime(event.inicio, zone).slice(11));
     if (event.status === 'cancelado') return el('p', label + ' · Cancelado', 'muted');
     return checkbox(label, event.status === 'concluido', async done => {
+      const task = tasks.find(row => row.id === event.id);
+      if (task) {
+        const project = projects.find(row => row.id === task.project);
+        const result = await saveSyncedTask(ctx, project, { state: done ? 'concluida' : 'aberta' }, task);
+        await saved(result.agendaPending ? 'Tarefa salva com sincronização pendente.' : 'Tarefa e compromisso atualizados.');
+        return;
+      }
       await store.update('agenda', event.id, { status: done ? 'concluido' : 'agendado' });
       await saved('Compromisso atualizado.');
     });

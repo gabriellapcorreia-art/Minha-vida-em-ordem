@@ -5,7 +5,8 @@ import { title, category, line, area, optional, dateTime, entry } from './fields
 
 export async function agenda(ctx) {
   const { store: db, today, zone, saved } = ctx;
-  const items = await db.list('agenda');
+  const [items, tasks] = await Promise.all([db.list('agenda'), ctx.planner ? ctx.planner.list('tasks') : []]);
+  const taskIds = new Set(tasks.map(row => row.id));
   const status = { agendado: 'Agendado', concluido: 'Concluído', cancelado: 'Cancelado' };
   const fields = title + category +
     '<label class="check"><input type="checkbox" name="dia_inteiro"> Dia inteiro</label>' +
@@ -52,8 +53,10 @@ export async function agenda(ctx) {
       const node = entry(row.titulo);
       const start = dateTime(row.inicio, zone, row.dia_inteiro);
       const end = row.fim ? ' até ' + dateTime(row.fim, zone, row.dia_inteiro) : '';
+      const taskLink = el('a', 'Editar tarefa em Projetos');
+      taskLink.href = '#projetos';
       node.append(el('p', [start + end, row.dia_inteiro && 'Dia inteiro', row.categoria, row.local, Object.hasOwn(status, row.status) ? status[row.status] : row.status].filter(Boolean).join(' · ')),
-        el('p', row.descricao), edit('Editar compromisso', editor(row)));
+        el('p', row.descricao), taskIds.has(row.id) ? taskLink : edit('Editar compromisso', editor(row)));
       return node;
     })), card('Novo compromisso', editor()),
   ];

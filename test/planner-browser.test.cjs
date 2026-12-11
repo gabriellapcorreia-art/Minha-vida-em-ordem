@@ -75,13 +75,17 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await click('Adicionar tarefa', project);
   await heading('Reservar espaço').waitFor();
   const task = box('Reservar espaço');
-  await task.getByText('Vincular à agenda', { exact: true }).click();
-  await click('Agendar tarefa', task);
-  await task.getByText('Atualizar na agenda', { exact: true }).click();
-  await field('Hora (opcional)', task).fill('14:00');
-  await click('Atualizar compromisso', task);
-  await page.getByText('Compromisso vinculado.', { exact: true }).waitFor();
   await nav('agenda', 'Compromissos');
+  await heading('Reservar espaço').waitFor();
+  assert.equal(await heading('Reservar espaço').count(), 1);
+  await nav('projetos', 'Novo projeto');
+  await task.getByText('Editar tarefa', { exact: true }).click();
+  await field('Hora na agenda (opcional)', task).fill('14:00');
+  await field('Prazo da tarefa', task).fill('2027-04-04');
+  await click('Salvar tarefa', task);
+  await page.getByText('Tarefa salva.', { exact: true }).waitFor();
+  await nav('agenda', 'Compromissos');
+  await box('Reservar espaço').getByText(/04\/04\/2027 às 14:00/).waitFor();
   assert.equal(await heading('Reservar espaço').count(), 1);
 
   await nav('metas', 'Nova meta');
@@ -97,6 +101,16 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await page.getByText('Tarefa salva.', { exact: true }).waitFor();
   await nav('metas', 'Nova meta');
   await box('Entregar feira').getByText(/1 de 1 tarefas/).waitFor();
+  await nav('agenda', 'Compromissos');
+  await box('Reservar espaço').getByText(/Concluído/).waitFor();
+  await nav('projetos', 'Novo projeto');
+  await task.getByText('Editar tarefa', { exact: true }).click();
+  await task.getByLabel('Situação da tarefa').selectOption('cancelada');
+  await click('Salvar tarefa', task);
+  await page.getByText('Tarefa salva.', { exact: true }).waitFor();
+  await nav('agenda', 'Compromissos');
+  await box('Reservar espaço').getByText(/Cancelado/).waitFor();
+
 
   await nav('estudos', 'Novo curso');
   await field('Nome do curso').fill('Curso fictício');
@@ -129,6 +143,75 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await page.getByText('1 de 3 livros concluídos', { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
+  const openNew = async (route, name) => {
+    await nav(route, name);
+    const section = box(name);
+    await section.getByText('Novo registro', { exact: true }).click();
+    return section;
+  };
+  const finance = await openNew('financeiro', 'Dívidas e valores a receber');
+  await field('Título', finance).fill('Dívida fictícia');
+  await field('Valor (R$)', finance).fill('100');
+  await field('Quantidade de parcelas', finance).fill('3');
+  await field('Vencimento', finance).fill('2027-03-01');
+  await click('Adicionar registro', finance);
+  await box('Dívida fictícia').getByText(/1\/3/).waitFor();
+  await click('Liquidar parcela 1', box('Dívida fictícia'));
+  await box('Dívida fictícia').getByRole('button', { name: 'Reabrir parcela 1' }).waitFor();
+
+  const docs = await openNew('documentos', 'Documentos privados');
+  await field('Título', docs).fill('Foto fictícia da evolução');
+  await field('Categoria', docs).fill('Evolução');
+  await field('Foto fictícia opcional', docs).setInputFiles({
+    name: 'ficticia.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jQMcAAAAASUVORK5CYII=', 'base64'),
+  });
+  await click('Adicionar registro', docs);
+  await heading('Foto fictícia da evolução').waitFor();
+  await field('Buscar por título ou categoria').fill('Inexistente');
+  await heading('Foto fictícia da evolução').waitFor({ state: 'hidden' });
+  await field('Buscar por título ou categoria').fill('evolução');
+  await heading('Foto fictícia da evolução').waitFor();
+
+  const family = await openNew('antonella', 'Rotina, escola e desenvolvimento');
+  await field('Título', family).fill('Encontro fictício');
+  await family.getByLabel('Tipo de registro').selectOption('conexao');
+  await family.getByLabel('Documento privado associado').selectOption({ label: 'Foto fictícia da evolução' });
+  await click('Adicionar registro', family);
+  await click('Enviar para agenda', box('Encontro fictício'));
+  await page.getByText('Compromisso sincronizado.', { exact: true }).waitFor();
+
+  const fitness = await openNew('fitness', 'Medidas e bioimpedância');
+  await field('Título', fitness).fill('Medida fictícia');
+  await field('Peso (kg)', fitness).fill('62.5');
+  await fitness.getByLabel('Foto de evolução').selectOption({ label: 'Foto fictícia da evolução' });
+  await click('Adicionar registro', fitness);
+  await box('Medida fictícia').getByRole('img').waitFor();
+  await nav('aurora', 'Comandos da Aurora');
+  await field('Comando').fill('registrar hidratação 250 ml');
+  await click('Enviar');
+  await page.getByText('Hidratação registrada.', { exact: true }).waitFor();
+  await nav('fitness', 'Acompanhamento');
+  await page.getByText(/250 ml hoje/).waitFor();
+
+  const beauty = await openNew('beleza', 'Produtos e reposição');
+  await field('Título', beauty).fill('Produto fictício');
+  await field('Quantidade disponível', beauty).fill('1');
+  await field('Avisar reposição a partir de', beauty).fill('2');
+  await click('Adicionar registro', beauty);
+  await page.getByText('Reposição necessária.', { exact: true }).waitFor();
+
+  const house = await openNew('casa', 'Limpeza, organização e manutenção');
+  await field('Título', house).fill('Limpeza fictícia');
+  await house.getByLabel('Frequência').selectOption('semanal');
+  await click('Adicionar registro', house);
+  await heading('Limpeza fictícia').waitFor();
+  await click('Criar próxima ocorrência', box('Limpeza fictícia'));
+  await page.getByText('Próxima ocorrência criada.', { exact: true }).waitFor();
+  assert.equal(await heading('Limpeza fictícia').count(), 2);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+
+  await nav('biblioteca', 'Nova referência');
   await page.reload();
   await heading('Livro Fictício').waitFor();
   await click('Sair');
@@ -137,5 +220,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   assert.equal(await heading('Livro Fictício').count(), 0);
   await nav('checklists', 'Nova lista personalizada');
   assert.equal(await heading('Rotina pessoal').count(), 0);
+  await nav('documentos', 'Documentos privados');
+  assert.equal(await heading('Foto fictícia da evolução').count(), 0);
   assert.deepEqual(failures, []);
 });

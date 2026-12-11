@@ -1,0 +1,196 @@
+import { el, card, list, run } from '../ui.js';
+import { area, line, entry, editor, editForm, select } from '../planner/fields.js';
+import { groups } from './catalog.js';
+import { advanceMonth, cents, collection, executeLifeOperation, expensePlan, periodDate } from './operations.js';
+
+const currency = centsValue => (centsValue / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+function fieldMarkup(field, name, references) {
+  if (field.options) return select(field.label, name, field.options);
+  if (field.collections) return select(field.label, name, references, 'Sem vínculo');
+  if (field.type === 'textarea') return area(field.label, name);
+  if (field.type === 'file') return line(field.label, name, 'file', 'accept="image/png,image/jpeg"');
+  const numeric = ['money', 'day', 'integer', 'positive', 'parts', 'percent', 'decimal'].includes(field.type);
+  const step = ['money', 'decimal', 'percent'].includes(field.type) ? 'min="0" step="0.01" ' : 'min="0" step="1" ';
+  return line(field.label, name, numeric ? 'number' : field.type, (numeric ? step : '') + (field.required ? 'required' : ''));
+}
+
+export function cashProjection({ movements, bills, obligations }, month) {
+  let actual = 0;
+  let expected = 0;
+  function apply(value, date, status) {
+    if (!date?.startsWith(month + '-') || status === 'cancelado') return;
+    if (status === 'realizado') actual += value;
+    else expected += value;
+  }
+  for (const row of movements) apply(cents(row.value) * (row.type === 'receita' ? 1 : -1), row.date, row.status);
+  for (const row of bills) {
+    if (!row.due) continue;
+    let date = row.due;
+    // A conta fixa é a fonte da previsão. A projeção não cria lançamentos.
+    for (let n = 0; date.slice(0, 7) < month && row.recurring !== 'nenhuma' && n < 3660; n++) {
+      date = row.recurring === 'mensal' ? advanceMonth(row.due, n + 1) : periodDate(date, row.recurring);
+    }
+    const status = date === row.due ? row.status : row.status === 'cancelado' ? 'cancelado' : 'previsto';
+    apply(-cents(row.value), date, status);
+    if (['semanal', 'diaria'].includes(row.recurring) && date.slice(0, 7) === month) {
+      for (date = periodDate(date, row.recurring); date.slice(0, 7) === month; date = periodDate(date, row.recurring)) {
+        apply(-cents(row.value), date, row.status === 'cancelado' ? 'cancelado' : 'previsto');
+      }
+    }
+  }
+  for (const row of obligations) {
+    if (!row.due) continue;
+    const parts = expensePlan(cents(row.value), row.parts || 1);
+    parts.forEach((amount, index) => {
+      const status = row.status === 'cancelado' ? 'cancelado' : row.settled?.includes(index) || row.status === 'realizado' ? 'realizado' : 'previsto';
+      apply(amount * (row.type === 'receber' ? 1 : -1), advanceMonth(row.due, index), status);
+    });
+  }
+  return { actual, expected, total: actual + expected };
+}
+
+function download(data) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  const link = el('a');
+  link.href = url;
+  link.download = 'documentos-privados.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function lifeView(group) {
+  return async ctx => {
+    const definitions = groups[group].entities;
+    const kinds = new Set(Object.keys(definitions));
+    for (const [, fields] of Object.values(definitions)) {
+      for (const field of Object.values(fields)) for (const related of field.collections ?? []) kinds.add(related);
+    }
+    const datasets = Object.fromEntries(await Promise.all([...kinds].map(async kind => [kind, await ctx.planner.list(collection(kind))])));
+    const canonical = new Map(Object.entries(datasets).flatMap(([kind, rows]) => rows.map(row => [kind + ':' + row.id, row])));
+    function markup(fields) {
+      return line('Título', 'name', 'text', 'required maxlength="150"') + Object.entries(fields).map(([name, field]) => {
+        const refs = new Map((field.collections ?? []).flatMap(kind => datasets[kind].map(row => [kind + ':' + row.id, row.name])));
+        return fieldMarkup(field, name, refs);
+      }).join('');
+    }
+    async function save(kind, data, row) {
+      const record = await executeLifeOperation(ctx, { type: 'salvar_registro', kind, fields: data, id: row?.id });
+      if (row?.scheduled && ctx.enabledModules.includes('agenda')) {
+        try { await executeLifeOperation(ctx, { type: 'sincronizar_compromisso', record, category: groups[group].title }); }
+        catch { return ctx.saved('Registro salvo. Sincronização pendente; use Enviar para agenda.'); }
+      }
+      await ctx.saved('Registro salvo.');
+    }
+    function section(kind, label, fields) {
+      const rows = datasets[kind];
+      const items = list(rows, 'Nenhum registro nesta categoria.', row => {
+        const node = entry(row.name);
+        for (const [key, field] of Object.entries(fields)) {
+          const value = row[key];
+          if (value === '' || value == null || field.type === 'file') continue;
+          const display = field.options?.[value] ?? (field.collections ? canonical.get(value)?.name : field.type === 'money' ? currency(cents(value)) : value);
+          if (display != null) node.append(el('p', field.label + ' · ' + display));
+        }
+        const photo = row.image || (row.photo && canonical.get(row.photo)?.image);
+        if (photo) {
+          const image = el('img', null, 'photo');
+          image.src = photo;
+          image.alt = 'Foto fictícia de ' + row.name;
+          node.append(image);
+        }
+        if (row.reference && kind === 'documentos') {
+          const link = el('a', 'Abrir referência externa');
+          link.href = row.reference;
+          link.rel = 'noopener noreferrer';
+          link.target = '_blank';
+          node.append(link);
+        }
+        if (kind === 'faturas') {
+          const total = datasets.movimentacoes.filter(item => item.invoice === 'faturas:' + row.id && item.type === 'despesa' && item.status !== 'cancelado')
+            .reduce((sum, item) => sum + cents(item.value), 0);
+          node.append(el('p', 'Total em despesas · ' + currency(total)));
+        }
+        if (kind === 'obrigacoes' && row.due && row.parts > 1) {
+          const parts = expensePlan(cents(row.value), row.parts);
+          node.append(el('h4', 'Parcelas'));
+          // A obrigação é a origem de suas parcelas. Alterar a situação de uma parcela não cria outro lançamento.
+          const installments = el('ol', null, 'entries');
+          parts.forEach((value, index) => {
+            const part = entry();
+            part.append(el('p', (index + 1) + '/' + parts.length + ' · ' + advanceMonth(row.due, index) + ' · ' + currency(value)));
+            if (row.status === 'previsto') {
+              const button = el('button', row.settled?.includes(index) ? 'Reabrir parcela ' + (index + 1) : 'Liquidar parcela ' + (index + 1), 'quiet');
+              button.onclick = () => run(button, async () => {
+                  const old = row.settled ?? [];
+                  await ctx.planner.save(kind, { settled: old.includes(index) ? old.filter(value => value !== index) : [...old, index] }, row.id);
+                  await ctx.saved('Parcela atualizada.');
+              });
+              part.append(button);
+            }
+            installments.append(part);
+          });
+          node.append(installments);
+        }
+        if (kind === 'produtos' && row.quantity !== '' && row.minimum !== '' && row.quantity <= row.minimum) {
+          node.append(el('p', 'Reposição necessária.'));
+        }
+        node.append(editForm('Editar registro', markup(fields), 'Salvar registro', row, data => save(kind, data, row)));
+        if (row.date && row.recurring && row.recurring !== 'nenhuma' && ['familia', 'cuidados', 'tarefasdomesticas'].includes(kind)) {
+          node.append(editor('', 'Criar próxima ocorrência', {}, async () => {
+            const root = row.origin ?? row.id;
+            const date = periodDate(row.date, row.recurring);
+            await executeLifeOperation(ctx, { type: 'salvar_registro', kind, fields: { ...row, date, status: 'previsto' }, identity: { origin: root } });
+            await ctx.saved('Próxima ocorrência criada.');
+          }));
+        }
+        if (row.date && ctx.enabledModules.includes('agenda') &&
+            (kind === 'familia' && ['compromisso', 'escolar', 'extra', 'conexao'].includes(row.type) || ['cuidados', 'tarefasdomesticas'].includes(kind))) {
+          node.append(editor('', 'Enviar para agenda', {}, async () => {
+            await executeLifeOperation(ctx, { type: 'sincronizar_compromisso', record: row, category: groups[group].title });
+            await ctx.planner.save(kind, { scheduled: true }, row.id);
+            await ctx.saved('Compromisso sincronizado.');
+          }));
+        }
+        return node;
+      });
+      return card(label, items, editForm('Novo registro', markup(fields), 'Adicionar registro', { date: ctx.today }, data => save(kind, data)));
+    }
+    const result = [];
+    if (group === 'financeiro') {
+      const preview = el('p');
+      function update(month) {
+        const { actual, expected, total } = cashProjection({ movements: datasets.movimentacoes, bills: datasets.contas, obligations: datasets.obrigacoes }, month);
+        preview.textContent = 'Realizado: ' + currency(actual) + ' · A realizar: ' + currency(expected) + ' · Projeção: ' + currency(total);
+      }
+      update(ctx.today.slice(0, 7));
+      result.push(card('Previsão mensal', editor(line('Mês da previsão', 'month', 'month', 'required'), 'Consultar previsão',
+        { month: ctx.today.slice(0, 7) }, data => update(data.month)), preview));
+    }
+    if (group === 'fitness') {
+      const hydrated = datasets.hidratacao.filter(row => row.date === ctx.today).reduce((sum, row) => sum + row.volume, 0);
+      let start = new Date(ctx.today + 'T00:00Z');
+      start.setUTCDate(start.getUTCDate() - 6);
+      const frequency = new Set(datasets.treinos.filter(row => row.status === 'realizado' && row.date >= start.toISOString().slice(0, 10) && row.date <= ctx.today).map(row => row.date)).size;
+      result.push(card('Acompanhamento', el('p', hydrated + ' ml hoje · ' + frequency + ' dia(s) de treino nos últimos 7 dias')));
+    }
+    if (group === 'documentos') {
+      const search = el('input');
+      search.type = 'search';
+      const label = el('label', 'Buscar por título ou categoria');
+      label.append(search);
+      const exportButton = el('button', 'Exportar documentos desta conta', 'quiet');
+      exportButton.onclick = async () => download(await ctx.planner.list('documentos'));
+      const documents = section('documentos', 'Documentos privados', definitions.documentos[1]);
+      search.oninput = () => {
+        const term = search.value.trim().toLocaleLowerCase('pt-BR');
+        documents.querySelector('ul')?.querySelectorAll(':scope > li').forEach((node, index) => {
+          const item = datasets.documentos[index];
+          node.hidden = ![item.name, item.category].some(value => value.toLocaleLowerCase('pt-BR').includes(term));
+        });
+      };
+      return [card('Acervo da conta', label, exportButton), documents];
+    }
+    return [...result, ...Object.entries(definitions).map(([kind, [label, fields]]) => section(kind, label, fields))];
+  };
+}

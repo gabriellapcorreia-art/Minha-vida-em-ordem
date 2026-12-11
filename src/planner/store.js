@@ -1,6 +1,7 @@
+import { templates } from '../life/catalog.js';
 import { UserError } from '../errors.js';
 
-const collections = new Set(['checklists', 'checklistItems', 'checklistMarks', 'goals', 'progress', 'projects', 'tasks', 'courses', 'subjects', 'topics', 'sessions', 'books', 'quotes', 'readingGoals']);
+const collections = new Set(['checklists', 'checklistItems', 'checklistMarks', 'goals', 'progress', 'projects', 'tasks', 'courses', 'subjects', 'topics', 'sessions', 'books', 'quotes', 'readingGoals', ...Object.keys(templates)]);
 
 export function createPlanner(storage, verifyOwner, locks = globalThis.navigator?.locks) {
   function key(owner) { return 'mvo-planner-2027:' + owner; }
