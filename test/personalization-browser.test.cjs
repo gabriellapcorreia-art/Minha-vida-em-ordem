@@ -1,0 +1,110 @@
+const { chromium } = require('playwright');
+const { readFileSync } = require('node:fs');
+const { resolve } = require('node:path');
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+
+test('três perfis preservam identidades, áreas e registros independentes', async t => {
+  const root = resolve(__dirname, '..');
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH === '' ? undefined :
+    process.env.CHROMIUM_PATH ?? '/usr/bin/chromium', args: ['--no-sandbox'] });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 360, height: 800 } });
+  page.setDefaultTimeout(10000);
+  await page.route('https://profiles.example.invalid/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/src/bootstrap.js') return route.fulfill({ contentType:'text/javascript', body:
+      "import {mount} from './app.js';import {createClient} from '/test/fake-supabase.mjs';mount(createClient(),undefined,{plannerStorage:localStorage,onboarding:true});" });
+    if (path.endsWith('.mjs')) return route.fulfill({ contentType:'text/javascript', body:readFileSync(resolve(root,'.'+path),'utf8') });
+    return route.fulfill({ path: resolve(root, '.' + (path === '/' ? '/index.html' : path)) });
+  });
+  await page.goto('https://profiles.example.invalid/');
+  const button = (name, scope = page) => scope.getByRole('button', { name, exact:true });
+  const heading = name => page.getByRole('heading', { name, exact:true });
+  const card = name => heading(name).locator('..');
+  const nav = key => page.locator('nav a[href="#' + key + '"]').click();
+  async function login(id) {
+    await page.getByLabel('E-mail').fill(id+'@example.invalid');
+    await page.getByLabel('Senha').fill('teste');
+    await button('Entrar').click();
+    await page.locator('#workspace').waitFor();
+  }
+  async function setup(name, assistant, palette, theme, style, proactive, keys) {
+    await heading('Comece pelo que faz sentido para você').waitFor();
+    await page.getByLabel('Nome ou apelido').fill(name);
+    await page.getByLabel('Nome da assistente').fill(assistant);
+    await page.getByLabel('Paleta').selectOption(palette);
+    await page.getByLabel('Tema').selectOption(theme);
+    await page.getByLabel('Estilo de comunicação').selectOption(style);
+    await page.getByLabel('Proatividade').selectOption(proactive);
+    for (const label of keys) await button(label).click();
+    await button('Continuar para minha página').click();
+    await heading('Comandos da '+assistant).waitFor();
+  }
+  async function command(text) {
+    await page.getByLabel('Comando', { exact:true }).fill(text);
+    await button('Enviar').click();
+  }
+  await login('a');
+  await setup('Perfil A','Íris','oceano','escuro','direto','desligada',['Central financeira']);
+  assert.equal(await page.locator('nav a[href="#filhos"]').count(),0);
+  assert.equal(await page.locator('html').getAttribute('data-palette'),'oceano');
+  await nav('inicio');
+  await heading('Olá, Perfil A').waitFor();
+  await page.getByLabel('Captura rápida por texto ou ditado').fill('registrar despesa 21 reais: Material fictício');
+  await button('Registrar').click();
+  await page.getByText('1 alteração(ões) realizada(s).', { exact:true }).waitFor();
+  assert.equal(await button('Confirmar e executar lote').isVisible(),false);
+  await nav('aurora');
+  await command('ocultar Central financeira');
+  await page.locator('nav a[href="#financeiro"]').waitFor({state:'hidden'});
+  await command('ativar Central financeira');
+  await nav('financeiro');
+  await heading('Material fictício').waitFor();
+  await nav('personalizar');
+  await page.getByLabel('Nome da nova área').fill('Cuidados de animais');
+  await button('Criar área').click();
+  await page.getByRole('link',{name:'Cuidados de animais',exact:true}).click();
+  await page.getByLabel('Nome do campo').fill('Espécie');
+  await button('Adicionar campo').click();
+  await page.getByLabel('Espécie', { exact: true }).waitFor();
+  await page.getByLabel('Título do registro').fill('Animal fictício');
+  await page.getByLabel('Espécie',{exact:true}).fill('Espécie fictícia');
+  await button('Adicionar item').click();
+  await heading('Animal fictício').waitFor();
+  await button('Sair').click();
+
+  await login('b');
+  await setup('Perfil B','Nina','rose','claro','acolhedor','discreta',['Filhos','Saúde']);
+  assert.equal(await page.getByRole('link',{name:'Cuidados de animais',exact:true}).count(),0);
+  await nav('filhos');
+  const dependents = card('Espaços individuais');
+  await dependents.getByText('Novo registro',{exact:true}).click();
+  await dependents.getByRole('textbox',{name:'Título',exact:true}).fill('Dependente fictício um');
+  await button('Adicionar registro',dependents).click();
+  await heading('Dependente fictício um').waitFor();
+  await dependents.getByText('Novo registro',{exact:true}).click();
+  await dependents.getByRole('textbox',{name:'Título',exact:true}).fill('Dependente fictício dois');
+  await button('Adicionar registro',dependents).click();
+  await heading('Dependente fictício dois').waitFor();
+  const family = card('Rotina, escola e desenvolvimento');
+  await family.getByText('Novo registro',{exact:true}).click();
+  await family.getByLabel('Título',{exact:true}).fill('Rotina fictícia');
+  await family.getByLabel('Espaço individual').selectOption({label:'Dependente fictício dois'});
+  await button('Adicionar registro',family).click();
+  await family.getByRole('heading',{name:'Dependente fictício dois',exact:true}).waitFor();
+  await button('Sair').click();
+
+  await login('c');
+  await setup('Perfil C','Sol','bosque','automatico','detalhado','ativa',['Estudos','Biblioteca']);
+  assert.equal(await page.locator('nav a[href="#filhos"]').count(),0);
+  assert.equal(await page.locator('nav a[href="#biblioteca"]').count(),1);
+  assert.equal(await page.locator('html').getAttribute('data-palette'),'bosque');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
+  await button('Sair').click();
+  await login('a');
+  await page.getByRole('link',{name:'Íris',exact:true}).waitFor();
+  await nav('financeiro');
+  await heading('Material fictício').waitFor();
+  assert.equal(await page.locator('html').getAttribute('data-palette'),'oceano');
+});

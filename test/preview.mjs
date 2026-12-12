@@ -6,10 +6,10 @@ const root = new URL('../', import.meta.url);
 const types = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css' };
 const bootstrap = `import { mount } from './app.js';
 import { createClient } from '/fake-supabase.mjs';
-mount(createClient({ demo: true }), undefined, { plannerStorage: localStorage });`;
+mount(createClient({ demo: true }), undefined, { plannerStorage: localStorage, onboarding: true });`;
 
 const demoNotice = `<aside class="muted" aria-label="Ambiente de demonstração">
-  Prévia com dados fictícios. Use <strong>a@example.invalid</strong> ou <strong>b@example.invalid</strong>
+  Prévia com dados fictícios. Use <strong>a@example.invalid</strong>, <strong>b@example.invalid</strong> ou <strong>c@example.invalid</strong>
   com a senha <strong>teste</strong>. Evite inserir dados pessoais nesta prévia.
 </aside>`;
 

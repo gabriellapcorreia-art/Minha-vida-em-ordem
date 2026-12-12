@@ -23,6 +23,8 @@ import { backupView } from './planner/backup-view.js';
 
 import { auroraSettings } from './planner/aurora-settings.js';
 
+import { personalization } from './planner/personalization.js';
+
 export const modules = new Map([
   ['inicio', { label: 'Visão geral', render: home }],
   ['agenda', { label: 'Agenda', render: agenda }],
@@ -35,6 +37,7 @@ export const modules = new Map([
   ...Object.entries(groups).map(([key, group]) => [key, { label: group.title, isolated: true, render: lifeView(key) }]),
   ['evolucao', { label: 'Evolução', isolated: true, render: evolution }],
   ['lembretes', { label: 'Lembretes', isolated: true, render: reminders }],
+  ['personalizar', { label: 'Personalizar', isolated: true, render: personalization }],
   ['backup', { label: 'Backup', isolated: true, render: backupView }],
   ['compras', { label: 'Compras', render: shopping }],
   ['conquistas', { label: 'Pote das Conquistas', render: achievements }],

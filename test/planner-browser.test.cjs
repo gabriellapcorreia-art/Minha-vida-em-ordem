@@ -173,7 +173,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await field('Buscar por título ou categoria').fill('evolução');
   await heading('Foto fictícia da evolução').waitFor();
 
-  const family = await openNew('antonella', 'Rotina, escola e desenvolvimento');
+  const family = await openNew('filhos', 'Rotina, escola e desenvolvimento');
   await field('Título', family).fill('Encontro fictício');
   await family.getByLabel('Tipo de registro').selectOption('conexao');
   await family.getByLabel('Documento privado associado').selectOption({ label: 'Foto fictícia da evolução' });
@@ -281,7 +281,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await page.getByText('Registro do dia salvo.', { exact: true }).waitFor();
   await nav('backup', 'Restaurar o planejador');
   const exportBox = box('Exportar dados');
-  await exportBox.getByRole('checkbox').first().check();
+  await exportBox.getByRole('button', { name: 'Baixar cópia restaurável do planejador' }).locator('..').getByRole('checkbox').check();
   const exported = page.waitForEvent('download');
   await click('Baixar cópia restaurável do planejador', exportBox);
   const backup = await exported;
@@ -296,7 +296,6 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await nav('aurora', 'Comandos da Aurora');
   await field('Comando').fill('registrar hidratação 180 ml; registrar despesa 33 reais: Material de teste');
   await click('Enviar');
-  await click('Confirmar e executar lote');
   await page.getByText('2 alteração(ões) realizada(s).', { exact: true }).waitFor();
   await nav('aurora-config', 'Histórico de lotes');
   await click('Desfazer lote');

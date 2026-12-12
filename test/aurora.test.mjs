@@ -11,17 +11,18 @@ function memory(owner, rows) {
 }
 const fixture = () => ({
   planner: memory('a', new Map()), today: '2027-03-04', zone: 'UTC',
-  enabledModules: ['fitness', 'financeiro', 'beleza', 'lembretes', 'biblioteca', 'habitos', 'estudos'],
+  enabledModules: ['fitness', 'financeiro', 'beleza', 'lembretes', 'biblioteca', 'habitos', 'estudos', 'pessoal'],
 });
 
 test('lote misto confirma primeiro, executa atomicamente, deduplica e permite desfazer', async () => {
   const ctx = fixture();
   const plan = await prepareBatch(ctx, 'registrar hidratação 250 ml; registrar despesa 12,50 reais: Material');
-  await assert.rejects(executeBatch(ctx.planner, plan), /Confirme/);
+  const sensitive = await prepareBatch(ctx, 'registrar reflexão: Texto fictício');
+  await assert.rejects(executeBatch(ctx.planner, sensitive), /Confirme/);
   assert.deepEqual(await ctx.planner.list('hidratacao'), []);
-  assert.deepEqual(await executeBatch(ctx.planner, plan, true), { applied: 2, duplicate: false });
+  assert.deepEqual(await executeBatch(ctx.planner, plan), { applied: 2, duplicate: false });
   assert.equal((await ctx.planner.list('movimentacoes'))[0].value, 12.5);
-  assert.deepEqual(await executeBatch(ctx.planner, plan, true), { applied: 0, duplicate: true });
+  assert.deepEqual(await executeBatch(ctx.planner, plan), { applied: 0, duplicate: true });
   await ctx.planner.undoAurora(plan.id);
   assert.deepEqual(await ctx.planner.list('hidratacao'), []);
   assert.deepEqual(await ctx.planner.list('movimentacoes'), []);

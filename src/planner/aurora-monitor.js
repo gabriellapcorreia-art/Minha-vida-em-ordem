@@ -1,3 +1,4 @@
+import { approvedContext } from './context-memory.js';
 import { dayInZone, localDateTime, nextDay } from '../domain.js';
 import { periodStart } from './evolution.js';
 import { reminderOccurs } from './reminder-rules.js';
@@ -112,7 +113,13 @@ export const defaultAlerts = { enabled: false, frequency: 'diaria', at: '09:00',
 
 export async function runAuroraCheck(ctx, now = new Date()) {
   const { planner, store, zone } = ctx;
-  const preferences = (await planner.list('auroraPreferences'))[0];
+  const manual = (await planner.list('auroraPreferences'))[0];
+  const personal = ctx.personal?.configured ? ctx.personal : null;
+  if (personal?.proactivity === 'desligada') return false;
+  const memory = manual?.enabled || personal ? approvedContext(await planner.list('auroraMemory')) : {};
+  const preferences = manual ?? (personal && { ...defaultAlerts, enabled: true,
+    frequency: personal.proactivity === 'discreta' ? 'semanal' : 'diaria', at: memory.time || defaultAlerts.at });
+
   const window = checkWindow(now, zone, preferences);
   if (!window) return false;
   const previous = await planner.list('auroraAlerts');
@@ -129,5 +136,10 @@ export async function runAuroraCheck(ctx, now = new Date()) {
     [key, ctx.enabledModules.includes(route) ? await source.list(kind) : []]));
   const data = Object.fromEntries([...await read(types, planner), ...await read(core, store)]);
   const seen = new Set(previous.flatMap(row => row.keys));
-  return planner.saveAuroraAlerts(window.key, evaluateAurora({ ...data, zone }, preferences, window.today).filter(row => !seen.has(row.key)));
+  const candidates = evaluateAurora({ ...data, zone }, preferences, window.today).filter(row => !seen.has(row.key));
+  const focusGroups = { financas: ['orcamento','saldo','vencimentos'], estudos: ['estudos-prazo','estudos-ritmo'], leitura: ['leitura','leitura-mes'] };
+  const preferred = new Set(focusGroups[memory.focus] ?? [memory.focus]);
+  const score = row => Number(preferred.has(row.key.split(':')[0]));
+  candidates.sort((a, b) => score(b) - score(a));
+  return planner.saveAuroraAlerts(window.key, candidates);
 }

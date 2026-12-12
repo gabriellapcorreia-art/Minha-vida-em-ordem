@@ -37,7 +37,7 @@ export async function evolution(ctx) {
     ['Vida social', 'social', ['social']],
     ['Viagens e experiências', 'viagens', ['roteiros']],
     ['Lista de desejos', 'desejos', ['desejos']],
-    ['Universo Antonella', 'antonella', ['familia']],
+    ['Filhos', 'filhos', ['familia']],
     ['Central financeira', 'financeiro', ['movimentacoes']],
   ].filter(([, route]) => ctx.enabledModules.includes(route));
   const bundles = await Promise.all(areas.map(async ([name, , kinds]) => [name,

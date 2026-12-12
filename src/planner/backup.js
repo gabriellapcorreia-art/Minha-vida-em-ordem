@@ -8,6 +8,8 @@ const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 function naturalKey(kind, row) {
   if (kind === 'checklistMarks') return row.item && row.date ? row.item + ':' + row.date : '';
   if (kind === 'reminderMarks') return row.reminder && row.date ? row.reminder + ':' + row.date : '';
+  if (kind === 'experience') return 'experience';
+  if (kind === 'moduleLabels') return row.module;
   if (kind === 'auroraPreferences') return 'preferencias';
   if (kind === 'auroraAlerts') return row.window;
   if (kind === 'rituais') return row.date;

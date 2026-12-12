@@ -1,3 +1,4 @@
+import { approvedContext } from './context-memory.js';
 import { UserError } from '../errors.js';
 import { normalize, nextDay } from '../domain.js';
 import { lifeFields } from '../life/operations.js';
@@ -14,6 +15,15 @@ export function parseOperation(text) {
   if (match = text.match(/^registrar reflex[ãa]o\s*:\s*(.+)$/iu)) return { type: 'reflection', note: match[1] };
   if (match = text.match(/^registrar despesa\s+([0-9]+(?:[.,]\d{1,2})?)\s*reais?\s*:\s*(.+)$/iu)) return { type: 'expense', amount: match[1].replace(',', '.'), name: match[2] };
   if (match = text.match(/^atualizar leitura\s*:\s*(.+?)\s+p[áa]gina\s+(\d+)$/iu)) return { type: 'reading', name: match[1], page: Number(match[2]) };
+  if (match = text.match(/^planejar autocuidado\s*:\s*(.+?)\s+(hoje|amanh[ãa])$/iu)) {
+    return { type: 'routine', name: match[1], offset: days[normalize(match[2])], frequency: 'nenhuma' };
+  }
+  if (match = text.match(/^(ideia|tarefa)\s*:\s*(.+)$/iu)) return { type: 'capture', itemType: match[1].toLowerCase(), name: match[2] };
+  if (match = text.match(/^lembrete\s*:\s*(.+?)\s+(hoje|amanh[ãa])\s+[àa]s\s+(\d{1,2})(?:h|:)(\d{2})?$/iu)) {
+    const hours = Number(match[3]), minutes = Number(match[4] ?? 0);
+    if (hours > 23 || minutes > 59 || /[0-9]:$/.test(text)) throw new UserError('Informe um horário válido.');
+    return { type: 'reminder', name: match[1], offset: days[normalize(match[2])], time: [hours, minutes].map(x => String(x).padStart(2, '0')).join(':') };
+  }
   if (match = text.match(/^concluir autocuidado\s*:\s*(.+)$/iu)) return { type: 'finish-care', name: match[1] };
   if (match = text.match(/^concluir compromisso\s*:\s*(.+)$/iu)) return { type: 'event', name: match[1] };
   if (match = text.match(/^planejar autocuidado\s*:\s*(.+?)\s+(hoje|amanh[ãa])\s+[àa]s\s+(\d{1,2})(?:h|:)(\d{2})?(?:\s+(diariamente|semanalmente|mensalmente))?$/iu)) {
@@ -49,13 +59,12 @@ export async function prepareBatch(ctx, input) {
         plan.requiresConfirmation = true;
         plan.steps.push('Guardar reflexão privada');
         plan.changes.push(create('diario', await lifeFields('diario', {
-          name: 'Reflexão da Aurora', type: 'reflexao', date: ctx.today, mood: 'sem_registro', note: action.note,
+          name: 'Reflexão da ' + (ctx.personal?.assistant ?? 'Aurora'), type: 'reflexao', date: ctx.today, mood: 'sem_registro', note: action.note,
         })));
         break;
       }
       case 'expense': {
         moduleEnabled(ctx, 'financeiro');
-        plan.requiresConfirmation = true;
         plan.steps.push('Registrar despesa de R$ ' + action.amount);
         plan.changes.push(create('movimentacoes', await lifeFields('movimentacoes', {
           name: action.name, type: 'despesa', date: ctx.today, value: action.amount, recurring: 'nenhuma', status: 'realizado',
@@ -76,14 +85,32 @@ export async function prepareBatch(ctx, input) {
         moduleEnabled(ctx, 'beleza');
         moduleEnabled(ctx, 'lembretes');
         const date = action.offset ? nextDay(ctx.today) : ctx.today;
+        const time = action.time ?? approvedContext(await ctx.planner.list('auroraMemory')).time;
+        if (!time) throw new UserError('Informe o horário da rotina ou cadastre um horário preferido na memória.');
         const care = create('cuidados', await lifeFields('cuidados', {
           name: action.name, type: 'procedimento', date, recurring: action.frequency, status: 'previsto',
         }));
         plan.requiresConfirmation = true;
-        plan.steps.push('Criar rotina de autocuidado e lembrete em ' + date + ' às ' + action.time);
-        plan.changes.push(care, create('reminders', { name: 'Rotina de autocuidado', date, time: action.time, frequency: action.frequency, source: 'cuidados:' + care.id }));
+        plan.steps.push('Criar rotina de autocuidado e lembrete em ' + date + ' às ' + time);
+        plan.changes.push(care, create('reminders', { name: 'Rotina de autocuidado', date, time, frequency: action.frequency, source: 'cuidados:' + care.id }));
         break;
       }
+      case 'capture': {
+        if (action.itemType === 'ideia' && ctx.enabledModules.includes('projetos')) {
+          plan.changes.push(create('projects', { name: action.name.trim(), state: 'ideia', priority: 'normal', owner: '', budget: null, deadline: '' }));
+          plan.steps.push('Anotar ideia no banco de projetos');
+        } else {
+          plan.changes.push(create('personalInbox', { name: action.name.trim(), date: ctx.today, kind: action.itemType, done: false }));
+          plan.steps.push('Anotar ' + action.itemType + ' na página inicial');
+        }
+        break;
+      }
+      case 'reminder':
+        moduleEnabled(ctx, 'lembretes');
+        plan.changes.push(create('reminders', { name: action.name.trim(), date: action.offset ? nextDay(ctx.today) : ctx.today,
+          time: action.time, frequency: 'nenhuma' }));
+        plan.steps.push('Registrar lembrete');
+        break;
       case 'finish-care': {
         moduleEnabled(ctx, 'beleza');
         const rows = (await ctx.planner.list('cuidados')).filter(row => row.status === 'previsto' && normalize(row.name) === normalize(action.name));

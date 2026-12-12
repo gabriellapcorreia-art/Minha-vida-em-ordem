@@ -38,7 +38,7 @@ export async function applyPlan(ctx, action, confirmed = false) {
     const minutes = sessions.filter(row => between(row.day)).reduce((s, row) => s + row.minutes, 0);
     const water = hydration.filter(row => between(row.date)).reduce((s, row) => s + row.volume, 0);
     const winsCount = wins.filter(row => between(row.data_conquista)).length;
-    const style = (await ctx.planner.list('auroraPreferences'))[0]?.style;
+    const style = ctx.personal?.configured ? ctx.personal.style : (await ctx.planner.list('auroraPreferences'))[0]?.style;
     const summary = (observed.length ? done + ' hábito(s) concluído(s) · ' + missed + ' não realizado(s)' : 'Hábitos sem registro') +
       ' · ' + minutes + ' min de estudo registrados · ' + water + ' ml registrados · ' + winsCount + ' conquista(s)';
     if (style === 'acolhedor') return 'Veja como foi o período. ' + summary;
@@ -54,7 +54,7 @@ export async function applyPlan(ctx, action, confirmed = false) {
   if (action.type !== 'registrar_reflexao' || !ctx.enabledModules.includes('pessoal')) throw new UserError('Comando indisponível.');
   if (!confirmed) throw new UserError('Confirme a operação antes de salvar.');
   const fields = await lifeFields('diario', {
-    name: 'Reflexão da Aurora', type: 'reflexao', date: ctx.today, mood: 'sem_registro', note: action.text,
+    name: 'Reflexão da ' + (ctx.personal?.assistant ?? 'Aurora'), type: 'reflexao', date: ctx.today, mood: 'sem_registro', note: action.text,
   });
   await ctx.planner.recordAction('diario', fields, action.type, action.id);
   return 'Reflexão guardada no diário.';

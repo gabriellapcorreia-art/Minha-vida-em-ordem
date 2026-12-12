@@ -1,3 +1,6 @@
+import { UserError } from './errors.js';
+import { fixedRoutes, neutral, palettes, personalRoutes, styles, themes, activity } from './planner/experience.js';
+import { customAreaView } from './planner/custom-areas.js';
 import { runAuroraCheck } from './planner/aurora-monitor.js';
 import { createPlanner } from './planner/store.js';
 import { createStore } from './store.js';
@@ -18,7 +21,7 @@ function normalizeProfile(row) {
   return value;
 }
 
-export function mount(db, options = productDefaults, { plannerStorage } = {}) {
+export function mount(db, options = productDefaults, { plannerStorage, onboarding = false } = {}) {
   const product = configureProduct(options);
   const byId = id => document.getElementById(id);
   const status = byId('status');
@@ -27,13 +30,24 @@ export function mount(db, options = productDefaults, { plannerStorage } = {}) {
   const workspace = byId('workspace');
   const account = byId('account');
   const view = byId('view');
-  const routes = new Map([...modules].filter(([key, module]) => product.enabledModules.includes(key) && (!module.isolated || plannerStorage)));
+  const available = new Map([...modules].filter(([key, module]) => product.enabledModules.includes(key) && (!module.isolated || plannerStorage)));
   const navigation = byId('navigation');
-  for (const [key, { label }] of routes) {
-    const link = el('a', label);
-    link.href = '#' + key;
-    navigation.append(link);
+  let routes = available;
+  let personal = { ...neutral, assistant: onboarding ? neutral.assistant : 'Aurora' };
+  let custom = new Map();
+  let labels = {};
+  let setupRequired = false;
+
+  function rebuildNavigation() {
+    routes = personalRoutes(available, personal, custom, labels);
+    navigation.replaceChildren(...[...routes].map(([key, { label }]) => {
+      const link = el('a', label);
+      link.href = '#' + key;
+      return link;
+    }));
+    byId('account-profile').hidden = !routes.has('perfil');
   }
+  rebuildNavigation();
   document.title = product.title;
   byId('brand-name').textContent = product.name;
   byId('login-title').textContent = product.name;
@@ -54,8 +68,9 @@ export function mount(db, options = productDefaults, { plannerStorage } = {}) {
   }
 
   function applyProfile() {
-    document.documentElement.dataset.theme = profile.tema;
-    byId('account-profile').textContent = profile.nome_exibicao || 'Meu perfil';
+    document.documentElement.dataset.theme = personal.configured ? personal.theme : profile.tema;
+    document.documentElement.dataset.palette = personal.palette;
+    byId('account-profile').textContent = personal.nickname || profile.nome_exibicao || 'Meu perfil';
   }
 
   function reset() {
@@ -63,6 +78,11 @@ export function mount(db, options = productDefaults, { plannerStorage } = {}) {
     userId = undefined;
     store = undefined;
     planner = undefined;
+    personal = { ...neutral, assistant: onboarding ? neutral.assistant : 'Aurora' };
+    labels = {};
+    custom = new Map();
+    setupRequired = false;
+    rebuildNavigation();
     clearInterval(monitor);
     profile = defaults;
     profileFailed = false;
@@ -89,13 +109,15 @@ export function mount(db, options = productDefaults, { plannerStorage } = {}) {
     const activeStore = store;
     const version = ++renderVersion;
     const stillHere = () => store === activeStore && renderVersion === version;
-    const requested = location.hash.slice(1);
+    const hash = location.hash.slice(1);
+    const requested = setupRequired ? 'personalizar' : hash === 'antonella' ? 'filhos' : hash;
     const route = routes.has(requested) ? requested : 'inicio';
     const { label, render: createView } = routes.get(route);
     const zone = profile.fuso_horario;
     const today = dayInZone(new Date(), zone);
     const heading = el('header', null, 'hero');
-    const headingText = route === 'inicio' && profile.nome_exibicao ? 'Olá, ' + profile.nome_exibicao : label;
+    const displayName = personal.nickname || profile.nome_exibicao;
+    const headingText = route === 'inicio' && displayName ? 'Olá, ' + displayName : label;
     const title = el('h1', headingText);
     title.tabIndex = -1;
     heading.append(title);
@@ -113,7 +135,68 @@ export function mount(db, options = productDefaults, { plannerStorage } = {}) {
     view.replaceChildren(heading, body);
     if (focusHeading) title.focus();
     say();
+    const catalog = new Map([...available, ...custom].map(([key, item]) => [key, item.label]));
+    const activePlanner = planner;
+    const assertCurrent = () => {
+      if (!activePlanner || planner !== activePlanner || store !== activeStore) throw new UserError('Sessão inválida.');
+    };
+    const saveExperience = async (fields, first = false) => {
+      assertCurrent();
+      const allowed = [...new Set(fields.enabled ?? [])].filter(key => catalog.has(key) && !fixedRoutes.includes(key));
+      if (!Object.hasOwn(palettes, fields.palette) || !Object.hasOwn(themes, fields.theme) ||
+          !Object.hasOwn(styles, fields.style) || !Object.hasOwn(activity, fields.proactivity)) throw new UserError('Confira as opções de personalização.');
+      const previous = (await activePlanner.list('experience'))[0];
+      const result = await activePlanner.save('experience', { ...fields, enabled: allowed }, previous?.id, (row, tables) => {
+        if (tables('experience').some(other => other.id !== row.id)) throw new UserError('As preferências mudaram em outra aba. Atualize.');
+      });
+      assertCurrent();
+      personal = result;
+      setupRequired = false;
+      applyProfile();
+      rebuildNavigation();
+      if (first && available.has('aurora')) history.replaceState(null, '', '#aurora');
+      await render(first ? 'Personalização salva. Configure sua primeira área com a assistente.' : 'Personalização salva.', undefined, true);
+    };
+    const configureModule = async (key, changes) => {
+      assertCurrent();
+      if (fixedRoutes.includes(key) || !catalog.has(key)) throw new UserError('Essa área não pode ser alterada.');
+      const enabled = [...(personal.configured ? personal.enabled : [...catalog.keys()].filter(key => !fixedRoutes.includes(key)))];
+      const index = enabled.indexOf(key);
+      if (changes.enabled === false && index !== -1) enabled.splice(index, 1);
+      if (changes.enabled === true && index === -1) enabled.push(key);
+      if (changes.index !== undefined) {
+        const old = enabled.indexOf(key);
+        if (!Number.isInteger(changes.index) || changes.index < 0 || changes.index >= enabled.length || old < 0) {
+          throw new UserError('Informe uma posição válida para uma área ativa.');
+        }
+        enabled.splice(old, 1);
+        enabled.splice(changes.index, 0, key);
+      }
+      if (changes.label !== undefined) {
+        const label = String(changes.label).trim().slice(0, 60);
+        const stored = (await activePlanner.list('moduleLabels')).find(row => row.module === key);
+        await activePlanner.save('moduleLabels', { module: key, label }, stored?.id);
+        assertCurrent();
+        labels = { ...labels, [key]: label };
+      }
+      await saveExperience({ ...personal, configured: true, enabled });
+    };
+    const addArea = async name => {
+      assertCurrent();
+      const title = String(name).trim().slice(0,80);
+      if (!title) throw new UserError('Informe um nome para a área.');
+      const row = await activePlanner.save('customAreas', { name: title }, undefined, (newRow, tables) => {
+        if (tables('customAreas').some(other => other.name.toLowerCase() === newRow.name.toLowerCase())) throw new UserError('Já existe uma área com esse nome.');
+      });
+      assertCurrent();
+      const key = 'area-' + row.id;
+      custom.set(key, { label: row.name, render: customAreaView(row.id) });
+      catalog.set(key, title);
+      await configureModule(key, { enabled: true });
+    };
     const ctx = {
+      personal, moduleCatalog: catalog, moduleLabels: labels, saveExperience, configureModule: planner && configureModule, addArea,
+      availableModules: [...available.keys()],
       store: activeStore, planner, profile, zone, today, date: selectedDate && selectedDate <= today ? selectedDate : today, highlight, enabledModules: [...routes.keys()],
       saved: (notice, id) => stillHere() && render(notice, id, true),
       dateChanged: day => {
@@ -172,9 +255,21 @@ export function mount(db, options = productDefaults, { plannerStorage } = {}) {
       if (plannerStorage) {
         planner = createPlanner(plannerStorage, store.verifySession);
         const activePlanner = planner;
+        const [preferences, areaRows, labelRows] = await Promise.all([
+          planner.list('experience'), planner.list('customAreas'), planner.list('moduleLabels'),
+        ]);
+        if (version !== authVersion) return;
+        if (preferences[0]) {
+          const stored = preferences[0];
+          personal = { ...neutral, ...stored, enabled: (stored.enabled ?? []).map(key => key === 'antonella' ? 'filhos' : key) };
+        }
+        labels = Object.fromEntries(labelRows.map(row => [row.module, row.label]));
+        custom = new Map(areaRows.map(row => ['area-' + row.id, { label: row.name, render: customAreaView(row.id) }]));
+        setupRequired = onboarding && !personal.configured && available.has('personalizar');
+        rebuildNavigation();
         const tick = () => {
-          if (planner !== activePlanner || !routes.has('aurora-config')) return;
-          void runAuroraCheck({ planner, store, zone: profile.fuso_horario, enabledModules: [...routes.keys()] }).catch(() => {});
+          if (planner !== activePlanner || !available.has('aurora-config') || personal.configured && personal.proactivity === 'desligada') return;
+          void runAuroraCheck({ planner, store, personal, zone: profile.fuso_horario, enabledModules: [...routes.keys()] }).catch(() => {});
         };
         tick();
         monitor = setInterval(tick, 5 * 60 * 1000);

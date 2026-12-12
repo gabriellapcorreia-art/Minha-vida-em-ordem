@@ -35,7 +35,7 @@ export function createClient(options) {
         return result({ user: user ? { id: user } : null });
       },
       async signInWithPassword({ email, password }) {
-        if (password !== 'teste' || !['a@example.invalid', 'b@example.invalid'].includes(email)) return { error: {} };
+        if (password !== 'teste' || !['a@example.invalid', 'b@example.invalid', 'c@example.invalid'].includes(email)) return { error: {} };
         user = email[0];
         localStorage.setItem(authKey, user);
         emit('SIGNED_IN');

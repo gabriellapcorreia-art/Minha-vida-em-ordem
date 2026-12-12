@@ -1,3 +1,4 @@
+import { moduleCommand } from '../planner/experience.js';
 import { prepareBatch, parseOperation, executeBatch } from '../planner/aurora-executor.js';
 import { parseCommand, toInstant, normalize } from '../domain.js';
 import { interpretPlan, applyPlan } from '../planner/aurora-plan.js';
@@ -39,7 +40,9 @@ export async function executeCommand(ctx, input) {
   return 'Compromisso adicionado à agenda.';
 }
 
-export function aurora(ctx) {
+export function aurora(ctx, { quick = false } = {}) {
+  const name = ctx.personal?.assistant ?? 'Aurora';
+  const commandContext = quick ? { ...ctx, enabledModules: [...new Set([...ctx.enabledModules, ...ctx.availableModules])] } : ctx;
   const reply = el('p', 'Digite um comando para começar.', 'aurora-reply');
   reply.setAttribute('role', 'status');
   let pending;
@@ -66,12 +69,18 @@ export function aurora(ctx) {
     } else reply.textContent = await applyPlan(ctx, pending, true);
     resetConfirmation();
   });
-  const editor = form(line('Comando', 'comando', 'text', 'required maxlength="1200"'), 'Enviar', async (data, node) => {
+  const editor = form(line(quick ? 'Captura rápida por texto ou ditado' : 'Comando', 'comando', 'text', 'required maxlength="1200"'), quick ? 'Registrar' : 'Enviar', async (data, node) => {
     resetConfirmation();
+    const customization = await moduleCommand(ctx, data.comando.trim());
+    if (customization) {
+      reply.textContent = customization;
+      node.reset();
+      return;
+    }
     const action = ctx.planner && interpretPlan(data.comando);
     const supported = ctx.planner && parseOperation(data.comando.trim());
-    if (ctx.planner && (data.comando.includes(';') || supported && ['expense', 'reading', 'routine', 'finish-care'].includes(supported.type))) {
-      const batch = await prepareBatch(ctx, data.comando);
+    if (ctx.planner && (data.comando.includes(';') || supported && ['expense', 'reading', 'routine', 'finish-care', 'capture', 'reminder'].includes(supported.type))) {
+      const batch = await prepareBatch(commandContext, data.comando);
       if (batch.requiresConfirmation) {
         pending = { batch };
         confirm.textContent = 'Confirmar e executar lote';
@@ -91,9 +100,14 @@ export function aurora(ctx) {
       confirm.hidden = false;
       discard.hidden = false;
       reply.textContent = 'Confirme para guardar o texto como reflexão privada no diário.';
-    } else reply.textContent = action ? await applyPlan(ctx, action) : await executeCommand(ctx, data.comando);
+    } else reply.textContent = action ? await applyPlan(ctx, action) : await executeCommand(commandContext, data.comando);
     node.reset();
   });
+  if (quick) {
+    const link = el('a', 'Conversar com ' + name);
+    link.href = '#aurora';
+    return card('Captura rápida', editor, reply, confirm, discard, link);
+  }
   const history = el('div');
   if (ctx.planner) {
     const button = el('button', 'Mostrar alterações da Aurora', 'quiet');
@@ -108,7 +122,14 @@ export function aurora(ctx) {
     });
     const settings = el('a', 'Configurar memória, alertas e histórico');
     settings.href = '#aurora-config';
-    return card('Comandos da Aurora', el('p', 'A Aurora usa regras locais. A IA ainda não está integrada. Para falar, use o ditado do teclado do dispositivo e revise o texto antes de enviar.'),
+    const preferred = ctx.personal?.enabled?.find(key => ['agenda','habitos','financeiro','biblioteca','projetos','lembretes'].includes(key));
+    const suggestedName = preferred && (ctx.moduleLabels[preferred] || ctx.moduleCatalog.get(preferred));
+    const conversation = ctx.personal?.configured
+      ? el('p', 'Por onde quer começar? Diga sua próxima ideia, tarefa, compromisso ou lembrete.' +
+        (suggestedName ? ' Posso guiar você se disser “configurar ' + suggestedName + '”.' : '') +
+        (ctx.personal.missing ? ' Área que você pediu: ' + ctx.personal.missing + '. Você pode dizer “criar área ' + ctx.personal.missing + '”.' : ''))
+      : el('p', 'Experimente um comando.');
+    return card('Comandos da ' + name, conversation, el('p', 'A Aurora usa regras locais. A IA ainda não está integrada. Para falar, use o ditado do teclado do dispositivo e revise o texto antes de enviar.'),
       el('p', 'Experimente “resumo de hoje”, “registrar hidratação 250 ml” “balanço semanal” ou “registrar reflexão: meu texto”.'),
       el('p', 'Separe operações por ponto e vírgula. Exemplo: “registrar hidratação 250 ml; registrar despesa 25 reais: material”.'),
       editor, reply, confirm, discard, button, history, settings);

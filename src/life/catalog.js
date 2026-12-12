@@ -98,10 +98,12 @@ export const groups = {
       reservas: ['Reservas e metas financeiras', { type: choice('Tipo', { reserva: 'Reserva', meta: 'Meta' }), total: input('Valor-alvo (R$)', 'money'), current: input('Valor acumulado (R$)', 'money'), due, ...notes }],
     },
   },
-  antonella: {
-    title: 'Universo Antonella',
+  filhos: {
+    title: 'Filhos',
     entities: {
+      dependentes: ['Espaços individuais', { ...notes }],
       familia: ['Rotina, escola e desenvolvimento', {
+        child: reference('Espaço individual', ['dependentes']),
         type: choice('Tipo de registro', { escolar: 'Rotina escolar', extra: 'Atividade extracurricular', compromisso: 'Compromisso', vitamina: 'Vitamina registrada', despesa: 'Despesa', previdencia: 'Previdência', desenvolvimento: 'Desenvolvimento', conexao: 'Momento de conexão' }),
         date, time: input('Hora (opcional)', 'time'), recurring: routine, status, finance: reference('Despesa ou reserva vinculada', ['movimentacoes', 'reservas']),
         document: reference('Documento privado associado', ['documentos']), ...notes,

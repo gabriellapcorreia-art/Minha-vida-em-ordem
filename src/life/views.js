@@ -178,7 +178,12 @@ export function lifeView(group) {
           return node;
         });
       }
-      const entries = group === 'saude' && ['atendimentos','tratamentos'].includes(kind) && rows.length
+      const entries = kind === 'familia' && rows.length
+        ? [...new Set(rows.map(row => row.child || ''))].flatMap(child => [
+          el('h3', canonical.get(child)?.name ?? 'Sem espaço vinculado'),
+          recordsList(rows.filter(row => (row.child || '') === child)),
+        ])
+        : group === 'saude' && ['atendimentos','tratamentos'].includes(kind) && rows.length
         ? [...new Set(rows.map(row => row.specialty || 'Sem especialidade'))].flatMap(specialty =>
           [el('h3', specialty), recordsList(rows.filter(row => (row.specialty || 'Sem especialidade') === specialty))])
         : [recordsList(rows)];

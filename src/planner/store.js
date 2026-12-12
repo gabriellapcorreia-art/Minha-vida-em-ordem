@@ -3,7 +3,7 @@ import { templates } from '../life/catalog.js';
 import { mergeBackup, readBackup } from './backup.js';
 import { UserError } from '../errors.js';
 
-const collections = new Set(['checklists', 'checklistItems', 'checklistMarks', 'goals', 'progress', 'projects', 'tasks', 'courses', 'subjects', 'topics', 'sessions', 'books', 'quotes', 'readingGoals', 'rituais', 'reminders', 'reminderMarks', 'auroraHistory', 'auroraOperations', 'auroraPreferences', 'auroraMemory', 'auroraAlerts', ...Object.keys(templates)]);
+const collections = new Set(['checklists', 'checklistItems', 'checklistMarks', 'goals', 'progress', 'projects', 'tasks', 'courses', 'subjects', 'topics', 'sessions', 'books', 'quotes', 'readingGoals', 'rituais', 'reminders', 'reminderMarks', 'auroraHistory', 'auroraOperations', 'auroraPreferences', 'auroraMemory', 'auroraAlerts', 'experience', 'moduleLabels', 'customAreas', 'customFields', 'customEntries', 'personalInbox', ...Object.keys(templates)]);
 
 export function createPlanner(storage, verifyOwner, locks = globalThis.navigator?.locks) {
   function key(owner) { return 'mvo-planner-2027:' + owner; }

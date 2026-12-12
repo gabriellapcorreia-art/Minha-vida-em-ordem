@@ -10,6 +10,7 @@ const checked = (name, label) => '<label class="check"><input type="checkbox" na
 
 export async function auroraSettings(ctx) {
   const { planner } = ctx;
+  const assistant = ctx.personal?.assistant ?? 'Aurora';
   const [savedPrefs, memory, evaluations, operations] = await Promise.all([
     planner.list('auroraPreferences'), planner.list('auroraMemory'), planner.list('auroraAlerts'), planner.list('auroraOperations'),
   ]);
@@ -28,7 +29,7 @@ export async function auroraSettings(ctx) {
     line('Limite de hábitos não realizados na semana', 'habit', 'number', 'required min="1"') +
     Object.entries(alertAreas).map(([key, label]) => checked('alert_' + key, label)).join('');
   const initial = { ...prefs, ...Object.fromEntries(Object.keys(alertAreas).map(key => ['alert_' + key, prefs.areas.includes(key)])) };
-  const configuration = editor(preferenceFields, 'Salvar configurações da Aurora', initial, async data => {
+  const configuration = editor(preferenceFields, 'Salvar configurações da ' + assistant, initial, async data => {
     const budget = data.budget === '' ? null : number(data.budget, { min: 0 });
     const opening = data.opening === '' ? null : Number(data.opening);
     if (opening !== null && !Number.isFinite(opening)) throw new UserError('Confira o saldo inicial.');
@@ -46,7 +47,7 @@ export async function auroraSettings(ctx) {
     await ctx.saved('Configurações salvas.');
   });
   const fields = line('Título da memória', 'name', 'text', 'required maxlength="100"') +
-    select('Categoria da memória', 'category', categories) + area('O que a Aurora pode lembrar', 'note');
+    select('Categoria da memória', 'category', categories) + area('O que a ' + assistant + ' pode lembrar', 'note');
   async function saveMemory(data, old) {
     await planner.save('auroraMemory', { name: required(data.name), category: data.category, note: required(data.note) }, old?.id);
     await ctx.saved('Memória salva.');
@@ -62,13 +63,13 @@ export async function auroraSettings(ctx) {
     return node;
   });
   return [
-    card('Alertas da Aurora', el('p', 'Canal disponível nesta prévia: dentro do aplicativo.'), list(alerts, 'Nenhum alerta registrado.', text => {
+    card('Alertas da ' + assistant, el('p', 'Canal disponível nesta prévia: dentro do aplicativo.'), list(alerts, 'Nenhum alerta registrado.', text => {
       const node = entry();
       node.append(el('p', text));
       return node;
     })),
     card('Preferências e alertas', configuration),
-    card('Memória da Aurora', el('p', 'Você escolhe o que guardar. A memória começa vazia.'), list(memory, 'Sem memória cadastrada.', row => {
+    card('Memória da ' + assistant, el('p', 'Você escolhe o que guardar. Experimente “horário preferido: 20:00” ou “prioridade: estudos”.'), list(memory, 'Sem memória cadastrada.', row => {
       const node = entry(row.name);
       node.append(el('p', categories[row.category] + ' · ' + row.note),
         editForm('Corrigir memória', fields, 'Salvar memória', row, data => saveMemory(data, row)),

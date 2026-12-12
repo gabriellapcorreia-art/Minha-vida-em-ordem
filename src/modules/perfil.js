@@ -5,11 +5,12 @@ import { line, file } from './fields.js';
 
 export function profile(ctx) {
   const row = ctx.profile;
+  const themeChoice = ctx.personal?.configured ? '' : '<label>Tema<select name="tema"><option value="automatico">Automático</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></label>';
   const editor = values(form(line('Nome de exibição', 'nome_exibicao', 'text', 'required maxlength="80"') +
-    '<label>Tema<select name="tema"><option value="automatico">Automático</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></label>' +
+    themeChoice +
     line('Fuso horário (ex.: America/Sao_Paulo)', 'fuso_horario', 'text', 'required maxlength="100"') + file,
   'Salvar perfil', async data => {
-    const fields = { nome_exibicao: required(data.nome_exibicao), tema: data.tema, fuso_horario: required(data.fuso_horario) };
+    const fields = { nome_exibicao: required(data.nome_exibicao), tema: data.tema ?? row.tema, fuso_horario: required(data.fuso_horario) };
     try {
       dayInZone(new Date(), fields.fuso_horario);
     } catch {

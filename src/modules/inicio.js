@@ -1,3 +1,5 @@
+import { aurora } from './aurora.js';
+import { run } from '../ui.js';
 import { area, editor, entry } from '../planner/fields.js';
 import { reminderOccurs } from '../planner/reminder-rules.js';
 import { dayInZone, localDateTime } from '../domain.js';
@@ -24,10 +26,10 @@ export async function home(ctx) {
     grid.append(card(label, el('p', detail), link));
   }
   if (ctx.planner) {
-    const [tasks, goals, hydration, wins, rituals, reminders, lists, marks, treatments, encounters] = await Promise.all([
+    const [tasks, goals, hydration, wins, rituals, reminders, lists, marks, treatments, encounters, inbox] = await Promise.all([
       ctx.planner.list('tasks'), ctx.planner.list('goals'), ctx.planner.list('hidratacao'), read('conquistas', 'conquistas'),
       ctx.planner.list('rituais'), ctx.planner.list('reminders'), ctx.planner.list('checklistItems'), ctx.planner.list('checklistMarks'),
-      ctx.planner.list('tratamentos'), ctx.planner.list('atendimentos'),
+      ctx.planner.list('tratamentos'), ctx.planner.list('atendimentos'), ctx.planner.list('personalInbox'),
     ]);
     const lines = [
       'Comece pelo que importa para você hoje.',
@@ -72,7 +74,17 @@ export async function home(ctx) {
     );
     const celebrations = wins.filter(row => row.data_conquista === today);
     if (celebrations.length) details.append(card('Conquistas de hoje', textualList(celebrations, '', row => '✦ ' + row.titulo)));
-    return [card('Frase do dia', el('p', phrase)), details, card('Ritual matinal', editRitual('morning', 'Intenção da manhã')),
+    const captured = list(inbox, 'Nenhuma ideia ou tarefa avulsa capturada.', row => {
+      const item = entry(row.name);
+      const button = el('button', row.done ? 'Reabrir' : 'Concluir', 'quiet');
+      button.onclick = () => run(button, async () => {
+        await ctx.planner.save('personalInbox', { done: !row.done }, row.id);
+        await ctx.saved('Captura atualizada.');
+      });
+      item.append(el('p', row.kind === 'ideia' ? 'Ideia' : 'Tarefa'), button);
+      return item;
+    });
+    return [aurora(ctx, { quick: true }), card('Ideias e tarefas capturadas', captured), card('Frase do dia', el('p', phrase)), details, card('Ritual matinal', editRitual('morning', 'Intenção da manhã')),
       card('Reflexão noturna', editRitual('night', 'Reflexão da noite')), grid];
   }
   return grid.childElementCount ? grid : el('p', 'Nenhum módulo adicional disponível.', 'muted');
