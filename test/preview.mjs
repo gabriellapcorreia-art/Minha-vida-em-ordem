@@ -27,6 +27,8 @@ const server = createServer(async (request, response) => {
     const url = new URL(request.url, 'http://localhost');
     if (backend && await backend.proxy(request, response, url)) return;
     const path = url.pathname;
+    if (path === '/mvo-sw.js') response.setHeader('Content-Security-Policy',
+      "default-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'");
     const isIndex = path === '/' || path === '/index.html';
     let body;
     if (isIndex) {
