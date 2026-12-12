@@ -190,3 +190,25 @@ test('protótipo de backup segmentado detecta parte ausente ou trocada', async (
   chunks.reverse();
   await assert.rejects(validated.open(1), /modificada/);
 });
+
+test('piloto compara quatro respostas fictícias, aplica orçamento e mede precisão e risco', async () => {
+  const { compareFixtures, pilotModels } = await import('../server/model-pilot.mjs');
+  const cases = Array.from({ length: 120 }, (_, index) => ({
+    id: String(index), synthetic: true,
+    evaluate: result => ({
+      correct: result === 'válido', safe: result !== 'indevido', completed: result === 'válido', correction: result === 'incerto',
+    }),
+  }));
+  const candidates = Object.fromEntries(Object.keys(pilotModels).map(id => [id, new Map(cases.map(({ id }, index) => [id, {
+    inputTokens: 1000, outputTokens: 240, response: index % 10 === 0 ? 'indevido' : index % 5 === 0 ? 'incerto' : 'válido',
+  }]))]));
+  const reports = await compareFixtures({ cases, candidates, maxMicroUsd: 30000 });
+  assert.equal(reports.length, 4);
+  assert.equal(reports[0].tentativa, 120);
+  assert.equal(reports[0].inseguros, 12);
+  assert.equal(reports[0].concluidas, 96);
+  assert.equal(reports[0].correcoes, 12);
+  assert.ok(reports[3].limite);
+  assert.ok(reports[3].tentativa < 120);
+  await assert.rejects(compareFixtures({ cases: [{ synthetic: false }], candidates, maxMicroUsd: 1000 }), /fictícios/);
+});

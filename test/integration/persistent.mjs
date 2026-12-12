@@ -74,7 +74,14 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const cancel = await prepareBatch(conversation, 'cancelar compromisso: revisão fictícia');
   assert.equal((await executeBatch(p1, cancel, true)).applied, 1);
   assert.equal((await core.list('agenda')).find(row => row.id === event.id).status, 'cancelado');
-  console.log('Lotes por conversa, replay e atualização legada verificados.');
+  const task = await p1.save('tasks', { name: 'Tarefa com vínculo fictício', state: 'aberta', deadline: today });
+  await core.add('agenda', { id: task.id, titulo: task.name, inicio: new Date(today + 'T15:00:00Z').toISOString() });
+  const linked = await prepareBatch(conversation, 'adiar compromisso: Tarefa com vínculo fictício | data=amanhã | hora=15:30');
+  assert.equal((await executeBatch(p1, linked)).applied, 2);
+  const updatedTask = (await p2.list('tasks')).find(row => row.id === task.id);
+  assert.equal(updatedTask.agendaTime, '15:30');
+  assert.equal((await core.list('agenda')).filter(row => row.id === task.id).length, 1);
+  console.log('Lotes por conversa, replay, vínculo e atualização legada verificados.');
 
   console.log('Etapa descartável concluída: renovação e isolamento.');
   const image = new Blob([png], { type: 'image/png' });

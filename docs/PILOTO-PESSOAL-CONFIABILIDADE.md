@@ -44,7 +44,7 @@ Estado da conversa com a assistente. As telas anteriores continuam disponíveis.
 3. No modo autenticado, envie “marcar revisão amanhã às 14h; gastei 12 reais com caderno”. Confira as duas áreas. Reenvie a mesma operação. Aprove se os dados existentes permanecerem consistentes e sem criar linha extra.
 4. Abra a fila em Aurora no modo autenticado e use um aparelho pessoal. Ative explicitamente a fila com uma senha separada. Mantenha a página aberta, desligue a rede, guarde um comando e bloqueie a fila. Reconecte, desbloqueie, revise e envie. Aprove se a cópia única persistir e se o rascunho continuar disponível quando a gravação falhar.
 5. Em outro navegador da mesma conta, mude um registro e o apelido. Deixe Início sem edição, volte à aba e aguarde até 15 s a partir da primeira revisão observada. Aprove se a mudança aparecer sem sobrescrever rascunho. Confirme isolamento com outra conta fictícia.
-6. Adicione o app à Tela de Início. Em um piloto externo autorizado, inscreva o dispositivo e teste notificação genérica na tela bloqueada, toque para abrir, revogação e reagendamento. A prévia pública do teste é simulada; o ambiente descartável permite verificar fila e inscrição sem Apple Push.
+6. Adicione o app à Tela de Início. Em um piloto externo autorizado, inscreva o dispositivo e teste notificação genérica na tela bloqueada, toque para abrir, revogação e reagendamento. A prévia privada do teste é simulada; o ambiente descartável permite verificar fila e inscrição sem Apple Push.
 
 ## Bloqueadores e limites
 
@@ -52,4 +52,10 @@ Estado da conversa com a assistente. As telas anteriores continuam disponíveis.
 - O emissor descartável só aceita receptor HTTPS de loopback. A fila é persistida e usa lease, repetição com atraso e deduplicação por dispositivo/janela. Cancelamento e reagendamento se aplicam à fila pendente. Aceite remoto com perda de resposta ainda pode gerar reenvio. A notificação usa assunto estável e texto genérico; a confirmação física no iPhone e a integração de recorrência ainda precisam de teste.
 - A fila offline cifrada funciona em página autenticada já aberta, mediante opt-in e suporte a travas locais. Abertura completa sem conexão e reenvio silencioso estão pendentes.
 - Backup segmentado valida um manifesto cifrado e a autenticidade das partes individualmente. Integrá-lo ao download, leitura progressiva de anexos e restauração transacional em lotes é pré-requisito para volumes maiores. O exportador corrente mantém limite de 18 MB para fotos externas e não inclui o diário interno de desfazer, a fila operacional ou objetos órfãos.
-- IA externa requer decisão sobre áreas permitidas, retenção, orçamento e provider. A política envia apenas intenção, área e janela relativa permitidas. A execução comparativa fica bloqueada enquanto o transporte externo não for autorizado. Custos de referência e critérios constam no relatório anterior.
+- IA externa requer decisão sobre áreas permitidas, retenção, orçamento e provedor. A política envia apenas intenção, área e janela relativa permitidas. A execução comparativa fica bloqueada enquanto o transporte externo não for autorizado. Custos de referência e critérios constam no relatório anterior.
+
+## Piloto comparativo sem inferência
+
+O executor `server/model-pilot.mjs` calcula acertos, respostas inseguras, correções, custo estimado por operação concluída e p95 da avaliação local. O teste processa 120 casos por modelo até o teto de cada simulação. Os retornos são fixtures, e a medida de latência se refere apenas ao avaliador. O corpus local em português está em `test/assistant-regression.test.mjs`. Nenhum desses resultados mede a qualidade ou a latência de um provedor real.
+
+O piloto mobile automatizado em viewport de 390 px mediu 2,5 s para despesa, 4,3 s para lote e 3,3 s para configuração inicial. A medição inclui gestos, digitação simulada e verificação, com persistência fictícia.

@@ -35,12 +35,26 @@ begin
     end if;
     execute format('select to_jsonb(r) from public.%I r where id=$1 and user_id=$2 for update', target)
       into existing using row_id, owner_id;
-    if coalesce(existing, 'null'::jsonb) is distinct from item->'before' then
+    if item->'before' <> 'null'::jsonb then
+      execute format('select to_jsonb(r) from jsonb_populate_record(null::public.%I,$1) r', target)
+        into item using item->'before';
+    else
+      item := null;
+    end if;
+    if existing is distinct from item then
       raise exception 'Registro alterado em outro dispositivo' using errcode = '40001';
     end if;
     select string_agg(format('%I', k), ',' order by k), string_agg(format('%1$I=src.%1$I', k), ',' order by k)
       into cols, assignments from jsonb_object_keys(fields) k;
     if existing is null then
+      if (target = 'agenda' and exists (
+        select 1 from public.agenda a where a.user_id=owner_id and a.status <> 'cancelado'
+          and a.inicio=(fields->>'inicio')::timestamptz and lower(btrim(a.titulo))=lower(btrim(fields->>'titulo'))
+      )) or (target = 'compras' and exists (
+        select 1 from public.compras c where c.user_id=owner_id and not c.comprado and lower(btrim(c.nome))=lower(btrim(fields->>'nome'))
+      )) or (target = 'test_notes' and exists (
+        select 1 from public.test_notes n where n.user_id=owner_id and n.content=fields->>'content'
+      )) then raise exception 'Registro duplicado' using errcode = '23505'; end if;
       execute format('insert into public.%1$I (id,user_id,%2$s) select $1,$2,%2$s from jsonb_populate_record(null::public.%1$I,$3)',target,cols)
         using row_id,owner_id,fields;
     else

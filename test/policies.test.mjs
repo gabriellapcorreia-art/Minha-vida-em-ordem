@@ -269,4 +269,28 @@ test('lote misto reverte quando o segundo legado falha, preserva dados e trata r
   assert.equal(Number((await run(a, 0, [note]))[0].revision), 1);
   assert.equal((await asUser(db, a, 'select * from test_notes')).length, 1);
   assert.equal((await asUser(db, b, 'select * from test_notes')).length, 0);
+  const otherId = 'aa000000-0000-4000-8000-000000000007';
+  await assert.rejects(asUser(db, a, 'select mvo_commit_mixed($1,$2,$3,$4,$5)',
+    [a, 1, otherId, '{}', JSON.stringify([{ ...note, id: otherId }])]), { code: '23505' });
+  assert.equal(Number((await asUser(db, a, 'select revision from mvo_workspaces'))[0].revision), 1);
+});
+
+test('fila privada entrega uma vez por lease e aplica retentativa e revogação', async t => {
+  const db = await database(t);
+  const [device] = await asUser(db, a, "insert into mvo_push_devices(endpoint,keys) values ('https://127.0.0.1:45000/ficticio','{}') returning id");
+  assert.deepEqual(await asUser(db, b, 'select id from mvo_push_devices'), []);
+  await assert.rejects(asUser(db, a, 'select * from mvo_claim_push(1)'), { code: '42501' });
+  await db.query("insert into mvo_push_outbox(user_id,device_id,window_key,due_at) values ($1,$2,'ficticia',now())", [a, device.id]);
+  const [first] = (await db.query('select * from mvo_claim_push(1)')).rows;
+  assert.ok(first.lease);
+  assert.equal((await db.query('select * from mvo_claim_push(1)')).rows.length, 0);
+  const finish = async (lease, outcome) => (await db.query("select mvo_finish_push($1,'ficticia',$2,$3) as ok", [device.id,lease,outcome])).rows[0].ok;
+  assert.equal(await finish(crypto.randomUUID(), 'aceita'), false);
+  assert.equal(await finish(first.lease, 'retentar'), true);
+  assert.equal((await db.query('select * from mvo_claim_push(1)')).rows.length, 0);
+  await db.exec('update mvo_push_outbox set due_at=now()');
+  const [second] = (await db.query('select * from mvo_claim_push(1)')).rows;
+  assert.notEqual(first.lease, second.lease);
+  assert.equal(await finish(second.lease, 'revogada'), true);
+  assert.equal((await asUser(db, a, 'select enabled from mvo_push_devices'))[0].enabled, false);
 });
