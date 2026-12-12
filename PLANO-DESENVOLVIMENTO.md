@@ -111,8 +111,14 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 ## Consolidação funcional — 12 de dezembro de 2026
 
 - Adaptador autenticado do Supabase descartável para todas as coleções, com comparação de revisões e idempotência. Tabelas e buckets legados continuam nas rotas originais.
-- Interface de prévia com dois modos. O modo publicável do ambiente de teste continua fictício. O modo autenticado usa a instância descartável em loopback e é exercitado no runner.
+- Interface de prévia com dois modos. A prévia privada usa dados fictícios. O modo autenticado usa a instância descartável em loopback.
 - Motor de verificação independente da conversa com fila, retentativa e suporte a ciclo contínuo no servidor. PWA com manifesto, service worker sem cache privado e opt-in de push em teste.
 - Backup criptografado do planejador e das sete tabelas anteriores, com exportação de fotos vinculadas e mesclagem restaurável na mesma conta.
 - Porta de modelo substituível e contrato de ferramentas autenticadas. Simulações verificam proposta tipada, escopos, confirmação e restrições de saúde.
 - [Roteiro mobile e pendências](docs/PILOTO-MOBILE.md) · [Custos e viabilidade](docs/CUSTOS-FUNCIONAIS.md).
+
+### Resultado da validação funcional
+
+- 52 testes passaram no workspace e no GitHub Actions. O Supabase descartável validou Auth, PostgREST e Storage, duas sessões da mesma conta, isolamento de outra conta, gravação concorrente, renovação de sessão, restauração idempotente com foto e monitoramento sem navegador. A prévia autenticada também passou no Chromium. [Execução](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/49007522068)
+- A primeira execução terminou com erro genérico. A repetição com diagnóstico por etapa e tolerância a registros de alerta incompletos passou.
+- A prévia privada ainda usa o simulador. A prova de uso manual com ditado, a entrega Web Push no iPhone físico, a integração de um provedor de IA e a cobertura de edição e conclusão via IA seguem pendentes.
