@@ -251,6 +251,7 @@ export async function verify(config, fetcher = fetch) {
       assert.ok(Buffer.from(await image.arrayBuffer()).equals(png), 'Foto íntegra');
     }
     if (config.plannerMigration && process.env.MVO_TEST_SERVICE_KEY) {
+      console.log('Auth, PostgREST e Storage legados verificados.');
       const { verifyPersistent } = await import('./persistent.mjs');
       await verifyPersistent(config, accounts);
     }
@@ -269,7 +270,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     await verify(configuration(process.env));
     console.log('Supabase: autenticação, CRUD sintético, isolamento e fotos privadas verificados.');
   } catch (error) {
-    console.error(error instanceof TypeError ? 'Falha de rede ou configuração da conexão.' : error.message);
+    if (error instanceof TypeError) {
+      const code = String(error.cause?.code ?? '').replace(/[^A-Z0-9_]/g, '').slice(0, 40);
+      const location = error.stack?.match(/(?:persistent|supabase|full-backup|store|monitor-disposable)\.(?:mjs|js):\d+:\d+/)?.[0];
+      console.error('Falha de tipo ou de conexão.', code, location ?? '');
+    } else console.error(error.message);
     process.exitCode = 1;
   }
 }

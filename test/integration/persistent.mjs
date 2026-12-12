@@ -24,6 +24,7 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const stranger = client(config.base, config.key);
   await Promise.all([first, second, stranger].map((db, index) => db.auth
     .signInWithPassword(accounts[index < 2 ? 0 : 1]).then(unlock)));
+  console.log('Etapa descartável concluída: autenticação em três sessões.');
   const owner = unlock(await first.auth.getUser()).user.id;
   const ownerB = unlock(await stranger.auth.getUser()).user.id;
   const core = createStore(first, owner);
@@ -54,6 +55,7 @@ export async function verifyPersistent(config, accounts, env = process.env) {
     assert.ok((await p1.list(kind)).some(row => row.id === result.id && row.done), 'Edição persistida de ' + kind);
     assert.ok(!(await pB.list(kind)).length, 'Coleção isolada ' + kind);
   }
+  console.log('Etapa descartável concluída: persistência das coleções.');
   const attempted = await stranger.rpc('mvo_commit_workspace', {
     owner_id: owner, expected_revision: 0, operation_id: crypto.randomUUID(), new_records: {},
   });
@@ -62,6 +64,7 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   assert.equal(renewed.user.id, owner);
   assert.ok((await p2.list('personalInbox')).some(row => row.id === rows[0].id), 'Leitura após renovar sessão');
 
+  console.log('Etapa descartável concluída: renovação e isolamento.');
   const image = new Blob([png], { type: 'image/png' });
   const attachment = await core.upload('fotos-conquistas', image);
   await core.add('conquistas', { titulo: 'Foto fictícia', foto_path: attachment });
@@ -82,13 +85,15 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   assert.ok(Buffer.from(await recovered.arrayBuffer()).equals(png), 'Foto recuperada sem alteração');
   assert.ok(!(await coreB.list('conquistas')).length, 'Backup permanece privado');
 
+  console.log('Etapa descartável concluída: restauração com foto.');
   const worker = monitorClient(env);
   const cycle = await scheduledCycle(worker);
   assert.ok(cycle.completed > 0, 'Monitor processa sem navegador');
-  assert.ok((await p2.list('auroraAlerts')).some(row => row.alerts.some(message => /orçamento/.test(message))),
+  assert.ok((await p2.list('auroraAlerts')).some(row => row.alerts?.some(message => /orçamento/.test(message))),
     'Alertas sincronizados com outra sessão');
   assert.equal((await scheduledCycle(worker)).completed, 0, 'Monitor não repete a janela');
 
+  console.log('Etapa descartável concluída: monitor no servidor.');
   await verifyMobile(config, accounts[0]);
   console.log('Persistência, sessões, backup com foto, monitor sem app e prévia autenticada verificados.');
 }

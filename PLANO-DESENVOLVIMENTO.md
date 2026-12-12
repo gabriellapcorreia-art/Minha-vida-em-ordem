@@ -107,3 +107,12 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - 48 testes passaram no workspace e no GitHub Actions. Chromium verificou três perfis fictícios com assistentes, paletas, temas e combinações diferentes, incluindo um perfil sem filhos e outro com dois espaços. Ocultar e reativar Finanças preservou o registro capturado, e áreas próprias permaneceram privadas. A integração do runner bloqueou vínculos entre contas no Supabase descartável. [Execução](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/49003046352)
 - A prévia móvel gravou uma despesa com um envio e sem chamadas externas. O teste mediu 74 ms do clique ao retorno, excluindo digitação e fala. O tempo total de uso ainda precisa de validação.
+
+## Consolidação funcional — 12 de dezembro de 2026
+
+- Adaptador autenticado do Supabase descartável para todas as coleções, com comparação de revisões e idempotência. Tabelas e buckets legados continuam nas rotas originais.
+- Interface de prévia com dois modos. O modo publicável do ambiente de teste continua fictício. O modo autenticado usa a instância descartável em loopback e é exercitado no runner.
+- Motor de verificação independente da conversa com fila, retentativa e suporte a ciclo contínuo no servidor. PWA com manifesto, service worker sem cache privado e opt-in de push em teste.
+- Backup criptografado do planejador e das sete tabelas anteriores, com exportação de fotos vinculadas e mesclagem restaurável na mesma conta.
+- Porta de modelo substituível e contrato de ferramentas autenticadas. Simulações verificam proposta tipada, escopos, confirmação e restrições de saúde.
+- [Roteiro mobile e pendências](docs/PILOTO-MOBILE.md) · [Custos e viabilidade](docs/CUSTOS-FUNCIONAIS.md).
