@@ -102,3 +102,8 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - Áreas configuráveis, captura imediata, espaços opcionais por filho e memória autorizada aplicada em casos determinísticos.
 - Migração aditiva de identidade, áreas próprias e filhos no ambiente descartável, adaptador de captura autenticada para homologação e cópia cifrada do planejador.
 - [Personalização individual](docs/PERSONALIZACAO-INDIVIDUAL.md) e [comparação de modelos](docs/MODELOS-AURORA.md) definem o escopo, os testes e os próximos marcos.
+
+### Verificação da personalização
+
+- 48 testes passaram no workspace e no GitHub Actions. Chromium verificou três perfis fictícios com assistentes, paletas, temas e combinações diferentes, incluindo um perfil sem filhos e outro com dois espaços. Ocultar e reativar Finanças preservou o registro capturado, e áreas próprias permaneceram privadas. A integração do runner bloqueou vínculos entre contas no Supabase descartável. [Execução](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/49003046352)
+- A prévia móvel gravou uma despesa com um envio e sem chamadas externas. O teste mediu 74 ms do clique ao retorno, excluindo digitação e fala. O tempo total de uso ainda precisa de validação.
