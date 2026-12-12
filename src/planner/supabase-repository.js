@@ -1,0 +1,32 @@
+import { UserError } from '../errors.js';
+
+export function supabaseRepository(db) {
+  async function write(name, args) {
+    let result = await db.rpc(name, args);
+    if (result.error && !result.error.code) result = await db.rpc(name, args);
+    if (result.error) {
+      if (result.error.code === '40001') return false;
+      if (result.error.code === '22023') throw new UserError('Revise os dados ou o tamanho do espaço antes de salvar.');
+      throw result.error;
+    }
+    return true;
+  }
+  return {
+    async backup() {
+      const { data, error } = await db.rpc('mvo_export_backup');
+      if (error) throw error;
+      return data;
+    },
+    async read(owner) {
+      const { data, error } = await db.from('mvo_workspaces').select('revision,records').eq('user_id', owner).maybeSingle();
+      if (error) throw error;
+      return data ?? { revision: 0, records: {} };
+    },
+    commit(owner, expected, writeId, records) {
+      return write('mvo_commit_workspace', { owner_id: owner, expected_revision: expected, operation_id: writeId, new_records: records });
+    },
+    restore(owner, expected, writeId, records, legacy) {
+      return write('mvo_restore_backup', { owner_id: owner, expected_revision: expected, operation_id: writeId, new_records: records, legacy });
+    },
+  };
+}

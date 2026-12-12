@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict';
+import { createClient } from '@supabase/supabase-js';
+import { spawn } from 'node:child_process';
+import { Buffer } from 'node:buffer';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { createPlanner, collections } from '../../src/planner/store.js';
+import { createStore } from '../../src/store.js';
+import { supabaseRepository } from '../../src/planner/supabase-repository.js';
+import { dayInZone } from '../../src/domain.js';
+import { defaultAlerts } from '../../src/planner/aurora-monitor.js';
+import { exportFull, inspectFull, restoreFull } from '../../src/planner/full-backup.js';
+import { sealBackup, openBackup } from '../../src/planner/encrypted-backup.js';
+import { monitorClient, scheduledCycle } from '../../server/monitor-disposable.mjs';
+
+const unlock = result => { if (result.error) throw result.error; return result.data; };
+const client = (base, key) => createClient(base, key, { auth: { persistSession: false, autoRefreshToken: false } });
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jQMcAAAAASUVORK5CYII=', 'base64');
+
+export async function verifyPersistent(config, accounts, env = process.env) {
+  if (!config.provision || !config.plannerMigration || env.MVO_DISPOSABLE !== 'yes') return;
+  const first = client(config.base, config.key);
+  const second = client(config.base, config.key);
+  const stranger = client(config.base, config.key);
+  await Promise.all([first, second, stranger].map((db, index) => db.auth
+    .signInWithPassword(accounts[index < 2 ? 0 : 1]).then(unlock)));
+  const owner = unlock(await first.auth.getUser()).user.id;
+  const ownerB = unlock(await stranger.auth.getUser()).user.id;
+  const core = createStore(first, owner);
+  const coreB = createStore(stranger, ownerB);
+  const make = (db, store) => createPlanner(null, store.verifySession, null, supabaseRepository(db));
+  const p1 = make(first, core);
+  const p2 = make(second, createStore(second, owner));
+  const pB = make(stranger, coreB);
+  const today = dayInZone(new Date());
+  const seed = {
+    experience: { configured: true, nickname: 'Perfil fictício', assistant: 'Íris', palette: 'oceano', proactivity: 'ativa',
+      theme: 'automatico', style: 'direto', enabled: ['financeiro', 'metas', 'projetos', 'agenda', 'lembretes', 'backup'] },
+    checklistMarks: { item: crypto.randomUUID(), date: today }, reminderMarks: { reminder: crypto.randomUUID(), date: today },
+    goals: { state: 'ativa', mode: 'manual', target: 10, deadline: today },
+    tasks: { state: 'aberta', deadline: today }, lembretes: {},
+    reminders: { date: today, frequency: 'nenhuma' }, movimentacoes: { type: 'despesa', value: 200, date: today, status: 'realizado' },
+    auroraPreferences: { ...defaultAlerts, enabled: true, at: '00:00', budget: 100, areas: ['financas','metas','projetos','agenda','lembretes'] },
+    // Operações existentes na auditoria não são parte da exportação de dados ativos.
+    auroraOperations: { journal: [], count: 0, date: new Date().toISOString() },
+  };
+  const rows = await Promise.all([p1.save('personalInbox', { name: 'Sessão 1' }), p2.save('personalInbox', { name: 'Sessão 2' })]);
+  assert.equal((await p2.list('personalInbox')).length, 2, 'Concorrência entre dispositivos preserva as duas gravações');
+  for (const kind of collections) {
+    if (kind === 'personalInbox') continue;
+    const result = await p1.save(kind, { name: 'Exemplo ' + kind, ...seed[kind] });
+    assert.ok((await p2.list(kind)).some(row => row.id === result.id), 'Persistência e sincronização de ' + kind);
+    await p2.save(kind, { done: true }, result.id);
+    assert.ok((await p1.list(kind)).some(row => row.id === result.id && row.done), 'Edição persistida de ' + kind);
+    assert.ok(!(await pB.list(kind)).length, 'Coleção isolada ' + kind);
+  }
+  const attempted = await stranger.rpc('mvo_commit_workspace', {
+    owner_id: owner, expected_revision: 0, operation_id: crypto.randomUUID(), new_records: {},
+  });
+  assert.equal(attempted.error?.code, '42501');
+  const renewed = unlock(await second.auth.refreshSession());
+  assert.equal(renewed.user.id, owner);
+  assert.ok((await p2.list('personalInbox')).some(row => row.id === rows[0].id), 'Leitura após renovar sessão');
+
+  const image = new Blob([png], { type: 'image/png' });
+  const attachment = await core.upload('fotos-conquistas', image);
+  await core.add('conquistas', { titulo: 'Foto fictícia', foto_path: attachment });
+  const note = await core.add('test_notes', { content: 'Linha fictícia recuperável' });
+  const ctx = { planner: p1, store: core };
+  const full = await exportFull(ctx);
+  const password = 'senha fictícia de restauração';
+  const sealed = await sealBackup(JSON.stringify(full), password);
+  const fromFile = JSON.parse(await openBackup(sealed, password));
+  await assert.rejects(inspectFull({ planner: pB, store: coreB }, fromFile), /outra conta/);
+  const inspection = await inspectFull(ctx, fromFile);
+  unlock(await first.from('test_notes').delete().eq('id', note.id));
+  unlock(await first.storage.from('fotos-conquistas').remove([attachment]));
+  await restoreFull(ctx, inspection);
+  await restoreFull(ctx, inspection);
+  assert.equal((await core.list('test_notes')).filter(row => row.id === note.id).length, 1);
+  const recovered = await fetch(await core.photo('fotos-conquistas', attachment));
+  assert.ok(Buffer.from(await recovered.arrayBuffer()).equals(png), 'Foto recuperada sem alteração');
+  assert.ok(!(await coreB.list('conquistas')).length, 'Backup permanece privado');
+
+  const worker = monitorClient(env);
+  const cycle = await scheduledCycle(worker);
+  assert.ok(cycle.completed > 0, 'Monitor processa sem navegador');
+  assert.ok((await p2.list('auroraAlerts')).some(row => row.alerts.some(message => /orçamento/.test(message))),
+    'Alertas sincronizados com outra sessão');
+  assert.equal((await scheduledCycle(worker)).completed, 0, 'Monitor não repete a janela');
+
+  await verifyMobile(config, accounts[0]);
+  console.log('Persistência, sessões, backup com foto, monitor sem app e prévia autenticada verificados.');
+}
+
+async function verifyMobile(config, account) {
+  const { MVO_TEST_SERVICE_KEY: ignored, ...previewEnv } = process.env;
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../preview.mjs', import.meta.url))], {
+    env: { ...previewEnv, PORT: '0', MVO_PREVIEW_SUPABASE_ORIGIN: config.base, MVO_PREVIEW_PUBLIC_KEY: config.key, MVO_DISPOSABLE: 'yes' },
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+  let browser;
+  try {
+    const port = await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('Servidor mobile não iniciou.')), 5000);
+      child.on('exit', () => { clearTimeout(timeout); reject(new Error('Servidor mobile encerrou.')); });
+      child.stdout.on('data', bytes => {
+        const match = String(bytes).match(/porta (\d+)/);
+        if (match) { clearTimeout(timeout); resolve(match[1]); }
+      });
+    });
+    browser = await chromium.launch({ args: ['--no-sandbox'] });
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.goto('http://127.0.0.1:' + port);
+    await page.getByLabel('E-mail').fill(account.email);
+    await page.getByLabel('Senha').fill(account.password);
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await page.getByRole('heading', { name: 'Olá, Perfil fictício' }).waitFor({ timeout: 10000 });
+    await page.waitForFunction(() => navigator.serviceWorker.getRegistration().then(Boolean));
+    await page.reload();
+    await page.getByRole('heading', { name: 'Olá, Perfil fictício' }).waitFor({ timeout: 10000 });
+  } finally {
+    if (browser) await browser.close();
+    child.kill();
+  }
+}

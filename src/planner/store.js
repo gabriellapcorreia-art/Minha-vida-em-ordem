@@ -3,20 +3,33 @@ import { templates } from '../life/catalog.js';
 import { mergeBackup, readBackup } from './backup.js';
 import { UserError } from '../errors.js';
 
-const collections = new Set(['checklists', 'checklistItems', 'checklistMarks', 'goals', 'progress', 'projects', 'tasks', 'courses', 'subjects', 'topics', 'sessions', 'books', 'quotes', 'readingGoals', 'rituais', 'reminders', 'reminderMarks', 'auroraHistory', 'auroraOperations', 'auroraPreferences', 'auroraMemory', 'auroraAlerts', 'experience', 'moduleLabels', 'customAreas', 'customFields', 'customEntries', 'personalInbox', ...Object.keys(templates)]);
+export const collections = new Set(['checklists', 'checklistItems', 'checklistMarks', 'goals', 'progress', 'projects', 'tasks', 'courses', 'subjects', 'topics', 'sessions', 'books', 'quotes', 'readingGoals', 'rituais', 'reminders', 'reminderMarks', 'auroraHistory', 'auroraOperations', 'auroraPreferences', 'auroraMemory', 'auroraAlerts', 'experience', 'moduleLabels', 'customAreas', 'customFields', 'customEntries', 'personalInbox', ...Object.keys(templates)]);
 
-export function createPlanner(storage, verifyOwner, locks = globalThis.navigator?.locks) {
+export function createPlanner(storage, verifyOwner, locks = globalThis.navigator?.locks, repository) {
   function key(owner) { return 'mvo-planner-2027:' + owner; }
   function bucket(data, name) {
     if (!collections.has(name)) throw new UserError('Módulo indisponível.');
     return data[name] ??= [];
   }
-  function read(owner) { return JSON.parse(storage.getItem(key(owner)) ?? '{}'); }
-  async function change(apply) {
+  async function read(owner) {
+    return repository ? (await repository.read(owner)).records : JSON.parse(storage.getItem(key(owner)) ?? '{}');
+  }
+  async function change(apply, commit) {
     const owner = await verifyOwner();
+    if (repository) {
+      const id = crypto.randomUUID();
+      for (let attempt = 0; attempt < 4; attempt++) {
+        if (await verifyOwner() !== owner) throw new UserError('Sessão inválida.');
+        const { revision, records } = await repository.read(owner);
+        const result = apply(records, owner);
+        if (await verifyOwner() !== owner) throw new UserError('Sessão inválida.');
+        if (await (commit ?? repository.commit)(owner, revision, id, records)) return result;
+      }
+      throw new UserError('O espaço mudou em outro dispositivo. Atualize e tente novamente.');
+    }
     const persist = async () => {
       if (await verifyOwner() !== owner) throw new UserError('Sessão inválida.');
-      const data = read(owner);
+      const data = await read(owner);
       const result = apply(data, owner);
       storage.setItem(key(owner), JSON.stringify(data));
       return result;
@@ -26,9 +39,22 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
   return {
     async exportBackup() {
       const owner = await verifyOwner();
-      const records = read(owner);
+      const records = await read(owner);
       delete records.auroraOperations;
       return { format: 'mvo-planner', version: 1, owner, records };
+    },
+    canRestoreLegacy: Boolean(repository?.restore),
+    async exportLegacySnapshot() {
+      if (!repository?.backup) return null;
+      const owner = await verifyOwner();
+      const snapshot = await repository.backup();
+      if (snapshot.owner !== owner || await verifyOwner() !== owner) throw new UserError('Sessão inválida.');
+      return snapshot;
+    },
+    restoreFull(raw, legacy) {
+      if (!repository?.restore) throw new UserError('Restauração completa exige a prévia com Supabase descartável.');
+      return change((current, owner) => mergeBackup(current, readBackup(raw, owner, collections)),
+        (owner, revision, id, records) => repository.restore(owner, revision, id, records, legacy));
     },
     async inspectBackup(raw) {
       const data = readBackup(raw, await verifyOwner(), collections);
@@ -37,7 +63,7 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
     restoreBackup(raw) {
       return change((current, owner) => mergeBackup(current, readBackup(raw, owner, collections)));
     },
-    async list(name) { return bucket(read(await verifyOwner()), name); },
+    async list(name) { return bucket(await read(await verifyOwner()), name); },
     save(name, fields, id, validate) {
       return change(data => {
         const rows = bucket(data, name);

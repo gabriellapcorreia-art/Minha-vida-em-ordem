@@ -111,14 +111,20 @@ export const alertAreas = {
 export const defaultAlerts = { enabled: false, frequency: 'diaria', at: '09:00', budget: null, opening: null,
   limit: 80, lead: 3, study: 0, habit: 3, reading: 0, priority: 'todos', areas: Object.keys(alertAreas) };
 
-export async function runAuroraCheck(ctx, now = new Date()) {
-  const { planner, store, zone } = ctx;
+export async function getMonitorPreferences(ctx) {
+  const { planner } = ctx;
   const manual = (await planner.list('auroraPreferences'))[0];
   const personal = ctx.personal?.configured ? ctx.personal : null;
-  if (personal?.proactivity === 'desligada') return false;
+  if (personal?.proactivity === 'desligada') return null;
   const memory = manual?.enabled || personal ? approvedContext(await planner.list('auroraMemory')) : {};
-  const preferences = manual ?? (personal && { ...defaultAlerts, enabled: true,
+  return manual ?? (personal && { ...defaultAlerts, enabled: true,
     frequency: personal.proactivity === 'discreta' ? 'semanal' : 'diaria', at: memory.time || defaultAlerts.at });
+}
+
+export async function runAuroraCheck(ctx, now = new Date()) {
+  const { planner, store, zone } = ctx;
+  const preferences = await getMonitorPreferences(ctx);
+  const memory = preferences?.enabled ? approvedContext(await planner.list('auroraMemory')) : {};
 
   const window = checkWindow(now, zone, preferences);
   if (!window) return false;

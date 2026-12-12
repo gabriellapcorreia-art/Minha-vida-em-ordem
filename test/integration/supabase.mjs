@@ -250,6 +250,10 @@ export async function verify(config, fetcher = fetch) {
       status(image, 'Leitura da foto assinada', [200]);
       assert.ok(Buffer.from(await image.arrayBuffer()).equals(png), 'Foto íntegra');
     }
+    if (config.plannerMigration && process.env.MVO_TEST_SERVICE_KEY) {
+      const { verifyPersistent } = await import('./persistent.mjs');
+      await verifyPersistent(config, accounts);
+    }
   } catch (error) {
     failure = error;
   } finally {

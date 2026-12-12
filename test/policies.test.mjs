@@ -35,6 +35,7 @@ async function database(t) {
   await db.exec(await readFile(new URL('../supabase/migrations/20261211183010_rotinas_bem_estar.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261211194456_aurora_operacoes.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261212170846_personalizacao_individual.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261212174826_persistencia_workspace.sql', import.meta.url), 'utf8'));
   await db.query('insert into auth.users(id) values ($1), ($2)', [a, b]);
   // Concede SELECT para verificar a política em si, independentemente da configuração de grants do gateway.
   await db.exec('grant select on public.test_notes to anon');
@@ -229,4 +230,25 @@ test('personalização isola áreas configuráveis e espaços de filhos', async 
   await asUser(db, a, "insert into planner_records(kind,title,child_id) values ('familia','Escola fictícia',$1)", [child.id]);
   await assert.rejects(asUser(db, b, "insert into planner_records(kind,title,child_id) values ('familia','Vínculo cruzado',$1)", [child.id]), { code: '23503' });
   assert.deepEqual(await asUser(db, b, 'select child_id from planner_records'), []);
+});
+
+test('espaço persistente faz CAS e confirma novamente o mesmo ID sem duplicar', async t => {
+  const db = await database(t);
+  const id = 'ae000000-0000-4000-8000-000000000013';
+  const registry = JSON.stringify({ experience: [{ name: 'Fictício' }], tasks: [{ name: 'Fictício' }] });
+  const run = (owner, target, revision, key, payload = registry) => asUser(db, owner,
+    'select mvo_commit_workspace($1,$2,$3,$4) as result', [target, revision, key, payload]);
+  await assert.rejects(run(b, a, 0, id), { code: '42501' });
+  assert.equal(Number((await run(a, a, 0, id))[0].result), 1);
+  assert.equal(Number((await run(a, a, 0, id))[0].result), 1);
+  await assert.rejects(run(a, a, 0, crypto.randomUUID()), { code: '40001' });
+  await assert.rejects(run(a, a, 1, crypto.randomUUID(), '{"nãoPermitida":[]}'), { code: '22023' });
+  assert.deepEqual(await asUser(db, b, 'select records from mvo_workspaces'), []);
+  const restored = JSON.stringify({ test_notes: [{ id, user_id: a, content: 'Nota fictícia', created_at: '2027-01-02T10:00:00Z' }] });
+  const copy = crypto.randomUUID();
+  const sql = 'select mvo_restore_backup($1,$2,$3,$4,$5) as result';
+  await assert.rejects(asUser(db, b, sql, [a,1,copy,registry,restored]), { code: '42501' });
+  await asUser(db, a, sql, [a,1,copy,registry,restored]);
+  await asUser(db, a, sql, [a,1,copy,registry,restored]);
+  assert.deepEqual(await asUser(db, a, 'select content from test_notes'), [{ content: 'Nota fictícia' }]);
 });

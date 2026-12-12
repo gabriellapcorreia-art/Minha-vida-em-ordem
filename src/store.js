@@ -82,6 +82,24 @@ export function createStore(db, expectedUserId, onSessionRejected) {
       unwrap(await db.storage.from(bucket).upload(path, file, { upsert: false, contentType: file.type }));
       return path;
     },
+    async restoreAttachment(bucket, path, file) {
+      const uid = await owner();
+      const limit = bucketLimits.get(bucket);
+      const ext = extensions.get(file.type);
+      if (!limit || !ext || !path.startsWith(uid + '/') || !path.endsWith('.' + ext) ||
+          file.size > limit * 1024 * 1024 || !await declaredImageMatches(file)) throw new UserError('Foto de backup inválida.');
+      const storage = db.storage.from(bucket);
+      const uploaded = await storage.upload(path, file, { upsert: false, contentType: file.type });
+      if (!uploaded.error) return;
+      const signed = unwrap(await storage.createSignedUrl(path, 30)).signedUrl;
+      const response = await fetch(signed, { redirect: 'error', cache: 'no-store' });
+      if (!response.ok) throw uploaded.error;
+      const current = new Uint8Array(await response.arrayBuffer());
+      const incoming = new Uint8Array(await file.arrayBuffer());
+      if (current.length !== incoming.length || current.some((byte, index) => byte !== incoming[index])) {
+        throw new UserError('A foto já existe com conteúdo diferente. A restauração não substituiu o arquivo.');
+      }
+    },
     async photo(bucket, path) {
       const uid = await owner();
       if (!bucketLimits.has(bucket) || !path.startsWith(uid + '/')) throw new UserError('Foto inválida.');

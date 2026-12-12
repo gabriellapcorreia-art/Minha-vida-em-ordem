@@ -13,5 +13,9 @@
   "devDependencies": {
     "@electric-sql/pglite": "0.6.3",
     "playwright": "1.62.1"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.49.4",
+    "zod": "3.25.76"
   }
 }

@@ -29,21 +29,7 @@ for migration in "$tests_dir"/../../supabase/migrations/*.sql; do
 done
 docker exec -i "supabase_db_$project" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "notify pgrst, 'reload schema';" >/dev/null
 supabase status -o json >"$scratch/status.json" 2>"$scratch/status.log"
-MVO_TEST_PUBLIC_KEY="$(node --input-type=module - "$scratch/status.json" <<'NODE'
-import { readFileSync } from 'node:fs';
-const status = JSON.parse(readFileSync(process.argv[2], 'utf8'));
-function publicKey(node) {
-  if (!node || typeof node !== 'object') return;
-  for (const [key, value] of Object.entries(node)) {
-    if (typeof value === 'string' && ((/^(publishable_key|anon_key)$/i.test(key)) ||
-      (/^sb_publishable_/.test(value)))) return value;
-    const found = publicKey(value);
-    if (found) return found;
-  }
-}
-const found = publicKey(status);
-if (!found) throw new Error('O CLI não reportou uma chave pública local.');
-process.stdout.write(found);
-NODE
-)" MVO_TEST_URL=http://127.0.0.1:54321 MVO_PROVISION_LOCAL=yes MVO_TEST_PLANNER_MIGRATION=yes \
+MVO_TEST_PUBLIC_KEY="$(node "$tests_dir/credentials.mjs" "$scratch/status.json" public)" \
+MVO_TEST_SERVICE_KEY="$(node "$tests_dir/credentials.mjs" "$scratch/status.json" service)" \
+MVO_TEST_URL=http://127.0.0.1:54321 MVO_PROVISION_LOCAL=yes MVO_TEST_PLANNER_MIGRATION=yes MVO_DISPOSABLE=yes \
   node "$tests_dir/supabase.mjs"

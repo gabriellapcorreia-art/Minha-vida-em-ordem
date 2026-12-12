@@ -21,7 +21,7 @@ function normalizeProfile(row) {
   return value;
 }
 
-export function mount(db, options = productDefaults, { plannerStorage, onboarding = false } = {}) {
+export function mount(db, options = productDefaults, { plannerStorage, plannerRepository, onboarding = false } = {}) {
   const product = configureProduct(options);
   const byId = id => document.getElementById(id);
   const status = byId('status');
@@ -30,7 +30,7 @@ export function mount(db, options = productDefaults, { plannerStorage, onboardin
   const workspace = byId('workspace');
   const account = byId('account');
   const view = byId('view');
-  const available = new Map([...modules].filter(([key, module]) => product.enabledModules.includes(key) && (!module.isolated || plannerStorage)));
+  const available = new Map([...modules].filter(([key, module]) => product.enabledModules.includes(key) && (!module.isolated || plannerStorage || plannerRepository)));
   const navigation = byId('navigation');
   let routes = available;
   let personal = { ...neutral, assistant: onboarding ? neutral.assistant : 'Aurora' };
@@ -252,8 +252,8 @@ export function mount(db, options = productDefaults, { plannerStorage, onboardin
         profileFailed = true;
       }
       store = nextStore;
-      if (plannerStorage) {
-        planner = createPlanner(plannerStorage, store.verifySession);
+      if (plannerStorage || plannerRepository) {
+        planner = createPlanner(plannerStorage, store.verifySession, globalThis.navigator?.locks, plannerRepository);
         const activePlanner = planner;
         const [preferences, areaRows, labelRows] = await Promise.all([
           planner.list('experience'), planner.list('customAreas'), planner.list('moduleLabels'),
@@ -268,7 +268,7 @@ export function mount(db, options = productDefaults, { plannerStorage, onboardin
         setupRequired = onboarding && !personal.configured && available.has('personalizar');
         rebuildNavigation();
         const tick = () => {
-          if (planner !== activePlanner || !available.has('aurora-config') || personal.configured && personal.proactivity === 'desligada') return;
+          if (plannerRepository || planner !== activePlanner || !available.has('aurora-config') || personal.configured && personal.proactivity === 'desligada') return;
           void runAuroraCheck({ planner, store, personal, zone: profile.fuso_horario, enabledModules: [...routes.keys()] }).catch(() => {});
         };
         tick();

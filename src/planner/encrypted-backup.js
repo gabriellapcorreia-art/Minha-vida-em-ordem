@@ -5,7 +5,7 @@ const decoder = new TextDecoder();
 const rounds = 600000;
 const format = 'mvo-sealed-1';
 const additionalData = encoder.encode(format);
-const sealLimit = 6 * 1024 * 1024;
+export const sealLimit = 44 * 1024 * 1024;
 const b64 = bytes => {
   const parts = [];
   for (let offset = 0; offset < bytes.length; offset += 8192) parts.push(String.fromCharCode(...bytes.subarray(offset, offset + 8192)));
@@ -22,7 +22,7 @@ export async function sealBackup(payload, password) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const binary = encoder.encode(payload);
-  if (binary.length > 4 * 1024 * 1024) throw new UserError('A cópia excede 4 MB.');
+  if (binary.length > 32 * 1024 * 1024) throw new UserError('A cópia excede 32 MB.');
   const value = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData }, await key(password, salt, 'encrypt'), binary);
   return JSON.stringify({ format, salt: b64(salt), iv: b64(iv), value: b64(new Uint8Array(value)) });
 }
