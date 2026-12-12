@@ -15,7 +15,7 @@ export async function auroraSettings(ctx) {
     planner.list('auroraPreferences'), planner.list('auroraMemory'), planner.list('auroraAlerts'), planner.list('auroraOperations'),
   ]);
   const prefs = { ...defaultAlerts, ...savedPrefs[0] };
-  const alerts = evaluations.flatMap(row => row.alerts).slice(-12).reverse();
+  const alerts = [...evaluations].reverse().flatMap(row => row.alerts).slice(0, 12);
   const preferenceFields = checked('enabled', 'Ativar verificações') +
     select('Frequência', 'frequency', { diaria: 'Diária', semanal: 'Semanal' }) + line('A partir de', 'at', 'time', 'required') +
     select('Prioridade dos alertas', 'priority', { todos: 'Todas as prioridades', prioritarios: 'Apenas prioritários' }) +

@@ -197,6 +197,18 @@ export async function verify(config, fetcher = fetch) {
         owner_id: a.user.id, command_id: randomUUID(), actions: [{ type: 'hydration', date: '2027-01-02', value: 200 }], approved: true,
       }, { token: tokenA, method: 'POST' }));
       status(directExecutor, 'Cliente não pode invocar o executor privado', [403, 404]);
+      status(await insert('account_experience', { nickname: 'Perfil fictício', assistant_name: 'Íris', palette: 'oceano' }),
+        'Preferências da conta', [201]);
+      const visibility = await request('/rest/v1/account_experience', { token: tokenB });
+      status(visibility, 'Experiência de outra conta', [200]);
+      assert.ok((await visibility.json()).length === 0, 'Preferências isoladas');
+      const custom = await insert('custom_areas', { name: 'Projeto fictício personalizado' });
+      status(custom, 'Área personalizada', [201]);
+      const customId = (await custom.json())[0].id;
+      const deniedItem = await request('/rest/v1/custom_area_items', mutation(tokenB, 'POST', {
+        area_id: customId, title: 'Item cruzado', kind: 'tarefa',
+      }));
+      status(deniedItem, 'Vínculo cruzado da área bloqueado', [409]);
       const objectName = a.user.id + '/' + document.id + '/' + id + '.png';
       const objectPath = '/storage/v1/object/documentos-privados/' + objectName;
       const upload = token => request(objectPath, { token, method: 'POST', body: png, headers: { 'Content-Type': 'image/png' } });

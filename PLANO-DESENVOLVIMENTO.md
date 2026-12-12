@@ -95,3 +95,10 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - O GitHub Actions concluiu com sucesso os 41 testes e a integração no Supabase descartável. Os testes cobrem confirmação, rejeição atômica, deduplicação, desfazer com conflitos, configurações e memória isoladas, processamento sem conversa e bloqueio de acesso ao executor para o cliente. [Execução](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/48863101480)
 - A prévia móvel foi conferida com conta fictícia e sem chamadas externas. O worker completo contínuo, a IA real e a entrega externa permanecem desativados.
+
+## Personalização individual — 12 de dezembro de 2026
+
+- Início por conta, com cartões de seleção de módulos, paletas, tema, nome e estilo de assistente e nível de proatividade.
+- Áreas configuráveis, captura imediata, espaços opcionais por filho e memória autorizada aplicada em casos determinísticos.
+- Migração aditiva de identidade, áreas próprias e filhos no ambiente descartável, adaptador de captura autenticada para homologação e cópia cifrada do planejador.
+- [Personalização individual](docs/PERSONALIZACAO-INDIVIDUAL.md) e [comparação de modelos](docs/MODELOS-AURORA.md) definem o escopo, os testes e os próximos marcos.

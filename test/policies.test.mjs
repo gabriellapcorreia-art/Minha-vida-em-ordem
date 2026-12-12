@@ -34,6 +34,7 @@ async function database(t) {
   await db.exec(await readFile(new URL('../supabase/migrations/20261211175709_planner_privado.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261211183010_rotinas_bem_estar.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261211194456_aurora_operacoes.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261212170846_personalizacao_individual.sql', import.meta.url), 'utf8'));
   await db.query('insert into auth.users(id) values ($1), ($2)', [a, b]);
   // Concede SELECT para verificar a política em si, independentemente da configuração de grants do gateway.
   await db.exec('grant select on public.test_notes to anon');
@@ -215,4 +216,17 @@ test('executor persistente cadastra dois módulos e desfaz a transação se falt
   assert.deepEqual(await service(true), [{ count: 0 }]);
   assert.deepEqual(await asUser(db, a, 'select kind from planner_records order by kind'), [{ kind: 'hidratacao' }, { kind: 'movimentacoes' }]);
   assert.deepEqual(await asUser(db, b, 'select kind from planner_records'), []);
+});
+
+test('personalização isola áreas configuráveis e espaços de filhos', async t => {
+  const db = await database(t);
+  const [room] = await asUser(db, a, "insert into custom_areas(name) values ('Área fictícia') returning id");
+  await asUser(db, a, "insert into account_experience(assistant_name,palette) values ('Íris','oceano')");
+  assert.deepEqual(await asUser(db, b, 'select assistant_name from account_experience'), []);
+  assert.deepEqual(await asUser(db, b, 'select id from custom_areas'), []);
+  await assert.rejects(asUser(db, b, "insert into custom_area_items(area_id,title,kind) values ($1,'Item','tarefa')", [room.id]), { code: '23503' });
+  const [child] = await asUser(db, a, "insert into planner_records(kind,title) values ('dependentes','Dependente fictício') returning id");
+  await asUser(db, a, "insert into planner_records(kind,title,child_id) values ('familia','Escola fictícia',$1)", [child.id]);
+  await assert.rejects(asUser(db, b, "insert into planner_records(kind,title,child_id) values ('familia','Vínculo cruzado',$1)", [child.id]), { code: '23503' });
+  assert.deepEqual(await asUser(db, b, 'select child_id from planner_records'), []);
 });
