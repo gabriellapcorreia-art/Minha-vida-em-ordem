@@ -116,6 +116,10 @@ test('backup lê foto de 5 MB, retenta falha parcial e recusa conflito antes de 
     if (++writes === 1) throw new Error('falha fictícia no banco');
     return { added: 1 };
   };
+  const [attachment, encoded] = Object.entries(input.attachments)[0];
+  const incorrect = { ...input, attachments: { [attachment]: encoded.replace('image/png', 'image/jpeg') } };
+  await assert.rejects(restoreFull(ctx, { input: incorrect }), /inválida/);
+  assert.equal(staged, false);
   const inspected = { input };
   await assert.rejects(restoreFull(ctx, inspected), /falha fictícia/);
   conflict = true;

@@ -68,9 +68,12 @@ export async function inspectFull(ctx, input) {
   if (attached.length !== expected.size || attached.some(([name,data]) => !expected.has(name) || !imagePrefix.test(data))) throw invalid();
   let total = 0;
   for (const [name, data] of attached) {
-    const payload = data.slice(data.indexOf(',') + 1);
+    const [header, payload] = data.split(',');
+    if (payload.length % 4 !== 0) throw invalid();
     total += Math.floor(payload.length * 3 / 4) - (payload.endsWith('==') ? 2 : Number(payload.endsWith('=')));
     const extension = name.split('.').at(-1);
+    const mime = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' }[extension];
+    if (header !== 'data:' + mime + ';base64') throw invalid();
     const signature = { png: [137,80,78,71,13,10,26,10], jpg: [255,216,255], webp: [82,73,70,70] }[extension];
     let head;
     try { head = atob(payload.slice(0, 16)); } catch { throw invalid(); }
