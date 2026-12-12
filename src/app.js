@@ -235,6 +235,20 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     }
   }
 
+  async function readWorkspaceSettings(source) {
+    return Promise.all([source.list('experience'), source.list('customAreas'), source.list('moduleLabels')]);
+  }
+
+  function applyWorkspaceSettings([preferences, areaRows, labelRows]) {
+    const stored = preferences[0];
+    personal = stored ? { ...neutral, ...stored, enabled: (stored.enabled ?? []).map(key => key === 'antonella' ? 'filhos' : key) }
+      : { ...neutral, assistant: onboarding ? neutral.assistant : 'Aurora' };
+    labels = Object.fromEntries(labelRows.map(row => [row.module, row.label]));
+    custom = new Map(areaRows.map(row => ['area-' + row.id, { label: row.name, render: customAreaView(row.id) }]));
+    setupRequired = onboarding && !personal.configured && available.has('personalizar');
+    rebuildNavigation();
+  }
+
   async function establish(version, expected) {
     try {
       const { data, error } = await db.auth.getUser();
@@ -255,18 +269,9 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       if (plannerStorage || plannerRepository) {
         planner = createPlanner(plannerStorage, store.verifySession, globalThis.navigator?.locks, plannerRepository);
         const activePlanner = planner;
-        const [preferences, areaRows, labelRows] = await Promise.all([
-          planner.list('experience'), planner.list('customAreas'), planner.list('moduleLabels'),
-        ]);
+        const settings = await readWorkspaceSettings(planner);
         if (version !== authVersion) return;
-        if (preferences[0]) {
-          const stored = preferences[0];
-          personal = { ...neutral, ...stored, enabled: (stored.enabled ?? []).map(key => key === 'antonella' ? 'filhos' : key) };
-        }
-        labels = Object.fromEntries(labelRows.map(row => [row.module, row.label]));
-        custom = new Map(areaRows.map(row => ['area-' + row.id, { label: row.name, render: customAreaView(row.id) }]));
-        setupRequired = onboarding && !personal.configured && available.has('personalizar');
-        rebuildNavigation();
+        applyWorkspaceSettings(settings);
         const tick = () => {
           if (plannerRepository || planner !== activePlanner || !available.has('aurora-config') || personal.configured && personal.proactivity === 'desligada') return;
           void runAuroraCheck({ planner, store, personal, zone: profile.fuso_horario, enabledModules: [...routes.keys()] }).catch(() => {});
@@ -336,8 +341,14 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
   const refresh = byId('sync-workspace');
   refresh.hidden = !plannerRepository;
   refresh.onclick = () => run(refresh, async () => {
-    if (!store) return;
-    await store.verifySession();
+    const active = store, source = planner;
+    if (!active || !source) return;
+    const [profiles, settings] = await Promise.all([active.list('perfil'), readWorkspaceSettings(source)]);
+    if (active !== store || source !== planner) return;
+    profile = normalizeProfile(profiles[0]);
+    profileFailed = false;
+    applyWorkspaceSettings(settings);
+    applyProfile();
     await render('Dados sincronizados.');
   });
   if (plannerRepository) {

@@ -94,11 +94,11 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   assert.equal((await scheduledCycle(worker)).completed, 0, 'Monitor não repete a janela');
 
   console.log('Etapa descartável concluída: monitor no servidor.');
-  await verifyMobile(config, accounts[0]);
+  await verifyMobile(config, accounts[0], p2);
   console.log('Persistência, sessões, backup com foto, monitor sem app e prévia autenticada verificados.');
 }
 
-async function verifyMobile(config, account) {
+async function verifyMobile(config, account, otherDevice) {
   const { MVO_TEST_SERVICE_KEY: ignored, ...previewEnv } = process.env;
   const child = spawn(process.execPath, [fileURLToPath(new URL('../preview.mjs', import.meta.url))], {
     env: { ...previewEnv, PORT: '0', MVO_PREVIEW_SUPABASE_ORIGIN: config.base, MVO_PREVIEW_PUBLIC_KEY: config.key, MVO_DISPOSABLE: 'yes' },
@@ -122,10 +122,13 @@ async function verifyMobile(config, account) {
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
     await page.getByRole('heading', { name: 'Olá, Perfil fictício' }).waitFor({ timeout: 10000 });
     await page.waitForFunction(() => navigator.serviceWorker.getRegistration().then(Boolean));
+    const [settings] = await otherDevice.list('experience');
+    await otherDevice.save('experience', { nickname: 'Perfil sincronizado' }, settings.id);
     await page.getByRole('button', { name: 'Atualizar dados' }).click();
     await page.getByText('Dados sincronizados.', { exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
     await page.reload();
-    await page.getByRole('heading', { name: 'Olá, Perfil fictício' }).waitFor({ timeout: 10000 });
+    await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
   } finally {
     if (browser) await browser.close();
     child.kill();

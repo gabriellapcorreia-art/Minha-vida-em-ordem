@@ -26,3 +26,13 @@ Consulta documental em 12/12/2026, sem chamadas de inferência. Valores em US$ p
 ## Corpus e critérios para comparação futura
 
 `test/assistant-regression.test.mjs` executa um conjunto de 120 variações fictícias da regra local. Inclui valores monetários, lote, data relativa, correções, consultas, conflitos, deduplicação, comandos ambíguos e exigência de confirmação. Há casos complementares de espaços individuais dos filhos e Agenda. O p95 local mede interpretação, preparação e execução no fixture. Para comparar provedores, usar as mesmas entradas e estado, medir acerto de intenção, campos, efeito executado, bloqueio seguro, correções, tokens e latências p50/p95. Calcular custo por operação correta com a tarifa do modelo. Uma simulação de transporte verifica o envelope, mas não mede a qualidade dos modelos externos.
+
+### Resultado local
+
+A suíte local passou 180 testes. O corpus completou 120 casos com p95 de 0,84 ms na sessão de referência. O piloto Chromium em 390 px mediu 2,5 s para registrar uma despesa por texto e 4,3 s para o lote com dois módulos, incluindo digitação simulada. A revisão em um iPhone físico continua a cargo do piloto manual.
+
+O custo de inferência da execução local foi zero. Para um comando de 1.000 tokens de entrada e 240 de saída a tarifa estimada de uma única chamada é US$ 0,00022 em Luna ou Haiku, US$ 0,00061 em Gemini e US$ 0,0044 em Sol. Se todos os 120 casos fossem enviados uma vez, a estimativa seria US$ 0,0264, US$ 0,0732 e US$ 0,528, respectivamente. Retentativas, áudio e testes repetidos alteram a conta.
+
+### Aprovações de produto
+
+Definir provedor e política de dados, inclusive campos que podem ser enviados, região, retenção e orçamento. Autorizar a validação externa do Web Push e selecionar dispositivos, janela e informações visíveis nas notificações. Antes de edição offline com dados pessoais, definir retenção e política para aparelhos compartilhados. O formato comercial, os direitos incluídos e a migração de usuários entre planos ficam para uma etapa posterior.
