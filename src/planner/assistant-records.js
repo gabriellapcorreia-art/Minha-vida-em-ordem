@@ -51,13 +51,14 @@ export function parseAgendaChange(text) {
   return match && { verb: normalize(match[1]), detail: match[2] };
 }
 
-export async function prepareAgendaChange(ctx, action) {
+export async function prepareAgendaChange(ctx, action, { linked = false } = {}) {
   if (!ctx.enabledModules.includes('agenda')) throw new UserError('A Agenda está desativada.');
   const { name, fields } = inputs(action.detail);
   const [agenda, tasks, life] = await Promise.all([ctx.store.list('agenda'), ctx.planner.list('tasks'),
     Promise.all([...catalog.keys()].filter(kind => templates[kind][1].date).map(kind => ctx.planner.list(kind)))]);
   const event = unique(agenda.map(row => ({ ...row, name: row.titulo })), name);
-  if (tasks.some(row => row.id === event.id) || life.flat().some(row => row.id === event.id && row.scheduled)) {
+  const task = tasks.find(row => row.id === event.id);
+  if (task && !linked || life.flat().some(row => row.id === event.id && row.scheduled)) {
     throw new UserError('Altere o compromisso no módulo de origem para preservar o vínculo.');
   }
   let patch = null;
@@ -75,7 +76,7 @@ export async function prepareAgendaChange(ctx, action) {
       dia_inteiro: !fields.hora && event.dia_inteiro };
   }
   if (!patch) throw new UserError('Confira os campos da alteração.');
-  return { event, patch };
+  return { event, patch, task };
 }
 
 export async function applyAgendaChange(ctx, { event, patch }) {

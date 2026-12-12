@@ -21,7 +21,7 @@ function normalizeProfile(row) {
   return value;
 }
 
-export function mount(db, options = productDefaults, { plannerStorage, plannerRepository, onboarding = false } = {}) {
+export function mount(db, options = productDefaults, { plannerStorage, plannerRepository, onboarding = false, pushKey } = {}) {
   const product = configureProduct(options);
   const byId = id => document.getElementById(id);
   const status = byId('status');
@@ -195,7 +195,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       await configureModule(key, { enabled: true });
     };
     const ctx = {
-      personal, moduleCatalog: catalog, moduleLabels: labels, saveExperience, configureModule: planner && configureModule, addArea,
+      userId, pushKey, personal, moduleCatalog: catalog, moduleLabels: labels, saveExperience, configureModule: planner && configureModule, addArea,
       availableModules: [...available.keys()],
       store: activeStore, planner, profile, zone, today, date: selectedDate && selectedDate <= today ? selectedDate : today, highlight, enabledModules: [...routes.keys()],
       saved: (notice, id) => stillHere() && render(notice, id, true),
@@ -340,7 +340,8 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
 
   const refresh = byId('sync-workspace');
   refresh.hidden = !plannerRepository;
-  refresh.onclick = () => run(refresh, async () => {
+  let lastSyncedRevision;
+  async function refreshWorkspace(message) {
     const active = store, source = planner;
     if (!active || !source) return;
     const [profiles, settings] = await Promise.all([active.list('perfil'), readWorkspaceSettings(source)]);
@@ -349,12 +350,38 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     profileFailed = false;
     applyWorkspaceSettings(settings);
     applyProfile();
-    await render('Dados sincronizados.');
-  });
+    await render(message);
+  }
+  refresh.onclick = () => run(refresh, () => refreshWorkspace('Dados sincronizados.'));
   if (plannerRepository) {
+    let checking = false;
+    const safeToRefresh = () => !document.hidden && navigator.onLine && !setupRequired &&
+      (!location.hash || location.hash === '#inicio') && !view.contains(document.activeElement) &&
+      ![...view.querySelectorAll('input')].some(input => input.value !== input.defaultValue) &&
+      !view.querySelector('[data-command-confirmation]:not([hidden])');
+    async function checkRevision() {
+      if (checking || !store || !userId || !safeToRefresh()) return;
+      const active = store, owner = userId;
+      checking = true;
+      try {
+        const { revision } = await plannerRepository.read(owner);
+        if (active !== store || owner !== userId || !safeToRefresh()) return;
+        if (lastSyncedRevision?.owner === owner && lastSyncedRevision.revision !== revision) {
+          await refreshWorkspace('Alterações recebidas de outro dispositivo.');
+        }
+        lastSyncedRevision = { owner, revision };
+      } catch {
+        // A próxima verificação recupera falhas transitórias.
+      } finally { checking = false; }
+    }
+    setInterval(() => void checkRevision(), 15000);
+    document.addEventListener('visibilitychange', () => void checkRevision());
     window.addEventListener('offline', () => say('Sem conexão. Reconecte para sincronizar e gravar.'));
     window.addEventListener('online', () => {
-      if (store) say('Conexão restabelecida. Use Atualizar dados para buscar mudanças de outro dispositivo.');
+      if (store) {
+        say('Conexão restabelecida. Revise a fila privada antes de enviar rascunhos.');
+        void checkRevision();
+      }
     });
   }
   window.addEventListener('hashchange', () => void render(undefined, undefined, true));

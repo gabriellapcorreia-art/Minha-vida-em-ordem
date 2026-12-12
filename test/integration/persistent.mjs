@@ -8,6 +8,8 @@ import { createPlanner, collections } from '../../src/planner/store.js';
 import { createStore } from '../../src/store.js';
 import { supabaseRepository } from '../../src/planner/supabase-repository.js';
 import { dayInZone } from '../../src/domain.js';
+import { prepareBatch, executeBatch } from '../../src/planner/aurora-executor.js';
+import { pushQueue } from '../../server/push-queue.mjs';
 import { defaultAlerts } from '../../src/planner/aurora-monitor.js';
 import { exportFull, inspectFull, restoreFull } from '../../src/planner/full-backup.js';
 import { sealBackup, openBackup } from '../../src/planner/encrypted-backup.js';
@@ -64,6 +66,16 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   assert.equal(renewed.user.id, owner);
   assert.ok((await p2.list('personalInbox')).some(row => row.id === rows[0].id), 'Leitura após renovar sessão');
 
+  const conversation = { planner: p1, store: core, today, zone: 'America/Sao_Paulo', enabledModules: ['agenda','financeiro','projetos'] };
+  const mixed = await prepareBatch(conversation, 'marcar revisão fictícia amanhã às 14h; gastei 12 reais com caderno');
+  assert.equal((await executeBatch(p1, mixed)).applied, 2);
+  assert.equal((await executeBatch(p1, mixed)).duplicate, true);
+  const [event] = await core.list('agenda');
+  const cancel = await prepareBatch(conversation, 'cancelar compromisso: revisão fictícia');
+  assert.equal((await executeBatch(p1, cancel, true)).applied, 1);
+  assert.equal((await core.list('agenda')).find(row => row.id === event.id).status, 'cancelado');
+  console.log('Lotes por conversa, replay e atualização legada verificados.');
+
   console.log('Etapa descartável concluída: renovação e isolamento.');
   const image = new Blob([png], { type: 'image/png' });
   const attachment = await core.upload('fotos-conquistas', image);
@@ -87,7 +99,19 @@ export async function verifyPersistent(config, accounts, env = process.env) {
 
   console.log('Etapa descartável concluída: restauração com foto.');
   const worker = monitorClient(env);
-  const cycle = await scheduledCycle(worker);
+  const fictional = { endpoint: 'https://127.0.0.1:44003/device-test', keys: { auth: 'fake', p256dh: 'fake' } };
+  await core.pushDevice(fictional, true);
+  assert.equal(unlock(await stranger.from('mvo_push_devices').select('id')).length, 0);
+  let delivered = 0;
+  const cycle = await scheduledCycle(worker, new Date(), async () => { delivered++; return 'aceita'; });
+  assert.equal(delivered, 1);
+  const outbox = pushQueue(worker);
+  await outbox.enqueue(owner, 'ficticia:cancelar', new Date());
+  await outbox.revise(owner, 'ficticia:cancelar', null);
+  await outbox.enqueue(owner, 'ficticia:reagendar', new Date());
+  await outbox.revise(owner, 'ficticia:reagendar', new Date(Date.now() + 3600000));
+  assert.equal((await outbox.drain(async () => 'aceita')).aceita, 0);
+  console.log('Inscrição isolada, entrega simulada, cancelamento e reagendamento verificados.');
   assert.ok(cycle.completed > 0, 'Monitor processa sem navegador');
   assert.ok((await p2.list('auroraAlerts')).some(row => row.alerts?.some(message => /orçamento/.test(message))),
     'Alertas sincronizados com outra sessão');

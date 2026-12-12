@@ -25,6 +25,10 @@ export function supabaseRepository(db) {
     commit(owner, expected, writeId, records) {
       return write('mvo_commit_workspace', { owner_id: owner, expected_revision: expected, operation_id: writeId, new_records: records });
     },
+    commitMixed(owner, expected, operation, records, actions) {
+      return write('mvo_commit_mixed', { owner_id: owner, expected_revision: expected, operation_id: operation,
+        new_records: records, legacy_actions: actions });
+    },
     restore(owner, expected, writeId, records, legacy) {
       return write('mvo_restore_backup', { owner_id: owner, expected_revision: expected, operation_id: writeId, new_records: records, legacy });
     },

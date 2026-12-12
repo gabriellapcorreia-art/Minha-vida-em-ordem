@@ -1,3 +1,5 @@
+import { queueCard } from '../planner/queue-view.js';
+import { legacyCommand } from '../planner/assistant-legacy.js';
 import { parseAgendaChange, prepareAgendaChange, applyAgendaChange } from '../planner/assistant-records.js';
 import { moduleCommand } from '../planner/experience.js';
 import { prepareBatch, parseOperation, executeBatch } from '../planner/aurora-executor.js';
@@ -49,6 +51,7 @@ export function aurora(ctx, { quick = false } = {}) {
   let pending;
   const confirm = el('button', 'Confirmar registro privado');
   confirm.type = 'button';
+  confirm.dataset.commandConfirmation = '';
   confirm.hidden = true;
   const discard = el('button', 'Cancelar confirmação', 'quiet');
   discard.type = 'button';
@@ -79,7 +82,7 @@ export function aurora(ctx, { quick = false } = {}) {
       node.reset();
       return;
     }
-    const agenda = ctx.planner && !data.comando.includes(';') && parseAgendaChange(data.comando.trim());
+    const agenda = ctx.planner && !ctx.planner.canCommitMixed && !data.comando.includes(';') && parseAgendaChange(data.comando.trim());
     if (agenda) {
       pending = { agenda: await prepareAgendaChange(commandContext, agenda) };
       confirm.textContent = 'Confirmar alteração na agenda';
@@ -91,7 +94,8 @@ export function aurora(ctx, { quick = false } = {}) {
     }
     const action = ctx.planner && interpretPlan(data.comando);
     const supported = ctx.planner && parseOperation(data.comando.trim());
-    if (ctx.planner && (data.comando.includes(';') || supported && !/^registrar hidrata[çc][ãa]o/i.test(data.comando.trim()) && ['hydration', 'expense', 'reading', 'routine', 'finish-care', 'capture', 'reminder', 'records'].includes(supported.type))) {
+    const mixed = ctx.planner?.canCommitMixed && !data.comando.includes(';') && legacyCommand(data.comando, ctx.today);
+    if (ctx.planner && (mixed || data.comando.includes(';') || supported && !/^registrar hidrata[çc][ãa]o/i.test(data.comando.trim()) && ['hydration', 'expense', 'reading', 'routine', 'finish-care', 'capture', 'reminder', 'records'].includes(supported.type))) {
       const batch = await prepareBatch(commandContext, data.comando);
       if (batch.requiresConfirmation) {
         pending = { batch };
@@ -144,7 +148,8 @@ export function aurora(ctx, { quick = false } = {}) {
     return card('Comandos da ' + name, conversation, el('p', 'A Aurora usa regras locais. A IA ainda não está integrada. Para falar, use o ditado do teclado do dispositivo e revise o texto antes de enviar.'),
       el('p', 'Experimente “resumo de hoje”, “registrar hidratação 250 ml” “balanço semanal” ou “registrar reflexão: meu texto”.'),
       el('p', 'Separe operações por ponto e vírgula. Exemplo: “registrar hidratação 250 ml; registrar despesa 25 reais: material”.'),
-      editor, reply, confirm, discard, button, history, settings);
+      editor, reply, confirm, discard, button, history, settings,
+      ...(ctx.planner.canCommitMixed && ctx.userId ? [queueCard(ctx)] : []));
   }
   return card('Comandos da Aurora', el('p', 'A Aurora usa regras locais. A IA ainda não está integrada. Os comandos salvam alterações na sua conta.'),
     el('p', 'Experimente “adicionar café à lista de compras”, “concluí leitura” ou “marcar dentista amanhã às 14h”.'), editor, reply);

@@ -40,6 +40,15 @@ export function createStore(db, expectedUserId, onSessionRejected) {
 
   return {
     verifySession: owner,
+    async pushDevice(subscription, enabled) {
+      const uid = await owner();
+      if (!subscription || typeof subscription.endpoint !== 'string' || !subscription.endpoint.startsWith('https://') ||
+          subscription.endpoint.length > 1500) throw new UserError('Inscrição inválida.');
+      const devices = db.from('mvo_push_devices');
+      const prior = unwrap(await devices.select('id').eq('endpoint', subscription.endpoint).eq('user_id', uid).maybeSingle());
+      if (prior) return unwrap(await devices.update({ enabled }).eq('id', prior.id).eq('user_id', uid));
+      if (enabled) return unwrap(await devices.insert({ user_id: uid, endpoint: subscription.endpoint, keys: subscription.keys, enabled }));
+    },
     async list(name) {
       const uid = await owner();
       const key = name === 'perfil' ? 'user_id' : 'id';

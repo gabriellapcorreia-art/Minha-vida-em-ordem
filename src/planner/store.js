@@ -76,7 +76,9 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
         return row;
       });
     },
-    commitAurora(operation, changes) {
+    canCommitMixed: Boolean(repository?.commitMixed),
+    commitAurora(operation, changes, legacy = []) {
+      if (legacy.length && !repository?.commitMixed) throw new UserError('Use a prévia autenticada para executar este lote com a agenda ou registros antigos.');
       return change(data => {
         const operations = bucket(data, 'auroraOperations');
         if (operations.some(row => row.id === operation)) return { applied: 0, duplicate: true };
@@ -99,15 +101,15 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
           journal.push({ kind: patch.kind, id: patch.id, before, after });
         }
         const date = new Date().toISOString();
-        operations.push({ id: operation, date, count: journal.length, journal });
+        operations.push({ id: operation, date, count: journal.length + legacy.length, journal, ...(legacy.length && { mixed: true }) });
         bucket(data, 'auroraHistory').push({ id: operation, action: 'lote', target: operation, date });
-        return { applied: journal.length, duplicate: false };
-      });
+        return { applied: journal.length + legacy.length, duplicate: false };
+      }, legacy.length ? (owner, revision, _retry, records) => repository.commitMixed(owner, revision, operation, records, legacy) : undefined);
     },
     undoAurora(operation) {
       return change(data => {
         const audit = bucket(data, 'auroraOperations').find(row => row.id === operation);
-        if (!audit || audit.undone) throw new UserError('Operação indisponível para desfazer.');
+        if (!audit || audit.undone || audit.mixed) throw new UserError('Operação indisponível para desfazer.');
         for (const patch of [...audit.journal].reverse()) {
           const rows = bucket(data, patch.kind);
           const index = rows.findIndex(row => row.id === patch.id);

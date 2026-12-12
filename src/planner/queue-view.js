@@ -1,0 +1,76 @@
+import { card, el, form, run } from '../ui.js';
+import { encryptedQueue } from './encrypted-queue.js';
+import { prepareBatch, executeBatch } from './aurora-executor.js';
+import { dayInZone } from '../domain.js';
+import { line } from './fields.js';
+
+export function queueCard(ctx) {
+  const status = el('p', 'Desativada. Ative apenas no seu dispositivo pessoal.');
+  status.setAttribute('role', 'status');
+  const items = el('div');
+  let queue;
+  const screen = async () => {
+    const rows = await queue.review();
+    status.textContent = rows.length + ' comando(s) na fila privada.';
+    items.replaceChildren();
+    for (const item of rows) {
+      const line = el('p', item.command);
+      const review = el('button', 'Revisar para sincronizar', 'quiet');
+      review.type = 'button';
+      review.onclick = () => run(review, async () => {
+        const activeQueue = queue;
+        if ((await ctx.planner.list('auroraOperations')).some(row => row.id === item.id)) {
+          await activeQueue.acknowledge(item.id);
+          await screen();
+          status.textContent = 'Comando já sincronizado.';
+          return;
+        }
+        const today = dayInZone(new Date(item.date), ctx.zone);
+        const plan = await prepareBatch({ ...ctx, today }, item.command);
+        if (!plan.changes.length && !plan.legacy.length) {
+          status.textContent = 'A fila é para alterações. Copie o texto para consultar online.';
+          return;
+        }
+        plan.id = item.id;
+        const confirm = el('button', 'Confirmar envio');
+        confirm.type = 'button';
+        confirm.onclick = () => run(confirm, async () => {
+          const result = await executeBatch(ctx.planner, plan, true);
+          await activeQueue.acknowledge(item.id);
+          await screen();
+          status.textContent = result.duplicate ? 'Comando já sincronizado.' : result.applied + ' alteração(ões) sincronizada(s).';
+        });
+        line.replaceChildren(document.createTextNode(plan.steps.join(' · ') + ' '), confirm);
+      });
+      const discard = el('button', 'Descartar rascunho', 'quiet');
+      discard.type = 'button';
+      discard.onclick = () => run(discard, async () => { await queue.acknowledge(item.id); await screen(); });
+      items.append(line, review, discard);
+    }
+  };
+  const capture = form(line('Comando para revisar depois', 'command', 'text', 'required maxlength="1200"'),
+    'Guardar na fila criptografada', async (data, node) => {
+      await queue.enqueue(data.command);
+      await screen();
+      node.reset();
+    });
+  capture.hidden = true;
+  const activate = form(line('Senha da fila neste aparelho', 'passphrase', 'password', 'required minlength="12" autocomplete="off"') +
+    '<label><input type="checkbox" required> Este é meu dispositivo pessoal</label>',
+  'Desbloquear fila', async (data, node) => {
+    queue = encryptedQueue({ storage: localStorage, owner: ctx.userId, passphrase: data.passphrase, optIn: true });
+    await screen();
+    capture.hidden = false;
+    node.reset();
+  });
+  const close = el('button', 'Bloquear fila neste aparelho', 'quiet');
+  close.type = 'button';
+  close.onclick = () => {
+    queue = undefined;
+    capture.reset();
+    capture.hidden = true;
+    items.replaceChildren();
+    status.textContent = 'Fila bloqueada. Os rascunhos continuam criptografados neste aparelho.';
+  };
+  return card('Fila de comandos offline', status, activate, capture, close, items);
+}

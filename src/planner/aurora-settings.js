@@ -1,3 +1,4 @@
+import { optInPush } from './pwa.js';
 import { UserError } from '../errors.js';
 import { el, card, run, list } from '../ui.js';
 import { line, area, editor, editForm, select, entry, required } from './fields.js';
@@ -55,14 +56,37 @@ export async function auroraSettings(ctx) {
   const history = list(operations.slice(-10).reverse(), 'Nenhum lote registrado.', row => {
     const node = entry();
     node.append(el('p', row.date.slice(0, 10) + ' · ' + row.count + ' alteração(ões)' + (row.undone ? ' · Desfeito' : '')));
-    if (!row.undone) {
+    if (!row.undone && !row.mixed) {
       const button = el('button', 'Desfazer lote', 'quiet');
       button.onclick = () => run(button, async () => { await planner.undoAurora(row.id); await ctx.saved('Lote desfeito.'); });
       node.append(button);
     }
     return node;
   });
+  const devices = [];
+  if (ctx.pushKey) {
+    const notify = el('p', 'Avisos da tela bloqueada usam uma mensagem genérica.');
+    const allow = el('button', 'Ativar neste dispositivo');
+    allow.onclick = () => run(allow, async () => {
+      const registration = await navigator.serviceWorker?.getRegistration();
+      const publicKey = Uint8Array.from(atob(ctx.pushKey.replaceAll('-', '+').replaceAll('_', '/') + '='), char => char.charCodeAt(0));
+      const result = await optInPush(registration, publicKey, subscription => ctx.store.pushDevice(subscription, true));
+      notify.textContent = result.state === 'ativo' ? 'Avisos genéricos ativos neste dispositivo.' : 'Notificações indisponíveis ou recusadas.';
+    });
+    const revoke = el('button', 'Desativar neste dispositivo', 'quiet');
+    revoke.onclick = () => run(revoke, async () => {
+      const registration = await navigator.serviceWorker?.getRegistration();
+      const subscription = await registration?.pushManager.getSubscription();
+      if (subscription) {
+        await ctx.store.pushDevice(subscription.toJSON(), false);
+        await subscription.unsubscribe();
+      }
+      notify.textContent = 'Avisos desativados neste dispositivo.';
+    });
+    devices.push(card('Notificações deste dispositivo', notify, allow, revoke));
+  }
   return [
+    ...devices,
     card('Alertas da ' + assistant, el('p', 'Canal disponível nesta prévia: dentro do aplicativo.'), list(alerts, 'Nenhum alerta registrado.', text => {
       const node = entry();
       node.append(el('p', text));

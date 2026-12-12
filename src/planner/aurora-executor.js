@@ -1,3 +1,4 @@
+import { legacyCommand, prepareLegacy } from './assistant-legacy.js';
 import { approvedContext } from './context-memory.js';
 import { UserError } from '../errors.js';
 import { normalize, nextDay } from '../domain.js';
@@ -48,11 +49,17 @@ export async function prepareBatch(ctx, input) {
   const parts = input.split(/\s*;\s*|\n+/).map(part => part.trim()).filter(Boolean);
   if (!parts.length || parts.length > 8) throw new UserError('Envie de 1 a 8 operações separadas por ponto e vírgula.');
   if (new Set(parts.map(normalize)).size !== parts.length) throw new UserError('Há comandos repetidos na mesma mensagem.');
-  const specs = parts.map(parseOperation);
+  const specs = parts.map(part => {
+    const action = ctx.planner.canCommitMixed && legacyCommand(part, ctx.today);
+    return action ? { type: 'legacy', action } : parseOperation(part);
+  });
   if (specs.some(action => !action)) throw new UserError('Há comandos que a Aurora ainda não entende. Nenhuma operação foi executada.');
-  const plan = { id: uuid(), requiresConfirmation: false, steps: [], changes: [] };
+  const plan = { id: uuid(), requiresConfirmation: false, steps: [], changes: [], legacy: [] };
   for (const action of specs) {
     switch (action.type) {
+      case 'legacy':
+        await prepareLegacy(ctx, action.action, plan);
+        break;
       case 'records':
         await prepareRecordCommand(ctx, action, plan);
         break;
@@ -139,6 +146,6 @@ export async function prepareBatch(ctx, input) {
 
 export async function executeBatch(planner, plan, approved = false) {
   if (plan.requiresConfirmation && !approved) throw new UserError('Confirme o plano antes de executar.');
-  const result = plan.changes.length ? await planner.commitAurora(plan.id, plan.changes) : { applied: 0 };
+  const result = (plan.changes.length || plan.legacy?.length) ? await planner.commitAurora(plan.id, plan.changes, plan.legacy) : { applied: 0 };
   return plan.reads ? { ...result, reads: plan.reads } : result;
 }

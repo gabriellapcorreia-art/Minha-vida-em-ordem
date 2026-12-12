@@ -36,6 +36,7 @@ async function database(t) {
   await db.exec(await readFile(new URL('../supabase/migrations/20261211194456_aurora_operacoes.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261212170846_personalizacao_individual.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261212174826_persistencia_workspace.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261212190000_lotes_e_entregas.sql', import.meta.url), 'utf8'));
   await db.query('insert into auth.users(id) values ($1), ($2)', [a, b]);
   // Concede SELECT para verificar a política em si, independentemente da configuração de grants do gateway.
   await db.exec('grant select on public.test_notes to anon');
@@ -251,4 +252,21 @@ test('espaço persistente faz CAS e confirma novamente o mesmo ID sem duplicar',
   await asUser(db, a, sql, [a,1,copy,registry,restored]);
   await asUser(db, a, sql, [a,1,copy,registry,restored]);
   assert.deepEqual(await asUser(db, a, 'select content from test_notes'), [{ content: 'Nota fictícia' }]);
+});
+
+test('lote misto reverte quando o segundo legado falha, preserva dados e trata replay', async t => {
+  const db = await database(t);
+  const id = 'aa000000-0000-4000-8000-000000000009';
+  const item = 'aa000000-0000-4000-8000-000000000008';
+  const run = (who, rev, actions) => asUser(db, who, 'select mvo_commit_mixed($1,$2,$3,$4,$5) as revision',
+    [a, rev, id, JSON.stringify({ personalInbox: [{ id, name: 'Fictícia' }] }), JSON.stringify(actions)]);
+  const note = { table: 'test_notes', id, before: null, fields: { content: 'Fictícia' } };
+  await assert.rejects(run(b, 0, [note]), { code: '42501' });
+  await assert.rejects(run(a, 0, [note, { table: 'compras', id: item, before: null, fields: { nome: 'Fictícia', quantidade: -1 } }]), { code: '23514' });
+  assert.equal((await asUser(db, a, 'select * from test_notes')).length, 0);
+  assert.equal((await asUser(db, a, 'select * from mvo_workspaces')).length, 0);
+  assert.equal(Number((await run(a, 0, [note]))[0].revision), 1);
+  assert.equal(Number((await run(a, 0, [note]))[0].revision), 1);
+  assert.equal((await asUser(db, a, 'select * from test_notes')).length, 1);
+  assert.equal((await asUser(db, b, 'select * from test_notes')).length, 0);
 });

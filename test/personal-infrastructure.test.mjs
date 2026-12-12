@@ -80,13 +80,15 @@ test('orçamento usa alternativa local antes de reservar e bloqueia o provedor a
     },
     settle(_id, amount) { used = amount; },
   };
-  const adapter = meteredProvider({ owner: 'ficticia', policy: { enabled: true, monthlyMicroUsd: 10, maxDailyRequests: 2 },
+  const adapter = meteredProvider({ owner: 'ficticia', policy: { enabled: true, monthlyMicroUsd: 10, maxDailyRequests: 2, privacy: { enabled: true, domains: ['agenda'] } },
     local: request => request.prompt === 'local' ? { local: true } : null, estimate: () => 8, ledger,
     clock: () => new Date('2027-01-01'), provider: { async plan(request) { calls.push(request); return { microUsd: 5, plan: {} }; } },
   });
   assert.deepEqual(await adapter.plan({ prompt: 'local' }), { local: true });
-  await adapter.plan({ prompt: 'complexo' });
-  await assert.rejects(adapter.plan({ prompt: 'outro' }), /Limite/);
+  await adapter.plan({ prompt: 'texto confidencial fictício', publicContext: { intent: 'planejar', domain: 'agenda', child: 'Pessoa A' } });
+  assert.doesNotMatch(JSON.stringify(calls), /confidencial|Pessoa A/);
+  await assert.rejects(adapter.plan({ prompt: 'sigiloso', publicContext: { intent: 'consultar', domain: 'saude' } }), /permanecer/);
+  await assert.rejects(adapter.plan({ prompt: 'outro', publicContext: { intent: 'planejar', domain: 'agenda' } }), /Limite/);
   assert.equal(calls.length, 1);
 });
 
@@ -160,4 +162,31 @@ test('direitos permanentes e temporários coexistem e respeitam titular e valida
     grants: [period, { ...period, source: 'permanente', ends: null, features: ['backup'] },
       { ...period, owner: 'b', features: ['externo'] }, { ...period, ends: '2027-01-05', features: ['expirado'] }] }),
     ['agenda','alertas','backup']);
+});
+
+test('fila opcional não grava comando em claro, rejeita senha incorreta e mantém conflito pendente', async () => {
+  const { encryptedQueue } = await import('../src/planner/encrypted-queue.js');
+  const map = new Map();
+  const storage = { setItem: (k,v) => map.set(k,v), getItem: k => map.get(k), removeItem: k => map.delete(k) };
+  const config = { storage, owner: 'ficticio', passphrase: 'senha fictícia longa', locks: { request: (_key, fn) => fn() } };
+  assert.throws(() => encryptedQueue(config), /ativação/);
+  const queue = encryptedQueue({ ...config, optIn: true });
+  const id = await queue.enqueue('Lançamento privado fictício');
+  assert.doesNotMatch(JSON.stringify([...map]), /Lançamento/);
+  await assert.rejects(encryptedQueue({ ...config, optIn: true, passphrase: 'uma senha diferente' }).review(), /senha/);
+  assert.equal((await queue.review())[0].id, id);
+  await queue.acknowledge(id);
+  assert.equal(map.size, 0);
+});
+
+test('protótipo de backup segmentado detecta parte ausente ou trocada', async () => {
+  const { sealBackupParts, inspectBackupParts } = await import('../src/planner/backup-parts.js');
+  const chunks = [];
+  const password = 'senha fictícia longa';
+  const manifest = await sealBackupParts(['perfil arquivado', 'documento fictício'], password, (index, cipher) => { chunks[index] = cipher; });
+  const validated = await inspectBackupParts(manifest, password, index => chunks[index]);
+  assert.equal(validated.length, 2);
+  assert.equal(await validated.open(1), 'documento fictício');
+  chunks.reverse();
+  await assert.rejects(validated.open(1), /modificada/);
 });

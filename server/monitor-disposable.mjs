@@ -1,3 +1,4 @@
+import { isolatedPushSender } from './web-push.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { setTimeout as delay } from 'node:timers/promises';
 import { dayInZone, defaultZone } from '../src/domain.js';
@@ -6,6 +7,7 @@ import { createPlanner } from '../src/planner/store.js';
 import { supabaseRepository } from '../src/planner/supabase-repository.js';
 import { checkWindow, getMonitorPreferences, runAuroraCheck } from '../src/planner/aurora-monitor.js';
 import { modules } from '../src/views.js';
+import { pushQueue } from './push-queue.mjs';
 import { processAuroraJobs } from './aurora-worker.mjs';
 
 export function monitorClient(env) {
@@ -22,7 +24,7 @@ function unwrap(result) {
   return result.data;
 }
 
-export async function scheduledCycle(db, now = new Date()) {
+export async function scheduledCycle(db, now = new Date(), sendPush) {
   const ownerRows = [];
   for (let start = 0; ; start += 100) {
     const page = unwrap(await db.from('mvo_workspaces').select('user_id').order('user_id').range(start, start + 99));
@@ -54,21 +56,35 @@ export async function scheduledCycle(db, now = new Date()) {
     if (window) unwrap(await db.from('aurora_check_jobs').upsert({ user_id: owner, window_key: window.key, due_at: now.toISOString() },
       { onConflict: 'user_id,window_key', ignoreDuplicates: true }));
   }
-  return processAuroraJobs({
+  const outbox = pushQueue(db);
+  const stats = await processAuroraJobs({
     claim: async limit => unwrap(await db.rpc('aurora_claim_checks', { max_jobs: limit })),
-    evaluate: async ({ owner }) => runAuroraCheck(await context(owner), now),
+    evaluate: async ({ owner, window }) => {
+      const ctx = await context(owner);
+      const preferences = await getMonitorPreferences(ctx);
+      if (!preferences?.enabled) return;
+      await runAuroraCheck(ctx, now);
+      const alerts = (await ctx.planner.list('auroraAlerts')).find(row => row.window === window);
+      if (alerts?.alerts?.length) await outbox.enqueue(owner, window, now);
+    },
     finish: async (owner, window, lease, succeeded) => unwrap(await db.rpc('aurora_finish_check',
       { owner_id: owner, job_window: window, lease, succeeded })),
   });
+  if (sendPush) return { ...stats, push: await outbox.drain(sendPush) };
+  return stats;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const db = monitorClient(process.env);
+    const send = process.env.MVO_ISOLATED_PUSH_PORT ? isolatedPushSender({
+      port: Number(process.env.MVO_ISOLATED_PUSH_PORT), subject: 'mailto:isolated@example.invalid',
+      publicKey: process.env.MVO_ISOLATED_PUSH_PUBLIC, privateKey: process.env.MVO_ISOLATED_PUSH_PRIVATE,
+    }) : undefined;
     const rawInterval = Number(process.env.MVO_MONITOR_INTERVAL_SECONDS || 0);
     const interval = rawInterval ? Math.max(60, Math.min(3600, rawInterval)) : 0;
     do {
-      try { console.log(JSON.stringify(await scheduledCycle(db))); }
+      try { console.log(JSON.stringify(await scheduledCycle(db, new Date(), send))); }
       catch {
         if (!interval) throw new Error('Verificação falhou.');
         console.error('A verificação será tentada novamente no próximo ciclo.');

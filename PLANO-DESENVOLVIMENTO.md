@@ -129,3 +129,11 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - Monitor com projeção de orçamento e sugestões por área. Emissor Web Push verificado em HTTPS local com receptor fictício.
 - Limites de IA e reservas isoladas por conta, cópia criptografada com pré-validação de anexos, atualização manual entre dispositivos e contrato comercial sem cobrança.
 - [Escopo, modelos e critérios do corpus](docs/PRIMEIRA-VERSAO-PESSOAL.md) · [Roteiro prático de iPhone](docs/PILOTO-MOBILE.md).
+
+## Confiabilidade do piloto pessoal
+
+- Transação de conversa no Supabase descartável para coleções do planejador e seis tabelas legadas, com CAS, RLS, replay e teste de falha em meio ao lote.
+- Fila durável por dispositivo, ligação com o monitor e envio de texto genérico. Envio externo protegido por restrição de loopback nesta rodada.
+- Revisão automática de versão no Início sem substituir edição ativa. Fila cifrada de comandos com desbloqueio explícito e revisão ao reconectar.
+- Minimização de contexto externo, reserva de orçamento e protótipo de backup segmentado.
+- [Matriz de funcionalidades, roteiro e bloqueadores do piloto](docs/PILOTO-PESSOAL-CONFIABILIDADE.md).
