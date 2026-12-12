@@ -212,3 +212,25 @@ test('piloto compara cinco modelos por respostas fictícias, aplica orçamento e
   assert.ok(reports[3].tentativa < 120);
   await assert.rejects(compareFixtures({ cases: [{ synthetic: false }], candidates, maxMicroUsd: 1000 }), /fictícios/);
 });
+
+test('documento de 19 MB é restaurado por partes e corrupção não publica destino parcial', async () => {
+  const { sealDocument, restoreDocument } = await import('../src/planner/backup-parts.js');
+  const size = 19 * 1024 * 1024;
+  const bytes = new Uint8Array(size);
+  bytes[0] = 11;
+  bytes[size - 1] = 99;
+  const archive = [];
+  const password = 'senha de documento fictício';
+  const manifest = await sealDocument(new Blob([bytes]), password, (index, cipher) => { archive[index] = cipher; });
+  const memory = new Uint8Array(size);
+  let published = false;
+  let aborted = false;
+  const stage = { write: (value, offset) => memory.set(value, offset),
+    commit: () => { published = true; }, abort: () => { aborted = true; } };
+  await assert.rejects(restoreDocument(manifest, password, index => index === 2 ? undefined : archive[index], stage), /ausente/);
+  assert.equal(published, false);
+  assert.equal(aborted, true);
+  await restoreDocument(manifest, password, index => archive[index], stage);
+  assert.equal(published, true);
+  assert.deepEqual(memory, bytes);
+});

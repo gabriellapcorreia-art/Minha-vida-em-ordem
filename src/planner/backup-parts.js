@@ -36,3 +36,47 @@ export async function inspectBackupParts(manifest, password, read) {
     },
   };
 }
+
+function asBase64(bytes) {
+  let binary = '';
+  for (let index = 0; index < bytes.length; index += 8192) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + 8192));
+  }
+  return btoa(binary);
+}
+
+// Adaptador de laboratório. O destino deve gravar temporariamente até a inspeção terminar.
+export async function sealDocument(blob, password, write, blockBytes = 4 * 1024 * 1024) {
+  if (!(blob instanceof Blob) || !Number.isInteger(blockBytes) || blockBytes < 1 || blockBytes > 4 * 1024 * 1024 ||
+      Math.ceil(blob.size / blockBytes) > 99) throw new UserError('Documento fora do limite segmentado.');
+  async function* parts() {
+    yield JSON.stringify({ format: 'mvo-document-parts-1', size: blob.size, contentType: blob.type, blockBytes });
+    for (let start = 0; start < blob.size; start += blockBytes) {
+      yield asBase64(new Uint8Array(await blob.slice(start, start + blockBytes).arrayBuffer()));
+    }
+  }
+  return sealBackupParts(parts(), password, write);
+}
+
+export async function restoreDocument(manifest, password, read, stage) {
+  const archive = await inspectBackupParts(manifest, password, read);
+  if (archive.length < 1) throw new UserError('Documento segmentado vazio.');
+  const meta = JSON.parse(await archive.open(0));
+  if (meta.format !== 'mvo-document-parts-1' || !Number.isSafeInteger(meta.size) || meta.size < 0 ||
+      !Number.isInteger(meta.blockBytes) || meta.blockBytes < 1 || meta.blockBytes > 4 * 1024 * 1024 ||
+      archive.length !== 1 + Math.ceil(meta.size / meta.blockBytes)) throw new UserError('Metadados de documento inválidos.');
+  try {
+    let offset = 0;
+    for (let index = 1; index < archive.length; index++) {
+      const bytes = Uint8Array.from(atob(await archive.open(index)), character => character.charCodeAt(0));
+      if (bytes.length !== Math.min(meta.blockBytes, meta.size - offset)) throw new UserError('Parte com tamanho inválido.');
+      await stage.write(bytes, offset);
+      offset += bytes.length;
+    }
+    await stage.commit();
+    return { size: meta.size };
+  } catch (error) {
+    await stage.abort();
+    throw error;
+  }
+}

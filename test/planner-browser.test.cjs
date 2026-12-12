@@ -191,8 +191,11 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await field('Comando').fill('registrar hidratação 250 ml');
   await click('Enviar');
   await page.getByText('Hidratação registrada.', { exact: true }).waitFor();
+  await field('Comando').fill('corrigir para 275 ml');
+  await click('Enviar');
+  await page.getByText('1 alteração(ões) realizada(s).', { exact: true }).waitFor();
   await nav('fitness', 'Acompanhamento');
-  await page.getByText(/250 ml hoje/).waitFor();
+  await page.getByText(/275 ml hoje/).waitFor();
 
   const beauty = await openNew('beleza', 'Produtos e reposição');
   await field('Título', beauty).fill('Produto fictício');
@@ -298,7 +301,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await click('Enviar');
   await page.getByText('2 alteração(ões) realizada(s).', { exact: true }).waitFor();
   await nav('aurora-config', 'Histórico de lotes');
-  await click('Desfazer lote');
+  await page.getByRole('listitem').filter({ hasText: '2 alteração(ões)' }).getByRole('button', { name: 'Desfazer lote', exact: true }).click();
   await page.getByText('Lote desfeito.', { exact: true }).waitFor();
   await page.getByText('Nova memória', { exact: true }).click();
   await field('Título da memória').fill('Rotina fictícia');

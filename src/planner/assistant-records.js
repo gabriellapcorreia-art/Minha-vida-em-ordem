@@ -56,7 +56,7 @@ export async function prepareAgendaChange(ctx, action, { linked = false } = {}) 
   const { name, fields } = inputs(action.detail);
   const [agenda, tasks, life] = await Promise.all([ctx.store.list('agenda'), ctx.planner.list('tasks'),
     Promise.all([...catalog.keys()].filter(kind => templates[kind][1].date).map(kind => ctx.planner.list(kind)))]);
-  const event = unique(agenda.map(row => ({ ...row, name: row.titulo })), name);
+  const event = unique(agenda.filter(row => !action.reference || row.id === action.reference).map(row => ({ ...row, name: row.titulo })), name);
   const task = tasks.find(row => row.id === event.id);
   if (task && !linked || life.flat().some(row => row.id === event.id && row.scheduled)) {
     throw new UserError('Altere o compromisso no módulo de origem para preservar o vínculo.');

@@ -1,3 +1,4 @@
+import { prepareLegacy } from './assistant-legacy.js';
 import { nextDay, normalize } from '../domain.js';
 import { UserError } from '../errors.js';
 import { agendaReminder, reminderOccurs, reminderFrequencies } from './reminder-rules.js';
@@ -110,7 +111,7 @@ export async function prepareDaily(ctx, action, plan) {
         } });
       } else if (verb === 'concluir' || verb === 'cancelar') {
         const day = date(value, ctx.today);
-        if (day > ctx.today || !reminderOccurs(agendaReminder(row, events, ctx.zone), day)) throw new UserError('O lembrete não ocorre em uma data elegível.');
+        if (verb === 'concluir' && day > ctx.today || !reminderOccurs(agendaReminder(row, events, ctx.zone), day)) throw new UserError('O lembrete não ocorre em uma data elegível.');
         mark('reminderMarks', 'reminder', row.id, day, verb === 'concluir', verb === 'cancelar');
         plan.requiresConfirmation ||= verb === 'cancelar';
       } else if (verb === 'reagendar' && value && !row.source) {
@@ -145,13 +146,30 @@ export async function prepareDaily(ctx, action, plan) {
       } else if (verb === 'editar' && value?.length && value.length <= 100) {
         patch({ name: value }, row);
       } else if (['concluir','cancelar','corrigir'].includes(verb) && value) {
-        const item = select(items.filter(item => item.kind === 'manual'), value);
-        if (verb === 'corrigir' && extra?.length && extra.length <= 150) patch({ name: extra }, item, 'checklistItems');
+        const related = new Map();
+        for (const [type, route, table, key] of [['habit','habitos','habitos','nome'], ['event','agenda','agenda','titulo']]) {
+          if (ctx.enabledModules.includes(route) && items.some(item => item.kind === type)) {
+            for (const record of await ctx.store.list(table)) {
+              if (record.ativo !== false && record.status !== 'cancelado') related.set(type + ':' + record.id, record[key]);
+            }
+          }
+        }
+        const titled = items.map(item => ({ ...item, name: item.name ?? related.get(item.kind + ':' + item.reference) }))
+          .filter(item => item.name);
+        const candidate = select(titled, value);
+        const item = items.find(item => item.id === candidate.id);
+        if (verb === 'corrigir' && item.kind === 'manual' && extra?.length && extra.length <= 150) patch({ name: extra }, item, 'checklistItems');
         else if (verb === 'cancelar') { patch({ archived: true }, item, 'checklistItems'); plan.requiresConfirmation = true; }
         else if (verb === 'concluir') {
           const day = date(extra, ctx.today);
           if (day > ctx.today) throw new UserError('Escolha hoje ou um dia anterior.');
-          mark('checklistMarks', 'item', item.id, day, true);
+          if (item.kind === 'manual') mark('checklistMarks', 'item', item.id, day, true);
+          else if (!ctx.planner.canCommitMixed) throw new UserError('Use a tela do checklist ou a prévia autenticada para concluir um item vinculado.');
+          else if (item.kind === 'habit') await prepareLegacy(ctx, { type: 'habit', name: candidate.name, day, reference: item.reference }, plan);
+          else {
+            if (extra) throw new UserError('A data da conclusão segue o compromisso vinculado.');
+            await prepareLegacy(ctx, { type: 'event-change', verb: 'concluir', detail: candidate.name, reference: item.reference }, plan);
+          }
         } else throw new UserError('Informe o novo título do item.');
       } else throw new UserError('Informe o nome e o item com |. Se o item é vinculado, altere a situação pela origem.');
     }

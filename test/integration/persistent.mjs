@@ -88,6 +88,11 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   assert.equal((await executeBatch(p1, schedule)).applied, 2);
   assert.equal((await core.list('habitos')).find(row => row.nome === 'Alongamento fictício').periodo, 'tarde');
   assert.match((await executeBatch(p2, await prepareBatch({ ...daily, planner: p2 }, 'consultar hidratação'))).reads[0], /275 ml/);
+  for (const command of ['criar checklist: Rotina fictícia', 'vincular checklist: Rotina fictícia | hábito | Alongamento fictício',
+    'concluir checklist: Rotina fictícia | Alongamento fictício']) {
+    await executeBatch(p1, await prepareBatch(daily, command));
+  }
+  assert.equal((await core.list('habitos_registros')).filter(row => row.status === 'concluido').length, 1);
   console.log('Lotes por conversa, replay, vínculo e atualização legada verificados.');
 
   console.log('Etapa descartável concluída: renovação e isolamento.');
@@ -177,6 +182,9 @@ async function verifyMobile(config, account, otherDevice) {
     await page.reload();
     await page.getByRole('heading', { name: 'Você está sem conexão' }).waitFor({ timeout: 10000 });
     assert.equal(await page.getByText('Perfil sincronizado').count(), 0);
+    await page.context().setOffline(false);
+    await page.reload();
+    await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
 
   } finally {
     if (browser) await browser.close();

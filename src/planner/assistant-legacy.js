@@ -52,7 +52,7 @@ export async function prepareLegacy(ctx, action, plan) {
     return;
   }
   const find = () => {
-    const matches = rows.filter(row => normalize(row[key]) === normalize(action.name ?? '') && (route !== 'habitos' || action.verb === 'reativar' || row.ativo !== false));
+    const matches = rows.filter(row => normalize(row[key]) === normalize(action.name ?? '') && (route !== 'habitos' || action.verb === 'reativar' || row.ativo !== false) && (!action.reference || row.id === action.reference));
     if (matches.length !== 1) throw new UserError('Informe o título exato de um único registro.');
     return matches[0];
   };
