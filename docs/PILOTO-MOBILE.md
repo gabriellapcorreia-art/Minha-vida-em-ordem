@@ -34,3 +34,13 @@ O backup real reúne as coleções ativas do planejador e as tabelas legadas no 
 ## Medições em Chromium móvel simulado
 
 Em viewport de 390 px, a execução de referência registrou configuração e entrada em 3,2 s, despesa por texto em 2,5 s, gravação em duas áreas em 4,3 s, área com campo em 2,2 s, rotina aprovada em 3,8 s, consulta em 1,1 s, lembrete em 2,7 s, conferência de alerta em 0,3 s e navegação em 0,2 s. São tempos de automação em dados fictícios. A avaliação manual mede também compreensão, fala, releitura e correções.
+
+## Segunda rodada no iPhone
+
+1. Entre com uma conta fictícia e selecione Rosé & Amora, ou outra paleta para comparar.
+2. Dite “gastei doze reais na feira”, revise para “gastei 12 reais na feira” se o teclado transcrever por extenso e envie. Repita o lançamento e confira o aviso de duplicidade.
+3. Dite ou escreva “gastei 18 reais na farmácia; bebi 250 ml de água”. Confira as duas áreas.
+4. Crie “Oficina”, depois envie “criar área Oficina: Inventário | data=amanhã” e confirme. Experimente “mostrar área Oficina”, “corrigir área Oficina: Inventário | anotações=Material revisado” e “finalizar área Oficina: Inventário”.
+5. Crie um compromisso separado na Agenda. Experimente “adiar compromisso: Revisão | data=amanhã | hora=14:00” e confira a nova data.
+6. Abra Safari em retrato e paisagem. Explore campos, botões, teclado, leitura em voz alta e navegação de volta ao início. Registre onde precisou corrigir ou tocar mais de uma vez.
+7. Adicione o app à Tela de Início. Confirme ícone, abertura e volta à sessão. A prévia fictícia e o receptor HTTPS isolado permitem verificar partes separadas do fluxo. A entrega real por Web Push no iPhone ainda exige um piloto autorizado com inscrição válida.

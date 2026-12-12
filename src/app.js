@@ -333,6 +333,19 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     }
   });
 
+  const refresh = byId('sync-workspace');
+  refresh.hidden = !plannerRepository;
+  refresh.onclick = () => run(refresh, async () => {
+    if (!store) return;
+    await store.verifySession();
+    await render('Dados sincronizados.');
+  });
+  if (plannerRepository) {
+    window.addEventListener('offline', () => say('Sem conexão. Reconecte para sincronizar e gravar.'));
+    window.addEventListener('online', () => {
+      if (store) say('Conexão restabelecida. Use Atualizar dados para buscar mudanças de outro dispositivo.');
+    });
+  }
   window.addEventListener('hashchange', () => void render(undefined, undefined, true));
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && store) void store.verifySession().catch(() => {});

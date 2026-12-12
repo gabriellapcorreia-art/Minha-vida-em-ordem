@@ -33,7 +33,7 @@ export function evaluateAurora(input, prefs, today) {
     const days = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5,7)), 0)).getUTCDate();
     const projected = Math.round(spent * days / day);
     if (prefs.budget > 0 && (spent * 100 >= cents(prefs.budget) * prefs.limit || projected > cents(prefs.budget))) {
-      add('orcamento', month, Math.round(spent * 100 / cents(prefs.budget)) + '% do orçamento usado. Revise o ritmo de gastos deste mês.');
+      add('orcamento', month, Math.round(spent * 100 / cents(prefs.budget)) + '% do orçamento usado. O ritmo atual projeta ' + Math.round(projected * 100 / cents(prefs.budget)) + '% no fechamento. Revise uma categoria variável antes de assumir novas despesas.');
     }
     const cash = cashProjection({ movements: input.movements, bills: input.bills, obligations: input.obligations }, month);
     if (prefs.opening !== null && Number.isFinite(prefs.opening) && cents(prefs.opening) + cash.total < 0) {
@@ -73,7 +73,7 @@ export function evaluateAurora(input, prefs, today) {
   }
   if (targets.has('habitos')) {
     const missed = input.records.filter(row => row.data >= week && row.data <= today && row.status === 'nao_concluido').length;
-    if (missed >= prefs.habit) add('habitos', week, missed + ' hábito(s) marcado(s) como não realizado(s) na semana.');
+    if (missed >= prefs.habit) add('habitos', week, missed + ' hábito(s) marcado(s) como não realizado(s) na semana. Considere encaixar a próxima ocorrência num horário já livre na agenda.');
   }
   if (targets.has('saude') && input.encounters.some(row => row.status === 'previsto' && due(row.date))) {
     add('saude', week, 'Você tem um compromisso pessoal de saúde próximo.');
@@ -90,14 +90,14 @@ export function evaluateAurora(input, prefs, today) {
     const excess = input.projects.some(project => project.budget !== null && input.tasks.filter(row => row.project === project.id && !['arquivada','cancelada'].includes(row.state))
       .reduce((sum, row) => sum + (row.cost ?? 0), 0) > project.budget);
     if (open.some(row => row.deadline && row.deadline <= horizon) || blocked || excess) {
-      add('projetos', week, 'Revise tarefas próximas ou atrasadas, dependências e orçamento dos projetos.');
+      add('projetos', week, open.filter(row => row.deadline && row.deadline < today).length + ' tarefa(s) atrasada(s). ' + (blocked ? 'Revise primeiro as dependências em aberto. ' : '') + (excess ? 'Reveja o custo previsto antes de assumir novas tarefas.' : 'Reserve tempo para o próximo prazo.'));
     }
   }
   if (targets.has('metas') && input.goals.some(goal => {
     if (goal.state !== 'ativa' || !due(goal.deadline)) return false;
     const result = goalProgress(goal, { logs: input.progress, tasks: input.tasks, records: input.records, habits: input.habits, today });
     return result.target > 0 && result.value < result.target;
-  })) add('metas', week, 'Há metas ativas com prazo próximo e progresso abaixo do alvo.');
+  })) add('metas', week, 'Há metas ativas com prazo próximo e progresso abaixo do alvo. Divida o trabalho restante em etapas ou revise o prazo conforme a agenda.');
   if (targets.has('agenda') && input.events.some(row => row.status === 'agendado' && due(dayInZone(new Date(row.inicio), input.zone)))) {
     add('agenda', today, 'Há compromissos agendados nos próximos dias.');
   }

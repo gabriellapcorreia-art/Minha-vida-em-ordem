@@ -77,26 +77,28 @@ export const collection = key => aliases[key] ?? key;
 
 export async function saveLife(ctx, kind, input, id, identity = {}) {
   const values = await lifeFields(kind, input);
-  return ctx.planner.save(kind, { ...values, ...identity }, id, (row, rows) => {
-    for (const [field, definition] of Object.entries(templates[kind][1])) {
-      if (definition.collections && row[field]) {
-        const [type, target] = row[field].split(':');
-        if (!definition.collections.includes(type) || !rows(collection(type)).some(item => item.id === target)) {
-          throw new UserError('Vínculo não disponível nesta conta.');
-        }
+  return ctx.planner.save(kind, { ...values, ...identity }, id, (row, rows) => validateLifeRecord(kind, row, rows));
+}
+
+export function validateLifeRecord(kind, row, rows) {
+  for (const [field, definition] of Object.entries(templates[kind][1])) {
+    if (definition.collections && row[field]) {
+      const [type, target] = row[field].split(':');
+      if (!definition.collections.includes(type) || !rows(collection(type)).some(item => item.id === target)) {
+        throw new UserError('Vínculo não disponível nesta conta.');
       }
     }
-    const peers = rows(kind).filter(other => other.id !== row.id);
-    if (kind === 'faturas' && row.card && peers.some(other => other.card === row.card && other.month === row.month)) {
-      throw new UserError('Já existe uma fatura deste cartão nessa competência.');
-    }
-    if (row.originKind === 'wish' && peers.some(other => other.originKind === 'wish' && other.origin === row.origin)) {
-      throw new UserError('O desejo já tem previsão. Atualize a tela antes de tentar novamente.');
-    }
-    if (row.origin && peers.some(other => other.origin === row.origin && other.date === row.date)) {
-      throw new UserError('A próxima ocorrência já está registrada.');
-    }
-  });
+  }
+  const peers = rows(kind).filter(other => other.id !== row.id);
+  if (kind === 'faturas' && row.card && peers.some(other => other.card === row.card && other.month === row.month)) {
+    throw new UserError('Já existe uma fatura deste cartão nessa competência.');
+  }
+  if (row.originKind === 'wish' && peers.some(other => other.originKind === 'wish' && other.origin === row.origin)) {
+    throw new UserError('O desejo já tem previsão. Atualize a tela antes de tentar novamente.');
+  }
+  if (row.origin && peers.some(other => other.origin === row.origin && other.date === row.date)) {
+    throw new UserError('A próxima ocorrência já está registrada.');
+  }
 }
 
 export async function syncLifeEvent(ctx, row, category) {

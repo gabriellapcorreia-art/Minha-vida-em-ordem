@@ -122,3 +122,10 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - 52 testes passaram no workspace e no GitHub Actions. O Supabase descartável validou Auth, PostgREST e Storage, duas sessões da mesma conta, isolamento de outra conta, gravação concorrente, renovação de sessão, restauração idempotente com foto e monitoramento sem navegador. A prévia autenticada também passou no Chromium. [Execução](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/49007522068)
 - A primeira execução terminou com erro genérico. A repetição com diagnóstico por etapa e tolerância a registros de alerta incompletos passou.
 - A prévia privada ainda usa o simulador. A prova de uso manual com ditado, a entrega Web Push no iPhone físico, a integração de um provedor de IA e a cobertura de edição e conclusão via IA seguem pendentes.
+
+## Primeira versão pessoal
+
+- Expansão da interpretação local para PT-BR, operações catalogadas, áreas próprias, espaços dos filhos e ajustes confirmados da Agenda.
+- Monitor com projeção de orçamento e sugestões por área. Emissor Web Push verificado em HTTPS local com receptor fictício.
+- Limites de IA e reservas isoladas por conta, cópia criptografada com pré-validação de anexos, atualização manual entre dispositivos e contrato comercial sem cobrança.
+- [Escopo, modelos e critérios do corpus](docs/PRIMEIRA-VERSAO-PESSOAL.md) · [Roteiro prático de iPhone](docs/PILOTO-MOBILE.md).

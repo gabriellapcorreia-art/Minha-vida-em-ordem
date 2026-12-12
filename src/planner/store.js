@@ -89,6 +89,7 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
             throw new UserError('Um registro mudou desde o planejamento. Revise o plano e tente novamente.');
           }
           const after = { ...before, ...patch.fields, id: patch.id };
+          patch.validate?.(after, name => bucket(data, name));
           if (index < 0 && patch.kind === 'movimentacoes' && rows.some(row => row.date === after.date &&
               row.value === after.value && row.type === after.type && row.status === after.status && normalize(row.name) === normalize(after.name))) {
             throw new UserError('Já existe uma despesa igual hoje. Confira na Central financeira.');

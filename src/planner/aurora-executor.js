@@ -1,6 +1,7 @@
 import { approvedContext } from './context-memory.js';
 import { UserError } from '../errors.js';
 import { normalize, nextDay } from '../domain.js';
+import { parseRecordCommand, prepareRecordCommand } from './assistant-records.js';
 import { lifeFields } from '../life/operations.js';
 
 const uuid = () => crypto.randomUUID();
@@ -13,6 +14,10 @@ export function parseOperation(text) {
   let match;
   if (match = text.match(/^registrar hidrata[çc][ãa]o\s+(\d+)\s*ml$/iu)) return { type: 'hydration', volume: match[1] };
   if (match = text.match(/^registrar reflex[ãa]o\s*:\s*(.+)$/iu)) return { type: 'reflection', note: match[1] };
+  if (match = text.match(/^(?:gastei|paguei)\s+(?:R\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:,\d{1,2})?)\s*(?:reais?\s+)?(?:em|no|na|com)\s+(.+?)(?:\s+(hoje|ontem))?$/iu)) {
+    return { type: 'expense', amount: match[1].replaceAll('.', '').replace(',', '.'), name: match[2], yesterday: match[3]?.toLowerCase() === 'ontem' };
+  }
+  if (match = text.match(/^bebi\s+(\d+)\s*ml(?:\s+de [áa]gua)?$/iu)) return { type: 'hydration', volume: match[1] };
   if (match = text.match(/^registrar despesa\s+([0-9]+(?:[.,]\d{1,2})?)\s*reais?\s*:\s*(.+)$/iu)) return { type: 'expense', amount: match[1].replace(',', '.'), name: match[2] };
   if (match = text.match(/^atualizar leitura\s*:\s*(.+?)\s+p[áa]gina\s+(\d+)$/iu)) return { type: 'reading', name: match[1], page: Number(match[2]) };
   if (match = text.match(/^planejar autocuidado\s*:\s*(.+?)\s+(hoje|amanh[ãa])$/iu)) {
@@ -32,7 +37,7 @@ export function parseOperation(text) {
     return { type: 'routine', name: match[1], offset: days[normalize(match[2])], time: [hour,minute].map(n => String(n).padStart(2,'0')).join(':'),
       frequency: frequencies[match[5]?.toLowerCase()] ?? 'nenhuma' };
   }
-  return null;
+  return parseRecordCommand(text);
 }
 
 function moduleEnabled(ctx, route) {
@@ -48,6 +53,9 @@ export async function prepareBatch(ctx, input) {
   const plan = { id: uuid(), requiresConfirmation: false, steps: [], changes: [] };
   for (const action of specs) {
     switch (action.type) {
+      case 'records':
+        await prepareRecordCommand(ctx, action, plan);
+        break;
       case 'hydration': {
         moduleEnabled(ctx, 'fitness');
         plan.steps.push('Registrar ' + action.volume + ' ml de hidratação');
@@ -66,8 +74,10 @@ export async function prepareBatch(ctx, input) {
       case 'expense': {
         moduleEnabled(ctx, 'financeiro');
         plan.steps.push('Registrar despesa de R$ ' + action.amount);
+        const day = new Date(ctx.today + 'T00:00:00Z');
+        if (action.yesterday) day.setUTCDate(day.getUTCDate() - 1);
         plan.changes.push(create('movimentacoes', await lifeFields('movimentacoes', {
-          name: action.name, type: 'despesa', date: ctx.today, value: action.amount, recurring: 'nenhuma', status: 'realizado',
+          name: action.name, type: 'despesa', date: day.toISOString().slice(0, 10), value: action.amount, recurring: 'nenhuma', status: 'realizado',
         })));
         break;
       }
@@ -129,5 +139,6 @@ export async function prepareBatch(ctx, input) {
 
 export async function executeBatch(planner, plan, approved = false) {
   if (plan.requiresConfirmation && !approved) throw new UserError('Confirme o plano antes de executar.');
-  return planner.commitAurora(plan.id, plan.changes);
+  const result = plan.changes.length ? await planner.commitAurora(plan.id, plan.changes) : { applied: 0 };
+  return plan.reads ? { ...result, reads: plan.reads } : result;
 }

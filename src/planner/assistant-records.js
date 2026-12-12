@@ -1,0 +1,160 @@
+import { UserError } from '../errors.js';
+import { localDateTime, nextDay, normalize, toInstant } from '../domain.js';
+import { groups, templates } from '../life/catalog.js';
+import { lifeFields, validateLifeRecord } from '../life/operations.js';
+
+const catalog = new Map(Object.entries(groups).flatMap(([route, group]) =>
+  Object.entries(group.entities).map(([kind, [label]]) => [kind, { route, label }])));
+
+export function parseRecordCommand(text) {
+  const match = text.match(/^(consultar|mostrar|criar|adicionar|editar|corrigir|concluir|finalizar|reagendar|adiar|cancelar)\s+(?:em\s+)?(área\s+|area\s+)?([^:]+?)(?:\s*:\s*(.+))?$/iu);
+  if (!match) return null;
+  const target = normalize(match[3]);
+  const candidates = [...catalog].filter(([kind, meta]) => [normalize(kind), normalize(meta.label)].includes(target));
+  if (!match[2] && !candidates.length) return null;
+  const verb = { mostrar: 'consultar', adicionar: 'criar', corrigir: 'editar', finalizar: 'concluir', adiar: 'reagendar' };
+  return { type: 'records', verb: verb[normalize(match[1])] ?? normalize(match[1]), area: match[2] && match[3].trim(),
+    kinds: candidates.map(([kind]) => kind), detail: match[4] };
+}
+
+function unique(rows, name) {
+  const matches = rows.filter(row => normalize(row.name) === normalize(name ?? ''));
+  if (matches.length !== 1) throw new UserError('Informe o título exato de um único registro.');
+  return matches[0];
+}
+
+function dateValue(value, today) {
+  const relative = { hoje: 0, amanha: 1, 'depois de amanha': 2 };
+  const offset = relative[normalize(value)];
+  if (offset !== undefined) {
+    for (let i = 0; i < offset; i++) today = nextDay(today);
+    return today;
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value) && !isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value) return value;
+  throw new UserError('Informe hoje, amanhã, depois de amanhã ou a data no formato AAAA-MM-DD.');
+}
+
+function inputs(detail) {
+  const [name, ...pairs] = (detail ?? '').split('|').map(part => part.trim());
+  const fields = Object.create(null);
+  for (const pair of pairs) {
+    const [key, ...tail] = pair.split('=');
+    const label = normalize(key.trim());
+    if (!label || !tail.length || Object.hasOwn(fields, label)) throw new UserError('Use campo=valor, sem campos repetidos.');
+    fields[label] = tail.join('=').trim();
+  }
+  return { name, fields };
+}
+
+export function parseAgendaChange(text) {
+  const match = text.match(/^(concluir|finalizar|cancelar|reagendar|adiar|renomear)\s+compromisso\s*:\s*(.+)$/iu);
+  return match && { verb: normalize(match[1]), detail: match[2] };
+}
+
+export async function prepareAgendaChange(ctx, action) {
+  if (!ctx.enabledModules.includes('agenda')) throw new UserError('A Agenda está desativada.');
+  const { name, fields } = inputs(action.detail);
+  const [agenda, tasks, life] = await Promise.all([ctx.store.list('agenda'), ctx.planner.list('tasks'),
+    Promise.all([...catalog.keys()].filter(kind => templates[kind][1].date).map(kind => ctx.planner.list(kind)))]);
+  const event = unique(agenda.map(row => ({ ...row, name: row.titulo })), name);
+  if (tasks.some(row => row.id === event.id) || life.flat().some(row => row.id === event.id && row.scheduled)) {
+    throw new UserError('Altere o compromisso no módulo de origem para preservar o vínculo.');
+  }
+  let patch = null;
+  if (['concluir','finalizar','cancelar'].includes(action.verb) && !Object.keys(fields).length) {
+    patch = { status: action.verb === 'cancelar' ? 'cancelado' : 'concluido' };
+  } else if (action.verb === 'renomear' && Object.keys(fields).length === 1 && fields.titulo?.length <= 150 && fields.titulo) {
+    patch = { titulo: fields.titulo };
+  } else if (['adiar','reagendar'].includes(action.verb) && fields.data && Object.keys(fields).every(key => ['data','hora'].includes(key))) {
+    const day = dateValue(fields.data, ctx.today);
+    const time = fields.hora ?? localDateTime(event.inicio, ctx.zone).slice(11);
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new UserError('Informe hora=HH:MM.');
+    const start = toInstant(day + 'T' + time, ctx.zone);
+    const duration = event.fim ? Date.parse(event.fim) - Date.parse(event.inicio) : null;
+    patch = { inicio: start, fim: duration === null ? null : new Date(Date.parse(start) + duration).toISOString(),
+      dia_inteiro: !fields.hora && event.dia_inteiro };
+  }
+  if (!patch) throw new UserError('Confira os campos da alteração.');
+  return { event, patch };
+}
+
+export async function applyAgendaChange(ctx, { event, patch }) {
+  const { name, ...expected } = event;
+  const current = (await ctx.store.list('agenda')).find(row => row.id === event.id);
+  if (!current || Object.keys(expected).some(key => !Object.is(expected[key], current[key]))) {
+    throw new UserError('O compromisso mudou em outro dispositivo. Revise e tente novamente.');
+  }
+  await ctx.store.update('agenda', event.id, patch);
+  return 'Compromisso atualizado.';
+}
+
+export async function prepareRecordCommand(ctx, action, plan) {
+  if (!action.area && action.kinds.length !== 1) throw new UserError('Use o identificador da coleção para evitar ambiguidade.');
+  const kind = action.area ? 'customEntries' : action.kinds[0];
+  const meta = catalog.get(kind);
+  if (meta && !ctx.enabledModules.includes(meta.route)) throw new UserError('Este módulo está desativado.');
+  const scope = action.area && unique(await ctx.planner.list('customAreas'), action.area);
+  const { name, fields } = inputs(action.detail);
+  const kids = kind === 'familia';
+  const child = kids && fields.filho && unique(await ctx.planner.list('dependentes'), fields.filho);
+  if (kids) delete fields.filho;
+  if (kids && !child) throw new UserError('Identifique o espaço com filho=nome.');
+  const rows = (await ctx.planner.list(kind)).filter(row => (!scope || row.area === scope.id) && (!child || row.child === 'dependentes:' + child.id));
+  if (action.verb === 'consultar') {
+    if (Object.keys(fields).length) throw new UserError('A consulta aceita apenas título e escopo.');
+    const selected = name ? [unique(rows, name)] : rows;
+    plan.reads ??= [];
+    plan.reads.push((scope?.name ?? meta.label) + ' · ' + selected.length + ' registro(s)' +
+      (selected.length ? ' · ' + selected.slice(0, 5).map(row => row.name).join(', ') : ''));
+    return;
+  }
+  if (['tratamentos','documentos'].includes(kind)) throw new UserError('Use a tela do módulo para modificar tratamentos ou anexos.');
+  const old = action.verb === 'criar' ? null : unique(rows, name);
+  if (!name || name.length > 150) throw new UserError('Informe um título de até 150 caracteres.');
+  if (old?.scheduled || old?.origin || old?.source) throw new UserError('Altere o registro pela tela para manter os vínculos sincronizados.');
+  const status = templates[kind]?.[1].status?.options;
+  const values = old ? {} : { name };
+  const dates = scope ? ['day'] : ['date','due','deadline'].filter(field => templates[kind]?.[1][field]);
+  if (action.verb === 'reagendar') {
+    if (dates.length !== 1 || !fields.data) throw new UserError('Informe data=amanhã ou uma data explícita.');
+    values[dates[0]] = dateValue(fields.data, ctx.today);
+    delete fields.data;
+  }
+  if (['cancelar','concluir'].includes(action.verb)) {
+    if (scope && action.verb === 'concluir') values.done = true;
+    else {
+      const state = action.verb === 'concluir' ? 'realizado' : 'cancelado';
+      if (!status?.[state]) throw new UserError('Este tipo de registro não tem essa situação.');
+      values.status = state;
+    }
+  }
+  const schema = templates[kind]?.[1] ?? Object.fromEntries(
+    (await ctx.planner.list('customFields')).filter(field => field.area === scope.id).map(field => ['field_' + field.id, { label: field.name, type: field.type }]));
+  const allowed = { ...schema, name: { label: 'título' }, ...(scope && { note: { label: 'anotações' }, day: { label: 'data', type: 'date' } }) };
+  for (const [label, value] of Object.entries(fields)) {
+    const keys = Object.keys(allowed).filter(key => key.toLowerCase() === label || normalize(allowed[key].label) === label);
+    if (!['editar','criar'].includes(action.verb) || keys.length !== 1 || allowed[keys[0]].type === 'file') {
+      throw new UserError('Confira o campo ' + label + '.');
+    }
+    const key = keys[0], definition = allowed[key];
+    if (definition.type === 'number' && (!value || !Number.isFinite(Number(value.replace(',', '.'))))) throw new UserError('Informe um número válido.');
+    values[key] = definition.type === 'date' ? dateValue(value, ctx.today)
+      : definition.type === 'number' ? Number(value.replace(',', '.')) : value.slice(0, 2000);
+  }
+  if (!Object.keys(values).length) throw new UserError('Informe os campos a corrigir.');
+  if (values.name !== undefined && (!values.name.trim() || values.name.length > 150)) throw new UserError('Confira o título.');
+  if (child) values.child = 'dependentes:' + child.id;
+  const validated = scope ? { ...values, ...(!old && { area: scope.id, kind: 'registro', done: false }) }
+    : await lifeFields(kind, { ...old, ...values });
+  plan.requiresConfirmation = true;
+  plan.steps.push(action.verb + ' ' + name + (scope ? ' · ' + scope.name : ''));
+  plan.changes.push({ kind, id: old?.id ?? crypto.randomUUID(), before: old, fields: validated, validate: (row, list) => {
+    if (scope && !list('customAreas').some(area => area.id === scope.id)) throw new UserError('Área indisponível.');
+    if (child && !list('dependentes').some(profile => profile.id === child.id)) throw new UserError('Espaço indisponível.');
+    if (!scope) validateLifeRecord(kind, row, list);
+    if (!old && list(kind).some(other => other.area === row.area && other.child === row.child && normalize(other.name) === normalize(row.name) &&
+      Object.entries(validated).every(([key, value]) => key === 'name' || Object.is(other[key], value)))) {
+      throw new UserError('Já existe um registro igual.');
+    }
+  } });
+}

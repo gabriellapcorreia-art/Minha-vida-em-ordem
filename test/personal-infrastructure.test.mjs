@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Agent, createServer } from 'node:https';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createECDH, randomBytes } from 'node:crypto';
+import webPush from 'web-push';
+import httpEce from 'http_ece';
+import { deliverPushJobs, isolatedPushSender } from '../server/web-push.mjs';
+import { providerAdapter } from '../server/model-provider.mjs';
+import { meteredProvider } from '../server/ai-budget.mjs';
+import { exportFull, legacyTables, restoreFull } from '../src/planner/full-backup.js';
+
+test('Web Push assinado e cifrado chega ao receptor local sem navegador', async () => {
+  const device = createECDH('prime256v1');
+  const publicDevice = device.generateKeys();
+  const auth = randomBytes(16);
+  const states = [201, 410, 503];
+  const packets = [];
+  const directory = mkdtempSync(join(tmpdir(), 'mvo-push-'));
+  const key = join(directory, 'key.pem'), cert = join(directory, 'cert.pem');
+  execFileSync('openssl', ['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=127.0.0.1',
+    '-addext','subjectAltName=IP:127.0.0.1','-keyout',key,'-out',cert], { stdio: 'ignore' });
+  const certificate = readFileSync(cert);
+  const agent = new Agent({ ca: certificate });
+  const server = createServer({ cert: certificate, key: readFileSync(key) }, async (request, response) => {
+    const pieces = [];
+    for await (const data of request) pieces.push(data);
+    packets.push({ headers: request.headers, payload: Buffer.concat(pieces) });
+    response.writeHead(states.shift()).end();
+  });
+  await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
+  try {
+    const { port } = server.address();
+    const send = isolatedPushSender({ ...webPush.generateVAPIDKeys(), port, agent, subject: 'mailto:isolated@example.invalid' });
+    const subscription = { endpoint: 'https://127.0.0.1:' + port + '/receipt',
+      keys: { p256dh: publicDevice.toString('base64url'), auth: auth.toString('base64url') } };
+    const updates = [];
+    assert.deepEqual(await deliverPushJobs({ claim: async () => [1,2,3].map(window => ({ window: String(window), subscription })),
+      send, complete: (_job, state) => updates.push(state) }), { aceita: 1, revogada: 1, retentar: 1 });
+    assert.deepEqual(updates, ['aceita','revogada','retentar']);
+    assert.equal(packets[0].headers['content-encoding'], 'aes128gcm');
+    assert.match(packets[0].headers.authorization, /^vapid /);
+    assert.deepEqual(JSON.parse(httpEce.decrypt(packets[0].payload, {
+      version: 'aes128gcm', privateKey: device, authSecret: auth,
+    })), { type: 'mvo-alert' });
+    await assert.rejects(send({ window: '4', subscription: { ...subscription, endpoint: 'https://example.invalid' } }), /fora/);
+  } finally {
+    agent.destroy();
+    await new Promise(resolve => server.close(resolve));
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('provedores injetáveis montam envelopes distintos e exigem ativação explícita', async () => {
+  const calls = [];
+  for (const vendor of ['openai','anthropic','google']) {
+    const options = { vendor, model: 'modelo-ficticio', transport: (...args) => calls.push(args) };
+    await assert.rejects(providerAdapter(options).call({ prompt: 'fictício' }), /não autorizado/);
+    await providerAdapter({ ...options, approved: true }).call({ prompt: 'fictício', schema: { type: 'object' } });
+  }
+  assert.ok(calls[0][1].text.format.strict);
+  assert.ok(calls[1][1].tools[0].input_schema);
+  assert.ok(calls[2][1].generationConfig.responseJsonSchema);
+});
+
+test('orçamento usa alternativa local antes de reservar e bloqueia o provedor acima da cota', async () => {
+  const calls = [];
+  let used = 0;
+  const ledger = {
+    reserve({ owner, month, maximum, limit, dailyLimit }) {
+      assert.equal(owner, 'ficticia');
+      assert.equal(month, '2027-01');
+      assert.equal(dailyLimit, 2);
+      if (used + maximum > limit) return null;
+      used += maximum;
+      return 'reserva';
+    },
+    settle(_id, amount) { used = amount; },
+  };
+  const adapter = meteredProvider({ owner: 'ficticia', policy: { enabled: true, monthlyMicroUsd: 10, maxDailyRequests: 2 },
+    local: request => request.prompt === 'local' ? { local: true } : null, estimate: () => 8, ledger,
+    clock: () => new Date('2027-01-01'), provider: { async plan(request) { calls.push(request); return { microUsd: 5, plan: {} }; } },
+  });
+  assert.deepEqual(await adapter.plan({ prompt: 'local' }), { local: true });
+  await adapter.plan({ prompt: 'complexo' });
+  await assert.rejects(adapter.plan({ prompt: 'outro' }), /Limite/);
+  assert.equal(calls.length, 1);
+});
+
+const owner = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+const file = owner + '/bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb.png';
+function backupFixture() {
+  const legacy = Object.fromEntries(legacyTables.map(table => [table, []]));
+  legacy.conquistas.push({ user_id: owner, foto_path: file });
+  return { store: { verifySession: async () => owner, photo: async () => 'http://unused.invalid/' },
+    planner: { exportLegacySnapshot: async () => ({ legacy, planner: { owner } }), inspectBackup: async () => 1 } };
+}
+test('backup lê foto de 5 MB, retenta falha parcial e recusa conflito antes de mesclar o banco', async () => {
+  const ctx = backupFixture();
+  const image = new Uint8Array(5 * 1024 * 1024);
+  image.set([137,80,78,71,13,10,26,10]);
+  const input = await exportFull(ctx, async () => new Response(image, { headers: { 'content-type': 'image/png' } }));
+  let staged = false;
+  let conflict = false;
+  let writes = 0;
+  ctx.store.restoreAttachment = async (_bucket, _path, blob) => {
+    assert.equal(blob.size, image.length);
+    if (conflict) throw new Error('bytes diferentes');
+    staged = true;
+  };
+  ctx.planner.restoreFull = async () => {
+    assert.ok(staged);
+    if (++writes === 1) throw new Error('falha fictícia no banco');
+    return { added: 1 };
+  };
+  const inspected = { input };
+  await assert.rejects(restoreFull(ctx, inspected), /falha fictícia/);
+  conflict = true;
+  await assert.rejects(restoreFull(ctx, inspected), /bytes diferentes/);
+  assert.equal(writes, 1);
+  conflict = false;
+  assert.deepEqual(await restoreFull(ctx, inspected), { added: 1 });
+});
+
+test('reservas sobrevivem à reinicialização e separam os limites por conta', async () => {
+  const { createAiLedger } = await import('../server/ai-ledger.mjs');
+  const directory = mkdtempSync(join(tmpdir(), 'mvo-ledger-'));
+  const path = join(directory, 'test.db');
+  const clock = () => new Date('2027-01-01');
+  const rule = { owner: 'a', month: '2027-01', maximum: 8, limit: 10, dailyLimit: 2 };
+  let ledger = createAiLedger(path, clock);
+  try {
+    const id = ledger.reserve(rule);
+    assert.ok(id);
+    ledger.close();
+    ledger = createAiLedger(path, clock);
+    assert.equal(ledger.reserve(rule), null);
+    assert.equal(ledger.settle(id, 3), true);
+    assert.equal(ledger.settle(id, 0), false);
+    assert.ok(ledger.reserve({ ...rule, maximum: 7 }));
+    assert.equal(ledger.reserve({ ...rule, limit: 20 }), null);
+    assert.ok(ledger.reserve({ ...rule, owner: 'b' }));
+  } finally {
+    ledger.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('direitos permanentes e temporários coexistem e respeitam titular e validade', async () => {
+  const { resolveEntitlements } = await import('../server/commercial-access.mjs');
+  const period = { owner: 'a', starts: '2027-01-01', ends: '2027-02-01', source: 'periodico', features: ['alertas'] };
+  assert.deepEqual(resolveEntitlements({ owner: 'a', base: ['agenda'], at: new Date('2027-01-10'),
+    grants: [period, { ...period, source: 'permanente', ends: null, features: ['backup'] },
+      { ...period, owner: 'b', features: ['externo'] }, { ...period, ends: '2027-01-05', features: ['expirado'] }] }),
+    ['agenda','alertas','backup']);
+});

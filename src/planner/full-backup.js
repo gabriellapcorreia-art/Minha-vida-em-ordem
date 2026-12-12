@@ -28,10 +28,21 @@ export async function exportFull(ctx, fetcher = fetch) {
     const url = await ctx.store.photo(bucket, path);
     const response = await fetcher(url, { redirect: 'error', cache: 'no-store' });
     if (!response.ok) throw new UserError('Um anexo não pôde ser exportado. A cópia não foi criada.');
-    const body = new Uint8Array(await response.arrayBuffer());
+    const stream = response.body?.getReader();
+    if (!stream) throw new UserError('Um anexo não pôde ser exportado.');
+    const chunks = [];
+    for (;;) {
+      const { done, value } = await stream.read();
+      if (done) break;
+      bytes += value.length;
+      if (bytes > maxBytes) {
+        await stream.cancel();
+        throw new UserError('Os anexos excedem o limite de 18 MB para esta cópia.');
+      }
+      chunks.push(value);
+    }
+    const body = new Uint8Array(await new Blob(chunks).arrayBuffer());
     const mime = response.headers.get('content-type')?.split(';')[0];
-    bytes += body.length;
-    if (bytes > maxBytes) throw new UserError('Os anexos excedem o limite de 18 MB para esta cópia.');
     const data = 'data:' + mime + ';base64,' + encode(body);
     if (!imagePrefix.test(data)) throw new UserError('Um anexo não é uma foto suportada.');
     attachments[key(bucket, path)] = data;
@@ -55,6 +66,17 @@ export async function inspectFull(ctx, input) {
   }
   const attached = Object.entries(input.attachments);
   if (attached.length !== expected.size || attached.some(([name,data]) => !expected.has(name) || !imagePrefix.test(data))) throw invalid();
+  let total = 0;
+  for (const [name, data] of attached) {
+    const payload = data.slice(data.indexOf(',') + 1);
+    total += Math.floor(payload.length * 3 / 4) - (payload.endsWith('==') ? 2 : Number(payload.endsWith('=')));
+    const extension = name.split('.').at(-1);
+    const signature = { png: [137,80,78,71,13,10,26,10], jpg: [255,216,255], webp: [82,73,70,70] }[extension];
+    let head;
+    try { head = atob(payload.slice(0, 16)); } catch { throw invalid(); }
+    if (total > maxBytes || !signature || !signature.every((byte, index) => head.charCodeAt(index) === byte) ||
+        (extension === 'webp' && head.slice(8, 12) !== 'WEBP')) throw invalid();
+  }
   const planner = JSON.stringify(input.planner);
   const count = await ctx.planner.inspectBackup(planner);
   return { input, planner, count: count + legacyTables.reduce((sum, table) => sum + input.legacy[table].length, 0) };

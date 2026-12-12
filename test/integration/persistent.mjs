@@ -122,6 +122,8 @@ async function verifyMobile(config, account) {
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
     await page.getByRole('heading', { name: 'Olá, Perfil fictício' }).waitFor({ timeout: 10000 });
     await page.waitForFunction(() => navigator.serviceWorker.getRegistration().then(Boolean));
+    await page.getByRole('button', { name: 'Atualizar dados' }).click();
+    await page.getByText('Dados sincronizados.', { exact: true }).waitFor();
     await page.reload();
     await page.getByRole('heading', { name: 'Olá, Perfil fictício' }).waitFor({ timeout: 10000 });
   } finally {
