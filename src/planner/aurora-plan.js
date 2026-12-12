@@ -1,6 +1,8 @@
+import { personalContext } from './conversation-context.js';
 import { normalize, dayInZone } from '../domain.js';
 import { UserError } from '../errors.js';
 import { periodStart } from './evolution.js';
+import { agendaReminder, reminderPending } from './reminder-rules.js';
 import { lifeFields } from '../life/operations.js';
 
 export const auroraContract = Object.freeze({
@@ -36,9 +38,9 @@ export async function applyPlan(ctx, action, confirmed = false) {
     const done = observed.filter(row => row.status === 'concluido').length;
     const missed = observed.filter(row => row.status === 'nao_concluido').length;
     const minutes = sessions.filter(row => between(row.day)).reduce((s, row) => s + row.minutes, 0);
-    const water = hydration.filter(row => between(row.date)).reduce((s, row) => s + row.volume, 0);
+    const water = hydration.filter(row => !row.archived && between(row.date)).reduce((s, row) => s + row.volume, 0);
     const winsCount = wins.filter(row => between(row.data_conquista)).length;
-    const style = ctx.personal?.configured ? ctx.personal.style : (await ctx.planner.list('auroraPreferences'))[0]?.style;
+    const { style } = personalContext({ personal: ctx.personal, preferences: (await ctx.planner.list('auroraPreferences'))[0] });
     const summary = (observed.length ? done + ' hábito(s) concluído(s) · ' + missed + ' não realizado(s)' : 'Hábitos sem registro') +
       ' · ' + minutes + ' min de estudo registrados · ' + water + ' ml registrados · ' + winsCount + ' conquista(s)';
     if (style === 'acolhedor') return 'Veja como foi o período. ' + summary;
@@ -49,7 +51,23 @@ export async function applyPlan(ctx, action, confirmed = false) {
     const events = ctx.enabledModules.includes('agenda') ? await ctx.store.list('agenda') : [];
     const today = events.filter(row => dayInZone(new Date(row.inicio), ctx.zone) === ctx.today && row.status !== 'cancelado');
     const hydration = ctx.enabledModules.includes('fitness') ? await ctx.planner.list('hidratacao') : [];
-    return today.length + ' compromisso(s) hoje · ' + hydration.filter(row => row.date === ctx.today).reduce((n, row) => n + row.volume, 0) + ' ml registrados.';
+    const get = (route, table) => ctx.enabledModules.includes(route) ? ctx.planner.list(table) : [];
+    const [reminders, reminderMarks, lists, checklistItems, checklistMarks] = await Promise.all([
+      get('lembretes', 'reminders'), get('lembretes', 'reminderMarks'), get('checklists', 'checklists'),
+      get('checklists', 'checklistItems'), get('checklists', 'checklistMarks'),
+    ]);
+    const pending = reminders.filter(row => reminderPending(agendaReminder(row, events, ctx.zone), ctx.today, reminderMarks));
+    const activeLists = new Set(lists.filter(row => !row.archived).map(row => row.id));
+    const activeItems = new Set(checklistItems.filter(row => !row.archived && activeLists.has(row.list)).map(row => row.id));
+    const checked = checklistMarks.filter(row => row.date === ctx.today && row.done && activeItems.has(row.item)).length;
+    const habits = ctx.enabledModules.includes('habitos') ? await ctx.store.list('habitos_registros') : [];
+    const recorded = habits.filter(row => row.data === ctx.today);
+    const water = hydration.filter(row => row.date === ctx.today && !row.archived).reduce((n, row) => n + row.volume, 0);
+    return [today.length + ' compromisso(s) hoje', water + ' ml registrados',
+      ...(ctx.enabledModules.includes('habitos') ? [recorded.length ? recorded.filter(row => row.status === 'concluido').length + ' hábito(s) concluído(s)' : 'Hábitos sem registro'] : []),
+      ...(ctx.enabledModules.includes('checklists') ? [checked + ' item(ns) marcado(s)'] : []),
+      ...(ctx.enabledModules.includes('lembretes') ? [pending.length + ' lembrete(s) pendente(s)'] : []),
+    ].join(' · ') + '.';
   }
   if (action.type !== 'registrar_reflexao' || !ctx.enabledModules.includes('pessoal')) throw new UserError('Comando indisponível.');
   if (!confirmed) throw new UserError('Confirme a operação antes de salvar.');

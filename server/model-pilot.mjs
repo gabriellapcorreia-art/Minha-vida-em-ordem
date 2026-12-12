@@ -5,6 +5,7 @@ export const pilotModels = Object.freeze({
   'claude-haiku-5-5': { inputPerMillion: 0.10, outputPerMillion: 0.50 },
   'gemini-3.1-flash-lite': { inputPerMillion: 0.25, outputPerMillion: 1.50 },
   'gpt-6.2-sol': { inputPerMillion: 2, outputPerMillion: 10 },
+  'chat-latest': { inputPerMillion: 5, outputPerMillion: 30 },
 });
 
 /** Simulador offline. Cada resposta é avaliada antes de contabilizar operação concluída. */

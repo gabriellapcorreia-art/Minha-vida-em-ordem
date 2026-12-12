@@ -85,12 +85,12 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
         const journal = [];
         for (const patch of changes) {
           const rows = bucket(data, patch.kind);
-          const index = rows.findIndex(item => item.id === patch.id);
+          const index = rows.findIndex(item => patch.identity ? Object.entries(patch.identity).every(([key, value]) => item[key] === value) : item.id === patch.id);
           const before = rows[index] ?? null;
           if (JSON.stringify(before) !== JSON.stringify(patch.before)) {
             throw new UserError('Um registro mudou desde o planejamento. Revise o plano e tente novamente.');
           }
-          const after = { ...before, ...patch.fields, id: patch.id };
+          const after = { ...before, ...patch.fields, ...(!patch.identity && { id: patch.id }) };
           patch.validate?.(after, name => bucket(data, name));
           if (index < 0 && patch.kind === 'movimentacoes' && rows.some(row => row.date === after.date &&
               row.value === after.value && row.type === after.type && row.status === after.status && normalize(row.name) === normalize(after.name))) {
@@ -98,7 +98,7 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
           }
           if (index < 0) rows.push(after);
           else rows[index] = after;
-          journal.push({ kind: patch.kind, id: patch.id, before, after });
+          journal.push({ kind: patch.kind, id: patch.id, before, after, ...(patch.identity && { identity: patch.identity }) });
         }
         const date = new Date().toISOString();
         operations.push({ id: operation, date, count: journal.length + legacy.length, journal, ...(legacy.length && { mixed: true }) });
@@ -112,7 +112,7 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
         if (!audit || audit.undone || audit.mixed) throw new UserError('Operação indisponível para desfazer.');
         for (const patch of [...audit.journal].reverse()) {
           const rows = bucket(data, patch.kind);
-          const index = rows.findIndex(row => row.id === patch.id);
+          const index = rows.findIndex(row => patch.identity ? Object.entries(patch.identity).every(([key, value]) => row[key] === value) : row.id === patch.id);
           if (JSON.stringify(rows[index]) !== JSON.stringify(patch.after)) {
             throw new UserError('Há alterações posteriores. Nenhum registro foi desfeito.');
           }
@@ -163,7 +163,7 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
         if (!bucket(data, 'reminders').some(row => row.id === reminder)) throw new UserError('Lembrete indisponível.');
         const marks = bucket(data, 'reminderMarks');
         const current = marks.find(row => row.reminder === reminder && row.date === date);
-        if (current) current.done = done;
+        if (current) { current.done = done; delete current.skipped; }
         else marks.push({ reminder, date, done });
       });
     },

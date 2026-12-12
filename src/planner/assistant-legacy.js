@@ -13,7 +13,7 @@ export function legacyCommand(text, day) {
   if (established) return established;
   const agenda = parseAgendaChange(text);
   if (agenda) return { ...agenda, type: 'event-change' };
-  const match = text.match(/^(consultar|criar|editar|cancelar|concluir)\s+(agenda|compras|h[áa]bitos|conquistas|notas)(?:\s*:\s*(.+?)(?:\s*\|\s*(.+))?)?$/iu);
+  const match = text.match(/^(consultar|criar|editar|corrigir|cancelar|concluir|arquivar|reativar|reagendar)\s+(agenda|compras|h[áa]bitos|conquistas|notas)(?:\s*:\s*(.+?)(?:\s*\|\s*(.+))?)?$/iu);
   if (!match) return null;
   return { type: 'legacy-record', verb: normalize(match[1]), route: normalize(match[2]), name: match[3]?.trim(), value: match[4]?.trim() };
 }
@@ -52,7 +52,7 @@ export async function prepareLegacy(ctx, action, plan) {
     return;
   }
   const find = () => {
-    const matches = rows.filter(row => normalize(row[key]) === normalize(action.name ?? '') && (route !== 'habitos' || row.ativo !== false));
+    const matches = rows.filter(row => normalize(row[key]) === normalize(action.name ?? '') && (route !== 'habitos' || action.verb === 'reativar' || row.ativo !== false));
     if (matches.length !== 1) throw new UserError('Informe o título exato de um único registro.');
     return matches[0];
   };
@@ -62,11 +62,12 @@ export async function prepareLegacy(ctx, action, plan) {
       throw new UserError('Esse compromisso já está na agenda.');
     }
     add(null, { titulo: action.name, inicio: start });
-  } else if (action.type === 'habit') {
+  } else if (action.type === 'habit' || action.verb === 'concluir' && route === 'habitos') {
     const habit = find();
-    const current = (await ctx.store.list('habitos_registros')).find(row => row.data === action.day && row.habito_id === habit.id);
+    const day = action.day ?? ctx.today;
+    const current = (await ctx.store.list('habitos_registros')).find(row => row.data === day && row.habito_id === habit.id);
     if (current?.status === 'concluido') throw new UserError('O hábito já foi concluído nesta data.');
-    add(current, { habito_id: habit.id, data: action.day, status: 'concluido' }, 'habitos_registros');
+    add(current, { habito_id: habit.id, data: day, status: 'concluido' }, 'habitos_registros');
   } else if (action.type === 'purchase' || action.verb === 'criar' && route !== 'agenda') {
     if (!action.name || action.name.length > (route === 'notas' ? 1000 : 150)) throw new UserError('Confira o tamanho do registro.');
     if (rows.some(row => normalize(row[key]) === normalize(action.name) && !row.comprado && row.ativo !== false)) throw new UserError('Já existe um registro com esse título.');
@@ -76,13 +77,19 @@ export async function prepareLegacy(ctx, action, plan) {
     plan.reads ??= [];
     plan.reads.push(route + ' · ' + selected.length + ' registro(s)' + (selected.length ? ' · ' + selected.slice(0, 5).map(row => row[key]).join(', ') : ''));
     return;
-  } else if (action.verb === 'editar' && action.value && action.value.length <= (route === 'notas' ? 1000 : 150) && route !== 'agenda') {
+  } else if (['editar','corrigir'].includes(action.verb) && action.value && action.value.length <= (route === 'notas' ? 1000 : 150) && route !== 'agenda') {
     add(find(), { [key]: action.value });
   } else if (action.verb === 'concluir' && route === 'compras') {
     add(find(), { comprado: true, data_compra: new Date().toISOString() });
-  } else if (action.verb === 'cancelar' && route === 'habitos') {
-    add(find(), { ativo: false });
-    plan.requiresConfirmation = true;
+  } else if (['cancelar','arquivar','reativar'].includes(action.verb) && route === 'habitos') {
+    add(find(), { ativo: action.verb === 'reativar' });
+    plan.requiresConfirmation ||= action.verb !== 'reativar';
+  } else if (action.verb === 'reagendar' && route === 'habitos') {
+    const match = /^(\d{1,2})(?::([0-5]\d)|h([0-5]\d)?)$/iu.exec(action.value ?? '');
+    const hour = Number(match?.[1]);
+    if (!match || hour > 23) throw new UserError('Informe um horário válido.');
+    const horario = match[1].padStart(2, '0') + ':' + (match[2] ?? match[3] ?? '00');
+    add(find(), { horario, periodo: hour < 12 ? 'manha' : hour < 18 ? 'tarde' : 'noite' });
   } else {
     throw new UserError('Use a tela do módulo para esta alteração.');
   }

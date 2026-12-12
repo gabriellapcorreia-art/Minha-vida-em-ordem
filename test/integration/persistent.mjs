@@ -81,6 +81,13 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const updatedTask = (await p2.list('tasks')).find(row => row.id === task.id);
   assert.equal(updatedTask.agendaTime, '15:30');
   assert.equal((await core.list('agenda')).filter(row => row.id === task.id).length, 1);
+  const daily = { ...conversation, enabledModules: [...conversation.enabledModules, 'fitness','lembretes','habitos','checklists'] };
+  const habits = await prepareBatch(daily, 'criar hábitos: Alongamento fictício; criar lembrete: Preparar água | amanhã | 08h');
+  assert.equal((await executeBatch(p1, habits)).applied, 2);
+  const schedule = await prepareBatch(daily, 'reagendar hábitos: Alongamento fictício | 17h; bebi 275 ml');
+  assert.equal((await executeBatch(p1, schedule)).applied, 2);
+  assert.equal((await core.list('habitos')).find(row => row.nome === 'Alongamento fictício').periodo, 'tarde');
+  assert.match((await executeBatch(p2, await prepareBatch({ ...daily, planner: p2 }, 'consultar hidratação'))).reads[0], /275 ml/);
   console.log('Lotes por conversa, replay, vínculo e atualização legada verificados.');
 
   console.log('Etapa descartável concluída: renovação e isolamento.');
@@ -160,6 +167,17 @@ async function verifyMobile(config, account, otherDevice) {
     await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
     await page.reload();
     await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+    const resources = await page.evaluate(async () => {
+      const cache = await caches.open('mvo-shell-offline-1');
+      return (await cache.keys()).map(request => new URL(request.url).pathname);
+    });
+    assert.deepEqual(resources, ['/offline.html']);
+    await page.context().setOffline(true);
+    await page.reload();
+    await page.getByRole('heading', { name: 'Você está sem conexão' }).waitFor({ timeout: 10000 });
+    assert.equal(await page.getByText('Perfil sincronizado').count(), 0);
+
   } finally {
     if (browser) await browser.close();
     child.kill();

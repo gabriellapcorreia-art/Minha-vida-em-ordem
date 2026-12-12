@@ -63,7 +63,7 @@ export async function evolution(ctx) {
       metric('Conquistas', grat, rows => rows.length + ' conquista(s) registrada(s)'),
       card('Metas · posição atual', goalList),
       metric('Fitness', workouts.filter(row => within(row.date)), rows => rows.filter(row => row.status === 'realizado').length + ' realizado(s) de ' + rows.length + ' registro(s)'),
-      metric('Hidratação', hydration.filter(row => within(row.date)), rows => rows.reduce((n, row) => n + row.volume, 0) + ' ml registrados'),
+      metric('Hidratação', hydration.filter(row => !row.archived && within(row.date)), rows => rows.reduce((n, row) => n + row.volume, 0) + ' ml registrados'),
       metric('Desenvolvimento pessoal', diary.filter(row => within(row.date)), rows => rows.length + ' registro(s)'),
       metric('Autocuidado', care.filter(row => within(row.date)), rows => rows.filter(row => row.status === 'realizado').length + ' realizado(s) de ' + rows.length + ' registro(s)'),
       metric('Casa', home.filter(row => within(row.date)), rows => rows.filter(row => row.status === 'realizado').length + ' realizado(s) de ' + rows.length + ' registro(s)'),

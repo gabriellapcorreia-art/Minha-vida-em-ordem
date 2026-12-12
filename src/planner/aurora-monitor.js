@@ -1,7 +1,7 @@
 import { approvedContext } from './context-memory.js';
 import { dayInZone, localDateTime, nextDay } from '../domain.js';
 import { periodStart } from './evolution.js';
-import { reminderOccurs } from './reminder-rules.js';
+import { agendaReminder, reminderPending } from './reminder-rules.js';
 import { goalProgress, dependencies } from './rules.js';
 import { cashProjection } from '../life/views.js';
 import { cents } from '../life/operations.js';
@@ -81,7 +81,7 @@ export function evaluateAurora(input, prefs, today) {
   if (targets.has('autocuidado') && input.care.some(row => row.status === 'previsto' && due(row.date))) {
     add('autocuidado', week, 'Há rotinas de autocuidado previstas nos próximos dias.');
   }
-  if (targets.has('lembretes') && input.reminders.some(row => reminderOccurs(row, today))) {
+  if (targets.has('lembretes') && input.reminders.some(row => reminderPending(agendaReminder(row, input.events ?? [], input.zone), today, input.reminderMarks ?? []))) {
     add('lembretes', today, 'Há lembretes previamente definidos para hoje.');
   }
   if (targets.has('projetos')) {
@@ -134,7 +134,7 @@ export async function runAuroraCheck(ctx, now = new Date()) {
     movements: ['movimentacoes','financeiro'], bills: ['contas','financeiro'], obligations: ['obrigacoes','financeiro'],
     books: ['books','biblioteca'], readingGoals: ['readingGoals','biblioteca'], sessions: ['sessions','estudos'],
     topics: ['topics','estudos'], encounters: ['atendimentos','saude'], care: ['cuidados','beleza'],
-    reminders: ['reminders','lembretes'], tasks: ['tasks','projetos'], projects: ['projects','projetos'],
+    reminders: ['reminders','lembretes'], reminderMarks: ['reminderMarks','lembretes'], tasks: ['tasks','projetos'], projects: ['projects','projetos'],
     goals: ['goals','metas'], progress: ['progress','metas'],
   };
   const core = { habits: ['habitos','habitos'], records: ['habitos_registros','habitos'], events: ['agenda','agenda'] };

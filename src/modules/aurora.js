@@ -1,3 +1,5 @@
+import { conversationContext } from '../planner/conversation-context.js';
+import { UserError } from '../errors.js';
 import { queueCard } from '../planner/queue-view.js';
 import { legacyCommand } from '../planner/assistant-legacy.js';
 import { parseAgendaChange, prepareAgendaChange, applyAgendaChange } from '../planner/assistant-records.js';
@@ -49,6 +51,7 @@ export function aurora(ctx, { quick = false } = {}) {
   const reply = el('p', 'Digite um comando para começar.', 'aurora-reply');
   reply.setAttribute('role', 'status');
   let pending;
+  const continuity = conversationContext();
   const confirm = el('button', 'Confirmar registro privado');
   confirm.type = 'button';
   confirm.dataset.commandConfirmation = '';
@@ -69,6 +72,7 @@ export function aurora(ctx, { quick = false } = {}) {
     if (!pending) return;
     if (pending.batch) {
       const result = await executeBatch(ctx.planner, pending.batch, true);
+      if (!result.duplicate) continuity.remember(pending.batch);
       reply.textContent = result.duplicate ? 'Lote já executado.' : [result.applied && result.applied + ' alteração(ões) realizada(s).', ...(result.reads ?? [])].filter(Boolean).join('\n');
     } else if (pending.agenda) reply.textContent = await applyAgendaChange(ctx, pending.agenda);
     else reply.textContent = await applyPlan(ctx, pending, true);
@@ -76,6 +80,9 @@ export function aurora(ctx, { quick = false } = {}) {
   });
   const editor = form(line(quick ? 'Captura rápida por texto ou ditado' : 'Comando', 'comando', 'text', 'required maxlength="1200"'), quick ? 'Registrar' : 'Enviar', async (data, node) => {
     resetConfirmation();
+    const followUp = continuity.correction(data.comando);
+    if (followUp?.expired) throw new UserError('Informe o volume anterior e o novo: “corrigir hidratação: 250 ml para 300 ml”.');
+    if (followUp) data.comando = followUp.command;
     const customization = await moduleCommand(ctx, data.comando.trim());
     if (customization) {
       reply.textContent = customization;
@@ -95,8 +102,8 @@ export function aurora(ctx, { quick = false } = {}) {
     const action = ctx.planner && interpretPlan(data.comando);
     const supported = ctx.planner && parseOperation(data.comando.trim());
     const mixed = ctx.planner?.canCommitMixed && !data.comando.includes(';') && legacyCommand(data.comando, ctx.today);
-    if (ctx.planner && (mixed || data.comando.includes(';') || supported && !/^registrar hidrata[çc][ãa]o/i.test(data.comando.trim()) && ['hydration', 'expense', 'reading', 'routine', 'finish-care', 'capture', 'reminder', 'records'].includes(supported.type))) {
-      const batch = await prepareBatch(commandContext, data.comando);
+    if (ctx.planner && (mixed || data.comando.includes(';') || supported && ['hydration', 'expense', 'reading', 'routine', 'finish-care', 'capture', 'reminder', 'records', 'daily'].includes(supported.type))) {
+      const batch = await prepareBatch({ ...commandContext, correctionRecordId: followUp?.id }, data.comando);
       if (batch.requiresConfirmation) {
         pending = { batch };
         confirm.textContent = 'Confirmar e executar lote';
@@ -105,7 +112,9 @@ export function aurora(ctx, { quick = false } = {}) {
         reply.textContent = 'Revise o lote antes de executar\n' + batch.steps.map(step => '• ' + step).join('\n');
       } else {
         const result = await executeBatch(ctx.planner, batch);
-        reply.textContent = [result.applied && result.applied + ' alteração(ões) realizada(s).', ...(result.reads ?? [])].filter(Boolean).join('\n');
+        if (!result.duplicate) continuity.remember(batch);
+        reply.textContent = supported?.type === 'hydration' && !data.comando.includes(';') && result.applied === 1 ? 'Hidratação registrada.' :
+          [result.applied && result.applied + ' alteração(ões) realizada(s).', ...(result.reads ?? [])].filter(Boolean).join('\n');
       }
       node.reset();
       return;

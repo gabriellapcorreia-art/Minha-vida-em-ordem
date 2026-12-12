@@ -137,3 +137,9 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - Revisão automática de versão no Início sem substituir edição ativa. Fila cifrada de comandos com desbloqueio explícito e revisão ao reconectar.
 - Minimização de contexto externo, reserva de orçamento e protótipo de backup segmentado.
 - [Matriz de funcionalidades, roteiro e bloqueadores do piloto](docs/PILOTO-PESSOAL-CONFIABILIDADE.md).
+
+## Estratégia por grupos
+
+- Grupo 1 em execução. Priorizadas correções contextuais de hidratação, checklists, lembretes vinculados à Agenda, horário de hábitos e resumo baseado em registros.
+- Os grupos 2, 3 e 4 aguardam os critérios do Grupo 1. O plano privado gratuito, o roteiro para iPhone e as opções oficiais para ChatGPT estão documentados.
+- [Matriz do Grupo 1 e homologação](docs/GRUPO-1-HOMOLOGACAO.md).

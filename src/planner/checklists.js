@@ -1,7 +1,7 @@
 import { saveSyncedTask } from './task-agenda.js';
 import { dayInZone, localDateTime } from '../domain.js';
 import { UserError } from '../errors.js';
-import { card, list, el, required, checkbox, line, select, options, editor, entry, brDay, fromStore } from './fields.js';
+import { card, list, el, required, checkbox, line, select, editor, editForm, entry, brDay, fromStore } from './fields.js';
 import { eventOnDay, periods } from './rules.js';
 
 export async function checklists(ctx) {
@@ -74,17 +74,30 @@ export async function checklists(ctx) {
     }
     return node;
   }
-  const customCards = lists.map(row => {
+  const customCards = lists.filter(row => !row.archived).map(row => {
     const fields = line('Título do item avulso', 'name', 'text', 'maxlength="150"') +
       select('Ou vincular registro existente', 'source', source, 'Item avulso');
-    return card(row.name, list(custom.filter(item => item.list === row.id), 'Nenhum item nesta lista.', renderCustom),
+    return card(row.name, list(custom.filter(item => item.list === row.id && !item.archived), 'Nenhum item nesta lista.', item => {
+      const node = renderCustom(item);
+      node.append(editForm('Editar ou arquivar item', (item.kind === 'manual' ? line('Título do item', 'name', 'text', 'required maxlength="150"') : '') +
+        '<label><input type="checkbox" name="archived"> Arquivar item</label>', 'Salvar item', item, async data => {
+        await planner.save('checklistItems', { ...(item.kind === 'manual' && { name: required(data.name) }), archived: Boolean(data.archived) }, item.id);
+        await saved('Item atualizado.');
+      }));
+      return node;
+    }),
+      editForm('Editar checklist', line('Nome da lista', 'name', 'text', 'required maxlength="100"') +
+        '<label><input type="checkbox" name="archived"> Arquivar lista</label>', 'Salvar checklist', row, async data => {
+        await planner.save('checklists', { name: required(data.name), archived: Boolean(data.archived) }, row.id);
+        await saved('Lista atualizada.');
+      }),
       editor(fields, 'Adicionar à lista', {}, async data => {
         const [kind, reference] = data.source.split(':');
         const fields = data.source ? { kind, reference } : { kind: 'manual', name: required(data.name) };
         if (data.source && !source.has(data.source)) throw new UserError('Vínculo indisponível.');
         await planner.save('checklistItems', { ...fields, list: row.id }, undefined, (item, rows) => {
           if (item.reference && rows('checklistItems').filter(other => other.list === row.id &&
-              other.kind === item.kind && other.reference === item.reference).length > 0) {
+              !other.archived && other.kind === item.kind && other.reference === item.reference).length > 0) {
             throw new UserError('Este registro já está na lista.');
           }
         });
@@ -95,5 +108,12 @@ export async function checklists(ctx) {
     editor(line('Nome da lista', 'name', 'text', 'required maxlength="100"'), 'Criar lista', {}, async data => {
       await planner.save('checklists', { name: required(data.name) });
       await saved('Lista criada.');
-    })), ...customCards];
+    })), ...customCards, card('Checklists arquivados', list(lists.filter(row => row.archived), 'Nenhuma lista arquivada.', row => {
+      const node = entry(row.name);
+      node.append(editForm('Reativar lista', '', 'Reativar', {}, async () => {
+        await planner.save('checklists', { archived: false }, row.id);
+        await saved('Lista reativada.');
+      }));
+      return node;
+    }))];
 }

@@ -1,7 +1,7 @@
 import { aurora } from './aurora.js';
 import { run } from '../ui.js';
 import { area, editor, entry } from '../planner/fields.js';
-import { reminderOccurs } from '../planner/reminder-rules.js';
+import { agendaReminder, reminderPending } from '../planner/reminder-rules.js';
 import { dayInZone, localDateTime } from '../domain.js';
 import { el, card, list } from '../ui.js';
 
@@ -26,10 +26,10 @@ export async function home(ctx) {
     grid.append(card(label, el('p', detail), link));
   }
   if (ctx.planner) {
-    const [tasks, goals, hydration, wins, rituals, reminders, lists, marks, treatments, encounters, inbox] = await Promise.all([
+    const [tasks, goals, hydration, wins, rituals, reminders, lists, marks, treatments, encounters, inbox, reminderMarks, checklistLists] = await Promise.all([
       ctx.planner.list('tasks'), ctx.planner.list('goals'), ctx.planner.list('hidratacao'), read('conquistas', 'conquistas'),
       ctx.planner.list('rituais'), ctx.planner.list('reminders'), ctx.planner.list('checklistItems'), ctx.planner.list('checklistMarks'),
-      ctx.planner.list('tratamentos'), ctx.planner.list('atendimentos'), ctx.planner.list('personalInbox'),
+      ctx.planner.list('tratamentos'), ctx.planner.list('atendimentos'), ctx.planner.list('personalInbox'), ctx.planner.list('reminderMarks'), ctx.planner.list('checklists'),
     ]);
     const lines = [
       'Comece pelo que importa para você hoje.',
@@ -46,7 +46,7 @@ export async function home(ctx) {
     const priorities = tasks.filter(row => row.deadline && row.deadline <= today &&
       !['concluida','cancelada','arquivada'].includes(row.state))
       .sort((a, b) => Number(b.priority === 'alta') - Number(a.priority === 'alta') || a.deadline.localeCompare(b.deadline)).slice(0, 5);
-    const manual = new Set(lists.filter(row => row.kind === 'manual').map(row => row.id));
+    const manual = new Set(lists.filter(row => row.kind === 'manual' && !row.archived && checklistLists.some(list => list.id === row.list && !list.archived)).map(row => row.id));
     const checklist = marks.filter(row => row.date === today && row.done && manual.has(row.item)).length;
     const textualList = (rows, empty, text) => list(rows, empty, row => {
       const node = entry();
@@ -56,17 +56,17 @@ export async function home(ctx) {
     const medical = new Map([...treatments.map(row => ['tratamentos:' + row.id, row]),
       ...encounters.map(row => ['atendimentos:' + row.id, row])]);
     const activeReminders = reminders.filter(row => {
-      if (!/^(tratamentos|atendimentos):/.test(row.source)) return reminderOccurs(row, today);
+      if (!/^(tratamentos|atendimentos):/.test(row.source)) return reminderPending(agendaReminder(row, events, zone), today, reminderMarks);
       const source = medical.get(row.source);
-      return source?.time && source.status !== 'cancelado' && reminderOccurs({ ...row, date: source.date, end: source.end,
-        frequency: source.recurring ?? 'nenhuma' }, today);
+      return source?.time && source.status !== 'cancelado' && reminderPending({ ...row, date: source.date, end: source.end,
+        frequency: source.recurring ?? 'nenhuma' }, today, reminderMarks);
     });
     const details = el('div', null, 'grid');
     details.append(
       card('Prioridades', textualList(priorities, 'Nenhuma tarefa com vencimento até hoje.', row => row.name + ' · ' + row.deadline)),
       card('Agenda de hoje', textualList(todayEvents, 'Sem compromisso registrado para hoje.',
         row => (row.dia_inteiro ? 'Dia inteiro' : localDateTime(row.inicio, zone).slice(11)) + ' · ' + row.titulo)),
-      card('Hidratação e checklists', el('p', hydration.filter(row => row.date === today).reduce((sum, row) => sum + row.volume, 0) + ' ml registrados hoje'),
+      card('Hidratação e checklists', el('p', hydration.filter(row => row.date === today && !row.archived).reduce((sum, row) => sum + row.volume, 0) + ' ml registrados hoje'),
         el('p', checklist + ' item(ns) avulso(s) marcado(s) · ' + completed.size + ' hábito(s) concluído(s)')),
       card('Progresso', el('p', goals.filter(row => row.state === 'ativa').length + ' meta(s) ativa(s) · ' +
         goals.filter(row => row.state === 'concluida').length + ' concluída(s)')),

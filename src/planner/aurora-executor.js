@@ -1,3 +1,4 @@
+import { dailyCommand, prepareDaily } from './daily-commands.js';
 import { legacyCommand, prepareLegacy } from './assistant-legacy.js';
 import { approvedContext } from './context-memory.js';
 import { UserError } from '../errors.js';
@@ -38,7 +39,8 @@ export function parseOperation(text) {
     return { type: 'routine', name: match[1], offset: days[normalize(match[2])], time: [hour,minute].map(n => String(n).padStart(2,'0')).join(':'),
       frequency: frequencies[match[5]?.toLowerCase()] ?? 'nenhuma' };
   }
-  return parseRecordCommand(text);
+  const daily = dailyCommand(text);
+  return daily ? { type: 'daily', daily } : parseRecordCommand(text);
 }
 
 function moduleEnabled(ctx, route) {
@@ -57,6 +59,9 @@ export async function prepareBatch(ctx, input) {
   const plan = { id: uuid(), requiresConfirmation: false, steps: [], changes: [], legacy: [] };
   for (const action of specs) {
     switch (action.type) {
+      case 'daily':
+        await prepareDaily(ctx, { ...action.daily, recordId: parts.length === 1 ? ctx.correctionRecordId : undefined }, plan);
+        break;
       case 'legacy':
         await prepareLegacy(ctx, action.action, plan);
         break;

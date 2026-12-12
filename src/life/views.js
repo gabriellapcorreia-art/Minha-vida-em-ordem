@@ -138,6 +138,13 @@ export function lifeView(group) {
             node.append(el('p', 'Reposição necessária.'));
           }
           node.append(editForm('Editar registro', markup(fields), 'Salvar registro', row, data => save(kind, data, row)));
+          if (kind === 'hidratacao') {
+            if (row.archived) node.append(el('p', 'Arquivado · fora do total do dia.'));
+            node.append(editor('', row.archived ? 'Reativar hidratação' : 'Arquivar hidratação', {}, async () => {
+              await ctx.planner.save(kind, { archived: !row.archived }, row.id);
+              await ctx.saved('Registro de hidratação atualizado.');
+            }));
+          }
           if (kind === 'diario' && ctx.enabledModules.includes('conquistas')) {
             node.append(editor('', 'Celebrar no Pote', {}, async () => {
               await celebrateEntry(ctx, row);
@@ -216,7 +223,7 @@ export function lifeView(group) {
         { month: ctx.today.slice(0, 7) }, data => update(data.month)), preview));
     }
     if (group === 'fitness') {
-      const hydrated = datasets.hidratacao.filter(row => row.date === ctx.today).reduce((sum, row) => sum + row.volume, 0);
+      const hydrated = datasets.hidratacao.filter(row => row.date === ctx.today && !row.archived).reduce((sum, row) => sum + row.volume, 0);
       let start = new Date(ctx.today + 'T00:00Z');
       start.setUTCDate(start.getUTCDate() - 6);
       const frequency = new Set(datasets.treinos.filter(row => row.status === 'realizado' && row.date >= start.toISOString().slice(0, 10) && row.date <= ctx.today).map(row => row.date)).size;

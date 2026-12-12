@@ -1,4 +1,12 @@
-// Não há interceptação de fetch nem cache de registros privados.
+const offlineCache = 'mvo-shell-offline-1';
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(offlineCache).then(cache => cache.add('/offline.html')));
+});
+self.addEventListener('fetch', event => {
+  const url = new URL(event.request.url);
+  if (event.request.mode !== 'navigate' || url.origin !== self.location.origin || !['/', '/index.html'].includes(url.pathname)) return;
+  event.respondWith(fetch(event.request).catch(async () => (await caches.match('/offline.html', { cacheName: offlineCache })) ?? Response.error()));
+});
 self.addEventListener('push', event => {
   event.waitUntil(self.registration.showNotification('Minha Vida em Ordem', {
     body: 'Você tem um aviso disponível no aplicativo.', tag: 'mvo-aviso-privado', data: { path: '/#aurora-config' },

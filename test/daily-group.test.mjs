@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createPlanner } from '../src/planner/store.js';
+import { prepareBatch, executeBatch } from '../src/planner/aurora-executor.js';
+import { conversationContext } from '../src/planner/conversation-context.js';
+import { reminderPending, agendaReminder } from '../src/planner/reminder-rules.js';
+
+function fixture() {
+  const map = new Map();
+  const event = { id: crypto.randomUUID(), titulo: 'Revisão', inicio: '2027-01-05T17:00:00Z', status: 'agendado' };
+  const planner = createPlanner({ getItem: key => map.get(key), setItem: (key, value) => map.set(key, value) }, async () => 'ficticia', null);
+  return { planner, enabledModules: ['fitness','lembretes','checklists','agenda'], today: '2027-01-05', zone: 'America/Sao_Paulo',
+    store: { list: async () => [event] }, event };
+}
+
+test('lembrete ligado segue data e hora do compromisso e conclusão é deduplicada', async () => {
+  const ctx = fixture();
+  const execute = async text => executeBatch(ctx.planner, await prepareBatch(ctx, text));
+  await execute('criar lembrete: Preparar | hoje | 14h');
+  await execute('vincular lembrete: Preparar | Revisão');
+  const [reminder] = await ctx.planner.list('reminders');
+  assert.equal(agendaReminder(reminder, [ctx.event], ctx.zone).time, '14:00');
+  await execute('concluir lembrete: Preparar');
+  await execute('concluir lembrete: Preparar');
+  const marks = await ctx.planner.list('reminderMarks');
+  assert.equal(marks.length, 1);
+  assert.equal(reminderPending(reminder, ctx.today, marks), false);
+  ctx.event.inicio = '2027-01-06T19:00:00Z';
+  const moved = agendaReminder(reminder, [ctx.event], ctx.zone);
+  assert.equal(moved.date, '2027-01-06');
+  assert.equal(moved.time, '16:00');
+  assert.equal(reminderPending(moved, moved.date, marks), true);
+  ctx.event.status = 'cancelado';
+  assert.equal(agendaReminder(reminder, [ctx.event], ctx.zone).archived, true);
+});
+
+test('checklist consulta itens, vincula Agenda, corrige nome e reverte uma marca por data', async () => {
+  const ctx = fixture();
+  const run = async text => executeBatch(ctx.planner, await prepareBatch(ctx, text));
+  await run('criar checklist: Manhã');
+  await run('adicionar checklist: Manhã | Separar caderno');
+  await run('vincular checklist: Manhã | agenda | Revisão');
+  await run('corrigir checklist: Manhã | Separar caderno | Separar fichário');
+  assert.match((await run('consultar checklist: Manhã')).reads[0], /Separar fichário/);
+  const ready = await prepareBatch(ctx, 'concluir checklist: Manhã | Separar fichário');
+  await executeBatch(ctx.planner, ready);
+  assert.equal((await ctx.planner.list('checklistMarks')).length, 1);
+  await ctx.planner.undoAurora(ready.id);
+  assert.equal((await ctx.planner.list('checklistMarks')).length, 0);
+});
+
+test('correção por contexto aponta para o último registro exato e expira', async () => {
+  const ctx = fixture();
+  let now = 0;
+  const conversation = conversationContext(() => now);
+  const first = await prepareBatch(ctx, 'bebi 250 ml');
+  await executeBatch(ctx.planner, first);
+  const second = await prepareBatch(ctx, 'bebi 250 ml');
+  await executeBatch(ctx.planner, second);
+  conversation.remember(second);
+  const correction = conversation.correction('corrigir para 300 ml');
+  const update = await prepareBatch({ ...ctx, correctionRecordId: correction.id }, correction.command);
+  await executeBatch(ctx.planner, update);
+  assert.equal((await ctx.planner.list('hidratacao')).find(row => row.id === first.changes[0].id).volume, 250);
+  assert.match((await executeBatch(ctx.planner, await prepareBatch(ctx, 'consultar hidratação'))).reads[0], /550 ml/);
+  now += 11 * 60_000;
+  assert.deepEqual(conversation.correction('era 200 ml'), { expired: true });
+});

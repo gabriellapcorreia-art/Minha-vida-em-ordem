@@ -1,3 +1,4 @@
+import { localDateTime } from '../domain.js';
 import { UserError } from '../errors.js';
 
 const compact = value => value.replaceAll('-', '');
@@ -38,3 +39,14 @@ export function makeCalendar(row, stamp = new Date()) {
     'END:VEVENT','END:VCALENDAR','',
   ].join('\r\n');
 }
+
+export function agendaReminder(row, events, zone) {
+  if (!row.source?.startsWith('agenda:')) return row;
+  const origin = events.find(event => 'agenda:' + event.id === row.source);
+  if (!origin || origin.status === 'cancelado' || origin.status === 'concluido') return { ...row, archived: true };
+  const [date, time] = localDateTime(origin.inicio, zone).split('T');
+  return { ...row, date, time: origin.dia_inteiro ? '' : time, end: '', frequency: 'nenhuma' };
+}
+
+export const reminderPending = (row, day, marks) => reminderOccurs(row, day) &&
+  !marks.some(mark => mark.reminder === row.id && mark.date === day && (mark.done || mark.skipped));

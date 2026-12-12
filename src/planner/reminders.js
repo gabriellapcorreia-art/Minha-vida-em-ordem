@@ -1,7 +1,7 @@
 import { run } from '../ui.js';
 import { UserError } from '../errors.js';
 import { card, list, el, required, checkbox, line, select, editor, editForm, entry } from './fields.js';
-import { reminderOccurs, makeCalendar, reminderFrequencies } from './reminder-rules.js';
+import { agendaReminder, reminderOccurs, makeCalendar, reminderFrequencies } from './reminder-rules.js';
 
 export function downloadFile(name, data, type) {
   const url = URL.createObjectURL(new Blob([data], { type }));
@@ -18,7 +18,8 @@ export async function reminders(ctx) {
   const collections = {
     atendimentos: 'saude', tratamentos: 'saude', social: 'social', espiritual: 'espiritualidade', roteiros: 'viagens',
   };
-  const origins = new Map();
+  const agenda = ctx.enabledModules.includes('agenda') ? await ctx.store.list('agenda') : [];
+  const origins = new Map(agenda.map(row => ['agenda:' + row.id, { name: row.titulo }]));
   for (const [kind, route] of Object.entries(collections)) {
     if (!ctx.enabledModules.includes(route)) continue;
     for (const row of await planner.list(kind)) origins.set(kind + ':' + row.id, row);
@@ -30,6 +31,7 @@ export async function reminders(ctx) {
     select('Repetição', 'frequency', reminderFrequencies) +
     '<label class="check"><input type="checkbox" name="archived"> Arquivado</label>';
   function currentRule(row) {
+    if (row.source?.startsWith('agenda:')) return agendaReminder(row, agenda, ctx.zone);
     if (!/^(atendimentos|tratamentos):/.test(row.source)) return row;
     const source = origins.get(row.source);
     if (!source?.time || source.status === 'cancelado') return { ...row, archived: true };
@@ -40,13 +42,15 @@ export async function reminders(ctx) {
     const medical = /^(atendimentos|tratamentos):/.test(data.source);
     const source = origins.get(data.source);
     if (medical && !source.time) throw new UserError('Registre primeiro o horário informado no módulo de Saúde.');
-    const date = medical ? source.date : data.date || source?.date;
-    const time = medical ? source.time : data.time || source?.time;
-    const end = medical ? source.end : data.end;
+    const linked = data.source?.startsWith('agenda:') ? agendaReminder({ source: data.source }, agenda, ctx.zone) : null;
+    if (linked?.archived) throw new UserError('Vincule um compromisso agendado.');
+    const date = linked?.date ?? (medical ? source.date : data.date || source?.date);
+    const time = linked?.time ?? (medical ? source.time : data.time || source?.time);
+    const end = linked ? '' : medical ? source.end : data.end;
     if (!date || end && end < date) throw new UserError('Confira o intervalo do lembrete.');
     await planner.save('reminders', {
       name: required(data.name), source: data.source, date, time, end,
-      frequency: medical ? source.recurring ?? 'nenhuma' : source?.type === 'aniversario' ? 'anual' : data.frequency,
+      frequency: linked ? 'nenhuma' : medical ? source.recurring ?? 'nenhuma' : source?.type === 'aniversario' ? 'anual' : data.frequency,
       archived: Boolean(data.archived),
     }, old?.id, (record, rows) => {
       if (record.source && rows('reminders').some(other => other.id !== record.id && other.source === record.source)) {
@@ -55,7 +59,7 @@ export async function reminders(ctx) {
     });
     await saved('Lembrete salvo.');
   }
-  return [card('Lembretes de hoje', list(reminders.map(currentRule).filter(row => reminderOccurs(row, today)), 'Nenhum lembrete hoje.', row => {
+  return [card('Lembretes de hoje', list(reminders.map(currentRule).filter(row => reminderOccurs(row, today) && !marks.some(mark => mark.reminder === row.id && mark.date === today && mark.skipped)), 'Nenhum lembrete hoje.', row => {
     const node = entry();
     node.append(checkbox([row.name, row.time].filter(Boolean).join(' · '), marks.some(mark => mark.reminder === row.id && mark.date === today && mark.done), async done => {
       await planner.markReminder(row.id, today, done);

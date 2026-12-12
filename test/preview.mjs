@@ -40,7 +40,7 @@ const server = createServer(async (request, response) => {
     } else if (backend && ['/supabase-sdk.js','/591.supabase.js'].includes(path)) {
       body = await readFile(new URL('node_modules/@supabase/supabase-js/dist/umd/' +
         (path === '/supabase-sdk.js' ? 'supabase.js' : '591.supabase.js'), root));
-    } else if (['/manifest.webmanifest', '/mvo-sw.js'].includes(path)) {
+    } else if (['/manifest.webmanifest', '/mvo-sw.js', '/offline.html'].includes(path)) {
       body = await readFile(new URL('public' + path, root));
     } else if (path === '/icon-192.png' || path === '/icon-512.png') {
       body = appIcon(Number(path.match(/\d+/)[0]));
