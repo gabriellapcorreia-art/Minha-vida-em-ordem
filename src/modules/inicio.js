@@ -11,7 +11,7 @@ export async function home(ctx) {
   const [events, habits, purchases, records] = await Promise.all([
     read('agenda', 'agenda'), read('habitos', 'habitos'), read('compras', 'compras'), read('habitos', 'habitos_registros'),
   ]);
-  const todayEvents = events.filter(row => dayInZone(new Date(row.inicio), zone) === today && row.status !== 'cancelado');
+  const todayEvents = events.filter(row => dayInZone(new Date(row.inicio), zone) === today && row.status !== 'cancelado' && !row.arquivado);
   const completed = new Set(records.filter(row => row.data === today && row.status === 'concluido').map(row => row.habito_id));
   const summaries = [
     ['Agenda', todayEvents.length + ' compromisso(s) com início hoje', 'agenda'],

@@ -98,7 +98,7 @@ export function evaluateAurora(input, prefs, today) {
     const result = goalProgress(goal, { logs: input.progress, tasks: input.tasks, records: input.records, habits: input.habits, today });
     return result.target > 0 && result.value < result.target;
   })) add('metas', week, 'Há metas ativas com prazo próximo e progresso abaixo do alvo. Divida o trabalho restante em etapas ou revise o prazo conforme a agenda.');
-  if (targets.has('agenda') && input.events.some(row => row.status === 'agendado' && due(dayInZone(new Date(row.inicio), input.zone)))) {
+  if (targets.has('agenda') && input.events.some(row => !row.arquivado && row.status === 'agendado' && due(dayInZone(new Date(row.inicio), input.zone)))) {
     add('agenda', today, 'Há compromissos agendados nos próximos dias.');
   }
   return alerts;

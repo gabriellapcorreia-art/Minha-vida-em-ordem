@@ -1,3 +1,4 @@
+import { seriesOccurrences, seriesTitleUpdates } from '../planner/agenda-series.js';
 import { UserError } from '../errors.js';
 import { localDateTime, toInstant } from '../domain.js';
 import { el, form, card, list, edit, values, required } from '../ui.js';
@@ -13,8 +14,9 @@ export async function agenda(ctx) {
     line('Início', 'inicio', 'date', 'required') + line('Hora de início', 'hora_inicio', 'time') +
     line('Fim', 'fim', 'date') + line('Hora de fim', 'hora_fim', 'time') +
     line('Local', 'local', 'text', 'maxlength="150"') + area('Descrição', 'descricao');
+  const capable = Boolean(ctx.planner?.canCommitMixed);
   const editor = row => {
-    const node = form(fields + (row ? '<label>Situação<select name="status"><option value="agendado">Agendado</option><option value="concluido">Concluído</option><option value="cancelado">Cancelado</option></select></label>' : ''),
+    const node = form(fields + (!row && capable ? '<label>Repetição<select name="recorrencia"><option value="">Uma vez</option><option value="diaria">Diária</option><option value="semanal">Semanal</option></select></label>' + line('Número de ocorrências', 'quantas', 'number', 'min="2" max="16"') : '') + (row ? '<label>Situação<select name="status"><option value="agendado">Agendado</option><option value="concluido">Concluído</option><option value="cancelado">Cancelado</option></select></label>' : ''),
       row ? 'Salvar compromisso' : 'Adicionar compromisso', async data => {
         const allDay = Boolean(data.dia_inteiro);
         const encode = (day, time) => toInstant(day + 'T' + (allDay ? '12:00' : time), zone);
@@ -28,7 +30,8 @@ export async function agenda(ctx) {
           titulo: required(data.titulo), categoria: optional(data.categoria) ?? 'Pessoal', inicio, fim,
           dia_inteiro: allDay, local: optional(data.local), descricao: optional(data.descricao),
         };
-        if (row) await db.update('agenda', row.id, { ...payload, status: data.status || row.status });
+        if (row) await db.update('agenda', row.id, { ...payload, status: data.status || row.status, ...(row.serie_id && { serie_excecao: true }) });
+        else if (data.recorrencia) await ctx.planner.commitAurora(crypto.randomUUID(), [], seriesOccurrences(payload, zone, data.recorrencia, Number(data.quantas)));
         else await db.add('agenda', payload);
         await saved('Compromisso salvo.');
       });
@@ -48,8 +51,14 @@ export async function agenda(ctx) {
     syncTime();
     return node;
   };
+  const archive = row => form('', row.arquivado ? 'Reativar compromisso' : 'Arquivar compromisso', async () => {
+    await ctx.planner.commitAurora(crypto.randomUUID(), [], [{ table: 'agenda', id: row.id, before: row,
+      fields: { arquivado: !row.arquivado, ...(row.serie_id && { serie_excecao: true }) } }]);
+    await saved('Compromisso atualizado.');
+  });
+  const ordered = [...items].sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio));
   return [
-    card('Compromissos', list([...items].sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio)), 'Sua agenda está vazia.', row => {
+    card('Compromissos', list(ordered.filter(row => !row.arquivado), 'Sua agenda está vazia.', row => {
       const node = entry(row.titulo);
       const start = dateTime(row.inicio, zone, row.dia_inteiro);
       const end = row.fim ? ' até ' + dateTime(row.fim, zone, row.dia_inteiro) : '';
@@ -57,7 +66,22 @@ export async function agenda(ctx) {
       taskLink.href = '#projetos';
       node.append(el('p', [start + end, row.dia_inteiro && 'Dia inteiro', row.categoria, row.local, Object.hasOwn(status, row.status) ? status[row.status] : row.status].filter(Boolean).join(' · ')),
         el('p', row.descricao), taskIds.has(row.id) ? taskLink : edit('Editar compromisso', editor(row)));
+      if (capable && !taskIds.has(row.id)) {
+        node.append(edit('Arquivamento', archive(row)));
+        if (row.serie_id) node.append(edit('Renomear próximas ocorrências da série', form(
+          line('Novo título da série', 'serie_title', 'text', 'required maxlength="150"'), 'Renomear série', async data => {
+            const changes = seriesTitleUpdates(await db.list('agenda'), row.serie_id, required(data.serie_title), today);
+            if (!changes.length) throw new UserError('Nenhuma ocorrência elegível para edição.');
+            await ctx.planner.commitAurora(crypto.randomUUID(), [], changes);
+            await saved('Série atualizada.');
+          })));
+      }
       return node;
     })), card('Novo compromisso', editor()),
+    ...(capable ? [card('Compromissos arquivados', list(ordered.filter(row => row.arquivado), 'Nenhum compromisso arquivado.', row => {
+      const node = entry(row.titulo);
+      node.append(archive(row));
+      return node;
+    }))] : []),
   ];
 }

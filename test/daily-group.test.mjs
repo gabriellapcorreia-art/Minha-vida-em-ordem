@@ -113,3 +113,13 @@ test('lote natural respeita exceção, prazo futuro, histórico e reabertura', a
   await run('reagendar checklist: Manhã | Leitura | amanhã');
   await assert.rejects(executeBatch(ctx.planner, stale), /mudou/);
 });
+
+test('série semanal preserva hora civil e edição ignora passado, histórico e exceções', async () => {
+  const { seriesOccurrences, seriesTitleUpdates } = await import('../src/planner/agenda-series.js');
+  const zone = 'America/New_York';
+  const actions = seriesOccurrences({ titulo: 'Reunião', inicio: '2027-03-07T14:00:00Z' }, zone, 'semanal', 4);
+  assert.deepEqual(actions.map(row => row.fields.inicio), ['2027-03-07T14:00:00.000Z', '2027-03-14T13:00:00.000Z', '2027-03-21T13:00:00.000Z', '2027-03-28T13:00:00.000Z']);
+  const rows = actions.map((action, index) => ({ id: action.id, ...action.fields, status: index === 1 ? 'concluido' : 'agendado',
+    serie_excecao: index === 2 }));
+  assert.deepEqual(seriesTitleUpdates(rows, rows[0].serie_id, 'Atualizada', '2027-03-14').map(row => row.id), [rows[3].id]);
+});

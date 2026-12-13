@@ -51,7 +51,7 @@ export async function prepareLegacy(ctx, action, plan) {
         validate: (row, list) => taskDependency(row, list('tasks')) });
     }
     add(before, patch);
-    plan.requiresConfirmation ||= action.verb === 'cancelar';
+    plan.requiresConfirmation ||= ['cancelar','arquivar'].includes(action.verb);
     plan.steps.push('Atualizar compromisso ' + name);
     return;
   }

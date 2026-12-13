@@ -12,7 +12,7 @@ export async function checklists(ctx) {
     fromStore(ctx, 'habitos', 'habitos'), fromStore(ctx, 'habitos_registros', 'habitos'), fromStore(ctx, 'agenda', 'agenda'), planner.list('tasks'), planner.list('projects'),
   ]);
   const localDay = value => dayInZone(new Date(value), zone);
-  const events = agenda.filter(event => eventOnDay(event, date, localDay));
+  const events = agenda.filter(event => !event.arquivado && eventOnDay(event, date, localDay));
   const markHabit = habit => checkbox(habit.nome, records.some(row => row.habito_id === habit.id && row.data === date && row.status === 'concluido'), async done => {
     await store.record(habit.id, date, done ? 'concluido' : 'nao_concluido');
     await saved('Hábito atualizado.');

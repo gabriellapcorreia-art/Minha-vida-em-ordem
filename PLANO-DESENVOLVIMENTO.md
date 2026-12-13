@@ -155,3 +155,8 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - O checklist de uma lista agora prepara um lote atômico que ignora itens já concluídos e fora da data e valida a lista, os itens e os vínculos antes da gravação. A conversa aceita lista explícita, exceção com contexto e correção de situação. A reabertura individual mantém o histórico. Desfazer um lote misto inteiro segue pendente.
 - Próximo ponto: Agenda. Definir identidade estável da série e da ocorrência, preservação de ocorrências registradas e regras distintas de edição da série ou do compromisso.
+
+### Agenda recorrente
+
+- No modo autenticado, séries finitas diárias ou semanais gravam até 16 ocorrências em lote com identidade da série e data original. Arquivamento e reativação mantêm o ID do compromisso. Alterar uma ocorrência cria uma exceção. Renomear a série preserva ocorrências passadas, concluídas e exceções.
+- Próxima tarefa: ampliar alterações de série além do título e validar mudança de horário sem deslocar ocorrências concluídas. A seguir, ligar a frequência de hábitos e as ocorrências de lembretes ao calendário diário.

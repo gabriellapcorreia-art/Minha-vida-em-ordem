@@ -27,7 +27,7 @@ export async function prepareChecklistBatch(ctx, plan, { list, items = [], marks
     if (habit && ['diaria','diária',''].includes(habit.frequencia ?? '')) {
       candidates.push({ item, habit, name: habit.nome, record: records.find(row => row.habito_id === habit.id && row.data === day) });
     }
-    const event = item.kind === 'event' && agenda.find(row => row.id === item.reference && row.status !== 'cancelado' &&
+    const event = item.kind === 'event' && agenda.find(row => row.id === item.reference && row.status !== 'cancelado' && !row.arquivado &&
       eventOnDay(row, day, value => dayInZone(new Date(value), ctx.zone)));
     if (event) candidates.push({ item, event, name: event.titulo });
   }

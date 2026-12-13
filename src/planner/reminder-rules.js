@@ -43,7 +43,7 @@ export function makeCalendar(row, stamp = new Date()) {
 export function agendaReminder(row, events, zone) {
   if (!row.source?.startsWith('agenda:')) return row;
   const origin = events.find(event => 'agenda:' + event.id === row.source);
-  if (!origin || origin.status === 'cancelado' || origin.status === 'concluido') return { ...row, archived: true };
+  if (!origin || origin.arquivado || origin.status === 'cancelado' || origin.status === 'concluido') return { ...row, archived: true };
   const [date, time] = localDateTime(origin.inicio, zone).split('T');
   return { ...row, date, time: origin.dia_inteiro ? '' : time, end: '', frequency: 'nenhuma' };
 }

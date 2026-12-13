@@ -47,7 +47,7 @@ function inputs(detail) {
 }
 
 export function parseAgendaChange(text) {
-  const match = text.match(/^(concluir|finalizar|cancelar|reagendar|adiar|renomear)\s+compromisso\s*:\s*(.+)$/iu);
+  const match = text.match(/^(concluir|finalizar|cancelar|reagendar|adiar|renomear|arquivar|reativar|reabrir)\s+compromisso\s*:\s*(.+)$/iu);
   return match && { verb: normalize(match[1]), detail: match[2] };
 }
 
@@ -56,13 +56,18 @@ export async function prepareAgendaChange(ctx, action, { linked = false } = {}) 
   const { name, fields } = inputs(action.detail);
   const [agenda, tasks, life] = await Promise.all([ctx.store.list('agenda'), ctx.planner.list('tasks'),
     Promise.all([...catalog.keys()].filter(kind => templates[kind][1].date).map(kind => ctx.planner.list(kind)))]);
-  const event = unique(agenda.filter(row => !action.reference || row.id === action.reference).map(row => ({ ...row, name: row.titulo })), name);
+  const occurrence = fields.ocorrencia && dateValue(fields.ocorrencia, ctx.today);
+  delete fields.ocorrencia;
+  const event = unique(agenda.filter(row => (!action.reference || row.id === action.reference) &&
+    (!occurrence || row.serie_ocorrencia === occurrence || !row.serie_id && localDateTime(row.inicio, ctx.zone).slice(0, 10) === occurrence)).map(row => ({ ...row, name: row.titulo })), name);
   const task = tasks.find(row => row.id === event.id);
   if (task && !linked || life.flat().some(row => row.id === event.id && row.scheduled)) {
     throw new UserError('Altere o compromisso no módulo de origem para preservar o vínculo.');
   }
   let patch = null;
-  if (['concluir','finalizar','cancelar','reabrir'].includes(action.verb) && !Object.keys(fields).length) {
+  if (['arquivar','reativar'].includes(action.verb) && !task && !Object.keys(fields).length) {
+    patch = { arquivado: action.verb === 'arquivar' };
+  } else if (['concluir','finalizar','cancelar','reabrir'].includes(action.verb) && !Object.keys(fields).length) {
     patch = { status: action.verb === 'cancelar' ? 'cancelado' : action.verb === 'reabrir' ? 'agendado' : 'concluido' };
   } else if (action.verb === 'renomear' && Object.keys(fields).length === 1 && fields.titulo?.length <= 150 && fields.titulo) {
     patch = { titulo: fields.titulo };
@@ -76,6 +81,7 @@ export async function prepareAgendaChange(ctx, action, { linked = false } = {}) 
       dia_inteiro: !fields.hora && event.dia_inteiro };
   }
   if (!patch) throw new UserError('Confira os campos da alteração.');
+  if (event.serie_id) patch.serie_excecao = true;
   return { event, patch, task };
 }
 

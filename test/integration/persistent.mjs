@@ -117,6 +117,21 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   await executeBatch(p1, await prepareBatch(daily, 'Na verdade, ainda não tomei minhas vitaminas.'));
   assert.equal((await core.list('habitos_registros')).find(row => row.habito_id === vitamins.id).status, 'nao_concluido');
   console.log('Checklist misto verificou origem concorrente, reversão integral e correção de hábito.');
+  await executeBatch(p1, await prepareBatch(daily, 'marcar série: Revisão semanal | amanhã às 14:00 | semanal | 3'));
+  const series = (await core.list('agenda')).filter(row => row.titulo === 'Revisão semanal');
+  assert.equal(series.length, 3);
+  assert.equal(new Set(series.map(row => row.serie_id)).size, 1);
+  const occurrence = series.sort((a, b) => a.serie_ocorrencia.localeCompare(b.serie_ocorrencia))[0];
+  await executeBatch(p1, await prepareBatch(daily, 'renomear série: Revisão semanal | Encontro semanal'));
+  assert.equal((await core.list('agenda')).filter(row => row.serie_id === occurrence.serie_id && row.titulo === 'Encontro semanal').length, 3);
+  await executeBatch(p1, await prepareBatch(daily, 'arquivar compromisso: Encontro semanal | ocorrencia=' + occurrence.serie_ocorrencia), true);
+  assert.equal((await core.list('agenda')).find(row => row.id === occurrence.id).arquivado, true);
+  await executeBatch(p1, await prepareBatch(daily, 'reativar compromisso: Encontro semanal | ocorrencia=' + occurrence.serie_ocorrencia));
+  const recoveredOccurrence = (await core.list('agenda')).find(row => row.id === occurrence.id);
+  assert.equal(recoveredOccurrence.arquivado, false);
+  assert.equal(recoveredOccurrence.serie_excecao, true);
+  console.log('Agenda validou criação e edição em lote das ocorrências recorrentes.');
+
 
 
   console.log('Lotes por conversa, replay, vínculo e atualização legada verificados.');

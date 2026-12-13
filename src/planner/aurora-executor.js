@@ -1,3 +1,4 @@
+import { agendaSeriesCommand, prepareAgendaSeries } from './agenda-series.js';
 import { dailyCommand, prepareDaily } from './daily-commands.js';
 import { legacyCommand, prepareLegacy } from './assistant-legacy.js';
 import { approvedContext } from './context-memory.js';
@@ -13,6 +14,8 @@ const days = { hoje: 0, amanha: 1 };
 const frequencies = { diariamente: 'diaria', semanalmente: 'semanal', mensalmente: 'mensal' };
 
 export function parseOperation(text) {
+  const series = agendaSeriesCommand(text);
+  if (series) return series;
   let match;
   if (match = text.match(/^registrar hidrata[çc][ãa]o\s+(\d+)\s*ml$/iu)) return { type: 'hydration', volume: match[1] };
   if (match = text.match(/^registrar reflex[ãa]o\s*:\s*(.+)$/iu)) return { type: 'reflection', note: match[1] };
@@ -53,7 +56,7 @@ export async function prepareBatch(ctx, input) {
   if (new Set(parts.map(normalize)).size !== parts.length) throw new UserError('Há comandos repetidos na mesma mensagem.');
   const specs = parts.map(part => {
     const parsed = parseOperation(part);
-    if (parsed?.type === 'daily') return parsed;
+    if (['daily','agenda-series'].includes(parsed?.type)) return parsed;
     const action = ctx.planner.canCommitMixed && legacyCommand(part, ctx.today);
     return action ? { type: 'legacy', action } : parsed;
   });
@@ -61,6 +64,9 @@ export async function prepareBatch(ctx, input) {
   const plan = { id: uuid(), requiresConfirmation: false, steps: [], changes: [], legacy: [] };
   for (const action of specs) {
     switch (action.type) {
+      case 'agenda-series':
+        await prepareAgendaSeries(ctx, action, plan);
+        break;
       case 'daily':
         await prepareDaily(ctx, { ...action.daily, recordId: parts.length === 1 ? ctx.correctionRecordId : undefined }, plan);
         break;
