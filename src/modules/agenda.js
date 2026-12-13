@@ -1,5 +1,5 @@
-import { agendaRule, agendaRulePatch, materializeAgenda, recentAgendaRules } from '../planner/agenda-rules.js';
-import { seriesOccurrences, seriesUpdates } from '../planner/agenda-series.js';
+import { agendaRule, agendaRulePatch, materializeAgenda, recentAgendaRules, validateAgendaRuleCreation, adoptFiniteSeries } from '../planner/agenda-rules.js';
+import { seriesUpdates } from '../planner/agenda-series.js';
 import { UserError } from '../errors.js';
 import { localDateTime, toInstant } from '../domain.js';
 import { el, form, card, list, edit, values, required } from '../ui.js';
@@ -40,12 +40,8 @@ export async function agenda(ctx) {
           const count = Number(data.quantas);
           const interval = Number(data.serie_intervalo || 1);
           const weekdays = Array.from({ length: 7 }, (_, index) => index).filter(index => data['serie_dia_' + index]);
-          if (['diaria','semanal'].includes(data.recorrencia) && count >= 2 && count <= 16 && interval === 1 && !data.serie_ate && !weekdays.length) {
-            await ctx.planner.commitAurora(crypto.randomUUID(), [], seriesOccurrences(payload, zone, data.recorrencia, count));
-          } else {
-            const rule = agendaRule(payload, zone, { frequency: data.recorrencia, count, interval, weekdays, end: data.serie_ate });
-            await ctx.planner.save('agendaRules', rule);
-          }
+          const rule = agendaRule(payload, zone, { frequency: data.recorrencia, count, interval, weekdays, end: data.serie_ate });
+          await ctx.planner.save('agendaRules', rule, undefined, validateAgendaRuleCreation);
         }
         else await db.add('agenda', payload);
         await saved('Compromisso salvo.');
@@ -94,6 +90,18 @@ export async function agenda(ctx) {
             await ctx.planner.commitAurora(crypto.randomUUID(), [], changes);
             await saved('Série atualizada.');
           })));
+        if (row.serie_id && !rules.some(rule => (rule.root ?? rule.id) === row.serie_id)) {
+          node.append(edit('Migrar série para regra editável', form(
+            '<label>Nova frequência<select name="frequency"><option value="diaria">Diária</option><option value="semanal">Semanal</option><option value="mensal">Mensal</option><option value="anual">Anual</option></select></label>' +
+            line('Limite de ocorrências', 'count', 'number', 'min="1" max="3660"') + line('Encerrar em', 'end', 'date') +
+            '<label><input type="checkbox" name="confirm" required> Aplicar às próximas ocorrências e conservar o histórico</label>',
+            'Migrar regra', async data => {
+              if (data.confirm !== 'on') throw new UserError('Confirme antes de migrar a série.');
+              const fields = adoptFiniteSeries(await db.list('agenda'), row.serie_id, data, today, zone);
+              await ctx.planner.save('agendaRules', fields, undefined, validateAgendaRuleCreation);
+              await saved('Regra da série migrada.');
+            })));
+        }
       }
       return node;
     })), card('Novo compromisso', editor()),

@@ -198,3 +198,7 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - A edição versionada da Agenda aceita alteração de padrão, intervalo, dias e encerramento, com data de vigência na interface. A reconciliação atualiza ocorrências futuras que já existiam fora da janela sem recriar IDs ou alterar exceções.
 - Próximo ponto exato: migrar opcionalmente uma série finita anterior para o formato versionado, reaproveitando os IDs existentes, com prévia do alcance e confirmação. Exercitar a edição de uma ocorrência antes e depois da migração, inclusive quando existe lembrete vinculado.
+
+- Séries finitas anteriores podem ser adotadas por uma regra versionada com autorização explícita na Agenda ou na Aurora. A reconciliação reaproveita o ID legado pela data original, preservando vínculos e exceções.
+- Ajuste da regressão mobile: a seleção de repetição usa rótulo exato para distinguir o seletor da regra e o campo de intervalo.
+- Próximo ponto: ampliar a confirmação e evidência das alterações de série em iPhone e validar uma sessão completa na homologação privada. Concluir o teste de disparo real apenas após autorização.

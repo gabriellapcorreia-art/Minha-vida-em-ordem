@@ -1,4 +1,4 @@
-import { agendaRule, agendaRulePatch, recentAgendaRules } from './agenda-rules.js';
+import { agendaRule, agendaRulePatch, recentAgendaRules, adoptFiniteSeries, validateAgendaRuleCreation } from './agenda-rules.js';
 import { UserError } from '../errors.js';
 import { localDateTime, nextDay, normalize, toInstant } from '../domain.js';
 
@@ -87,12 +87,18 @@ export async function prepareAgendaSeries(ctx, action, plan) {
       plan.steps.push('Atualizar regra da série · ' + action.name);
       return;
     }
-    if (action.changes?.frequency) throw new UserError('Crie uma nova regra para substituir as próximas ocorrências da série antiga.');
     if (action.changes?.cancelled) throw new UserError('Cancele as ocorrências individualmente nesta série anterior.');
     const agenda = await ctx.store.list('agenda');
     const ids = new Set(agenda.filter(row => row.serie_id && normalize(row.titulo) === normalize(action.name)).map(row => row.serie_id));
     if (ids.size !== 1) throw new UserError('Identifique uma única série pelo título.');
     const changes = action.changes ?? { title: action.newTitle };
+    if (changes.frequency) {
+      const fields = adoptFiniteSeries(agenda, [...ids][0], changes, ctx.today, ctx.zone);
+      plan.changes.push({ kind: 'agendaRules', id: crypto.randomUUID(), before: null, fields, validate: validateAgendaRuleCreation });
+      plan.requiresConfirmation = true;
+      plan.steps.push('Migrar série a partir de ' + fields.validFrom + ' · ' + action.name);
+      return;
+    }
     const updates = seriesUpdates(agenda, [...ids][0], changes, ctx.today, ctx.zone);
     if (!updates.length) throw new UserError('Nenhuma ocorrência elegível.');
     plan.legacy.push(...updates);
@@ -107,10 +113,7 @@ export async function prepareAgendaSeries(ctx, action, plan) {
       plan.legacy.push(...seriesOccurrences({ titulo: action.name, inicio }, ctx.zone, action.frequency, action.count));
     } else {
       const fields = agendaRule({ titulo: action.name, inicio }, ctx.zone, action);
-      plan.changes.push({ kind: 'agendaRules', id: crypto.randomUUID(), before: null, fields, validate: (row, list) => {
-        if (recentAgendaRules(list('agendaRules')).some(other => !other.archived && normalize(other.name) === normalize(row.name) &&
-            other.start === row.start && other.time === row.time)) throw new UserError('Já existe uma série com este título e início.');
-      } });
+      plan.changes.push({ kind: 'agendaRules', id: crypto.randomUUID(), before: null, fields, validate: validateAgendaRuleCreation });
     }
   }
   plan.steps.push('Atualizar série · ' + action.name);

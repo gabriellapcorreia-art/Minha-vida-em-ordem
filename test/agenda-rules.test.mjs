@@ -43,3 +43,14 @@ test('editar padrão futuro reconcilia uma ocorrência já materializada além d
   assert.equal(current.find(row => row.id === far[0].id).arquivado, true);
   assert.equal(current.find(row => row.serie_ocorrencia === '2027-03-03').arquivado, false);
 });
+
+test('migração opcional mantém o identificador legado de um lembrete vinculado', async () => {
+  const { adoptFiniteSeries } = await import('../src/planner/agenda-rules.js');
+  const series = crypto.randomUUID();
+  const event = { ...anchor, id: crypto.randomUUID(), serie_id: series, serie_ocorrencia: '2027-01-31', status: 'agendado' };
+  const adopted = { id: crypto.randomUUID(), ...adoptFiniteSeries([event], series, { frequency: 'mensal' }, '2027-01-31', zone) };
+  const occurrences = await projectedAgenda([adopted], [event], '2027-01-31','2027-03-31');
+  assert.equal(occurrences.length, 2);
+  assert.equal(occurrences[0].id, event.id);
+  assert.equal(occurrences[1].serie_ocorrencia, '2027-03-31');
+});

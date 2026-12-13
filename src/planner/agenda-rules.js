@@ -1,5 +1,5 @@
 import { UserError } from '../errors.js';
-import { localDateTime, toInstant } from '../domain.js';
+import { localDateTime, normalize, toInstant } from '../domain.js';
 
 const step = 86400000;
 const ordinal = day => Math.floor(Date.parse(day + 'T00:00Z') / step);
@@ -97,6 +97,8 @@ function occurrenceFields(rule, series, day) {
 
 export async function agendaWindowActions(rules, events, from, through) {
   const wanted = new Map();
+  const existingIds = new Map(events.filter(row => row.serie_id && row.serie_ocorrencia)
+    .map(row => [row.serie_id + '/' + row.serie_ocorrencia, row.id]));
   const groups = new Map();
   for (const rule of rules) {
     if (!valid(rule.start) || !valid(rule.validFrom)) continue;
@@ -114,7 +116,7 @@ export async function agendaWindowActions(rules, events, from, through) {
       if (rule.archived || rule.cancelled) continue;
       for (const day of ruleDates(rule, lower, upper)) {
         const fields = occurrenceFields(rule, series, day);
-        if (fields) wanted.set(await stableId(series, day), fields);
+        if (fields) wanted.set(existingIds.get(series + '/' + day) ?? await stableId(series, day), fields);
       }
     }
   }
@@ -190,4 +192,24 @@ export function recentAgendaRules(rows) {
     if (!byId.has(root) || byId.get(root).validFrom <= row.validFrom) byId.set(root, row);
   }
   return [...byId.values()];
+}
+
+export function validateAgendaRuleCreation(row, list) {
+  if (recentAgendaRules(list('agendaRules')).some(other => other.id !== row.id && (
+      (other.root ?? other.id) === (row.root ?? row.id) || !row.root && !other.archived && normalize(other.name) === normalize(row.name) &&
+      other.start === row.start && other.time === row.time))) {
+    throw new UserError('Já existe uma regra para esta série ou para este título e início.');
+  }
+}
+
+export function adoptFiniteSeries(agenda, series, options, today, zone) {
+  const rows = agenda.filter(row => row.serie_id === series).sort((a,b) => a.serie_ocorrencia.localeCompare(b.serie_ocorrencia));
+  if (!rows.length) throw new UserError('A série anterior está indisponível.');
+  const [first] = rows;
+  const example = rows.find(row => !row.serie_excecao) ?? first;
+  const [, time] = localDateTime(example.inicio, zone).split('T');
+  const start = toInstant(first.serie_ocorrencia + 'T' + time, zone);
+  const fields = agendaRule({ ...example, inicio: start,
+    fim: example.fim ? new Date(Date.parse(start) + Date.parse(example.fim) - Date.parse(example.inicio)).toISOString() : null }, zone, options);
+  return { ...fields, root: series, validFrom: today > first.serie_ocorrencia ? today : first.serie_ocorrencia };
 }

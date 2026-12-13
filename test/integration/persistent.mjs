@@ -157,6 +157,15 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   assert.deepEqual(new Set(newRows.map(row => row.id)), new Set(initialRows.map(row => row.id)));
   assert.ok(newRows.every(row => new Date(row.inicio).toISOString().includes('T12:20')));
   console.log('Agenda aberta materializou janela única sob concorrência e preservou identidades.');
+  const migration = await prepareBatch(daily, 'alterar regra da série: Encontro semanal | semanal | sem fim | 1');
+  await assert.rejects(executeBatch(p1, migration), /Confirme/);
+  await executeBatch(p1, migration, true);
+  await materializeAgenda(secondDaily);
+  const migrated = (await otherStore.list('agenda')).filter(row => row.serie_id === occurrence.serie_id);
+  assert.ok(migrated.some(row => row.id === occurrence.id && row.serie_excecao));
+  assert.equal(new Set(migrated.map(row => row.serie_ocorrencia)).size, migrated.length);
+  console.log('A adoção da série antiga preservou IDs, exceções e confirmação.');
+
 
   await executeBatch(p1, await prepareBatch(daily, 'programar hábito: Vitaminas | dias | seg, qua, sex'));
   const changedHabit = (await otherStore.list('habitos')).find(row => row.id === vitamins.id);
@@ -292,7 +301,7 @@ async function verifyMobile(config, account, otherDevice) {
     await page.locator('nav a[href="#agenda"]').click();
     const create = page.getByRole('heading', { name: 'Novo compromisso' }).locator('..');
     await create.getByLabel('Título', { exact: true }).fill('Série pela interface');
-    await create.getByLabel('Repetição').selectOption('diaria');
+    await create.getByLabel('Repetição', { exact: true }).selectOption('diaria');
     await create.getByLabel('Número de ocorrências').fill('2');
     await create.getByRole('button', { name: 'Adicionar compromisso' }).click();
     await page.getByText('Compromisso salvo.', { exact: true }).waitFor({ timeout: 10000 });
