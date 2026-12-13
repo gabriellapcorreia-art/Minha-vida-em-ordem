@@ -223,3 +223,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - O histórico visual de Metas marca originais, correções e itens substituídos. Aceita intervalo de datas.
 - A Aurora propõe replanejamento de tarefas atrasadas por horário e duração informados, considerando Agenda, prazo do projeto, ordem de dependências, prioridade e orçamento previsto. Grava após confirmação.
 - Próximo ponto: estudar e registrar sessões na Aurora, mantendo ausência de registro distinta de falta e deixando a seleção ambígua para esclarecimento.
+
+- Estudos aceita cadastro da hierarquia pela Aurora, captura explícita de duração e questões, consulta mensal e revisão espaçada mediante aprovação. Os lembretes são reaproveitados por sessão e intervalo. Ao reorganizar um dia perdido, a proposta move apenas revisões pendentes, sem criar sessão ou resultado fictício.
+- Próximo ponto: Biblioteca, com edição de páginas, percentual, avaliação, histórico e seleção inequívoca do livro.

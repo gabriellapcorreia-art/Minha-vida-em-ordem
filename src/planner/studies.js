@@ -18,8 +18,8 @@ export function studyMetrics(data) {
 
 export async function studies(ctx) {
   const { planner, today, saved } = ctx;
-  const [courses, subjects, topics, sessions] = await Promise.all([
-    planner.list('courses'), planner.list('subjects'), planner.list('topics'), planner.list('sessions'),
+  const [courses, subjects, topics, sessions, reviews] = await Promise.all([
+    planner.list('courses'), planner.list('subjects'), planner.list('topics'), planner.list('sessions'), planner.list('reminders'),
   ]);
   const courseName = id => courses.find(course => course.id === id)?.name ?? '';
   const subjectLabel = subject => [courseName(subject.course), subject.name].join(' / ');
@@ -57,6 +57,8 @@ export async function studies(ctx) {
         li.append(list(topics.filter(topic => topic.subject === subject.id), 'Sem assuntos.', topic => {
           const item = entry(topic.name);
           const total = sessions.filter(session => session.topic === topic.id).reduce((sum, session) => sum + session.minutes, 0);
+          const upcoming = reviews.filter(row => row.studyTopic === topic.id && !row.archived && row.date >= today);
+          if (upcoming.length) item.append(el('p', 'Revisões programadas · ' + upcoming.map(row => row.date).join(', ')));
           item.append(el('p', total + ' min · ' + (topic.done ? 'Concluído' : 'Em estudo') + (topic.deadline ? ' · Prazo ' + topic.deadline : '')),
             editForm('Editar assunto', fields('Nome do assunto', line('Prazo do assunto', 'deadline', 'date') +
               select('Progresso do assunto', 'state', { aberto: 'Em estudo', feito: 'Concluído' })),

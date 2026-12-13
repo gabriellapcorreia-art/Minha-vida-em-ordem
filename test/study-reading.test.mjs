@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createPlanner } from '../src/planner/store.js';
+import { prepareBatch, executeBatch } from '../src/planner/aurora-executor.js';
+
+function example() {
+  const cache = new Map();
+  const planner = createPlanner({ getItem: key => cache.get(key), setItem: (key, value) => cache.set(key,value) }, async () => 'ficticio');
+  const ctx = { planner, today: '2027-03-02', zone: 'America/Sao_Paulo', enabledModules: ['estudos','lembretes','biblioteca'] };
+  return { ctx, run: async (command, approved = false) => executeBatch(planner, await prepareBatch(ctx, command), approved) };
+}
+
+test('estudo registra duração e questões na mesma sessão, com revisão aprovada e atraso preservado', async () => {
+  const { ctx, run } = example();
+  await run('criar curso: Graduação; criar disciplina: Graduação | Direito; criar assunto: Direito | Direito Penal');
+  await assert.rejects(run('Fiz 20 questões e acertei 14.'), /sessão/);
+  await run('Estudei duas horas de Direito Penal hoje; Fiz 20 questões e acertei 14.');
+  const [session] = await ctx.planner.list('sessions');
+  assert.deepEqual([session.minutes, session.questions, session.correct, session.wrong], [120,20,14,6]);
+  await assert.rejects(run('programar revisões: Direito Penal | 1,3,7,15'), /Confirme/);
+  await run('programar revisões: Direito Penal | 1,3,7,15', true);
+  assert.deepEqual((await ctx.planner.list('reminders')).map(row => row.date), ['2027-03-03','2027-03-05','2027-03-09','2027-03-17']);
+  ctx.today = '2027-03-04';
+  await assert.rejects(run('Não consegui estudar ontem. Reorganize meu planejamento.'), /Confirme/);
+  await run('Não consegui estudar ontem. Reorganize meu planejamento.', true);
+  assert.equal((await ctx.planner.list('reminders'))[0].date, '2027-03-05');
+  assert.match((await run('Quanto evoluí nos estudos neste mês?')).reads[0], /120 minutos.*14 acertos/);
+});

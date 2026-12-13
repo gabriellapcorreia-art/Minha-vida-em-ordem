@@ -294,6 +294,17 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   assert.ok(deadline.deadline > today);
   assert.equal((await core.list('agenda')).filter(row => row.id === deadline.id).length, 1);
   console.log('Replanejamento preservou o prazo antes da confirmação e gravou uma só ocorrência.');
+  const study = { ...focus, enabledModules: [...focus.enabledModules, 'estudos'] };
+  await executeBatch(p1, await prepareBatch(study, 'criar curso: Curso de teste; criar disciplina: Curso de teste | Direito; criar assunto: Direito | Direito Penal'));
+  await executeBatch(p1, await prepareBatch(study, 'Estudei duas horas de Direito Penal hoje; Fiz 20 questões e acertei 14.'));
+  const studySecond = { ...study, planner: p2 };
+  const scheduled = await prepareBatch(studySecond, 'programar revisões: Direito Penal | 1,3,7,15');
+  await assert.rejects(executeBatch(p2, scheduled), /Confirme/);
+  await executeBatch(p2, scheduled, true);
+  assert.equal((await p1.list('reminders')).filter(row => row.studyTopic).length, 4);
+  assert.ok((await p1.list('sessions')).some(row => row.minutes === 120 && row.correct === 14));
+  console.log('Estudos e revisão espaçada validados em duas sessões.');
+
 
 
 
