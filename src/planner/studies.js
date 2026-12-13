@@ -21,6 +21,8 @@ export async function studies(ctx) {
   const [courses, subjects, topics, sessions, reviews] = await Promise.all([
     planner.list('courses'), planner.list('subjects'), planner.list('topics'), planner.list('sessions'), planner.list('reminders'),
   ]);
+  const progressStates = { novo: 'Novo', revisado: 'Revisado', pendente: 'Pendente', dificuldade: 'Com dificuldade', concluido: 'Concluído', aberto: 'Em estudo' };
+  const goalRows = ctx.enabledModules.includes('metas') ? await planner.list('goals') : [];
   const courseName = id => courses.find(course => course.id === id)?.name ?? '';
   const subjectLabel = subject => [courseName(subject.course), subject.name].join(' / ');
   const topicLabel = topic => {
@@ -56,14 +58,16 @@ export async function studies(ctx) {
         const li = entry(subject.name);
         li.append(list(topics.filter(topic => topic.subject === subject.id), 'Sem assuntos.', topic => {
           const item = entry(topic.name);
+          const goal = goalRows.find(row => row.id === topic.goal);
+          if (goal) item.append(el('p', 'Meta vinculada · ' + goal.name));
           const total = sessions.filter(session => session.topic === topic.id).reduce((sum, session) => sum + session.minutes, 0);
           const upcoming = reviews.filter(row => row.studyTopic === topic.id && !row.archived && row.date >= today);
           if (upcoming.length) item.append(el('p', 'Revisões programadas · ' + upcoming.map(row => row.date).join(', ')));
-          item.append(el('p', total + ' min · ' + (topic.done ? 'Concluído' : 'Em estudo') + (topic.deadline ? ' · Prazo ' + topic.deadline : '')),
+          item.append(el('p', total + ' min · ' + (progressStates[topic.studyState] ?? (topic.done ? 'Concluído' : 'Em estudo')) + (topic.deadline ? ' · Prazo ' + topic.deadline : '')),
             editForm('Editar assunto', fields('Nome do assunto', line('Prazo do assunto', 'deadline', 'date') +
-              select('Progresso do assunto', 'state', { aberto: 'Em estudo', feito: 'Concluído' })),
-            'Salvar assunto', { ...topic, state: topic.done ? 'feito' : 'aberto' }, async data => {
-              await planner.save('topics', { name: required(data.name), deadline: data.deadline, done: data.state === 'feito' }, topic.id);
+              select('Progresso do assunto', 'state', progressStates)),
+            'Salvar assunto', { ...topic, state: topic.studyState ?? (topic.done ? 'concluido' : 'aberto') }, async data => {
+              await planner.save('topics', { name: required(data.name), deadline: data.deadline, studyState: data.state, done: data.state === 'concluido' }, topic.id);
               await saved('Assunto salvo.');
             }));
           return item;

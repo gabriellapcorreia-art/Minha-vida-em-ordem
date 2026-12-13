@@ -1,4 +1,4 @@
-import { nextDay, normalize } from '../domain.js';
+import { normalize, toInstant } from '../domain.js';
 import { UserError } from '../errors.js';
 import { number } from './rules.js';
 import { periodStart } from './evolution.js';
@@ -20,6 +20,10 @@ export function studyCommand(text) {
   if (fixed === 'quanto evolui nos estudos neste mes') return { type: 'study', verb: 'summary' };
   const schedule = /^programar revisoes?:\s*(.+?)\s*\|\s*([\d,\s]+)$/u.exec(fixed);
   if (schedule) return { type: 'study', verb: 'schedule', title: schedule[1], intervals: schedule[2].split(',').map(value => Number(value.trim())) };
+  const appointment = /^agendar\s+(prova|trabalho|aula|atividade)\s*:\s*(.+)$/iu.exec(input);
+  if (appointment) return { type: 'study', verb: 'appointment', category: normalize(appointment[1]), parts: appointment[2].split('|').map(value => value.trim()) };
+  const update = /^(classificar assunto|vincular assunto a meta)\s*:\s*(.+)$/iu.exec(input);
+  if (update) return { type: 'study', verb: normalize(update[1]), parts: update[2].split('|').map(value => value.trim()) };
   const hierarchy = /^criar\s+(curso|disciplina|assunto)\s*:\s*(.+)$/iu.exec(input);
   if (hierarchy) return { type: 'study', verb: normalize(hierarchy[1]), parts: hierarchy[2].split('|').map(value => value.trim()) };
   return null;
@@ -52,6 +56,41 @@ export async function prepareStudy(ctx, action, plan) {
     plan.changes.push({ kind, id: before.id, before, fields, validate });
   }
   const result = text => (plan.reads ??= []).push(text);
+  if (action.verb === 'appointment') {
+    if (!ctx.enabledModules.includes('agenda') || !ctx.planner.canCommitMixed) throw new UserError('Ative a Agenda autenticada.');
+    const [title, day, hour] = action.parts;
+    const topic = find(topics, title);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day ?? '') || !Number.isFinite(Date.parse(day)) ||
+        new Date(day).toISOString().slice(0, 10) !== day || day < ctx.today || !/^([01]\d|2[0-3]):[0-5]\d$/.test(hour ?? '')) {
+      throw new UserError('Informe assunto, data futura ou de hoje e hora: Assunto | AAAA-MM-DD | HH:MM.');
+    }
+    const id = crypto.randomUUID();
+    const category = { prova: 'Prova', trabalho: 'Trabalho', aula: 'Aula', atividade: 'Atividade' }[action.category];
+    const inicio = toInstant(day + 'T' + hour, ctx.zone);
+    plan.legacy.push({ table: 'agenda', id, before: null, fields: { titulo: category + ' · ' + topic.name, inicio, categoria: 'Estudos' } });
+    (plan.checks ??= []).push({ kind: 'topics', before: topic });
+    plan.changes.push({ kind: 'auroraHistory', id: crypto.randomUUID(), before: null, silent: true, fields: {
+      action: 'study_agenda', target: id, studyTopic: topic.id, effective: day, date: new Date().toISOString(),
+    } });
+    plan.steps.push('Agendar ' + category.toLowerCase() + ' · ' + topic.name + ' · ' + day + ' às ' + hour);
+    return;
+  }
+  if (['classificar assunto','vincular assunto a meta'].includes(action.verb)) {
+    const [title, detail] = action.parts;
+    const topic = find(topics, title);
+    if (action.verb === 'classificar assunto') {
+      const state = normalize(detail ?? '');
+      if (!['novo','revisado','pendente','dificuldade','concluido'].includes(state)) throw new UserError('Use novo, revisado, pendente, dificuldade ou concluído.');
+      update('topics', topic, { studyState: state, done: state === 'concluido' });
+    } else {
+      if (!ctx.enabledModules.includes('metas')) throw new UserError('Ative Metas para vincular.');
+      const goal = find(await ctx.planner.list('goals'), detail);
+      (plan.checks ??= []).push({ kind: 'goals', before: goal });
+      update('topics', topic, { goal: goal.id });
+    }
+    plan.steps.push('Atualizar assunto · ' + topic.name);
+    return;
+  }
   if (['curso','disciplina','assunto'].includes(action.verb)) {
     const [kind, parentKind, key, parents] = {
       curso: ['courses'], disciplina: ['subjects','courses','course',courses], assunto: ['topics','subjects','subject',subjects],
@@ -89,8 +128,14 @@ export async function prepareStudy(ctx, action, plan) {
       !marks.some(mark => mark.reminder === row.id && mark.date === previous && (mark.done || mark.skipped)));
     if (!pending.length) { result('Nenhuma revisão pendente foi registrada para ontem.'); return; }
     plan.requiresConfirmation = true;
-    for (const [index, row] of pending.entries()) {
-      const day = future(ctx.today, index + 1);
+    const occupied = new Set(reminders.filter(row => row.studyTopic && !row.archived && row.date >= ctx.today)
+      .map(row => row.studyTopic + ':' + row.date));
+    for (const row of pending) {
+      let index = 1;
+      while (index <= 30 && occupied.has(row.studyTopic + ':' + future(ctx.today, index))) index++;
+      if (index > 30) throw new UserError('Nenhum dia livre para revisão nos próximos 30 dias.');
+      const day = future(ctx.today, index);
+      occupied.add(row.studyTopic + ':' + day);
       update('reminders', row, { date: day });
       plan.steps.push(row.name + ' · ' + previous + ' → ' + day);
     }

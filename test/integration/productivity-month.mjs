@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import { prepareBatch, executeBatch } from '../../src/planner/aurora-executor.js';
+import { applyPlan } from '../../src/planner/aurora-plan.js';
+
+export async function verifyProductivityMonth(first, second, store, otherStore) {
+  const enabledModules = ['metas','projetos','agenda','habitos','estudos','biblioteca','conquistas','lembretes'];
+  const context = (today, planner = first, source = store) => ({ planner, today, store: source, enabledModules, zone: 'America/Sao_Paulo' });
+  const run = async (today, text, approved = false, planner = first, source = store) =>
+    executeBatch(planner, await prepareBatch(context(today, planner, source), text), approved);
+  const month = '2027-04-';
+  await run(month + '02', 'criar projeto: Portfólio mensal | orçamento=250; criar projeto: Curso mensal; criar meta: Meta pessoal | alvo=40; criar meta: Meta profissional | cálculo=projetos | projetos=Portfólio mensal');
+  await run(month + '03', 'criar tarefa: Portfólio mensal | Escrever rascunho | prazo=2027-04-04 | custo=20; criar tarefa: Portfólio mensal | Revisar rascunho | depende de=Escrever rascunho | prazo=2027-04-06');
+  await run(month + '05', 'criar curso: Formação mensal; criar disciplina: Formação mensal | Direito; criar assunto: Direito | Temas de avaliação');
+  await run(month + '07', 'Estudei duas horas de Temas de avaliação hoje; Fiz 20 questões e acertei 14; vincular assunto a meta: Temas de avaliação | Meta profissional');
+  await run(month + '07', 'programar revisões: Temas de avaliação | 1,3,7,15', true);
+  await run(month + '07', 'agendar prova: Temas de avaliação | 2027-04-20 | 14:00');
+  await assert.rejects(run(month + '09', 'Não consegui estudar ontem. Reorganize meu planejamento.'), /Confirme/);
+  await run(month + '09', 'Não consegui estudar ontem. Reorganize meu planejamento.', true);
+  await run(month + '11', 'cadastrar livro: Livro do mês; retomar livro: Livro do mês; Li dez páginas hoje');
+  await run(month + '13', 'Estou em 35% do livro.', false, second, otherStore);
+  const reschedule = 'replanejar projeto: Portfólio mensal | hora=19:00 | minutos=30';
+  const draft = await prepareBatch(context(month + '14'), reschedule);
+  await assert.rejects(executeBatch(first, draft), /Confirme/);
+  const tasks = () => second.list('tasks');
+  const original = (await tasks()).find(row => row.name === 'Escrever rascunho');
+  assert.equal(original.deadline, month + '04');
+  await run(month + '14', 'corrigir tarefa: Portfólio mensal | Escrever rascunho | prioridade=alta', true, second, otherStore);
+  await assert.rejects(executeBatch(first, draft, true), /mudou/);
+  await run(month + '14', reschedule, true);
+  const improved = (await tasks()).find(row => row.name === 'Escrever rascunho');
+  assert.ok(improved.deadline > month + '14');
+  assert.equal(improved.id, original.id);
+  await run(month + '16', 'progresso meta: Meta pessoal | valor=5; concluir tarefa: Portfólio mensal | Escrever rascunho');
+  await run(month + '20', 'Terminei esse livro e dou cinco estrelas.');
+  await run(month + '23', 'registrar conquista: Certame fictício | 2027-04-20 | Prova revisada');
+  await run(month + '24', 'corrigir conquista: Certame fictício | Prova revisada', false, second, otherStore);
+  await run(month + '25', 'vincular conquista: Prova revisada | Estudo | Temas de avaliação');
+  await run(month + '26', 'corrigir progresso da meta: Meta pessoal | data=2027-04-16 | valor=6 | motivo=Conferência', true);
+  const goals = await run(month + '30', 'consultar meta: Meta pessoal; consultar meta: Meta profissional', false, second, otherStore);
+  assert.match(goals.reads.join(' '), /informado · 6 de 40.*calculado · 1 de 2/);
+  const report = await applyPlan(context(month + '30', second, otherStore), { type: 'balanco', period: 'mensal' });
+  assert.match(report, /120 min.*1 conquista.*1 livro/);
+  const monthRows = (await otherStore.list('conquistas')).filter(row => row.data_conquista?.startsWith(month));
+  assert.equal(monthRows.length, 1);
+  assert.equal(monthRows[0].titulo, 'Prova revisada');
+  assert.equal(monthRows[0].vinculo_tipo, 'topics');
+  assert.equal((await otherStore.list('agenda')).filter(row => row.id === original.id).length, 1);
+}

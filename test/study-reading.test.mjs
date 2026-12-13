@@ -23,7 +23,7 @@ test('estudo registra duração e questões na mesma sessão, com revisão aprov
   ctx.today = '2027-03-04';
   await assert.rejects(run('Não consegui estudar ontem. Reorganize meu planejamento.'), /Confirme/);
   await run('Não consegui estudar ontem. Reorganize meu planejamento.', true);
-  assert.equal((await ctx.planner.list('reminders'))[0].date, '2027-03-05');
+  assert.equal((await ctx.planner.list('reminders'))[0].date, '2027-03-06');
   assert.match((await run('Quanto evoluí nos estudos neste mês?')).reads[0], /120 minutos.*14 acertos/);
 });
 

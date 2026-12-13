@@ -98,6 +98,8 @@ export async function prepareProductivity(ctx, action, plan) {
     if (!result.moves.length) return;
     plan.requiresConfirmation = true;
     plan.steps.push(result.reason);
+    const stored = (await ctx.planner.list('projects')).find(row => row.id === current.id);
+    if (stored) (plan.checks ??= []).push({ kind: 'projects', before: stored });
     for (const move of result.moves) {
       await prepareProductivity(ctx, { target: 'tarefa', verb: 'editar',
         input: current.name + ' | ' + move.task.name + ' | prazo=' + move.day + ' | hora=' + move.hour }, plan);

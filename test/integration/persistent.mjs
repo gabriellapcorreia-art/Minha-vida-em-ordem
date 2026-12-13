@@ -1,3 +1,4 @@
+import { verifyProductivityMonth } from './productivity-month.mjs';
 import { materializeAgenda } from '../../src/planner/agenda-rules.js';
 import { decideHabitReminder, habitReminderModels } from '../../src/planner/habit-reminders.js';
 import { verifyDailyWeek } from './daily-week.mjs';
@@ -345,6 +346,10 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const pB2 = make(another, createStore(another, ownerB));
   await verifyDailyWeek(pB, pB2, coreB, today, async () => { unlock(await another.auth.refreshSession()); });
   console.log('Semana fictícia passou em duas sessões com reconexão, correções e balanço diário.');
+  await verifyProductivityMonth(pB, pB2, coreB, createStore(another, ownerB));
+  assert.ok(!(await p1.list('projects')).some(row => row.name === 'Portfólio mensal'));
+  console.log('Mês fictício de produtividade passou em duas sessões isoladas.');
+
 
   console.log('Persistência, sessões, backup com foto, monitor sem app e prévia autenticada verificados.');
 }
