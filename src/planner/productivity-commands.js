@@ -1,3 +1,4 @@
+import { proposeProjectReplan } from './project-replan.js';
 import { periodStart } from './evolution.js';
 import { nextDay, normalize, toInstant } from '../domain.js';
 import { UserError } from '../errors.js';
@@ -17,7 +18,7 @@ export function productivityCommand(text) {
   if (correction) return { type: 'productivity', verb: 'corrigir-progresso', target: 'meta', input: correction[1] };
   const summary = /^balanco (semanal|mensal|anual) de (metas|projetos)$/.exec(normalize(text));
   if (summary) return { type: 'productivity', period: summary[1], target: summary[2] === 'metas' ? 'meta' : 'projeto' };
-  const match = /^(criar|consultar|editar|corrigir|concluir|pausar|reativar|arquivar|cancelar|progresso|vincular|planejar)\s+(meta|projeto|tarefa)\s*:\s*(.+)$/iu.exec(text);
+  const match = /^(criar|consultar|editar|corrigir|concluir|pausar|reativar|arquivar|cancelar|progresso|vincular|planejar|replanejar)\s+(meta|projeto|tarefa)\s*:\s*(.+)$/iu.exec(text);
   return match ? { type: 'productivity', verb: normalize(match[1]), target: normalize(match[2]), input: match[3] } : null;
 }
 
@@ -83,6 +84,29 @@ export async function prepareProductivity(ctx, action, plan) {
   const current = verb === 'criar' ? null : unique(rows, name);
   const changes = {};
   let validate;
+  if (verb === 'replanejar' && target === 'projeto') {
+    if (!ctx.enabledModules.includes('agenda') || !ctx.planner.canCommitMixed ||
+        !/^([01]\d|2[0-3]):[0-5]\d$/.test(fields.hora ?? '') || !fields.minutos ||
+        Object.keys(fields).some(key => !['hora','minutos'].includes(key))) {
+      throw new UserError('Use o ambiente autenticado e informe hora=HH:MM e minutos para a disponibilidade diária.');
+    }
+    const minutes = number(fields.minutos, { min: 5, max: 240, integer: true });
+    const tasks = await projected(ctx.planner, plan, 'tasks');
+    const agenda = await ctx.store.list('agenda');
+    const result = proposeProjectReplan({ project: current, tasks, agenda, today: ctx.today, zone: ctx.zone, hour: fields.hora, minutes });
+    (plan.reads ??= []).push(result.reason);
+    if (!result.moves.length) return;
+    plan.requiresConfirmation = true;
+    plan.steps.push(result.reason);
+    for (const move of result.moves) {
+      await prepareProductivity(ctx, { target: 'tarefa', verb: 'editar',
+        input: current.name + ' | ' + move.task.name + ' | prazo=' + move.day + ' | hora=' + move.hour }, plan);
+      const event = plan.legacy.at(-1);
+      if (event?.id === move.task.id) event.fields.fim = new Date(Date.parse(event.fields.inicio) + minutes * 60000).toISOString();
+      plan.steps.push(move.task.deadline + ' → ' + move.day + ' às ' + move.hour);
+    }
+    return;
+  }
   if (verb === 'planejar' && target === 'meta') {
     if (!ctx.enabledModules.includes('projetos') || Object.keys(fields).some(key => !['projeto','etapas'].includes(key))) {
       throw new UserError('Ative Projetos e informe apenas projeto e etapas para revisar o plano.');

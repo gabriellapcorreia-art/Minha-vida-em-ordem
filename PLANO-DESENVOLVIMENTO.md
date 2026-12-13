@@ -217,3 +217,9 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - Correções de progresso manual acrescentam uma versão ligada ao registro original. Corrigir um dia anterior não desloca o progresso atual de um dia posterior. Conclusões e reaberturas pela Aurora têm trilha datada, usada nos balanços.
 - Próximo ponto exato: em `src/planner/goals.js`, distinguir original e correção na lista visual de lançamentos, com filtro por período. Em `src/planner/productivity-commands.js`, ampliar o painel de prazos para sugerir redistribuição de etapas conforme dependências e orçamento sem aplicar alterações. Validar pela interface e pela conversa e só então passe para Estudos.
+
+### Grupo 2 · histórico e redistribuição
+
+- O histórico visual de Metas marca originais, correções e itens substituídos. Aceita intervalo de datas.
+- A Aurora propõe replanejamento de tarefas atrasadas por horário e duração informados, considerando Agenda, prazo do projeto, ordem de dependências, prioridade e orçamento previsto. Grava após confirmação.
+- Próximo ponto: estudar e registrar sessões na Aurora, mantendo ausência de registro distinta de falta e deixando a seleção ambígua para esclarecimento.

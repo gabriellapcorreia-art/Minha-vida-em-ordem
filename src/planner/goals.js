@@ -2,6 +2,14 @@ import { UserError } from '../errors.js';
 import { goalModes, goalStates, goalProgress, number } from './rules.js';
 import { card, el, list, line, area, editor, editForm, select, multiSelect, options, entry, required, text, fromStore } from './fields.js';
 
+export function goalHistory(logs, start = '', end = '') {
+  const superseded = new Set(logs.map(row => row.correctionOf).filter(Boolean));
+  return [...logs].filter(row => (!start || row.date >= start) && (!end || row.date <= end))
+    .sort((a,b) => (b.date ?? '').localeCompare(a.date ?? '')).map(row => ({
+      ...row, label: (row.correctionOf ? 'Correção' : 'Original') + (superseded.has(row.id) ? ' · substituído' : ''),
+    }));
+}
+
 export async function goals(ctx) {
   const { planner, today, saved } = ctx;
   const [goals, logs, projects, tasks, habits, records] = await Promise.all([
@@ -62,11 +70,20 @@ export async function goals(ctx) {
         await planner.save('progress', { goal: row.id, date: today, value: number(data.value, { max: row.mode === 'manual' ? 100 : Infinity }), note: text(data.note) });
         await saved('Progresso registrado.');
       }));
-      node.append(list(logs.filter(log => log.goal === row.id).reverse(), 'Sem registros de progresso.', item => {
+      const history = el('div');
+      history.setAttribute('aria-live', 'polite');
+      const source = logs.filter(log => log.goal === row.id);
+      const draw = (start = '', end = '') => history.replaceChildren(list(goalHistory(source, start, end), 'Sem registros no período.', item => {
         const li = entry();
-        li.append(el('p', [item.date, item.value, item.note].filter(value => value !== '').join(' · ')));
+        li.append(el('p', [item.date, item.label, item.value, item.note].filter(value => value !== '').join(' · ')));
         return li;
       }));
+      draw();
+      node.append(editor(line('Início do histórico', 'start', 'date') + line('Fim do histórico', 'end', 'date'),
+        'Filtrar histórico', {}, data => {
+          if (data.start && data.end && data.start > data.end) throw new UserError('O fim precisa ser igual ou posterior ao início.');
+          draw(data.start, data.end);
+        }), history);
     }
     return node;
   })), card('Nova meta', editor(fields, 'Criar meta', {}, (data, form) => save(data, undefined, form)))];

@@ -73,3 +73,24 @@ test('correção retroativa acrescenta trilha e conserva o progresso atual de da
   assert.equal(history[0].value, 12);
   assert.match((await run('consultar meta: Páginas', '2027-02-03')).reads[0], /informado · 25 de 50/);
 });
+
+test('replanejamento exclui dia ocupado, respeita dependência e bloqueia orçamento excedido', async () => {
+  const { proposeProjectReplan } = await import('../src/planner/project-replan.js');
+  const project = { id: 'p', deadline: '2027-02-07', budget: 10 };
+  const tasks = [
+    { id: 'original', project: 'p', state: 'aberta', deadline: '2027-01-30', cost: 4 },
+    { id: 'dependent', project: 'p', state: 'aberta', deadline: '2027-01-30', priority: 'alta', cost: 6, dependencies: ['original'] },
+  ];
+  const input = { project, tasks, today: '2027-02-01', zone: 'America/Sao_Paulo', hour: '10:00', minutes: 30,
+    agenda: [{ status: 'agendado', inicio: '2027-02-02T15:00Z', dia_inteiro: true }] };
+  assert.deepEqual(proposeProjectReplan(input).moves.map(row => [row.task.id,row.day]),
+    [['original','2027-02-03'],['dependent','2027-02-04']]);
+  assert.equal(proposeProjectReplan({ ...input, project: { ...project, budget: 9 } }).moves.length, 0);
+});
+
+test('histórico identifica original e correção mesmo com intervalo parcial', async () => {
+  const { goalHistory } = await import('../src/planner/goals.js');
+  const data = [{ id: 'a', date: '2027-02-01' }, { id: 'b', date: '2027-02-03', correctionOf: 'a' }];
+  assert.equal(goalHistory(data, '2027-02-01','2027-02-01')[0].label, 'Original · substituído');
+  assert.equal(goalHistory(data, '2027-02-03')[0].label, 'Correção');
+});

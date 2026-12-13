@@ -284,6 +284,17 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const readable = await executeBatch(p2, await prepareBatch({ ...focus, planner: p2 }, 'consultar meta: Progresso fictício'));
   assert.match(readable.reads[0], /informado · 10 de 50/);
   console.log('Correção de progresso consultada em outra sessão com trilha preservada.');
+  const priorDay = new Date(Date.parse(today) - 86400000).toISOString().slice(0, 10);
+  await executeBatch(p1, await prepareBatch(focus, 'criar tarefa: Feira fictícia | Revisar custos | prazo=' + priorDay + ' | custo=20'));
+  const replan = await prepareBatch(focus, 'replanejar projeto: Feira fictícia | hora=18:00 | minutos=30');
+  await assert.rejects(executeBatch(p1, replan), /Confirme/);
+  assert.equal((await p2.list('tasks')).find(row => row.name === 'Revisar custos').deadline, priorDay);
+  await executeBatch(p1, replan, true);
+  const deadline = (await p2.list('tasks')).find(row => row.name === 'Revisar custos');
+  assert.ok(deadline.deadline > today);
+  assert.equal((await core.list('agenda')).filter(row => row.id === deadline.id).length, 1);
+  console.log('Replanejamento preservou o prazo antes da confirmação e gravou uma só ocorrência.');
+
 
 
 
