@@ -160,3 +160,8 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - No modo autenticado, séries finitas diárias ou semanais gravam até 16 ocorrências em lote com identidade da série e data original. Arquivamento e reativação mantêm o ID do compromisso. Alterar uma ocorrência cria uma exceção. Renomear a série preserva ocorrências passadas, concluídas e exceções.
 - Próxima tarefa: ampliar alterações de série além do título e validar mudança de horário sem deslocar ocorrências concluídas. A seguir, ligar a frequência de hábitos e as ocorrências de lembretes ao calendário diário.
+
+### Frequência dos hábitos
+
+- Hábitos aceitam frequência diária, semanal, alternada, dias específicos e intervalo. A regra ganha uma data de início e os resumos consultam a regra vigente em cada dia. A edição manual conserva a fase de implementação, consolidação ou manutenção, e o checklist do dia respeita a programação.
+- Próximo ponto: conciliar cada ocorrência elegível de lembrete com a fila persistente, descartando entregas canceladas, concluídas ou fora da janela e atualizando a hora sem duplicar a inscrição.

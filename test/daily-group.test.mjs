@@ -123,3 +123,18 @@ test('série semanal preserva hora civil e edição ignora passado, histórico e
     serie_excecao: index === 2 }));
   assert.deepEqual(seriesTitleUpdates(rows, rows[0].serie_id, 'Atualizada', '2027-03-14').map(row => row.id), [rows[3].id]);
 });
+
+test('semana fictícia preserva regras históricas e distingue dias programados', async () => {
+  const { habitScheduled, newHabitSchedule } = await import('../src/planner/habit-schedule.js');
+  const zone = 'America/Sao_Paulo';
+  const week = ['2027-01-04','2027-01-05','2027-01-06','2027-01-07','2027-01-08','2027-01-09','2027-01-10'];
+  const created_at = week[0] + 'T15:00Z';
+  const first = newHabitSchedule([], { frequency: 'alternada' }, week[0]);
+  const changed = newHabitSchedule(first, { frequency: 'dias', dia_4: 'on', dia_6: 'on' }, week[3], week[0]);
+  assert.deepEqual(week.map(day => habitScheduled({ created_at, programacao: changed }, day, zone)),
+    [true,false,true,true,false,true,false]);
+  const interval = newHabitSchedule([], { frequency: 'intervalo', interval: 3 }, week[0]);
+  assert.deepEqual(week.filter(day => habitScheduled({ created_at, programacao: interval }, day, zone)), [week[0],week[3],week[6]]);
+  const weekly = newHabitSchedule([], { frequency: 'semanal' }, week[0]);
+  assert.deepEqual(week.filter(day => habitScheduled({ created_at, programacao: weekly }, day, zone)), [week[0]]);
+});

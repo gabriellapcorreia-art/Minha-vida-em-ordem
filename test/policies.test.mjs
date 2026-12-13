@@ -38,6 +38,7 @@ async function database(t) {
   await db.exec(await readFile(new URL('../supabase/migrations/20261212174826_persistencia_workspace.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261212190000_lotes_e_entregas.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261213170000_agenda_series.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261213171000_habit_schedule.sql', import.meta.url), 'utf8'));
   await db.query('insert into auth.users(id) values ($1), ($2)', [a, b]);
   // Concede SELECT para verificar a política em si, independentemente da configuração de grants do gateway.
   await db.exec('grant select on public.test_notes to anon');

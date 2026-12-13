@@ -1,3 +1,4 @@
+import { habitScheduled } from './habit-schedule.js';
 import { validateActiveChecklistItem } from './checklist-items.js';
 import { saveSyncedTask } from './task-agenda.js';
 import { dayInZone, localDateTime } from '../domain.js';
@@ -33,7 +34,7 @@ export async function checklists(ctx) {
     });
   }
   const grouped = new Map([...Object.keys(periods), 'livre'].map(key => [key, []]));
-  for (const habit of habits.filter(row => row.ativo !== false)) {
+  for (const habit of habits.filter(row => habitScheduled(row, date, zone))) {
     const period = Object.hasOwn(periods, habit.periodo) ? habit.periodo : 'livre';
     grouped.get(period).push(markHabit(habit));
   }
@@ -62,7 +63,7 @@ export async function checklists(ctx) {
     const node = entry();
     if (row.kind === 'habit') {
       const habit = habits.find(item => item.id === row.reference && item.ativo !== false);
-      node.append(habit ? markHabit(habit) : el('p', 'Hábito indisponível.', 'muted'));
+      node.append(habit && habitScheduled(habit, date, zone) ? markHabit(habit) : el('p', habit ? 'Hábito fora da programação.' : 'Hábito indisponível.', 'muted'));
     } else if (row.kind === 'event') {
       const event = events.find(item => item.id === row.reference);
       const original = agenda.find(item => item.id === row.reference);

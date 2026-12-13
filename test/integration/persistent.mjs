@@ -131,6 +131,12 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   assert.equal(recoveredOccurrence.arquivado, false);
   assert.equal(recoveredOccurrence.serie_excecao, true);
   console.log('Agenda validou criação e edição em lote das ocorrências recorrentes.');
+  await executeBatch(p1, await prepareBatch(daily, 'programar hábito: Vitaminas | dias | seg, qua, sex'));
+  const changedHabit = (await otherStore.list('habitos')).find(row => row.id === vitamins.id);
+  assert.deepEqual(changedHabit.programacao.at(-1).days, [1,3,5]);
+  assert.equal((await otherStore.list('habitos_registros')).find(row => row.habito_id === vitamins.id).status, 'nao_concluido');
+  console.log('Programação do hábito foi sincronizada sem alterar marca anterior.');
+
 
 
 

@@ -1,3 +1,4 @@
+import { habitScheduled } from './habit-schedule.js';
 import { dayInZone, normalize } from '../domain.js';
 import { UserError } from '../errors.js';
 import { eventOnDay } from './rules.js';
@@ -24,7 +25,7 @@ export async function prepareChecklistBatch(ctx, plan, { list, items = [], marks
       candidates.push({ item, name: item.name, mark: marks.find(row => row.item === item.id && row.date === day) });
     }
     const habit = item.kind === 'habit' && habits.find(row => row.id === item.reference && row.ativo !== false);
-    if (habit && ['diaria','diária',''].includes(habit.frequencia ?? '')) {
+    if (habit && habitScheduled(habit, day, ctx.zone)) {
       candidates.push({ item, habit, name: habit.nome, record: records.find(row => row.habito_id === habit.id && row.data === day) });
     }
     const event = item.kind === 'event' && agenda.find(row => row.id === item.reference && row.status !== 'cancelado' && !row.arquivado &&

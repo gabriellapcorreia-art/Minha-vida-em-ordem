@@ -1,3 +1,5 @@
+import { newHabitSchedule } from './habit-schedule.js';
+import { dayInZone } from '../domain.js';
 import { parseCommand, normalize, toInstant, localDateTime } from '../domain.js';
 import { UserError } from '../errors.js';
 import { taskDependency } from './rules.js';
@@ -12,6 +14,8 @@ export function legacyCommand(text, day) {
   if (/^(?:na verdade,? )?ainda nao tomei (?:as|minhas) vitaminas[.!]?$/.test(normalize(text))) {
     return { type: 'habit', name: 'Vitaminas', day, negative: true };
   }
+  const schedule = /^programar habito:\s*([^|]+)\|\s*(diaria|semanal|alternada|dias|intervalo)(?:\s*\|\s*(.+))?$/.exec(normalize(text));
+  if (schedule) return { type: 'legacy-record', route: 'habitos', verb: 'programar', name: schedule[1].trim(), mode: schedule[2], options: schedule[3] };
   const established = parseCommand(text, day);
   if (established) return established;
   const agenda = parseAgendaChange(text);
@@ -94,6 +98,19 @@ export async function prepareLegacy(ctx, action, plan) {
   } else if (['cancelar','arquivar','reativar'].includes(action.verb) && route === 'habitos') {
     add(find(), { ativo: action.verb === 'reativar' });
     plan.requiresConfirmation ||= action.verb !== 'reativar';
+  } else if (action.verb === 'programar') {
+    const habit = find();
+    const input = { frequency: action.mode, interval: action.options };
+    if (action.mode === 'dias') {
+      const lookup = ['dom','seg','ter','qua','qui','sex','sab'];
+      for (const day of (action.options ?? '').split(',').map(value => value.trim())) {
+        const index = lookup.indexOf(day);
+        if (index < 0) throw new UserError('Use os dias abreviados, como seg, qua, sex.');
+        input['dia_' + index] = true;
+      }
+    }
+    const origin = habit.created_at ? dayInZone(new Date(habit.created_at), ctx.zone) : ctx.today;
+    add(habit, { programacao: newHabitSchedule(habit.programacao, input, ctx.today, origin) });
   } else if (action.verb === 'reagendar' && route === 'habitos') {
     const match = /^(\d{1,2})(?::([0-5]\d)|h([0-5]\d)?)$/iu.exec(action.value ?? '');
     const hour = Number(match?.[1]);

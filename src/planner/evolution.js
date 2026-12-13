@@ -1,3 +1,4 @@
+import { habitScheduled } from './habit-schedule.js';
 import { dayInZone, nextDay } from '../domain.js';
 import { goalProgress } from './rules.js';
 import { card, list, el, select, editor, entry, fromStore } from './fields.js';
@@ -18,7 +19,7 @@ export function habitSummary(habits, records, start, end, zone) {
     for (let day = start; day <= end; day = nextDay(day)) {
       const state = statuses.get(habit.id + ':' + day);
       if (Object.hasOwn(counts, state)) counts[state]++;
-      else if (habit.ativo !== false && day >= inception && (!habit.frequencia || ['diaria','diária'].includes(habit.frequencia))) counts.nao_registrado++;
+      else if (day >= inception && habitScheduled(habit, day, zone)) counts.nao_registrado++;
     }
   }
   return counts;
