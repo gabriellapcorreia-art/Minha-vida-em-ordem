@@ -81,7 +81,7 @@ export function evaluateAurora(input, prefs, today) {
   if (targets.has('autocuidado') && input.care.some(row => row.status === 'previsto' && due(row.date))) {
     add('autocuidado', week, 'Há rotinas de autocuidado previstas nos próximos dias.');
   }
-  if (targets.has('lembretes') && input.reminders.some(row => reminderPending(agendaReminder(row, input.events ?? [], input.zone), today, input.reminderMarks ?? []))) {
+  if (targets.has('lembretes') && input.reminders.some(row => !row.source?.startsWith('habito:') && reminderPending(agendaReminder(row, input.events ?? [], input.zone), today, input.reminderMarks ?? []))) {
     add('lembretes', today, 'Há lembretes previamente definidos para hoje.');
   }
   if (targets.has('projetos')) {

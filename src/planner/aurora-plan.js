@@ -56,7 +56,7 @@ export async function applyPlan(ctx, action, confirmed = false) {
       get('lembretes', 'reminders'), get('lembretes', 'reminderMarks'), get('checklists', 'checklists'),
       get('checklists', 'checklistItems'), get('checklists', 'checklistMarks'),
     ]);
-    const pending = reminders.filter(row => reminderPending(agendaReminder(row, events, ctx.zone), ctx.today, reminderMarks));
+    const pending = reminders.filter(row => !row.source?.startsWith('habito:') && reminderPending(agendaReminder(row, events, ctx.zone), ctx.today, reminderMarks));
     const activeLists = new Set(lists.filter(row => !row.archived).map(row => row.id));
     const activeItems = new Set(checklistItems.filter(row => !row.archived && activeLists.has(row.list)).map(row => row.id));
     const checked = checklistMarks.filter(row => row.date === ctx.today && row.done && activeItems.has(row.item)).length;

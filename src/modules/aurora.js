@@ -82,6 +82,13 @@ export function aurora(ctx, { quick = false } = {}) {
   });
   const editor = form(line(quick ? 'Captura rápida por texto ou ditado' : 'Comando', 'comando', 'text', 'required maxlength="1200"'), quick ? 'Registrar' : 'Enviar', async (data, node) => {
     resetConfirmation();
+    if (/^(adaptar|revisar) lembretes d[eo] habitos$/.test(normalize(data.comando))) {
+      const link = el('a', 'Revisar lembretes dos hábitos');
+      link.href = '#aurora-config';
+      reply.replaceChildren(link);
+      node.reset();
+      return;
+    }
     const followUp = continuity.correction(data.comando);
     if (followUp?.expired) throw new UserError('Informe o volume anterior e o novo: “corrigir hidratação: 250 ml para 300 ml”.');
     if (followUp) data.comando = followUp.command;

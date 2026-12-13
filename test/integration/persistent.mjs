@@ -1,3 +1,4 @@
+import { decideHabitReminder, habitReminderModels } from '../../src/planner/habit-reminders.js';
 import { verifyDailyWeek } from './daily-week.mjs';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
@@ -207,6 +208,24 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   await outbox.revise(owner, 'ficticia:reagendar', new Date(Date.now() + 3600000));
   assert.equal((await outbox.drain(async () => 'aceita')).aceita, 0);
   console.log('Inscrição isolada, entrega simulada, cancelamento e reagendamento verificados.');
+  const [settings] = await p1.list('experience');
+  await p1.save('experience', { enabled: [...settings.enabled, 'habitos'] }, settings.id);
+  await core.add('habitos', { nome: 'Leitura para fila', fase: 'manutencao' });
+  const reminderContext = { ...ctx, today: tomorrow, zone: 'America/Sao_Paulo' };
+  const chosen = async () => (await habitReminderModels(reminderContext)).find(model => model.habit.nome === 'Leitura para fila');
+  await decideHabitReminder(reminderContext, await chosen(), 'custom', { mode: 'programados', time: '21:00' }, true);
+  await scheduledCycle(worker);
+  const habitKey = 'lembrete:' + (await chosen()).current.id + ':' + tomorrow;
+  const state = async () => unlock(await worker.from('mvo_push_outbox').select('state').eq('user_id', owner).eq('window_key', habitKey))[0]?.state;
+  assert.equal(await state(), 'pendente');
+  await decideHabitReminder(reminderContext, await chosen(), 'custom', { mode: 'desligado', time: '21:00' }, true);
+  await scheduledCycle(worker);
+  assert.equal(await state(), 'cancelada');
+  await decideHabitReminder(reminderContext, await chosen(), 'restore', {}, true);
+  await scheduledCycle(worker);
+  assert.equal(await state(), 'pendente');
+  console.log('Preferência de lembrete aprovada, cancelada e restaurada na fila real descartável.');
+
   assert.ok(cycle.completed > 0, 'Monitor processa sem navegador');
   assert.ok((await p2.list('auroraAlerts')).some(row => row.alerts?.some(message => /orçamento/.test(message))),
     'Alertas sincronizados com outra sessão');

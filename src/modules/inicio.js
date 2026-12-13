@@ -1,3 +1,4 @@
+import { habitReminderOccurs } from '../planner/habit-reminders.js';
 import { aurora } from './aurora.js';
 import { run } from '../ui.js';
 import { area, editor, entry } from '../planner/fields.js';
@@ -56,6 +57,10 @@ export async function home(ctx) {
     const medical = new Map([...treatments.map(row => ['tratamentos:' + row.id, row]),
       ...encounters.map(row => ['atendimentos:' + row.id, row])]);
     const activeReminders = reminders.filter(row => {
+      if (row.source?.startsWith('habito:')) {
+        const habit = habits.find(item => 'habito:' + item.id === row.source);
+        if (!habit || !habitReminderOccurs(row, habit, today, zone)) return false;
+      }
       if (!/^(tratamentos|atendimentos):/.test(row.source)) return reminderPending(agendaReminder(row, events, zone), today, reminderMarks);
       const source = medical.get(row.source);
       return source?.time && source.status !== 'cancelado' && reminderPending({ ...row, date: source.date, end: source.end,

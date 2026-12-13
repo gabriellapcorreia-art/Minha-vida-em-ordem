@@ -1,3 +1,4 @@
+import { habitReminderView } from './habit-reminder-view.js';
 import { optInPush } from './pwa.js';
 import { UserError } from '../errors.js';
 import { el, card, run, list } from '../ui.js';
@@ -85,8 +86,10 @@ export async function auroraSettings(ctx) {
     });
     devices.push(card('Notificações deste dispositivo', notify, allow, revoke));
   }
+  const habitReminders = await habitReminderView(ctx);
   return [
     ...devices,
+    ...(habitReminders ? [habitReminders] : []),
     card('Alertas da ' + assistant, el('p', 'Canal disponível nesta prévia: dentro do aplicativo.'), list(alerts, 'Nenhum alerta registrado.', text => {
       const node = entry();
       node.append(el('p', text));

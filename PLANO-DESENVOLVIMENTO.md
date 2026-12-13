@@ -182,3 +182,9 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - A semana fictícia foi incluída na integração autenticada em duas sessões: dois checklists diários, recorrência com exceção, situações realizadas e não realizadas, correção retroativa, reautenticação, conflito de checklist e balanço por dia.
 - Após validar este checkpoint, o próximo bloco é ligar sugestões de mudança de lembrete do hábito a confirmação explícita, com rastreio da regra anterior. Permanecem pendentes a edição do padrão de toda uma série, recorrências além do limite finito atual e a validação física das notificações.
+
+### Adaptação de lembretes de hábitos
+
+- A sugestão é local, requer fase de consolidação ou manutenção definida pela pessoa, pelo menos 28 dias de existência e cobertura mínima de registros. Separa falta explicitamente registrada de ausência de informação.
+- A tela da Aurora mostra a regra atual e a proposta, aceita confirmação, recusa, adiamento de 14 dias, personalização e restauração. A trilha registra decisões, e a fila de testes respeita a regra por ocorrência. Desativar a notificação preserva a programação e o histórico do hábito.
+- Próximo ponto: armazenar regras abertas da Agenda e materializar somente uma janela próxima com identidade estável por data original. Manter compatibilidade com séries finitas existentes.

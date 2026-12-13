@@ -1,3 +1,4 @@
+import { habitReminderOccurs } from './habit-reminders.js';
 import { run } from '../ui.js';
 import { UserError } from '../errors.js';
 import { card, list, el, required, checkbox, line, select, editor, editForm, entry } from './fields.js';
@@ -24,6 +25,7 @@ export async function reminders(ctx) {
     if (!ctx.enabledModules.includes(route)) continue;
     for (const row of await planner.list(kind)) origins.set(kind + ':' + row.id, row);
   }
+  const habits = ctx.enabledModules.includes('habitos') ? await ctx.store.list('habitos') : [];
   const choices = new Map([...origins].map(([key, row]) => [key, row.name]));
   const fields = line('Título do lembrete', 'name', 'text', 'required maxlength="150"') +
     select('Registro de origem', 'source', choices, 'Lembrete independente') +
@@ -31,6 +33,10 @@ export async function reminders(ctx) {
     select('Repetição', 'frequency', reminderFrequencies) +
     '<label class="check"><input type="checkbox" name="archived"> Arquivado</label>';
   function currentRule(row) {
+    if (row.source?.startsWith('habito:')) {
+      const habit = habits.find(item => 'habito:' + item.id === row.source);
+      return { ...row, archived: !habit || !habitReminderOccurs(row, habit, today, ctx.zone) };
+    }
     if (row.source?.startsWith('agenda:')) return agendaReminder(row, agenda, ctx.zone);
     if (!/^(atendimentos|tratamentos):/.test(row.source)) return row;
     const source = origins.get(row.source);
@@ -73,8 +79,9 @@ export async function reminders(ctx) {
       const row = currentRule(persisted);
       const node = entry(row.name);
       node.append(el('p', [row.date, row.time, reminderFrequencies[row.frequency], row.archived ? 'Arquivado' : null].filter(Boolean).join(' · ')),
-        editForm('Editar lembrete', fields, 'Salvar lembrete', persisted, data => save(data, persisted)));
-      if (!row.archived) {
+        ...(row.source?.startsWith('habito:') ? [] :
+          [editForm('Editar lembrete', fields, 'Salvar lembrete', persisted, data => save(data, persisted))]));
+      if (!row.archived && !row.source?.startsWith('habito:')) {
         const button = el('button', 'Exportar para calendário', 'quiet');
         button.onclick = () => run(button, async () => downloadFile('lembrete.ics', makeCalendar(row), 'text/calendar'));
         node.append(button);
