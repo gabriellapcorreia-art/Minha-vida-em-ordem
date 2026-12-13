@@ -272,6 +272,13 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const result = await executeBatch(p1, await prepareBatch(focus, 'consultar meta: Fechamento fictício'));
   assert.match(result.reads[0], /calculado · 1 de 1 tarefas/);
   console.log('Metas, projetos, tarefas e Agenda gravados juntos, com progresso calculado na segunda sessão.');
+  const proposal = await prepareBatch(focus, 'planejar meta: Fechamento fictício | projeto=Plano de revisão | etapas=Listar custos, Rever critérios');
+  await assert.rejects(executeBatch(p1, proposal), /Confirme/);
+  assert.ok(!(await p2.list('projects')).some(row => row.name === 'Plano de revisão'));
+  await executeBatch(p1, proposal, true);
+  assert.ok((await p2.list('projects')).some(row => row.name === 'Plano de revisão'));
+  console.log('Rascunho de plano gravado em conjunto somente após aprovação.');
+
 
 
 

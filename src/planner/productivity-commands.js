@@ -15,7 +15,7 @@ const states = { meta: goalStates, projeto: projectStates, tarefa: taskStates };
 export function productivityCommand(text) {
   const summary = /^balanco (semanal|mensal|anual) de (metas|projetos)$/.exec(normalize(text));
   if (summary) return { type: 'productivity', period: summary[1], target: summary[2] === 'metas' ? 'meta' : 'projeto' };
-  const match = /^(criar|consultar|editar|corrigir|concluir|pausar|reativar|arquivar|cancelar|progresso|vincular)\s+(meta|projeto|tarefa)\s*:\s*(.+)$/iu.exec(text);
+  const match = /^(criar|consultar|editar|corrigir|concluir|pausar|reativar|arquivar|cancelar|progresso|vincular|planejar)\s+(meta|projeto|tarefa)\s*:\s*(.+)$/iu.exec(text);
   return match ? { type: 'productivity', verb: normalize(match[1]), target: normalize(match[2]), input: match[3] } : null;
 }
 
@@ -77,6 +77,27 @@ export async function prepareProductivity(ctx, action, plan) {
   const current = verb === 'criar' ? null : unique(rows, name);
   const changes = {};
   let validate;
+  if (verb === 'planejar' && target === 'meta') {
+    if (!ctx.enabledModules.includes('projetos') || Object.keys(fields).some(key => !['projeto','etapas'].includes(key))) {
+      throw new UserError('Ative Projetos e informe apenas projeto e etapas para revisar o plano.');
+    }
+    const title = fields.projeto || 'Plano · ' + current.name;
+    const stages = fields.etapas ? fields.etapas.split(',').map(item => item.trim()) :
+      ['Definir critério de conclusão', 'Identificar recursos necessários', 'Executar primeira etapa', 'Revisar resultado'];
+    if (!stages.length || stages.length > 5 || stages.some(item => !item || item.length > 150) ||
+        new Set(stages.map(normalize)).size !== stages.length) throw new UserError('Informe de uma a cinco etapas distintas.');
+    const candidates = projects.filter(row => normalize(row.name) === normalize(title));
+    if (candidates.length > 1) throw new UserError('Identifique um único projeto existente.');
+    if (!candidates.length) await prepareProductivity(ctx, { target: 'projeto', verb: 'criar', input: title }, plan);
+    await prepareProductivity(ctx, { target: 'meta', verb: 'vincular', input: name + ' | projeto=' + title }, plan);
+    for (const [index, stage] of stages.entries()) {
+      const dependency = index > 0 ? ' | depende de=' + stages[index - 1] : '';
+      await prepareProductivity(ctx, { target: 'tarefa', verb: 'criar', input: title + ' | ' + stage + dependency }, plan);
+    }
+    plan.requiresConfirmation = true;
+    plan.steps.push('Nenhum prazo, prioridade, responsável ou orçamento será presumido.');
+    return;
+  }
   if (verb === 'consultar') {
     if (Object.keys(fields).length) throw new UserError('A consulta usa o nome exato.');
     let result = [current.name, states[target][current.state], current.deadline && 'prazo ' + current.deadline].filter(Boolean);
@@ -90,8 +111,10 @@ export async function prepareProductivity(ctx, action, plan) {
         ' · ' + progress.value + ' de ' + progress.target + ' ' + (progress.unit ?? ''));
     } else if (target === 'projeto') {
       const tasks = (await projected(ctx.planner, plan, 'tasks')).filter(row => row.project === current.id);
+      const overdue = tasks.filter(row => row.deadline && row.deadline < ctx.today && ['aberta','em_andamento'].includes(row.state));
       result.push(tasks.filter(row => row.state === 'concluida').length + '/' + tasks.length + ' tarefas concluídas',
-        tasks.filter(row => row.deadline && row.deadline < ctx.today && ['aberta','em_andamento'].includes(row.state)).length + ' em atraso');
+        overdue.length + ' em atraso');
+      if (overdue.length) result.push('Revise o prazo ou divida em etapas: ' + overdue.slice(0, 3).map(row => row.name).join(', '));
     }
     (plan.reads ??= []).push(result.join(' · '));
     return;
@@ -132,24 +155,34 @@ export async function prepareProductivity(ctx, action, plan) {
       else if (key === 'custo' && target === 'tarefa') changes.cost = number(raw.replace(',', '.'));
       else if (key === 'hora' && target === 'tarefa' && /^([01]\d|2[0-3]):[0-5]\d$/.test(raw)) changes.agendaTime = raw;
       else if (key === 'depende de' && target === 'tarefa') changes.dependencies = raw.split(',').map(value => unique(rows, value).id);
-      else if (key === 'alvo' && target === 'meta' && !current) Object.assign(changes, { mode: 'numerico', target: number(raw.replace(',', '.'), { min: .01 }), unit: '' });
+      else if (key === 'alvo' && target === 'meta' && !current) changes.target = number(raw.replace(',', '.'), { min: .01 });
       else if (key === 'calculo' && target === 'meta' && Object.hasOwn(goalModes, normalize(raw))) changes.mode = normalize(raw);
       else if (key === 'projetos' && target === 'meta' && ctx.enabledModules.includes('projetos')) {
         changes.projects = [...new Set(raw.split(',').map(value => unique(projects, value).id))];
+      }
+      else if (key === 'habitos' && target === 'meta' && ctx.enabledModules.includes('habitos')) {
+        const habits = (await ctx.store.list('habitos')).map(row => ({ ...row, name: row.nome }));
+        changes.habits = [...new Set(raw.split(',').map(value => unique(habits, value).id))];
       }
       else if (key === 'unidade' && target === 'meta' && !current) changes.unit = raw.slice(0, 60);
       else if (key === 'descricao') changes.description = raw.slice(0, 1000);
       else throw new UserError('Confira o campo ' + key + '.');
     }
     if (target === 'meta') {
+      if (!current && fields.alvo && !fields.calculo) changes.mode = 'numerico';
       const candidate = { ...current, ...changes };
-      if (candidate.mode === 'habitos') throw new UserError('Use a tela da meta para configurar a seleção de hábitos.');
+      if (candidate.mode === 'habitos') {
+        if (!candidate.habits?.length) throw new UserError('Vincule pelo menos um hábito.');
+        changes.target = number(candidate.target, { min: 1, integer: true });
+        changes.unit = 'registros';
+      }
       if (candidate.mode === 'projetos' && !candidate.projects?.length) throw new UserError('Vincule um projeto para calcular por tarefas.');
       if (current && changes.mode && changes.mode !== current.mode &&
           (await projected(ctx.planner, plan, 'progress')).some(log => log.goal === current.id)) {
         throw new UserError('Crie outra meta para trocar o cálculo sem perder o histórico.');
       }
       if (candidate.mode === 'manual') { changes.unit = '%'; changes.target = 100; }
+      else if (!current && candidate.mode === 'numerico' && fields.unidade === undefined) changes.unit = '';
     }
     if (current && !Object.keys(changes).length) throw new UserError('Informe os campos que deseja corrigir.');
     if (current && (changes.deadline || changes.priority)) plan.requiresConfirmation = true;

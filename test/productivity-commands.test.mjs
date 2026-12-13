@@ -33,3 +33,29 @@ test('mudança importante exige confirmação e preserva dependências', async (
   await run('pausar projeto: Feira; reativar projeto: Feira');
   assert.equal((await ctx.planner.list('projects'))[0].deadline, '2027-02-02');
 });
+
+test('rascunho de etapas não grava antes de aprovação e não inventa prazos', async () => {
+  const ctx = fixture();
+  const add = await prepareBatch(ctx, 'criar meta: Evento');
+  await executeBatch(ctx.planner, add);
+  const plan = await prepareBatch(ctx, 'planejar meta: Evento | projeto=Roteiro | etapas=Listar recursos, Confirmar espaço');
+  await assert.rejects(executeBatch(ctx.planner, plan), /Confirme/);
+  assert.equal((await ctx.planner.list('projects')).length, 0);
+  await executeBatch(ctx.planner, plan, true);
+  const [first, second] = await ctx.planner.list('tasks');
+  assert.equal(first.deadline, '');
+  assert.equal(second.owner, '');
+  assert.deepEqual(second.dependencies, [first.id]);
+});
+
+test('meta por hábitos usa datas registradas e balanço só conta conclusões datadas', async () => {
+  const ctx = fixture();
+  ctx.enabledModules.push('habitos');
+  ctx.store = { list: async kind => kind === 'habitos' ? [{ id: 'h1', nome: 'Leitura' }] :
+    [{ habito_id: 'h1', data: ctx.today, status: 'concluido' }, { habito_id: 'h1', data: ctx.today, status: 'concluido' }] };
+  const run = async text => executeBatch(ctx.planner, await prepareBatch(ctx,text), true);
+  await run('criar meta: Constância | cálculo=hábitos | hábitos=Leitura | alvo=8');
+  assert.match((await run('consultar meta: Constância')).reads[0], /calculado · 1 de 8 registros/);
+  await run('concluir meta: Constância');
+  assert.match((await run('balanço anual de metas')).reads[0], /1 conclusão\(ões\) datada\(s\)/);
+});
