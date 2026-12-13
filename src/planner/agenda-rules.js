@@ -85,6 +85,16 @@ async function stableId(series, day) {
   return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
 }
 
+function occurrenceFields(rule, series, day) {
+  let inicio;
+  try { inicio = toInstant(day + 'T' + rule.time, rule.zone); }
+  catch { return null; }
+  return { titulo: rule.name, inicio, fim: rule.duration === null ? null : new Date(Date.parse(inicio) + rule.duration).toISOString(),
+    categoria: rule.category, local: rule.location || null, descricao: rule.note || null,
+    dia_inteiro: rule.allDay, serie_id: series, serie_ocorrencia: day,
+    serie_excecao: false, arquivado: false };
+}
+
 export async function agendaWindowActions(rules, events, from, through) {
   const wanted = new Map();
   const groups = new Map();
@@ -103,21 +113,18 @@ export async function agendaWindowActions(rules, events, from, through) {
       const upper = next && through >= next ? civil(ordinal(next) - 1) : through;
       if (rule.archived || rule.cancelled) continue;
       for (const day of ruleDates(rule, lower, upper)) {
-        let inicio;
-        try { inicio = toInstant(day + 'T' + rule.time, rule.zone); }
-        catch { continue; } // Horário civil inexistente é pulado.
-        const id = await stableId(series, day);
-        wanted.set(id, { titulo: rule.name, inicio, fim: rule.duration === null ? null : new Date(Date.parse(inicio) + rule.duration).toISOString(),
-          categoria: rule.category, local: rule.location || null, descricao: rule.note || null,
-          dia_inteiro: rule.allDay, serie_id: series, serie_ocorrencia: day,
-          serie_excecao: false, arquivado: false });
+        const fields = occurrenceFields(rule, series, day);
+        if (fields) wanted.set(await stableId(series, day), fields);
       }
     }
   }
   const actions = [];
   for (const row of events) {
-    if (!groups.has(row.serie_id) || row.serie_ocorrencia < from || row.serie_ocorrencia > through) continue;
-    const fields = wanted.get(row.id);
+    if (!groups.has(row.serie_id) || row.serie_ocorrencia < from) continue;
+    const day = row.serie_ocorrencia;
+    const rule = day > through ? groups.get(row.serie_id).filter(item => item.validFrom <= day).at(-1) : null;
+    const fields = rule && !rule.archived && !rule.cancelled && ruleDates(rule, day, day).length
+      ? occurrenceFields(rule, row.serie_id, day) : wanted.get(row.id);
     wanted.delete(row.id);
     if (row.serie_excecao || row.status !== 'agendado') continue;
     if (!fields) {
@@ -154,13 +161,18 @@ export async function materializeAgenda(ctx, { from = ctx.today, through = civil
   }
 }
 
-export function agendaRulePatch(rules, rule, changes, today) {
+export function agendaRulePatch(rules, rule, changes, today, effective = today) {
   const root = rule.root ?? rule.id;
-  const validFrom = today > rule.start ? today : rule.start;
+  if (!valid(effective) || effective < today) throw new UserError('Escolha hoje ou uma data futura para aplicar a regra.');
+  const validFrom = effective > rule.start ? effective : rule.start;
   const current = rules.find(row => (row.root ?? row.id) === root && row.validFrom === validFrom);
   const { id, ...fields } = rule;
   const version = { ...fields, ...changes, root, validFrom };
   if (!version.name || version.name.length > 150) throw new UserError('Informe um título de até 150 caracteres.');
+  const validated = agendaRule({ titulo: version.name, inicio: toInstant(version.start + 'T12:00', version.zone) },
+    version.zone, version);
+  Object.assign(version, { frequency: validated.frequency, weekdays: validated.weekdays, interval: validated.interval,
+    end: validated.end, count: validated.count });
   if (version.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(version.time)) throw new UserError('Informe um horário válido.');
   return { kind: 'agendaRules', id: current?.id ?? crypto.randomUUID(), before: current ?? null, fields: version,
     validate: (_, list) => {

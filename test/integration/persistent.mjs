@@ -41,7 +41,7 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const today = dayInZone(new Date());
   const seed = {
     experience: { configured: true, nickname: 'Perfil fictício', assistant: 'Íris', palette: 'oceano', proactivity: 'ativa',
-      theme: 'automatico', style: 'direto', enabled: ['financeiro', 'metas', 'projetos', 'agenda', 'lembretes', 'backup'] },
+      theme: 'automatico', style: 'direto', enabled: ['financeiro', 'metas', 'projetos', 'agenda', 'lembretes', 'backup', 'aurora-config'] },
     checklistMarks: { item: crypto.randomUUID(), date: today }, reminderMarks: { reminder: crypto.randomUUID(), date: today },
     goals: { state: 'ativa', mode: 'manual', target: 10, deadline: today },
     tasks: { state: 'aberta', deadline: today }, lembretes: {},
@@ -297,6 +297,14 @@ async function verifyMobile(config, account, otherDevice) {
     await create.getByRole('button', { name: 'Adicionar compromisso' }).click();
     await page.getByText('Compromisso salvo.', { exact: true }).waitFor({ timeout: 10000 });
     assert.equal(await page.getByRole('heading', { name: 'Série pela interface', exact: true }).count(), 2);
+    await page.locator('nav a[href="#aurora-config"]').click();
+    await page.getByRole('heading', { name: 'Lembretes dos hábitos', exact: true }).waitFor({ timeout: 10000 });
+    const habit = page.getByRole('heading', { name: 'Leitura para fila', exact: true }).locator('..');
+    await habit.getByLabel('Frequência do lembrete').selectOption('desligado');
+    await habit.getByRole('checkbox', { name: 'Confirmo esta escolha' }).first().check();
+    await habit.getByRole('button', { name: 'Personalizar lembrete', exact: true }).click();
+    await page.getByText('Escolha sobre lembrete salva.', { exact: true }).waitFor({ timeout: 10000 });
+
     await page.locator('nav a[href="#inicio"]').click();
     await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));

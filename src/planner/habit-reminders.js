@@ -70,11 +70,13 @@ export async function decideHabitReminder(ctx, model, decision, input = {}, appr
     const time = decision === 'accept' ? model.proposal.time : decision === 'restore' ? prior.time : input.time;
     if (!Object.hasOwn(habitReminderModes, mode) || !validTime.test(time ?? '')) throw new UserError('Confira o horário e a frequência.');
     audit.action = decision === 'restore' ? 'habit_restored' : 'habit_changed';
-    audit.previousRule = JSON.stringify({ mode: model.current?.habitMode ?? 'desligado', time: model.current?.time ?? model.suggestedTime });
-    audit.newRule = JSON.stringify({ mode, time });
+    const date = prior?.date ?? model.current?.date ?? ctx.today;
+    audit.previousRule = JSON.stringify({ mode: model.current?.habitMode ?? 'desligado', time: model.current?.time ?? model.suggestedTime,
+      date: model.current?.date ?? ctx.today });
+    audit.newRule = JSON.stringify({ mode, time, date });
     patches.push({
       kind: 'reminders', id: model.current?.id ?? crypto.randomUUID(), before: model.current,
-      fields: { name: model.habit.nome, source, date: ctx.today, frequency: 'diaria', time, habitMode: mode, archived: false },
+      fields: { name: model.habit.nome, source, date, frequency: 'diaria', time, habitMode: mode, archived: false },
       validate: (_, list) => {
         if (!model.current && list('reminders').some(row => row.source === source)) throw new UserError('O lembrete mudou em outra sessão.');
       },

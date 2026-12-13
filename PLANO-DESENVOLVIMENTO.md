@@ -195,3 +195,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - Edição de hora, título e estado passa a criar uma versão com vigência. As consultas mantêm histórico e exceções materializadas. Datas mensais inexistentes e 29 de fevereiro em anos comuns são pulados sem consumir a contagem. Séries finitas legadas continuam no formato anterior.
 - [Roteiro de testes físicos no iPhone](docs/IPHONE-NOTIFICACOES.md). Depende de autorização, sem envio externo nesta etapa.
 - Próximo ponto exato: evoluir o formulário de edição da regra para frequência, intervalo, dias e encerramento, reconciliando ocorrências futuras já materializadas e explicitando o alcance da revisão. Valide também a resolução de conflitos em envios concorrentes e a leitura quando a série começa fora da janela atual.
+
+- A edição versionada da Agenda aceita alteração de padrão, intervalo, dias e encerramento, com data de vigência na interface. A reconciliação atualiza ocorrências futuras que já existiam fora da janela sem recriar IDs ou alterar exceções.
+- Próximo ponto exato: migrar opcionalmente uma série finita anterior para o formato versionado, reaproveitando os IDs existentes, com prévia do alcance e confirmação. Exercitar a edição de uma ocorrência antes e depois da migração, inclusive quando existe lembrete vinculado.

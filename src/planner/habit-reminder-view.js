@@ -26,6 +26,10 @@ export async function habitReminderView(ctx) {
       '<input type="hidden" name="decision" value="custom">' +
       select('Frequência do lembrete', 'mode', habitReminderModes) + line('Horário do lembrete', 'time', 'time', 'required') +
       confirmation, 'Personalizar lembrete', { mode: currentMode, time: current?.time ?? suggestedTime }, apply));
+    if (latest?.newRule) {
+      const previous = JSON.parse(latest.previousRule);
+      node.append(el('p', 'Regra anterior · ' + describe(previous.mode, previous.time)));
+    }
     if (latest?.action === 'habit_changed') node.append(editor(
       '<input type="hidden" name="decision" value="restore">' + confirmation, 'Restaurar regra anterior', {}, apply));
     return node;

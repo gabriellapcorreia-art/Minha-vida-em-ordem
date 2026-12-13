@@ -100,12 +100,20 @@ export async function agenda(ctx) {
     ...(rules.length ? [card('Séries da Agenda', list(recentAgendaRules(rules), 'Nenhuma série.', rule => {
       const node = entry(rule.name);
       node.append(edit('Editar próximas ocorrências', values(form(line('Título da série', 'name', 'text', 'required maxlength="150"') +
-        line('Horário da série', 'time', 'time', 'required') + '<label><input type="checkbox" name="archived"> Arquivar série</label><label><input type="checkbox" name="cancelled"> Cancelar próximas ocorrências</label>',
+        line('Horário da série', 'time', 'time', 'required') +
+        line('Aplicar a partir de', 'effective', 'date', 'required') +
+        '<label>Frequência da série<select name="frequency"><option value="diaria">Diária</option><option value="semanal">Semanal</option><option value="mensal">Mensal</option><option value="anual">Anual</option></select></label>' +
+        line('Limite de ocorrências', 'count', 'number', 'min="1" max="3660"') + line('Encerrar em', 'end', 'date') +
+        line('Intervalo da série', 'interval', 'number', 'required min="1" max="365"') +
+        ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map((label, index) => '<label><input type="checkbox" name="editar_dia_' + index + '"> ' + label + '</label>').join('') + '<label><input type="checkbox" name="archived"> Arquivar série</label><label><input type="checkbox" name="cancelled"> Cancelar próximas ocorrências</label>',
         'Salvar regra', async data => {
           await ctx.planner.commitAurora(crypto.randomUUID(), [agendaRulePatch(await ctx.planner.list('agendaRules'), rule,
-            { name: required(data.name), time: data.time, archived: Boolean(data.archived), cancelled: Boolean(data.cancelled) }, today)]);
+            { name: required(data.name), time: data.time, archived: Boolean(data.archived), cancelled: Boolean(data.cancelled),
+              frequency: data.frequency, end: data.end, interval: Number(data.interval), count: data.count ? Number(data.count) : null,
+              weekdays: Array.from({ length: 7 }, (_, index) => index).filter(index => data['editar_dia_' + index]) }, today, data.effective)]);
           await saved('Regra da série atualizada.');
-        }), rule)));
+        }), { ...rule, effective: today > rule.validFrom ? today : rule.validFrom,
+          ...Object.fromEntries((rule.weekdays ?? []).map(day => ['editar_dia_' + day, true])) })));
       return node;
     }))] : []),
     ...(capable ? [card('Compromissos arquivados', list(ordered.filter(row => row.arquivado), 'Nenhum compromisso arquivado.', row => {

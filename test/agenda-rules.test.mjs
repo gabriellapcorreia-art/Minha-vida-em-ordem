@@ -32,3 +32,14 @@ test('janela idempotente conserva identidades e a exceção quando a regra muda'
   assert.equal(result[2].inicio, '2027-02-03T19:00:00.000Z');
   assert.deepEqual(result.map(row => row.id), generated.map(row => row.id));
 });
+
+test('editar padrão futuro reconcilia uma ocorrência já materializada além da janela', async () => {
+  const { agendaRulePatch } = await import('../src/planner/agenda-rules.js');
+  const first = { ...agendaRule(anchor, zone, { frequency: 'diaria' }), id: crypto.randomUUID() };
+  const far = await projectedAgenda([first], [], '2027-06-12','2027-06-12');
+  const revised = agendaRulePatch([first], first, { frequency: 'semanal', weekdays: [1], count: null }, '2027-03-01', '2027-04-01');
+  const revisedRule = { id: revised.id, ...revised.fields };
+  const current = await projectedAgenda([first, revisedRule], far, '2027-03-01','2027-03-31');
+  assert.equal(current.find(row => row.id === far[0].id).arquivado, true);
+  assert.equal(current.find(row => row.serie_ocorrencia === '2027-03-03').arquivado, false);
+});
