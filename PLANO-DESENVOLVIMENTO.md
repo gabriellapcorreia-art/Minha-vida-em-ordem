@@ -143,3 +143,10 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - Grupo 1 em execução. Priorizadas correções contextuais de hidratação, checklists, lembretes vinculados à Agenda, horário de hábitos e resumo baseado em registros.
 - Os grupos 2, 3 e 4 aguardam os critérios do Grupo 1. O plano privado gratuito, o roteiro para iPhone e as opções oficiais para ChatGPT estão documentados.
 - [Matriz do Grupo 1 e homologação](docs/GRUPO-1-HOMOLOGACAO.md).
+
+### Checkpoint de retomada · 13 de dezembro de 2026
+
+- Base confirmada: `fb591ed` com 185 testes. Recuperados `583e085`, `d2d9581` e `55692e5`. O checkout da branch estava limpo e a cópia de trabalho coincidia com o remoto, exceto temporários locais do Supabase. A integração de `d2d9581` passou com 189 testes. [Execução](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/49014864393)
+- Grupo 1: interface e conversa recuperam itens arquivados de checklist sem perder as marcas por data. Validação compartilhada bloqueia título ou vínculo ativo duplicado. Prazo opcional de item avulso pode ser consultado e reagendado sem modificar marcas anteriores.
+- Grupo 3: [especificação de Saúde Intestinal](docs/SAUDE-INTESTINAL.md), planejada após Grupos 1 e 2.
+- Próximo passo exato: em \`src/planner/daily-commands.js\`, implementar “concluir checklist: Lista” para marcar, em um lote e somente na data selecionada, itens avulsos elegíveis e vínculos ativos com hábito ou compromisso do dia. Reaproveitar o registro original do vínculo, omitir itens já concluídos e abortar o lote se uma origem mudar. Adicionar teste de lista mista com um item fora da data e concorrência entre duas sessões.

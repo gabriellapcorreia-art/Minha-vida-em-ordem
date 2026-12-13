@@ -66,3 +66,33 @@ test('correção por contexto aponta para o último registro exato e expira', as
   now += 11 * 60_000;
   assert.deepEqual(conversation.correction('era 200 ml'), { expired: true });
 });
+
+test('reativação de item preserva o histórico e bloqueia um título ativo duplicado', async () => {
+  const ctx = fixture();
+  const run = async text => executeBatch(ctx.planner, await prepareBatch(ctx, text), true);
+  await run('criar checklist: Manhã');
+  await run('adicionar checklist: Manhã | Água');
+  await run('concluir checklist: Manhã | Água');
+  const [original] = await ctx.planner.list('checklistItems');
+  await run('arquivar checklist: Manhã | Água');
+  await run('adicionar checklist: Manhã | Agua');
+  await assert.rejects(run('reativar checklist: Manhã | Água'), /item ativo igual/);
+  await run('corrigir checklist: Manhã | Agua | Garrafa');
+  await run('reativar checklist: Manhã | Água');
+  const items = await ctx.planner.list('checklistItems');
+  assert.equal(items.find(row => row.id === original.id).archived, false);
+  assert.deepEqual(await ctx.planner.list('checklistMarks'), [{ item: original.id, date: ctx.today, done: true }]);
+});
+
+test('reagendamento de item avulso preserva marca histórica e rejeita plano desatualizado', async () => {
+  const ctx = fixture();
+  const run = async text => executeBatch(ctx.planner, await prepareBatch(ctx, text), true);
+  await run('criar checklist: Manhã');
+  await run('adicionar checklist: Manhã | Água | hoje');
+  await run('concluir checklist: Manhã | Água');
+  const stale = await prepareBatch(ctx, 'reagendar checklist: Manhã | Água | amanhã');
+  await run('reagendar checklist: Manhã | Água | depois de amanhã');
+  await assert.rejects(executeBatch(ctx.planner, stale), /mudou/);
+  assert.match((await run('consultar checklist: Manhã')).reads[0], /2027-01-07/);
+  assert.equal((await ctx.planner.list('checklistMarks'))[0].date, ctx.today);
+});

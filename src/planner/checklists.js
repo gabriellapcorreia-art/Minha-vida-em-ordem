@@ -1,3 +1,4 @@
+import { validateActiveChecklistItem } from './checklist-items.js';
 import { saveSyncedTask } from './task-agenda.js';
 import { dayInZone, localDateTime } from '../domain.js';
 import { UserError } from '../errors.js';
@@ -75,13 +76,14 @@ export async function checklists(ctx) {
     return node;
   }
   const customCards = lists.filter(row => !row.archived).map(row => {
-    const fields = line('Título do item avulso', 'name', 'text', 'maxlength="150"') +
+    const fields = line('Título do item avulso', 'name', 'text', 'maxlength="150"') + line('Prazo do item avulso', 'due', 'date') +
       select('Ou vincular registro existente', 'source', source, 'Item avulso');
     return card(row.name, list(custom.filter(item => item.list === row.id && !item.archived), 'Nenhum item nesta lista.', item => {
       const node = renderCustom(item);
-      node.append(editForm('Editar ou arquivar item', (item.kind === 'manual' ? line('Título do item', 'name', 'text', 'required maxlength="150"') : '') +
+      if (item.due) node.append(el('p', 'Prazo · ' + brDay(item.due)));
+      node.append(editForm('Editar ou arquivar item', (item.kind === 'manual' ? line('Título do item', 'name', 'text', 'required maxlength="150"') + line('Prazo do item avulso', 'due', 'date') : '') +
         '<label><input type="checkbox" name="archived"> Arquivar item</label>', 'Salvar item', item, async data => {
-        await planner.save('checklistItems', { ...(item.kind === 'manual' && { name: required(data.name) }), archived: Boolean(data.archived) }, item.id);
+        await planner.save('checklistItems', { ...(item.kind === 'manual' && { name: required(data.name), due: data.due }), archived: Boolean(data.archived) }, item.id, validateActiveChecklistItem);
         await saved('Item atualizado.');
       }));
       return node;
@@ -93,15 +95,17 @@ export async function checklists(ctx) {
       }),
       editor(fields, 'Adicionar à lista', {}, async data => {
         const [kind, reference] = data.source.split(':');
-        const fields = data.source ? { kind, reference } : { kind: 'manual', name: required(data.name) };
+        const fields = data.source ? { kind, reference } : { kind: 'manual', name: required(data.name), due: data.due };
+        if (data.source && data.due) throw new UserError('Defina o prazo do vínculo no módulo de origem.');
         if (data.source && !source.has(data.source)) throw new UserError('Vínculo indisponível.');
-        await planner.save('checklistItems', { ...fields, list: row.id }, undefined, (item, rows) => {
-          if (item.reference && rows('checklistItems').filter(other => other.list === row.id &&
-              !other.archived && other.kind === item.kind && other.reference === item.reference).length > 0) {
-            throw new UserError('Este registro já está na lista.');
-          }
-        });
+        await planner.save('checklistItems', { ...fields, list: row.id }, undefined, validateActiveChecklistItem);
         await saved('Item adicionado.');
+      }), ...custom.filter(item => item.list === row.id && item.archived).map(item => {
+        const title = item.name ?? source.get(item.kind + ':' + item.reference) ?? 'Item vinculado';
+        return editForm('Item arquivado · ' + title, '', 'Reativar item', {}, async () => {
+          await planner.save('checklistItems', { archived: false }, item.id, validateActiveChecklistItem);
+          await saved('Item reativado.');
+        });
       }));
   });
   return [card('Rotina de ' + brDay(date), dateForm), routine, card('Nova lista personalizada',

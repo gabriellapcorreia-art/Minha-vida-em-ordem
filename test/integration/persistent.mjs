@@ -93,6 +93,17 @@ export async function verifyPersistent(config, accounts, env = process.env) {
     await executeBatch(p1, await prepareBatch(daily, command));
   }
   assert.equal((await core.list('habitos_registros')).filter(row => row.status === 'concluido').length, 1);
+  for (const command of ['adicionar checklist: Rotina fictícia | Garrafa | hoje', 'concluir checklist: Rotina fictícia | Garrafa',
+    'arquivar checklist: Rotina fictícia | Garrafa', 'reativar checklist: Rotina fictícia | Garrafa']) {
+    await executeBatch(p1, await prepareBatch(daily, command), true);
+  }
+  const previous = (await p1.list('checklistItems')).find(row => row.name === 'Garrafa');
+  const pending = await prepareBatch(daily, 'reagendar checklist: Rotina fictícia | Garrafa | amanhã');
+  await executeBatch(p2, await prepareBatch({ ...daily, planner: p2 }, 'reagendar checklist: Rotina fictícia | Garrafa | depois de amanhã'));
+  await assert.rejects(executeBatch(p1, pending), /mudou/);
+  assert.ok((await p1.list('checklistMarks')).some(row => row.item === previous.id && row.date === today && row.done));
+  console.log('Reativação, histórico e conflito de prazo no checklist verificados.');
+
   console.log('Lotes por conversa, replay, vínculo e atualização legada verificados.');
 
   console.log('Etapa descartável concluída: renovação e isolamento.');

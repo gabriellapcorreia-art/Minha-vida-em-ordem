@@ -1,3 +1,4 @@
+import { validateActiveChecklistItem } from './checklist-items.js';
 import { prepareLegacy } from './assistant-legacy.js';
 import { nextDay, normalize } from '../domain.js';
 import { UserError } from '../errors.js';
@@ -85,7 +86,7 @@ export async function prepareDaily(ctx, action, plan) {
     } else {
       const items = await ctx.planner.list('checklistItems');
       result(selected.length + ' checklist(s) · ' + selected.slice(0, 8).map(row => row.name + ': ' +
-        items.filter(item => item.list === row.id && !item.archived).map(item => item.name ?? 'item vinculado').join(', ')).join(' · '));
+        items.filter(item => item.list === row.id && !item.archived).map(item => [item.name ?? 'item vinculado', item.due].filter(Boolean).join(' · ')).join(', ')).join(' · '));
     }
     return;
   } else if (verb === 'criar') {
@@ -96,7 +97,7 @@ export async function prepareDaily(ctx, action, plan) {
     } });
   } else {
     const row = select(rows, title);
-    if (verb === 'arquivar' || verb === 'reativar') {
+    if ((verb === 'arquivar' || verb === 'reativar') && (target !== 'checklist' || !value)) {
       patch({ archived: verb === 'arquivar' }, row);
       plan.requiresConfirmation ||= verb === 'arquivar';
     } else if (target === 'lembrete') {
@@ -125,27 +126,19 @@ export async function prepareDaily(ctx, action, plan) {
       } else throw new UserError('Confira a alteração. Horários vinculados são alterados na origem.');
     } else {
       if (row.archived) throw new UserError('Reative a lista antes de alterar.');
-      const items = (await ctx.planner.list('checklistItems')).filter(item => item.list === row.id && !item.archived);
+      const items = (await ctx.planner.list('checklistItems')).filter(item => item.list === row.id && Boolean(item.archived) === (verb === 'reativar'));
       if (verb === 'adicionar' && value?.length && value.length <= 150) {
-        patch({ kind: 'manual', list: row.id, name: value }, null, 'checklistItems', { validate: (_item, list) => {
-          if (list('checklistItems').some(item => item.list === row.id && !item.archived && item.name && normalize(item.name) === normalize(value))) {
-            throw new UserError('O item já está na lista.');
-          }
-        } });
+        patch({ kind: 'manual', list: row.id, name: value, ...(extra && { due: date(extra, ctx.today) }) }, null, 'checklistItems', { validate: validateActiveChecklistItem });
       } else if (verb === 'vincular' && value && extra && ['habito','agenda'].includes(normalize(value))) {
         const habit = normalize(value) === 'habito';
         if (!ctx.enabledModules.includes(habit ? 'habitos' : 'agenda')) throw new UserError('Ative o módulo de origem.');
         const linked = select((await ctx.store.list(habit ? 'habitos' : 'agenda')).filter(item => item.ativo !== false && item.status !== 'cancelado')
           .map(item => ({ id: item.id, name: habit ? item.nome : item.titulo })), extra);
         const refType = habit ? 'habit' : 'event';
-        patch({ kind: refType, list: row.id, reference: linked.id }, null, 'checklistItems', { validate: (_item, list) => {
-          if (list('checklistItems').some(item => item.list === row.id && !item.archived && item.kind === refType && item.reference === linked.id)) {
-            throw new UserError('Este registro já está vinculado.');
-          }
-        } });
+        patch({ kind: refType, list: row.id, reference: linked.id }, null, 'checklistItems', { validate: validateActiveChecklistItem });
       } else if (verb === 'editar' && value?.length && value.length <= 100) {
         patch({ name: value }, row);
-      } else if (['concluir','cancelar','corrigir'].includes(verb) && value) {
+      } else if (['concluir','cancelar','corrigir','arquivar','reativar','reagendar'].includes(verb) && value) {
         const related = new Map();
         for (const [type, route, table, key] of [['habit','habitos','habitos','nome'], ['event','agenda','agenda','titulo']]) {
           if (ctx.enabledModules.includes(route) && items.some(item => item.kind === type)) {
@@ -158,9 +151,13 @@ export async function prepareDaily(ctx, action, plan) {
           .filter(item => item.name);
         const candidate = select(titled, value);
         const item = items.find(item => item.id === candidate.id);
-        if (verb === 'corrigir' && item.kind === 'manual' && extra?.length && extra.length <= 150) patch({ name: extra }, item, 'checklistItems');
-        else if (verb === 'cancelar') { patch({ archived: true }, item, 'checklistItems'); plan.requiresConfirmation = true; }
-        else if (verb === 'concluir') {
+        if (verb === 'corrigir' && item.kind === 'manual' && extra?.length && extra.length <= 150) patch({ name: extra }, item, 'checklistItems', { validate: validateActiveChecklistItem });
+        else if (verb === 'cancelar' || verb === 'arquivar') { patch({ archived: true }, item, 'checklistItems'); plan.requiresConfirmation = true; }
+        else if (verb === 'reativar') patch({ archived: false }, item, 'checklistItems', { validate: validateActiveChecklistItem });
+        else if (verb === 'reagendar') {
+          if (item.kind !== 'manual' || !extra) throw new UserError('Informe o prazo de um item avulso. Reagende vínculos no módulo de origem.');
+          patch({ due: date(extra, ctx.today) }, item, 'checklistItems', { validate: validateActiveChecklistItem });
+        } else if (verb === 'concluir') {
           const day = date(extra, ctx.today);
           if (day > ctx.today) throw new UserError('Escolha hoje ou um dia anterior.');
           if (item.kind === 'manual') mark('checklistMarks', 'item', item.id, day, true);
@@ -174,5 +171,5 @@ export async function prepareDaily(ctx, action, plan) {
       } else throw new UserError('Informe o nome e o item com |. Se o item é vinculado, altere a situação pela origem.');
     }
   }
-  plan.steps.push(verb + ' ' + target + (title ? ' · ' + title : ''));
+  plan.steps.push(verb + ' ' + target + (title ? ' · ' + title : '') + (target === 'checklist' && value && ['cancelar', 'arquivar', 'reativar'].includes(verb) ? ' · ' + value : ''));
 }
