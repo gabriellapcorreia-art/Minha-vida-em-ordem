@@ -179,3 +179,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - O histórico pode desfazer lotes mistos de conclusão, desde que as marcações e compromissos ainda coincidam com os resultados gravados. A mudança usa a mesma transação de escrita, preserva o evento de auditoria e restaura uma marca nova de hábito para “sem registro”.
 - Próximo ponto exato: em `test/integration/persistent.mjs`, converter a semana fictícia em um teste com dois clientes autenticados e relógio controlado. Combinar rotina noturna, série com exceção, hábitos fora da programação, cancelamento de lembrete e restauração de uma sessão. Medir a consistência dos resumos ao final de cada dia.
+
+- A semana fictícia foi incluída na integração autenticada em duas sessões: dois checklists diários, recorrência com exceção, situações realizadas e não realizadas, correção retroativa, reautenticação, conflito de checklist e balanço por dia.
+- Após validar este checkpoint, o próximo bloco é ligar sugestões de mudança de lembrete do hábito a confirmação explícita, com rastreio da regra anterior. Permanecem pendentes a edição do padrão de toda uma série, recorrências além do limite finito atual e a validação física das notificações.

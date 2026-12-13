@@ -1,3 +1,4 @@
+import { verifyDailyWeek } from './daily-week.mjs';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import { spawn } from 'node:child_process';
@@ -213,6 +214,12 @@ export async function verifyPersistent(config, accounts, env = process.env) {
 
   console.log('Etapa descartável concluída: monitor no servidor.');
   await verifyMobile(config, accounts[0], p2);
+  const another = client(config.base, config.key);
+  unlock(await another.auth.signInWithPassword(accounts[1]));
+  const pB2 = make(another, createStore(another, ownerB));
+  await verifyDailyWeek(pB, pB2, coreB, today, async () => { unlock(await another.auth.refreshSession()); });
+  console.log('Semana fictícia passou em duas sessões com reconexão, correções e balanço diário.');
+
   console.log('Persistência, sessões, backup com foto, monitor sem app e prévia autenticada verificados.');
 }
 
