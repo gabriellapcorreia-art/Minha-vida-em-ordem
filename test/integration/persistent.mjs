@@ -314,7 +314,9 @@ async function verifyMobile(config, account, otherDevice) {
     await page.locator('nav a[href="#agenda"]').click();
     const create = page.getByRole('heading', { name: 'Novo compromisso' }).locator('..');
     await create.getByLabel('Título', { exact: true }).fill('Série pela interface');
-    await create.getByLabel('Repetição', { exact: true }).selectOption('diaria');
+    const recurrence = create.locator('select[name=recorrencia]');
+    assert.equal(await recurrence.getAttribute('aria-label'), 'Repetição');
+    await recurrence.selectOption('diaria');
     await create.getByLabel('Número de ocorrências').fill('2');
     await create.getByRole('button', { name: 'Adicionar compromisso' }).click();
     await page.getByText('Compromisso salvo.', { exact: true }).waitFor({ timeout: 10000 });
@@ -322,7 +324,7 @@ async function verifyMobile(config, account, otherDevice) {
     await page.locator('nav a[href="#aurora-config"]').click();
     await page.getByRole('heading', { name: 'Lembretes dos hábitos', exact: true }).waitFor({ timeout: 10000 });
     const habit = page.getByRole('heading', { name: 'Leitura para fila', exact: true }).locator('..');
-    await habit.getByLabel('Frequência do lembrete').selectOption('desligado');
+    await habit.locator('select[name=mode]').selectOption('desligado');
     await habit.getByRole('checkbox', { name: 'Confirmo esta escolha' }).first().check();
     await habit.getByRole('button', { name: 'Personalizar lembrete', exact: true }).click();
     await page.getByText('Escolha sobre lembrete salva.', { exact: true }).waitFor({ timeout: 10000 });

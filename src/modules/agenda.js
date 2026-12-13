@@ -19,7 +19,7 @@ export async function agenda(ctx) {
   const capable = Boolean(ctx.planner?.canCommitMixed);
   const rules = capable ? await ctx.planner.list('agendaRules') : [];
   const editor = row => {
-    const node = form(fields + (!row && capable ? '<label>Repetição<select name="recorrencia"><option value="">Uma vez</option><option value="diaria">Diária</option><option value="semanal">Semanal</option><option value="mensal">Mensal</option><option value="anual">Anual</option></select></label>' + line('Número de ocorrências', 'quantas', 'number', 'min="1" max="3660"') +
+    const node = form(fields + (!row && capable ? '<label>Repetição<select name="recorrencia" aria-label="Repetição"><option value="">Uma vez</option><option value="diaria">Diária</option><option value="semanal">Semanal</option><option value="mensal">Mensal</option><option value="anual">Anual</option></select></label>' + line('Número de ocorrências', 'quantas', 'number', 'min="1" max="3660"') +
         line('Até', 'serie_ate', 'date') + line('Intervalo da repetição', 'serie_intervalo', 'number', 'min="1" max="365"') +
         ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map((label, index) => '<label><input type="checkbox" name="serie_dia_' + index + '"> ' + label + '</label>').join('') : '') + (row ? '<label>Situação<select name="status"><option value="agendado">Agendado</option><option value="concluido">Concluído</option><option value="cancelado">Cancelado</option></select></label>' : ''),
       row ? 'Salvar compromisso' : 'Adicionar compromisso', async data => {
