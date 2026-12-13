@@ -51,6 +51,7 @@ export function aurora(ctx, { quick = false } = {}) {
   const reply = el('p', 'Digite um comando para começar.', 'aurora-reply');
   reply.setAttribute('role', 'status');
   let pending;
+  let lastChecklist;
   const continuity = conversationContext();
   const confirm = el('button', 'Confirmar registro privado');
   confirm.type = 'button';
@@ -73,6 +74,7 @@ export function aurora(ctx, { quick = false } = {}) {
     if (pending.batch) {
       const result = await executeBatch(ctx.planner, pending.batch, true);
       if (!result.duplicate) continuity.remember(pending.batch);
+      if (pending.batch.checklistContext) lastChecklist = { name: pending.batch.checklistContext, at: Date.now() };
       reply.textContent = result.duplicate ? 'Lote já executado.' : [result.applied && result.applied + ' alteração(ões) realizada(s).', ...(result.reads ?? [])].filter(Boolean).join('\n');
     } else if (pending.agenda) reply.textContent = await applyAgendaChange(ctx, pending.agenda);
     else reply.textContent = await applyPlan(ctx, pending, true);
@@ -103,7 +105,7 @@ export function aurora(ctx, { quick = false } = {}) {
     const supported = ctx.planner && parseOperation(data.comando.trim());
     const mixed = ctx.planner?.canCommitMixed && !data.comando.includes(';') && legacyCommand(data.comando, ctx.today);
     if (ctx.planner && (mixed || data.comando.includes(';') || supported && ['hydration', 'expense', 'reading', 'routine', 'finish-care', 'capture', 'reminder', 'records', 'daily'].includes(supported.type))) {
-      const batch = await prepareBatch({ ...commandContext, correctionRecordId: followUp?.id }, data.comando);
+      const batch = await prepareBatch({ ...commandContext, correctionRecordId: followUp?.id, lastChecklist: Date.now() - (lastChecklist?.at ?? 0) < 600000 ? lastChecklist.name : undefined }, data.comando);
       if (batch.requiresConfirmation) {
         pending = { batch };
         confirm.textContent = 'Confirmar e executar lote';
@@ -113,6 +115,7 @@ export function aurora(ctx, { quick = false } = {}) {
       } else {
         const result = await executeBatch(ctx.planner, batch);
         if (!result.duplicate) continuity.remember(batch);
+        if (batch.checklistContext) lastChecklist = { name: batch.checklistContext, at: Date.now() };
         reply.textContent = supported?.type === 'hydration' && !data.comando.includes(';') && result.applied === 1 ? 'Hidratação registrada.' :
           [result.applied && result.applied + ' alteração(ões) realizada(s).', ...(result.reads ?? [])].filter(Boolean).join('\n');
       }

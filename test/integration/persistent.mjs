@@ -103,6 +103,21 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   await assert.rejects(executeBatch(p1, pending), /mudou/);
   assert.ok((await p1.list('checklistMarks')).some(row => row.item === previous.id && row.date === today && row.done));
   console.log('Reativação, histórico e conflito de prazo no checklist verificados.');
+  await executeBatch(p1, await prepareBatch(daily, 'criar hábitos: Vitaminas; criar checklist: Manhã'));
+  const vitamins = (await core.list('habitos')).find(row => row.nome === 'Vitaminas');
+  await executeBatch(p1, await prepareBatch(daily, 'adicionar checklist: Manhã | Água; vincular checklist: Manhã | hábito | Vitaminas'));
+  const staleChecklist = await prepareBatch(daily, 'Fiz todo o checklist da manhã.');
+  const otherStore = createStore(second, owner);
+  await otherStore.update('habitos', vitamins.id, { categoria: 'Fictícia' });
+  await assert.rejects(executeBatch(p1, staleChecklist), /outro dispositivo|mudou/);
+  const [morning] = (await p1.list('checklists')).filter(row => row.name === 'Manhã');
+  const [water] = (await p1.list('checklistItems')).filter(row => row.list === morning.id && row.kind === 'manual');
+  assert.equal((await p1.list('checklistMarks')).some(mark => mark.item === water.id), false);
+  await executeBatch(p1, await prepareBatch(daily, 'Fiz todo o checklist da manhã.'));
+  await executeBatch(p1, await prepareBatch(daily, 'Na verdade, ainda não tomei minhas vitaminas.'));
+  assert.equal((await core.list('habitos_registros')).find(row => row.habito_id === vitamins.id).status, 'nao_concluido');
+  console.log('Checklist misto verificou origem concorrente, reversão integral e correção de hábito.');
+
 
   console.log('Lotes por conversa, replay, vínculo e atualização legada verificados.');
 

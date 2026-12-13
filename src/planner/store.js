@@ -77,11 +77,15 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
       });
     },
     canCommitMixed: Boolean(repository?.commitMixed),
-    commitAurora(operation, changes, legacy = []) {
+    commitAurora(operation, changes, legacy = [], checks = []) {
       if (legacy.length && !repository?.commitMixed) throw new UserError('Use a prévia autenticada para executar este lote com a agenda ou registros antigos.');
       return change(data => {
         const operations = bucket(data, 'auroraOperations');
         if (operations.some(row => row.id === operation)) return { applied: 0, duplicate: true };
+        for (const check of checks) {
+          const current = bucket(data, check.kind).find(row => row.id === check.before.id);
+          if (JSON.stringify(current) !== JSON.stringify(check.before)) throw new UserError('O checklist mudou desde o planejamento. Revise o lote.');
+        }
         const journal = [];
         for (const patch of changes) {
           const rows = bucket(data, patch.kind);

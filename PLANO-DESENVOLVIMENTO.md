@@ -150,3 +150,8 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - Grupo 1: interface e conversa recuperam itens arquivados de checklist sem perder as marcas por data. Validação compartilhada bloqueia título ou vínculo ativo duplicado. Prazo opcional de item avulso pode ser consultado e reagendado sem modificar marcas anteriores.
 - Grupo 3: [especificação de Saúde Intestinal](docs/SAUDE-INTESTINAL.md), planejada após Grupos 1 e 2.
 - Próximo passo exato: em \`src/planner/daily-commands.js\`, implementar “concluir checklist: Lista” para marcar, em um lote e somente na data selecionada, itens avulsos elegíveis e vínculos ativos com hábito ou compromisso do dia. Reaproveitar o registro original do vínculo, omitir itens já concluídos e abortar o lote se uma origem mudar. Adicionar teste de lista mista com um item fora da data e concorrência entre duas sessões.
+
+### Conclusão em lote do Grupo 1
+
+- O checklist de uma lista agora prepara um lote atômico que ignora itens já concluídos e fora da data e valida a lista, os itens e os vínculos antes da gravação. A conversa aceita lista explícita, exceção com contexto e correção de situação. A reabertura individual mantém o histórico. Desfazer um lote misto inteiro segue pendente.
+- Próximo ponto: Agenda. Definir identidade estável da série e da ocorrência, preservação de ocorrências registradas e regras distintas de edição da série ou do compromisso.

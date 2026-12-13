@@ -62,8 +62,8 @@ export async function prepareAgendaChange(ctx, action, { linked = false } = {}) 
     throw new UserError('Altere o compromisso no módulo de origem para preservar o vínculo.');
   }
   let patch = null;
-  if (['concluir','finalizar','cancelar'].includes(action.verb) && !Object.keys(fields).length) {
-    patch = { status: action.verb === 'cancelar' ? 'cancelado' : 'concluido' };
+  if (['concluir','finalizar','cancelar','reabrir'].includes(action.verb) && !Object.keys(fields).length) {
+    patch = { status: action.verb === 'cancelar' ? 'cancelado' : action.verb === 'reabrir' ? 'agendado' : 'concluido' };
   } else if (action.verb === 'renomear' && Object.keys(fields).length === 1 && fields.titulo?.length <= 150 && fields.titulo) {
     patch = { titulo: fields.titulo };
   } else if (['adiar','reagendar'].includes(action.verb) && fields.data && Object.keys(fields).every(key => ['data','hora'].includes(key))) {

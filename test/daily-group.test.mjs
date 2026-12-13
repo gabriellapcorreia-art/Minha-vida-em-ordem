@@ -96,3 +96,20 @@ test('reagendamento de item avulso preserva marca histórica e rejeita plano des
   assert.match((await run('consultar checklist: Manhã')).reads[0], /2027-01-07/);
   assert.equal((await ctx.planner.list('checklistMarks'))[0].date, ctx.today);
 });
+
+test('lote natural respeita exceção, prazo futuro, histórico e reabertura', async () => {
+  const ctx = fixture();
+  const run = async (text, options) => executeBatch(ctx.planner, await prepareBatch({ ...ctx, ...options }, text), true);
+  await run('criar checklist: Manhã');
+  for (const item of ['Água', 'Leitura', 'Materiais | amanhã']) await run('adicionar checklist: Manhã | ' + item);
+  await assert.rejects(run('Concluí tudo, menos a leitura.'), /nome do checklist/);
+  await run('Concluí tudo, menos a leitura.', { lastChecklist: 'Manhã' });
+  assert.equal((await ctx.planner.list('checklistMarks')).length, 1);
+  const done = await run('Fiz todo o checklist da manhã.');
+  assert.equal(done.applied, 1);
+  await run('reabrir checklist: Manhã | Leitura');
+  assert.equal((await ctx.planner.list('checklistMarks')).filter(mark => mark.done).length, 1);
+  const stale = await prepareBatch(ctx, 'concluir checklist: Manhã');
+  await run('reagendar checklist: Manhã | Leitura | amanhã');
+  await assert.rejects(executeBatch(ctx.planner, stale), /mudou/);
+});

@@ -52,8 +52,10 @@ export async function prepareBatch(ctx, input) {
   if (!parts.length || parts.length > 8) throw new UserError('Envie de 1 a 8 operações separadas por ponto e vírgula.');
   if (new Set(parts.map(normalize)).size !== parts.length) throw new UserError('Há comandos repetidos na mesma mensagem.');
   const specs = parts.map(part => {
+    const parsed = parseOperation(part);
+    if (parsed?.type === 'daily') return parsed;
     const action = ctx.planner.canCommitMixed && legacyCommand(part, ctx.today);
-    return action ? { type: 'legacy', action } : parseOperation(part);
+    return action ? { type: 'legacy', action } : parsed;
   });
   if (specs.some(action => !action)) throw new UserError('Há comandos que a Aurora ainda não entende. Nenhuma operação foi executada.');
   const plan = { id: uuid(), requiresConfirmation: false, steps: [], changes: [], legacy: [] };
@@ -146,11 +148,12 @@ export async function prepareBatch(ctx, input) {
         throw new UserError('Conclua esse compromisso pela agenda. Este lote local ainda não modifica registros da agenda.');
     }
   }
+  if (plan.legacy.length > 16) throw new UserError('Este lote excede o limite de vínculos. Nenhuma alteração foi gravada.');
   return plan;
 }
 
 export async function executeBatch(planner, plan, approved = false) {
   if (plan.requiresConfirmation && !approved) throw new UserError('Confirme o plano antes de executar.');
-  const result = (plan.changes.length || plan.legacy?.length) ? await planner.commitAurora(plan.id, plan.changes, plan.legacy) : { applied: 0 };
+  const result = (plan.changes.length || plan.legacy?.length) ? await planner.commitAurora(plan.id, plan.changes, plan.legacy, plan.checks) : { applied: 0 };
   return plan.reads ? { ...result, reads: plan.reads } : result;
 }

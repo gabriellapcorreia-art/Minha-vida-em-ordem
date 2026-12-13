@@ -9,6 +9,9 @@ const kinds = {
 };
 
 export function legacyCommand(text, day) {
+  if (/^(?:na verdade,? )?ainda nao tomei (?:as|minhas) vitaminas[.!]?$/.test(normalize(text))) {
+    return { type: 'habit', name: 'Vitaminas', day, negative: true };
+  }
   const established = parseCommand(text, day);
   if (established) return established;
   const agenda = parseAgendaChange(text);
@@ -34,10 +37,11 @@ export async function prepareLegacy(ctx, action, plan) {
   if (action.type === 'event-change') {
     const { event, patch, task } = await prepareAgendaChange(ctx, action, { linked: ctx.enabledModules.includes('projetos') });
     const { name, ...before } = event;
+    if (action.expected && JSON.stringify(before) !== JSON.stringify(action.expected)) throw new UserError('O compromisso mudou. Revise o lote.');
     if (task) {
       const fields = { agendaPending: false };
       if (patch.titulo) fields.name = patch.titulo;
-      if (patch.status) fields.state = { concluido: 'concluida', cancelado: 'cancelada' }[patch.status];
+      if (patch.status) fields.state = { concluido: 'concluida', cancelado: 'cancelada', agendado: 'aberta' }[patch.status];
       if (patch.inicio) {
         const [day, time] = localDateTime(patch.inicio, ctx.zone).split('T');
         fields.deadline = day;
@@ -64,10 +68,16 @@ export async function prepareLegacy(ctx, action, plan) {
     add(null, { titulo: action.name, inicio: start });
   } else if (action.type === 'habit' || action.verb === 'concluir' && route === 'habitos') {
     const habit = find();
+    if (action.expected && JSON.stringify(habit) !== JSON.stringify(action.expected)) throw new UserError('O hábito mudou. Revise o lote.');
     const day = action.day ?? ctx.today;
     const current = (await ctx.store.list('habitos_registros')).find(row => row.data === day && row.habito_id === habit.id);
-    if (current?.status === 'concluido') throw new UserError('O hábito já foi concluído nesta data.');
-    add(current, { habito_id: habit.id, data: day, status: 'concluido' }, 'habitos_registros');
+    if (action.expected && JSON.stringify(current ?? null) !== JSON.stringify(action.expectedRecord)) throw new UserError('A marcação do hábito mudou. Revise o lote.');
+    const status = action.clear ? 'nao_registrado' : action.negative ? 'nao_concluido' : 'concluido';
+    if (current?.status === status) throw new UserError('O hábito já está marcado dessa forma nesta data.');
+    if (action.guardHabit && !plan.legacy.some(entry => entry.table === 'habitos' && entry.id === habit.id)) {
+      add(habit, { ativo: habit.ativo });
+    }
+    add(current, { habito_id: habit.id, data: day, status }, 'habitos_registros');
   } else if (action.type === 'purchase' || action.verb === 'criar' && route !== 'agenda') {
     if (!action.name || action.name.length > (route === 'notas' ? 1000 : 150)) throw new UserError('Confira o tamanho do registro.');
     if (rows.some(row => normalize(row[key]) === normalize(action.name) && !row.comprado && row.ativo !== false)) throw new UserError('Já existe um registro com esse título.');
