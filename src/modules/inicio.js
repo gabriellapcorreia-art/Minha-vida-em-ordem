@@ -80,7 +80,7 @@ export async function home(ctx) {
         goals.filter(row => row.state === 'concluida').length + ' concluída(s)')),
       card('Lembretes do dia', el('p', activeReminders.length + ' lembrete(s) para hoje')),
     );
-    const celebrations = wins.filter(row => row.data_conquista === today);
+    const celebrations = wins.filter(row => !row.arquivado && row.data_conquista === today);
     if (celebrations.length) details.append(card('Conquistas de hoje', textualList(celebrations, '', row => '✦ ' + row.titulo)));
     const captured = list(inbox, 'Nenhuma ideia ou tarefa avulsa capturada.', row => {
       const item = entry(row.name);

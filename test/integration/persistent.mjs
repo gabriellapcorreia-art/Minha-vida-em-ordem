@@ -189,6 +189,7 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const sealed = await sealBackup(JSON.stringify(full), password);
   const fromFile = JSON.parse(await openBackup(sealed, password));
   await assert.rejects(inspectFull({ planner: pB, store: coreB }, fromFile), /outra conta/);
+  delete fromFile.legacy.conquistas[0]?.arquivado;
   delete fromFile.legacy.agenda[0]?.arquivado;
   delete fromFile.legacy.agenda[0]?.serie_excecao;
   delete fromFile.legacy.habitos[0]?.programacao;
@@ -312,6 +313,18 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   assert.deepEqual([recordedBook.current, recordedBook.progressPercent, recordedBook.rating], [10, 35, 5]);
   assert.equal((await pB.list('books')).length, 0);
   console.log('Biblioteca preservou páginas, percentual, avaliação e isolamento.');
+  const wins = { ...reading, enabledModules: [...reading.enabledModules, 'conquistas'] };
+  await executeBatch(p1, await prepareBatch(wins, 'registrar conquista: Entrega fictícia | ' + priorDay + ' | Trabalho revisado'));
+  await executeBatch(p2, await prepareBatch({ ...wins, planner: p2, store: otherStore }, 'vincular conquista: Entrega fictícia | Projeto | Feira fictícia'));
+  const achievement = (await core.list('conquistas')).find(row => row.titulo === 'Entrega fictícia');
+  assert.equal(achievement.vinculo_tipo, 'projects');
+  const archiveWin = await prepareBatch(wins, 'arquivar conquista: Entrega fictícia');
+  await assert.rejects(executeBatch(p1, archiveWin), /Confirme/);
+  await executeBatch(p1, archiveWin, true);
+  assert.equal((await otherStore.list('conquistas')).find(row => row.id === achievement.id).arquivado, true);
+  assert.equal((await coreB.list('conquistas')).length, 0);
+  console.log('Pote preservou conquista retroativa, vínculo, arquivamento e isolamento.');
+
 
 
 

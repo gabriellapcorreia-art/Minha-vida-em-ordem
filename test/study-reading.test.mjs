@@ -41,3 +41,10 @@ test('leitura distingue páginas, percentual, sessão e referência ambígua', a
   const history = await ctx.planner.list('auroraHistory');
   assert.equal(history.filter(row => row.target === book.id && row.readingMinutes === 30).length, 1);
 });
+
+test('comparação trimestral alinha dias transcorridos e não ultrapassa o período anterior', async () => {
+  const { periodStart, previousComparable } = await import('../src/planner/evolution.js');
+  assert.equal(periodStart('2027-04-10','trimestre'), '2027-04-01');
+  assert.deepEqual(previousComparable('2027-04-10','trimestre'), { start: '2027-01-01', end: '2027-01-10' });
+  assert.deepEqual(previousComparable('2027-03-31','mes'), { start: '2027-02-01', end: '2027-02-28' });
+});

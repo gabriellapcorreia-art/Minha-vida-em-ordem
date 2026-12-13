@@ -229,3 +229,7 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - Biblioteca distingue livro ativo de referência ambígua. Comandos registram páginas, percentual independente, duração, avaliação e conclusão. O histórico registra correções, e a interface inclui formato, gênero, pausa e metas mensais.
 - Próximo ponto: ampliar balanços por período e recuperar conquistas da conta sem contabilizar itens arquivados.
+
+- Evolução e Aurora aceitam trimestre; o painel também oferece dia e comparação com a mesma extensão do período anterior. Leituras concluídas são contadas pelo registro do livro. Campos de hábito distinguem ausência de registro de fora da programação.
+- O Pote aceita registro retroativo, edição, vínculo e arquivamento. O filtro mensal/anual e a animação opcional preservam a identidade visual. Fotos continuam nos buckets privados.
+- Próximo ponto: validar um mês autenticado com correções, ausência, revisões, leitura, conquistas e propostas aprovadas ou recusadas em duas sessões antes de encerrar o Grupo 2.

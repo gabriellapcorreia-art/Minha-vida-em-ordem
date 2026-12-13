@@ -14,7 +14,7 @@ export const auroraContract = Object.freeze({
 
 export function interpretPlan(input) {
   const command = input.trim();
-  const period = /^balanco (diario|semanal|mensal|anual)$/.exec(normalize(command))?.[1];
+  const period = /^balanco (diario|semanal|mensal|trimestral|anual)$/.exec(normalize(command))?.[1];
   if (period) return { type: 'balanco', period, confirm: false };
   if (normalize(command) === 'resumo de hoje') return { type: 'resumo_hoje', confirm: false };
   const reflection = command.match(/^registrar reflex[ãa]o\s*:\s*(.+)$/iu);
@@ -26,24 +26,26 @@ export async function applyPlan(ctx, action, confirmed = false) {
   if (!ctx.planner) throw new UserError('Comando indisponível nesta configuração.');
   if (action.confirm && !confirmed) throw new UserError('Confirme a operação antes de salvar.');
   if (action.type === 'balanco') {
-    const period = { semanal: 'semana', mensal: 'mes', anual: 'ano' }[action.period];
+    const period = { semanal: 'semana', mensal: 'mes', trimestral: 'trimestre', anual: 'ano' }[action.period];
     const start = period ? periodStart(ctx.today, period) : ctx.today;
     const between = day => day >= start && day <= ctx.today;
     const core = (route, collection) => ctx.enabledModules.includes(route) ? ctx.store.list(collection) : [];
     const local = (route, collection) => ctx.enabledModules.includes(route) ? ctx.planner.list(collection) : [];
-    const [habits, wins, sessions, hydration] = await Promise.all([
+    const [habits, wins, sessions, hydration, books] = await Promise.all([
       core('habitos', 'habitos_registros'), core('conquistas', 'conquistas'),
-      local('estudos', 'sessions'), local('fitness', 'hidratacao'),
+      local('estudos', 'sessions'), local('fitness', 'hidratacao'), local('biblioteca', 'books'),
     ]);
     const observed = habits.filter(row => between(row.data));
     const done = observed.filter(row => row.status === 'concluido').length;
     const missed = observed.filter(row => row.status === 'nao_concluido').length;
     const minutes = sessions.filter(row => between(row.day)).reduce((s, row) => s + row.minutes, 0);
     const water = hydration.filter(row => !row.archived && between(row.date)).reduce((s, row) => s + row.volume, 0);
-    const winsCount = wins.filter(row => between(row.data_conquista)).length;
+    const winsCount = wins.filter(row => !row.arquivado && between(row.data_conquista)).length;
     const { style } = personalContext({ personal: ctx.personal, preferences: (await ctx.planner.list('auroraPreferences'))[0] });
     const summary = (observed.length ? done + ' hábito(s) concluído(s) · ' + missed + ' não realizado(s)' : 'Hábitos sem registro') +
-      ' · ' + minutes + ' min de estudo registrados · ' + water + ' ml registrados · ' + winsCount + ' conquista(s)';
+      ' · ' + minutes + ' min de estudo registrados · ' + water + ' ml registrados · ' + winsCount + ' conquista(s)' +
+      (ctx.enabledModules.includes('biblioteca') ? ' · ' +
+        books.filter(row => row.kind === 'livro' && row.state === 'concluido' && between(row.finished)).length + ' livro(s) concluído(s)' : '');
     if (style === 'acolhedor') return 'Veja como foi o período. ' + summary;
     if (style === 'detalhado') return start + ' a ' + ctx.today + ' — ' + summary;
     return summary;

@@ -111,7 +111,7 @@ export function aurora(ctx, { quick = false } = {}) {
     const action = ctx.planner && interpretPlan(data.comando);
     const supported = ctx.planner && parseOperation(data.comando.trim());
     const mixed = ctx.planner?.canCommitMixed && !data.comando.includes(';') && legacyCommand(data.comando, ctx.today);
-    if (ctx.planner && (mixed || data.comando.includes(';') || supported && ['hydration', 'expense', 'reading', 'routine', 'finish-care', 'capture', 'reminder', 'records', 'daily', 'agenda-series', 'productivity', 'study', 'reading-local'].includes(supported.type))) {
+    if (ctx.planner && (mixed || data.comando.includes(';') || supported && ['hydration', 'expense', 'reading', 'routine', 'finish-care', 'capture', 'reminder', 'records', 'daily', 'agenda-series', 'productivity', 'study', 'reading-local', 'achievement'].includes(supported.type))) {
       const batch = await prepareBatch({ ...commandContext, correctionRecordId: followUp?.id, lastChecklist: Date.now() - (lastChecklist?.at ?? 0) < 600000 ? lastChecklist.name : undefined }, data.comando);
       if (batch.requiresConfirmation) {
         pending = { batch };

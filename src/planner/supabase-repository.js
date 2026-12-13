@@ -38,6 +38,7 @@ export function supabaseRepository(db) {
     },
     restore(owner, expected, writeId, records, legacy) {
       const compatible = { ...legacy,
+        conquistas: (legacy.conquistas ?? []).map(row => ({ arquivado: false, ...row })),
         agenda: (legacy.agenda ?? []).map(row => ({ arquivado: false, serie_excecao: false, ...row })),
         habitos: (legacy.habitos ?? []).map(row => ({ programacao: [], ...row })),
       };

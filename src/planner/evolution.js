@@ -4,11 +4,25 @@ import { goalProgress } from './rules.js';
 import { card, list, el, select, editor, entry, fromStore } from './fields.js';
 
 export function periodStart(today, period) {
+  if (period === 'dia') return today;
+  if (period === 'trimestre') {
+    const month = Math.floor((Number(today.slice(5,7)) - 1) / 3) * 3 + 1;
+    return today.slice(0, 4) + '-' + String(month).padStart(2, '0') + '-01';
+  }
   if (period === 'ano') return today.slice(0, 4) + '-01-01';
   if (period === 'mes') return today.slice(0, 7) + '-01';
   const date = new Date(today + 'T00:00Z');
   date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
   return date.toISOString().slice(0, 10);
+}
+
+export function previousComparable(today, period) {
+  const start = periodStart(today, period);
+  const step = 86400000;
+  const end = new Date(Date.parse(start) - step).toISOString().slice(0, 10);
+  const previous = periodStart(end, period);
+  const adjusted = new Date(Math.min(Date.parse(end), Date.parse(previous) + Date.parse(today) - Date.parse(start))).toISOString().slice(0, 10);
+  return { start: previous, end: adjusted };
 }
 
 export function habitSummary(habits, records, start, end, zone) {
@@ -19,7 +33,10 @@ export function habitSummary(habits, records, start, end, zone) {
     for (let day = start; day <= end; day = nextDay(day)) {
       const state = statuses.get(habit.id + ':' + day);
       if (Object.hasOwn(counts, state)) counts[state]++;
-      else if (day >= inception && habitScheduled(habit, day, zone)) counts.nao_registrado++;
+      else if (day >= inception && habit.ativo !== false) {
+        if (habitScheduled(habit, day, zone)) counts.nao_registrado++;
+        else counts.nao_programado++;
+      }
     }
   }
   return counts;
@@ -27,10 +44,10 @@ export function habitSummary(habits, records, start, end, zone) {
 
 export async function evolution(ctx) {
   const { planner, today, zone } = ctx;
-  const [habits, records, wins, goals, tasks, logs, sessions, workouts, hydration, diary, care, home] = await Promise.all([
+  const [habits, records, wins, goals, tasks, logs, sessions, workouts, hydration, diary, care, home, books] = await Promise.all([
     fromStore(ctx, 'habitos', 'habitos'), fromStore(ctx, 'habitos_registros', 'habitos'), fromStore(ctx, 'conquistas', 'conquistas'),
     planner.list('goals'), planner.list('tasks'), planner.list('progress'), planner.list('sessions'), planner.list('treinos'),
-    planner.list('hidratacao'), planner.list('diario'), planner.list('cuidados'), planner.list('tarefasdomesticas'),
+    planner.list('hidratacao'), planner.list('diario'), planner.list('cuidados'), planner.list('tarefasdomesticas'), ctx.enabledModules.includes('biblioteca') ? planner.list('books') : [],
   ]);
   const areas = [
     ['Saúde', 'saude', ['atendimentos', 'tratamentos', 'sintomas']],
@@ -47,9 +64,24 @@ export async function evolution(ctx) {
   function draw(period) {
     const start = periodStart(today, period);
     const within = day => day && day >= start && day <= today;
+    const prior = previousComparable(today, period);
+    const earlier = day => day && day >= prior.start && day <= prior.end;
+    const comparison = (name, current, previous, unit) => {
+      const max = Math.max(1, current, previous);
+      const metrics = [['Período atual', current], ['Período anterior comparável', previous]].map(([label, value]) => {
+        const node = el('div');
+        const bar = el('meter');
+        bar.max = max;
+        bar.value = value;
+        bar.setAttribute('aria-label', name + ' · ' + label);
+        node.append(el('p', label + ' · ' + value + ' ' + unit), bar);
+        return node;
+      });
+      return card(name, ...metrics);
+    };
     const habit = habitSummary(habits, records, start, today, zone);
     const study = sessions.filter(row => within(row.day));
-    const grat = wins.filter(row => within(row.data_conquista));
+    const grat = wins.filter(row => !row.arquivado && within(row.data_conquista));
     const goalList = list(goals.filter(row => row.state !== 'arquivada'), 'Sem metas cadastradas.', row => {
       const li = entry(row.name);
       const { value, target, unit } = goalProgress(row, { logs, tasks, records, habits, today });
@@ -61,6 +93,11 @@ export async function evolution(ctx) {
       card('Hábitos', el('p', habit.concluido + ' concluído(s) · ' + habit.nao_concluido + ' não realizado(s)'),
         el('p', habit.nao_registrado + ' sem registro · ' + habit.nao_programado + ' não programado(s)', 'muted')),
       metric('Estudos', study, rows => rows.reduce((n, row) => n + row.minutes, 0) + ' min em ' + rows.length + ' sessão(ões)'),
+      ...(ctx.enabledModules.includes('estudos') ? [comparison('Comparação de estudos',
+        study.reduce((n,row) => n + row.minutes, 0), sessions.filter(row => earlier(row.day)).reduce((n,row) => n + row.minutes, 0), 'min')] : []),
+      ...(ctx.enabledModules.includes('biblioteca') ? [comparison('Comparação de leitura',
+        books.filter(row => row.kind === 'livro' && row.state === 'concluido' && within(row.finished)).length,
+        books.filter(row => row.kind === 'livro' && row.state === 'concluido' && earlier(row.finished)).length, 'livro(s) concluído(s)')] : []),
       metric('Conquistas', grat, rows => rows.length + ' conquista(s) registrada(s)'),
       card('Metas · posição atual', goalList),
       metric('Fitness', workouts.filter(row => within(row.date)), rows => rows.filter(row => row.status === 'realizado').length + ' realizado(s) de ' + rows.length + ' registro(s)'),
@@ -72,6 +109,6 @@ export async function evolution(ctx) {
     );
   }
   draw('semana');
-  return [card('Período do balanço', editor(select('Período', 'period', { semana: 'Semana', mes: 'Mês', ano: 'Ano' }),
+  return [card('Período do balanço', editor(select('Período', 'period', { dia: 'Dia', semana: 'Semana', mes: 'Mês', trimestre: 'Trimestre', ano: 'Ano' }),
     'Atualizar balanço', { period: 'semana' }, data => draw(data.period))), summaries];
 }

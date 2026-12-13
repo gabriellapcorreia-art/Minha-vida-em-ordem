@@ -1,19 +1,37 @@
+import { achievementLinks } from '../planner/achievement-commands.js';
+import { UserError } from '../errors.js';
+import { select } from '../planner/fields.js';
 import { el, form, card, list, edit, values, required, photo } from '../ui.js';
 import { title, category, line, area, file, optional, newest, brDay, entry } from './fields.js';
 
 export async function achievements(ctx) {
   const { store: db, today, saved } = ctx;
   const rows = await db.list('conquistas');
+  const capable = Boolean(ctx.planner?.canCommitMixed);
+  const links = capable ? await achievementLinks(ctx) : new Map();
+  const choices = new Map([...links].map(([key, row]) => [key, row.label + ' · ' + row.name]));
+  const effects = ctx.profile?.preferencias?.celebracoes !== false;
   const editor = row => {
+    const previous = row?.vinculo_tipo && row.vinculo_id ? row.vinculo_tipo + ':' + row.vinculo_id : '';
+    const available = new Map(choices);
+    if (previous && !available.has(previous)) available.set(previous, 'Vínculo existente');
     let pendingPhoto;
     let pendingPath;
-    return values(form(title + category + line('Data', 'data_conquista', 'date', 'required') +
-      area('Descrição', 'descricao') + area('Reflexão', 'reflexao') + file,
+    return values(form(title + category + line('Data', 'data_conquista', 'date', 'required max="' + today + '"') +
+      area('Descrição', 'descricao') + area('Reflexão', 'reflexao') + file +
+      (capable ? select('Vincular a', 'reference', available, 'Sem vínculo') : ''),
     row ? 'Salvar conquista' : 'Guardar conquista', async data => {
       const payload = {
         titulo: required(data.titulo), categoria: optional(data.categoria) ?? 'Pessoal',
         data_conquista: data.data_conquista, descricao: optional(data.descricao), reflexao: optional(data.reflexao),
       };
+      if (!data.data_conquista || data.data_conquista > today) throw new UserError('Escolha uma data até hoje.');
+      if (capable) {
+        const linked = data.reference && links.get(data.reference);
+        if (data.reference && !linked && data.reference !== previous) throw new UserError('O vínculo selecionado não está disponível.');
+        payload.vinculo_tipo = linked?.kind ?? (data.reference === previous ? row?.vinculo_tipo : null) ?? null;
+        payload.vinculo_id = linked?.id ?? (data.reference === previous ? row?.vinculo_id : null) ?? null;
+      }
       if (data.foto.size) {
         const fingerprint = [data.foto.name, data.foto.lastModified, data.foto.size, data.foto.type].join('|');
         if (pendingPhoto !== fingerprint) {
@@ -24,14 +42,52 @@ export async function achievements(ctx) {
       }
       const record = row ? await db.update('conquistas', row.id, payload) : await db.add('conquistas', payload);
       await saved('Conquista guardada no pote.', record.id);
-    }), row ?? { data_conquista: today, categoria: 'Pessoal' });
+    }), row ? { ...row, reference: row.vinculo_tipo && row.vinculo_id ? row.vinculo_tipo + ':' + row.vinculo_id : '' }
+      : { data_conquista: today, categoria: 'Pessoal' });
   };
-  return [card('Memórias guardadas', list(newest(rows, 'data_conquista'), 'Guarde sua primeira conquista.', row => {
-    const node = entry();
-    if (row.id === ctx.highlight) node.classList.add('celebrate');
-    node.append(photo(db, 'fotos-conquistas', row.foto_path, 'Foto da conquista ' + row.titulo, 'photo'),
-      el('h3', row.titulo), el('p', brDay(row.data_conquista) + ' · ' + row.categoria, 'muted'),
-      el('p', row.descricao), el('p', row.reflexao), edit('Editar conquista', editor(row)));
-    return node;
-  }, 'entries grid')), card('Nova conquista', editor())];
+  const memories = el('div');
+  memories.setAttribute('aria-live', 'polite');
+  function draw(period = '') {
+    const selection = rows.filter(row => !row.arquivado && (!period || row.data_conquista.startsWith(period)));
+    memories.replaceChildren(el('p', selection.length + ' conquista(s) registrada(s)'), list(newest(selection, 'data_conquista'),
+      'Nenhuma conquista no período.', row => {
+      const node = entry();
+      if (effects && row.id === ctx.highlight) {
+        node.classList.add('celebrate');
+        const paper = el('span', null, 'pote-papel');
+        paper.setAttribute('aria-hidden', 'true');
+        node.append(paper);
+      }
+      const origin = links.get(row.vinculo_tipo + ':' + row.vinculo_id);
+      node.append(photo(db, 'fotos-conquistas', row.foto_path, 'Foto da conquista ' + row.titulo, 'photo'),
+        el('h3', row.titulo), el('p', brDay(row.data_conquista) + ' · ' + row.categoria, 'muted'),
+        el('p', row.descricao), el('p', row.reflexao),
+        ...(origin ? [el('p', origin.label + ' · ' + origin.name)] : []), edit('Editar conquista', editor(row)));
+      if (capable) node.append(edit('Arquivar conquista', form('', 'Confirmar arquivamento', async () => {
+        await db.update('conquistas', row.id, { arquivado: true });
+        await saved('Conquista arquivada.');
+      })));
+      return node;
+    }, 'entries grid'));
+  }
+  draw();
+  const filter = form(line('Ano ou mês', 'period', 'text', 'placeholder="2027 ou 2027-03"'), 'Filtrar conquistas', data => {
+    if (data.period && !/^\d{4}(?:-(?:0[1-9]|1[0-2]))?$/.test(data.period)) throw new UserError('Use AAAA ou AAAA-MM.');
+    draw(data.period);
+  });
+  const settings = values(form('<label class="check"><input type="checkbox" name="effects"> Animar ao guardar</label>',
+    'Salvar celebração', async data => {
+      const [profile] = await db.list('perfil');
+      const updated = await db.profile({ preferencias: { ...profile?.preferencias, celebracoes: Boolean(data.effects) } });
+      await ctx.profileSaved(updated);
+    }), { effects });
+  return [card('Memórias guardadas', filter, memories), card('Nova conquista', editor()), card('Celebração do pote', settings),
+    ...(capable ? [card('Conquistas arquivadas', list(rows.filter(row => row.arquivado), 'Nenhuma conquista arquivada.', row => {
+      const node = entry(row.titulo);
+      node.append(form('', 'Reativar conquista', async () => {
+        await db.update('conquistas', row.id, { arquivado: false });
+        await saved('Conquista reativada.');
+      }));
+      return node;
+    }))] : [])];
 }
