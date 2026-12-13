@@ -1,3 +1,4 @@
+import { agendaRule, agendaRulePatch, recentAgendaRules } from './agenda-rules.js';
 import { UserError } from '../errors.js';
 import { localDateTime, nextDay, normalize, toInstant } from '../domain.js';
 
@@ -44,26 +45,41 @@ export function seriesUpdates(agenda, series, changes, from, zone) {
 export const seriesTitleUpdates = (agenda, series, title, from) => seriesUpdates(agenda, series, { title }, from);
 
 export function agendaSeriesCommand(text) {
-  const create = /^marcar serie:\s*([^|]+)\|\s*(hoje|amanha|\d{4}-\d{2}-\d{2})\s+as\s+([0-2]\d:[0-5]\d)\s*\|\s*(diaria|semanal)\s*\|\s*(\d+)$/i;
+  const create = /^marcar serie:\s*([^|]+)\|\s*(hoje|amanha|\d{4}-\d{2}-\d{2})\s+as\s+([0-2]\d:[0-5]\d)\s*\|\s*(diaria|semanal|mensal|anual)\s*\|\s*(\d+|sem fim|ate \d{4}-\d{2}-\d{2})(?:\s*\|\s*(\d+))?(?:\s*\|\s*(.+))?$/i;
   const edit = /^renomear serie:\s*([^|]+)\|\s*(.+)$/i;
   const key = normalize(text);
   const match = create.exec(key) ?? edit.exec(key);
   if (!match) {
-    const shift = /^(reagendar|arquivar|reativar) serie:\s*([^|]+?)(?:\s*\|\s*(\d{2}:\d{2}))?$/.exec(key);
+    const shift = /^(reagendar|arquivar|reativar|cancelar) serie:\s*([^|]+?)(?:\s*\|\s*(\d{2}:\d{2}))?$/.exec(key);
     if (!shift || (shift[1] === 'reagendar') !== Boolean(shift[3])) return null;
-    return { type: 'agenda-series', name: shift[2].trim(), changes: shift[3] ? { time: shift[3] } : { archived: shift[1] === 'arquivar' } };
+    return { type: 'agenda-series', name: shift[2].trim(), changes: shift[3] ? { time: shift[3] } : shift[1] === 'cancelar' ? { cancelled: true } : { archived: shift[1] === 'arquivar', ...(shift[1] === 'reativar' && { cancelled: false }) } };
   }
   const [title, editedTitle] = text.split('|').map(value => value.trim());
   const name = title.slice(title.indexOf(':') + 1).trim();
-  return match.length === 6
-    ? { type: 'agenda-series', name, day: match[2], time: match[3], frequency: match[4], count: Number(match[5]) }
-    : { type: 'agenda-series', name, newTitle: editedTitle };
+  if (match.length <= 3) return { type: 'agenda-series', name, newTitle: editedTitle };
+  const days = ['dom','seg','ter','qua','qui','sex','sab'];
+  return { type: 'agenda-series', name, day: match[2], time: match[3], frequency: match[4],
+    count: /^\d+$/.test(match[5]) ? Number(match[5]) : null, end: match[5].startsWith('ate ') ? match[5].slice(4) : '',
+    interval: match[6] ? Number(match[6]) : 1, weekdays: match[7] ? match[7].split(',').map(value => days.indexOf(value.trim())) : [] };
 }
 
 export async function prepareAgendaSeries(ctx, action, plan) {
   if (!ctx.planner.canCommitMixed || !ctx.enabledModules.includes('agenda')) throw new UserError('Use a Agenda na prévia autenticada.');
   if (!action.name || action.name.length > 150) throw new UserError('Informe o título da série.');
   if (action.newTitle || action.changes) {
+    const rules = await ctx.planner.list('agendaRules');
+    const current = recentAgendaRules(rules).filter(row => normalize(row.name) === normalize(action.name));
+    if (current.length > 1) throw new UserError('Identifique uma única série pelo título.');
+    if (current.length === 1) {
+      const changes = action.changes ?? { title: action.newTitle };
+      const { title, time, archived, cancelled } = changes;
+      plan.changes.push(agendaRulePatch(rules, current[0], { ...(title !== undefined && { name: title }), ...(time && { time, allDay: false }),
+        ...(archived !== undefined && { archived }), ...(cancelled !== undefined && { cancelled }) }, ctx.today));
+      plan.requiresConfirmation ||= archived === true || cancelled === true;
+      plan.steps.push('Atualizar regra da série · ' + action.name);
+      return;
+    }
+    if (action.changes?.cancelled) throw new UserError('Cancele as ocorrências individualmente nesta série anterior.');
     const agenda = await ctx.store.list('agenda');
     const ids = new Set(agenda.filter(row => row.serie_id && normalize(row.titulo) === normalize(action.name)).map(row => row.serie_id));
     if (ids.size !== 1) throw new UserError('Identifique uma única série pelo título.');
@@ -77,7 +93,16 @@ export async function prepareAgendaSeries(ctx, action, plan) {
     const parsed = new Date(day + 'T00:00Z');
     if (isNaN(parsed) || parsed.toISOString().slice(0, 10) !== day) throw new UserError('Informe uma data válida.');
     const inicio = toInstant(day + 'T' + action.time, ctx.zone);
-    plan.legacy.push(...seriesOccurrences({ titulo: action.name, inicio }, ctx.zone, action.frequency, action.count));
+    if (['diaria','semanal'].includes(action.frequency) && action.count >= 2 && action.count <= 16 &&
+        !action.end && action.interval === 1 && !action.weekdays.length) {
+      plan.legacy.push(...seriesOccurrences({ titulo: action.name, inicio }, ctx.zone, action.frequency, action.count));
+    } else {
+      const fields = agendaRule({ titulo: action.name, inicio }, ctx.zone, action);
+      plan.changes.push({ kind: 'agendaRules', id: crypto.randomUUID(), before: null, fields, validate: (row, list) => {
+        if (recentAgendaRules(list('agendaRules')).some(other => !other.archived && normalize(other.name) === normalize(row.name) &&
+            other.start === row.start && other.time === row.time)) throw new UserError('Já existe uma série com este título e início.');
+      } });
+    }
   }
   plan.steps.push('Atualizar série · ' + action.name);
 }

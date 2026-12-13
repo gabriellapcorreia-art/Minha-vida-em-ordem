@@ -1,3 +1,4 @@
+import { agendaRule, agendaRulePatch, materializeAgenda, recentAgendaRules } from '../planner/agenda-rules.js';
 import { seriesOccurrences, seriesUpdates } from '../planner/agenda-series.js';
 import { UserError } from '../errors.js';
 import { localDateTime, toInstant } from '../domain.js';
@@ -6,6 +7,7 @@ import { title, category, line, area, optional, dateTime, entry } from './fields
 
 export async function agenda(ctx) {
   const { store: db, today, zone, saved } = ctx;
+  await materializeAgenda(ctx);
   const [items, tasks] = await Promise.all([db.list('agenda'), ctx.planner ? ctx.planner.list('tasks') : []]);
   const taskIds = new Set(tasks.map(row => row.id));
   const status = { agendado: 'Agendado', concluido: 'Concluído', cancelado: 'Cancelado' };
@@ -15,8 +17,11 @@ export async function agenda(ctx) {
     line('Fim', 'fim', 'date') + line('Hora de fim', 'hora_fim', 'time') +
     line('Local', 'local', 'text', 'maxlength="150"') + area('Descrição', 'descricao');
   const capable = Boolean(ctx.planner?.canCommitMixed);
+  const rules = capable ? await ctx.planner.list('agendaRules') : [];
   const editor = row => {
-    const node = form(fields + (!row && capable ? '<label>Repetição<select name="recorrencia"><option value="">Uma vez</option><option value="diaria">Diária</option><option value="semanal">Semanal</option></select></label>' + line('Número de ocorrências', 'quantas', 'number', 'min="2" max="16"') : '') + (row ? '<label>Situação<select name="status"><option value="agendado">Agendado</option><option value="concluido">Concluído</option><option value="cancelado">Cancelado</option></select></label>' : ''),
+    const node = form(fields + (!row && capable ? '<label>Repetição<select name="recorrencia"><option value="">Uma vez</option><option value="diaria">Diária</option><option value="semanal">Semanal</option><option value="mensal">Mensal</option><option value="anual">Anual</option></select></label>' + line('Número de ocorrências', 'quantas', 'number', 'min="1" max="3660"') +
+        line('Até', 'serie_ate', 'date') + line('Intervalo da repetição', 'serie_intervalo', 'number', 'min="1" max="365"') +
+        ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map((label, index) => '<label><input type="checkbox" name="serie_dia_' + index + '"> ' + label + '</label>').join('') : '') + (row ? '<label>Situação<select name="status"><option value="agendado">Agendado</option><option value="concluido">Concluído</option><option value="cancelado">Cancelado</option></select></label>' : ''),
       row ? 'Salvar compromisso' : 'Adicionar compromisso', async data => {
         const allDay = Boolean(data.dia_inteiro);
         const encode = (day, time) => toInstant(day + 'T' + (allDay ? '12:00' : time), zone);
@@ -31,7 +36,17 @@ export async function agenda(ctx) {
           dia_inteiro: allDay, local: optional(data.local), descricao: optional(data.descricao),
         };
         if (row) await db.update('agenda', row.id, { ...payload, status: data.status || row.status, ...(row.serie_id && { serie_excecao: true }) });
-        else if (data.recorrencia) await ctx.planner.commitAurora(crypto.randomUUID(), [], seriesOccurrences(payload, zone, data.recorrencia, Number(data.quantas)));
+        else if (data.recorrencia) {
+          const count = Number(data.quantas);
+          const interval = Number(data.serie_intervalo || 1);
+          const weekdays = Array.from({ length: 7 }, (_, index) => index).filter(index => data['serie_dia_' + index]);
+          if (['diaria','semanal'].includes(data.recorrencia) && count >= 2 && count <= 16 && interval === 1 && !data.serie_ate && !weekdays.length) {
+            await ctx.planner.commitAurora(crypto.randomUUID(), [], seriesOccurrences(payload, zone, data.recorrencia, count));
+          } else {
+            const rule = agendaRule(payload, zone, { frequency: data.recorrencia, count, interval, weekdays, end: data.serie_ate });
+            await ctx.planner.save('agendaRules', rule);
+          }
+        }
         else await db.add('agenda', payload);
         await saved('Compromisso salvo.');
       });
@@ -68,7 +83,7 @@ export async function agenda(ctx) {
         el('p', row.descricao), taskIds.has(row.id) ? taskLink : edit('Editar compromisso', editor(row)));
       if (capable && !taskIds.has(row.id)) {
         node.append(edit('Arquivamento', archive(row)));
-        if (row.serie_id) node.append(edit('Editar próximas ocorrências da série', form(
+        if (row.serie_id && !rules.some(rule => (rule.root ?? rule.id) === row.serie_id)) node.append(edit('Editar próximas ocorrências da série', form(
           line('Novo título da série', 'serie_title', 'text', 'maxlength="150"') +
           line('Novo horário da série', 'serie_time', 'time'), 'Salvar série', async data => {
             const title = optional(data.serie_title);
@@ -82,6 +97,17 @@ export async function agenda(ctx) {
       }
       return node;
     })), card('Novo compromisso', editor()),
+    ...(rules.length ? [card('Séries da Agenda', list(recentAgendaRules(rules), 'Nenhuma série.', rule => {
+      const node = entry(rule.name);
+      node.append(edit('Editar próximas ocorrências', values(form(line('Título da série', 'name', 'text', 'required maxlength="150"') +
+        line('Horário da série', 'time', 'time', 'required') + '<label><input type="checkbox" name="archived"> Arquivar série</label><label><input type="checkbox" name="cancelled"> Cancelar próximas ocorrências</label>',
+        'Salvar regra', async data => {
+          await ctx.planner.commitAurora(crypto.randomUUID(), [agendaRulePatch(await ctx.planner.list('agendaRules'), rule,
+            { name: required(data.name), time: data.time, archived: Boolean(data.archived), cancelled: Boolean(data.cancelled) }, today)]);
+          await saved('Regra da série atualizada.');
+        }), rule)));
+      return node;
+    }))] : []),
     ...(capable ? [card('Compromissos arquivados', list(ordered.filter(row => row.arquivado), 'Nenhum compromisso arquivado.', row => {
       const node = entry(row.titulo);
       node.append(archive(row));

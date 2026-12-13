@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { agendaRule, ruleDates, agendaWindowActions, projectedAgenda } from '../src/planner/agenda-rules.js';
+
+const zone = 'America/Sao_Paulo';
+const anchor = { titulo: 'Exemplo', inicio: '2027-01-31T15:00:00Z' };
+test('ocorrências mensais e anuais pulam datas inexistentes sem consumir a quantidade', () => {
+  const monthly = agendaRule(anchor, zone, { frequency: 'mensal', count: 3 });
+  assert.deepEqual(ruleDates(monthly, '2027-02-01','2027-04-02'), ['2027-03-31']);
+  assert.deepEqual(ruleDates(monthly, '2027-06-01','2027-07-30'), []);
+  const leap = agendaRule({ ...anchor, inicio: '2028-02-29T15:00Z' }, zone, { frequency: 'anual', count: 2 });
+  assert.deepEqual(ruleDates(leap, '2032-02-01','2032-03-01'), ['2032-02-29']);
+  assert.deepEqual(ruleDates(leap, '2036-02-01','2036-03-01'), []);
+});
+
+test('janela semanal personalizada limita materialização de regra aberta', () => {
+  const rule = { ...agendaRule({ ...anchor, inicio: '2027-01-04T15:00Z' }, zone, { frequency: 'semanal', weekdays: [1,3], interval: 2 }), id: crypto.randomUUID() };
+  assert.deepEqual(ruleDates(rule, '2027-01-07','2027-02-02'), ['2027-01-18','2027-01-20','2027-02-01']);
+  assert.equal(ruleDates(rule, '2027-01-01','2027-05-01').length, 0);
+});
+
+test('janela idempotente conserva identidades e a exceção quando a regra muda', async () => {
+  const rule = { ...agendaRule(anchor, zone, { frequency: 'diaria', count: 70 }), id: crypto.randomUUID() };
+  const from = '2027-02-01', through = '2027-02-28';
+  const generated = await projectedAgenda([rule], [], from, through);
+  assert.equal(generated.length, 28);
+  assert.deepEqual(await agendaWindowActions([rule], generated, from, through), []);
+  generated[1].serie_excecao = true;
+  const changed = { ...rule, id: crypto.randomUUID(), root: rule.id, validFrom: '2027-02-02', time: '16:00' };
+  const result = await projectedAgenda([rule, changed], generated, from, through);
+  assert.equal(result[1].inicio, generated[1].inicio);
+  assert.equal(result[2].inicio, '2027-02-03T19:00:00.000Z');
+  assert.deepEqual(result.map(row => row.id), generated.map(row => row.id));
+});

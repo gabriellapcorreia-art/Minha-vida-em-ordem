@@ -3,7 +3,7 @@ import { templates } from '../life/catalog.js';
 import { mergeBackup, readBackup } from './backup.js';
 import { UserError } from '../errors.js';
 
-export const collections = new Set(['checklists', 'checklistItems', 'checklistMarks', 'goals', 'progress', 'projects', 'tasks', 'courses', 'subjects', 'topics', 'sessions', 'books', 'quotes', 'readingGoals', 'rituais', 'reminders', 'reminderMarks', 'auroraHistory', 'auroraOperations', 'auroraPreferences', 'auroraMemory', 'auroraAlerts', 'experience', 'moduleLabels', 'customAreas', 'customFields', 'customEntries', 'personalInbox', ...Object.keys(templates)]);
+export const collections = new Set(['checklists', 'checklistItems', 'checklistMarks', 'goals', 'progress', 'projects', 'tasks', 'courses', 'subjects', 'topics', 'sessions', 'books', 'quotes', 'readingGoals', 'rituais', 'reminders', 'reminderMarks', 'auroraHistory', 'auroraOperations', 'auroraPreferences', 'auroraMemory', 'auroraAlerts', 'experience', 'moduleLabels', 'customAreas', 'customFields', 'customEntries', 'personalInbox', 'agendaRules', ...Object.keys(templates)]);
 
 function reversibleLegacy(rows) {
   const inverses = [];
@@ -91,6 +91,14 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
       });
     },
     canCommitMixed: Boolean(repository?.commitMixed),
+    materializeAgenda(actions, expectedRules) {
+      if (!repository?.commitMixed) throw new UserError('Agenda autenticada indisponível.');
+      return change(data => {
+        if (JSON.stringify(bucket(data, 'agendaRules')) !== JSON.stringify(expectedRules)) {
+          throw new UserError('A regra da série mudou em outra sessão. Atualize a Agenda.');
+        }
+      }, (owner, revision, operation, records) => repository.commitMixed(owner, revision, operation, records, actions));
+    },
     commitAurora(operation, changes, legacy = [], checks = []) {
       if (legacy.length && !repository?.commitMixed) throw new UserError('Use a prévia autenticada para executar este lote com a agenda ou registros antigos.');
       return change(data => {

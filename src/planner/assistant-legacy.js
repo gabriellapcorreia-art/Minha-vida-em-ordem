@@ -1,3 +1,4 @@
+import { materializeAgenda } from './agenda-rules.js';
 import { newHabitSchedule } from './habit-schedule.js';
 import { dayInZone } from '../domain.js';
 import { parseCommand, normalize, toInstant, localDateTime } from '../domain.js';
@@ -29,6 +30,7 @@ export async function prepareLegacy(ctx, action, plan) {
   const route = { event: 'agenda', 'event-change': 'agenda', purchase: 'compras', habit: 'habitos' }[action.type] ?? action.route;
   if (!ctx.enabledModules.includes(route)) throw new UserError('Este módulo está desativado.');
   const [table, key] = kinds[route];
+  if (route === 'agenda' && action.verb === 'consultar') await materializeAgenda(ctx);
   const rows = await ctx.store.list(table);
   const add = (source, fields, target = table) => {
     const entry = { table: target, id: source?.id ?? crypto.randomUUID(), before: source ?? null, fields };

@@ -1,3 +1,4 @@
+import { materializeAgenda } from './agenda-rules.js';
 import { personalContext } from './conversation-context.js';
 import { normalize, dayInZone } from '../domain.js';
 import { UserError } from '../errors.js';
@@ -48,6 +49,7 @@ export async function applyPlan(ctx, action, confirmed = false) {
     return summary;
   }
   if (action.type === 'resumo_hoje') {
+    await materializeAgenda(ctx);
     const events = ctx.enabledModules.includes('agenda') ? await ctx.store.list('agenda') : [];
     const today = events.filter(row => dayInZone(new Date(row.inicio), ctx.zone) === ctx.today && row.status !== 'cancelado' && !row.arquivado);
     const hydration = ctx.enabledModules.includes('fitness') ? await ctx.planner.list('hidratacao') : [];

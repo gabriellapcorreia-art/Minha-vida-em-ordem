@@ -1,3 +1,4 @@
+import { projectedAgenda } from '../src/planner/agenda-rules.js';
 import { syncReminderDeliveries } from './reminder-delivery.mjs';
 import { isolatedPushSender } from './web-push.mjs';
 import { createClient } from '@supabase/supabase-js';
@@ -35,18 +36,20 @@ export async function scheduledCycle(db, now = new Date(), sendPush) {
   const repo = supabaseRepository(db);
   async function context(owner) {
     const planner = createPlanner(null, async () => owner, null, repo);
+    let zone = defaultZone;
     const store = { async list(name) {
       const rows = [];
       for (let start = 0; ; start += 500) {
         const page = unwrap(await db.from(name).select('*').eq('user_id', owner)
           .order(name === 'perfil' ? 'user_id' : 'id').range(start, start + 499));
         rows.push(...page);
-        if (page.length < 500) return rows;
+        if (page.length < 500) return name === 'agenda'
+          ? projectedAgenda(await planner.list('agendaRules'), rows, dayInZone(now, zone)) : rows;
       }
     } };
     const profile = (await store.list('perfil'))[0];
     const personal = (await planner.list('experience'))[0];
-    let zone = profile?.fuso_horario || defaultZone;
+    zone = profile?.fuso_horario || defaultZone;
     try { dayInZone(new Date(), zone); } catch { zone = defaultZone; }
     return { planner, store, personal, zone,
       enabledModules: personal?.configured ? personal.enabled : [...modules.keys()] };

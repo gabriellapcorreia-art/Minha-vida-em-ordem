@@ -1,3 +1,4 @@
+import { materializeAgenda } from './agenda-rules.js';
 import { UserError } from '../errors.js';
 import { localDateTime, nextDay, normalize, toInstant } from '../domain.js';
 import { groups, templates } from '../life/catalog.js';
@@ -54,9 +55,10 @@ export function parseAgendaChange(text) {
 export async function prepareAgendaChange(ctx, action, { linked = false } = {}) {
   if (!ctx.enabledModules.includes('agenda')) throw new UserError('A Agenda está desativada.');
   const { name, fields } = inputs(action.detail);
+  const occurrence = fields.ocorrencia && dateValue(fields.ocorrencia, ctx.today);
+  await materializeAgenda(ctx, occurrence && occurrence >= ctx.today ? { from: occurrence } : {});
   const [agenda, tasks, life] = await Promise.all([ctx.store.list('agenda'), ctx.planner.list('tasks'),
     Promise.all([...catalog.keys()].filter(kind => templates[kind][1].date).map(kind => ctx.planner.list(kind)))]);
-  const occurrence = fields.ocorrencia && dateValue(fields.ocorrencia, ctx.today);
   delete fields.ocorrencia;
   const event = unique(agenda.filter(row => (!action.reference || row.id === action.reference) &&
     (!occurrence || row.serie_ocorrencia === occurrence || !row.serie_id && localDateTime(row.inicio, ctx.zone).slice(0, 10) === occurrence)).map(row => ({ ...row, name: row.titulo })), name);

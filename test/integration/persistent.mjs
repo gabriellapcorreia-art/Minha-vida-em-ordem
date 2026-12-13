@@ -1,3 +1,4 @@
+import { materializeAgenda } from '../../src/planner/agenda-rules.js';
 import { decideHabitReminder, habitReminderModels } from '../../src/planner/habit-reminders.js';
 import { verifyDailyWeek } from './daily-week.mjs';
 import assert from 'node:assert/strict';
@@ -142,6 +143,21 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   assert.equal(remaining.length, 2);
   assert.ok(remaining.every(row => new Date(row.inicio).toISOString().includes('T19:30')));
   console.log('Agenda validou criação e edição em lote das ocorrências recorrentes.');
+  const limitRemoved = await prepareBatch(daily, 'marcar série: Diário longo | amanhã às 08:00 | diária | 60');
+  await executeBatch(p1, limitRemoved);
+  const secondDaily = { ...daily, planner: p2, store: otherStore };
+  await Promise.all([materializeAgenda(daily), materializeAgenda(secondDaily)]);
+  const [longRule] = (await p2.list('agendaRules')).filter(row => row.name === 'Diário longo');
+  const initialRows = (await core.list('agenda')).filter(row => row.serie_id === longRule.id);
+  assert.equal(initialRows.length, 30);
+  assert.equal(new Set(initialRows.map(row => row.serie_ocorrencia)).size, 30);
+  await executeBatch(p1, await prepareBatch(daily, 'reagendar série: Diário longo | 09:20'));
+  await materializeAgenda(secondDaily);
+  const newRows = (await otherStore.list('agenda')).filter(row => row.serie_id === longRule.id);
+  assert.deepEqual(new Set(newRows.map(row => row.id)), new Set(initialRows.map(row => row.id)));
+  assert.ok(newRows.every(row => new Date(row.inicio).toISOString().includes('T12:20')));
+  console.log('Agenda aberta materializou janela única sob concorrência e preservou identidades.');
+
   await executeBatch(p1, await prepareBatch(daily, 'programar hábito: Vitaminas | dias | seg, qua, sex'));
   const changedHabit = (await otherStore.list('habitos')).find(row => row.id === vitamins.id);
   assert.deepEqual(changedHabit.programacao.at(-1).days, [1,3,5]);

@@ -188,3 +188,10 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - A sugestão é local, requer fase de consolidação ou manutenção definida pela pessoa, pelo menos 28 dias de existência e cobertura mínima de registros. Separa falta explicitamente registrada de ausência de informação.
 - A tela da Aurora mostra a regra atual e a proposta, aceita confirmação, recusa, adiamento de 14 dias, personalização e restauração. A trilha registra decisões, e a fila de testes respeita a regra por ocorrência. Desativar a notificação preserva a programação e o histórico do hábito.
 - Próximo ponto: armazenar regras abertas da Agenda e materializar somente uma janela próxima com identidade estável por data original. Manter compatibilidade com séries finitas existentes.
+
+### Agenda com regras por janela
+
+- Séries mensais, anuais, abertas, com intervalo, dias específicos, término por data ou quantidade além de 16 são armazenadas como regras. A Agenda materializa uma janela de 31 dias, com IDs estáveis, e o monitor em loopback projeta as mesmas datas sem precisar abrir a interface.
+- Edição de hora, título e estado passa a criar uma versão com vigência. As consultas mantêm histórico e exceções materializadas. Datas mensais inexistentes e 29 de fevereiro em anos comuns são pulados sem consumir a contagem. Séries finitas legadas continuam no formato anterior.
+- [Roteiro de testes físicos no iPhone](docs/IPHONE-NOTIFICACOES.md). Depende de autorização, sem envio externo nesta etapa.
+- Próximo ponto exato: evoluir o formulário de edição da regra para frequência, intervalo, dias e encerramento, reconciliando ocorrências futuras já materializadas e explicitando o alcance da revisão. Valide também a resolução de conflitos em envios concorrentes e a leitura quando a série começa fora da janela atual.

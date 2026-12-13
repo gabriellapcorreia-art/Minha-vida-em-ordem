@@ -1,3 +1,4 @@
+import { materializeAgenda } from '../planner/agenda-rules.js';
 import { habitReminderOccurs } from '../planner/habit-reminders.js';
 import { aurora } from './aurora.js';
 import { run } from '../ui.js';
@@ -7,6 +8,7 @@ import { dayInZone, localDateTime } from '../domain.js';
 import { el, card, list } from '../ui.js';
 
 export async function home(ctx) {
+  await materializeAgenda(ctx);
   const { store: db, today, zone } = ctx;
   const read = (module, table) => ctx.enabledModules.includes(module) ? db.list(table) : [];
   const [events, habits, purchases, records] = await Promise.all([

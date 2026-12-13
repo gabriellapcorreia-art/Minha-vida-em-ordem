@@ -1,3 +1,4 @@
+import { materializeAgenda } from './agenda-rules.js';
 import { habitReminderOccurs } from './habit-reminders.js';
 import { run } from '../ui.js';
 import { UserError } from '../errors.js';
@@ -14,6 +15,7 @@ export function downloadFile(name, data, type) {
 }
 
 export async function reminders(ctx) {
+  await materializeAgenda(ctx);
   const { planner, today, saved } = ctx;
   const [reminders, marks] = await Promise.all([planner.list('reminders'), planner.list('reminderMarks')]);
   const collections = {

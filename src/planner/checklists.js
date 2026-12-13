@@ -1,3 +1,4 @@
+import { materializeAgenda } from './agenda-rules.js';
 import { habitScheduled } from './habit-schedule.js';
 import { validateActiveChecklistItem } from './checklist-items.js';
 import { saveSyncedTask } from './task-agenda.js';
@@ -7,6 +8,7 @@ import { card, list, el, required, checkbox, line, select, editor, editForm, ent
 import { eventOnDay, periods } from './rules.js';
 
 export async function checklists(ctx) {
+  await materializeAgenda(ctx);
   const { planner, store, date, today, zone, saved, dateChanged } = ctx;
   const [lists, custom, marks, habits, records, agenda, tasks, projects] = await Promise.all([
     planner.list('checklists'), planner.list('checklistItems'), planner.list('checklistMarks'),
