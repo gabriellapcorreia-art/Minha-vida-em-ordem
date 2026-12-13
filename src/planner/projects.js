@@ -8,8 +8,10 @@ const amount = value => value === '' ? null : number(value);
 
 export async function projects(ctx) {
   const { planner, saved, zone } = ctx;
-  const [projects, tasks, agenda] = await Promise.all([
+  const [projects, tasks, agenda, expenses, documents] = await Promise.all([
     planner.list('projects'), planner.list('tasks'), fromStore(ctx, 'agenda', 'agenda'),
+    ctx.enabledModules.includes('financeiro') ? planner.list('movimentacoes') : [],
+    ctx.enabledModules.includes('documentos') ? planner.list('documentos') : [],
   ]);
   const projectFields = line('Nome do projeto', 'name', 'text', 'required maxlength="150"') + area('Descrição', 'description') +
     select('Etapa', 'state', projectStates) + select('Prioridade', 'priority', priorities) +
@@ -30,6 +32,10 @@ export async function projects(ctx) {
       el('p', planned.filter(task => task.state === 'concluida').length + '/' + planned.length + ' tarefas concluídas · ' +
         money(cost) + (project.budget == null ? ' previsto' : ' de ' + money(project.budget))),
       editForm('Editar projeto', projectFields, 'Salvar projeto', project, data => saveProject(data, project)));
+    const spend = expenses.filter(row => row.project === 'projetos:' + project.id && row.type === 'despesa' && row.status === 'realizado');
+    if (spend.length) node.append(el('p', 'Despesas realizadas vinculadas · ' + money(spend.reduce((sum, row) => sum + row.value, 0))));
+    const refs = documents.filter(row => row.related === 'projetos:' + project.id);
+    if (refs.length) node.append(el('p', 'Documentos privados vinculados · ' + refs.map(row => row.name).join(', ')));
     function taskFields(task) {
       return line('Nome da tarefa', 'name', 'text', 'required maxlength="150"') + area('Detalhes', 'description') +
         select('Situação da tarefa', 'state', taskStates) + select('Prioridade da tarefa', 'priority', priorities) +

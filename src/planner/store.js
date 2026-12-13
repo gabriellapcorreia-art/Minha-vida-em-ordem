@@ -105,8 +105,12 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
         const operations = bucket(data, 'auroraOperations');
         if (operations.some(row => row.id === operation)) return { applied: 0, duplicate: true };
         for (const check of checks) {
-          const current = bucket(data, check.kind).find(row => row.id === check.before.id);
-          if (JSON.stringify(current) !== JSON.stringify(check.before)) throw new UserError('O checklist mudou desde o planejamento. Revise o lote.');
+          const collection = bucket(data, check.kind);
+          const current = check.filter ? collection.filter(row => Object.entries(check.filter).every(([key,value]) => row[key] === value))
+            : collection.find(row => row.id === check.before.id);
+          if (JSON.stringify(current) !== JSON.stringify(check.filter ? check.rows : check.before)) {
+            throw new UserError('Um registro vinculado mudou desde o planejamento. Revise o lote.');
+          }
         }
         const journal = [];
         for (const patch of changes) {

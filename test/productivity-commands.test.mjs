@@ -94,3 +94,11 @@ test('histórico identifica original e correção mesmo com intervalo parcial', 
   assert.equal(goalHistory(data, '2027-02-01','2027-02-01')[0].label, 'Original · substituído');
   assert.equal(goalHistory(data, '2027-02-03')[0].label, 'Correção');
 });
+
+test('despesas efetivas não são somadas duas vezes ao custo previsto', async () => {
+  const { proposeProjectReplan } = await import('../src/planner/project-replan.js');
+  const input = { project: { id: 'p', budget: 100 }, tasks: [{ id: 't', project: 'p', state: 'aberta', deadline: '2027-01-31', cost: 90 }],
+    agenda: [], today: '2027-02-01', zone: 'America/Sao_Paulo', hour: '14:00', minutes: 30 };
+  assert.equal(proposeProjectReplan({ ...input, expenses: [{ value: 90 }] }).moves.length, 1);
+  assert.equal(proposeProjectReplan({ ...input, expenses: [{ value: 101 }] }).moves.length, 0);
+});

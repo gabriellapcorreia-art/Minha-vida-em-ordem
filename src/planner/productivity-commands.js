@@ -93,13 +93,17 @@ export async function prepareProductivity(ctx, action, plan) {
     const minutes = number(fields.minutos, { min: 5, max: 240, integer: true });
     const tasks = await projected(ctx.planner, plan, 'tasks');
     const agenda = await ctx.store.list('agenda');
-    const result = proposeProjectReplan({ project: current, tasks, agenda, today: ctx.today, zone: ctx.zone, hour: fields.hora, minutes });
+    const filter = { project: 'projetos:' + current.id, type: 'despesa', status: 'realizado' };
+    const expenses = ctx.enabledModules.includes('financeiro') ? (await ctx.planner.list('movimentacoes')).filter(row =>
+      Object.entries(filter).every(([key, value]) => row[key] === value)) : [];
+    const result = proposeProjectReplan({ project: current, tasks, agenda, expenses, today: ctx.today, zone: ctx.zone, hour: fields.hora, minutes });
     (plan.reads ??= []).push(result.reason);
     if (!result.moves.length) return;
     plan.requiresConfirmation = true;
     plan.steps.push(result.reason);
     const stored = (await ctx.planner.list('projects')).find(row => row.id === current.id);
     if (stored) (plan.checks ??= []).push({ kind: 'projects', before: stored });
+    if (ctx.enabledModules.includes('financeiro')) (plan.checks ??= []).push({ kind: 'movimentacoes', filter, rows: expenses });
     for (const move of result.moves) {
       await prepareProductivity(ctx, { target: 'tarefa', verb: 'editar',
         input: current.name + ' | ' + move.task.name + ' | prazo=' + move.day + ' | hora=' + move.hour }, plan);

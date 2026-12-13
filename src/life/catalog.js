@@ -92,7 +92,7 @@ export const groups = {
     entities: {
       cartoes: ['Cartões', { closing: input('Dia de fechamento', 'day'), dueDay: input('Dia de vencimento', 'day'), limit: input('Limite (R$)', 'money'), ...notes }],
       faturas: ['Faturas', { card: reference('Cartão', ['cartoes'], true), month: input('Competência', 'month', true), due, status, ...notes }],
-      movimentacoes: ['Receitas e despesas', { type: choice('Tipo', { receita: 'Receita', despesa: 'Despesa' }), value, date, category: input('Categoria'), invoice: reference('Fatura vinculada', ['faturas']), recurring: routine, status, ...notes }],
+      movimentacoes: ['Receitas e despesas', { type: choice('Tipo', { receita: 'Receita', despesa: 'Despesa' }), value, date, category: input('Categoria'), invoice: reference('Fatura vinculada', ['faturas']), project: reference('Projeto vinculado', ['projetos']), recurring: routine, status, ...notes }],
       obrigacoes: ['Dívidas e valores a receber', { type: choice('Tipo', { divida: 'Dívida', receber: 'A receber' }), value, due, parts: input('Quantidade de parcelas', 'parts'), status, ...notes }],
       contas: ['Contas fixas e assinaturas', { type: choice('Tipo', { fixa: 'Conta fixa', assinatura: 'Assinatura' }), value, due, recurring: routine, status, ...notes }],
       reservas: ['Reservas e metas financeiras', { type: choice('Tipo', { reserva: 'Reserva', meta: 'Meta' }), total: input('Valor-alvo (R$)', 'money'), current: input('Valor acumulado (R$)', 'money'), due, ...notes }],

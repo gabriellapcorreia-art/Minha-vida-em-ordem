@@ -244,3 +244,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - Metas aceitam horizonte mensal, trimestral ou anual e relação com uma meta maior, sem permitir ciclo. A comparação de evolução inclui conquistas. Revisões remarcadas respeitam dias com compromissos já lançados na Agenda.
 - A regressão mobile passou a selecionar o controle de período dentro do próprio cartão, distinguindo-o dos rótulos das comparações.
 - Ponto exato para retomar após a validação: em `src/planner/project-replan.js` e `productivity-commands.js`, somar despesas já vinculadas ao projeto sem copiar registros nem confundir custo previsto com realizado. Adicionar teste concorrente em que o orçamento muda antes da aprovação. Depois, ampliar a organização de aulas e conteúdos e o contexto conversacional de Biblioteca.
+
+- Projetos consulta despesas realizadas e documentos já existentes pelos vínculos da conta. O replanejamento compara custo previsto e gasto realizado separadamente. Uma nova despesa vinculada invalida a aprovação anterior.
+- Ponto exato seguinte: acompanhar aulas e conteúdos em Estudos como itens próprios, acrescentar histórico de notas por avaliação e oferecer à Aurora contexto de livro explícito com possibilidade de revisar a escolha. Depois validar os fluxos no mesmo cenário mensal conservando o Grupo 3 em planejamento.

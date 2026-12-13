@@ -3,7 +3,7 @@ import { prepareBatch, executeBatch } from '../../src/planner/aurora-executor.js
 import { applyPlan } from '../../src/planner/aurora-plan.js';
 
 export async function verifyProductivityMonth(first, second, store, otherStore) {
-  const enabledModules = ['metas','projetos','agenda','habitos','estudos','biblioteca','conquistas','lembretes'];
+  const enabledModules = ['metas','projetos','agenda','habitos','estudos','biblioteca','conquistas','lembretes','financeiro'];
   const context = (today, planner = first, source = store) => ({ planner, today, store: source, enabledModules, zone: 'America/Sao_Paulo' });
   const run = async (today, text, approved = false, planner = first, source = store) =>
     executeBatch(planner, await prepareBatch(context(today, planner, source), text), approved);
@@ -26,6 +26,12 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   assert.equal(original.deadline, month + '04');
   await run(month + '14', 'corrigir tarefa: Portfólio mensal | Escrever rascunho | prioridade=alta', true, second, otherStore);
   await assert.rejects(executeBatch(first, draft, true), /mudou/);
+  const budgetDraft = await prepareBatch(context(month + '14'), reschedule);
+  const project = (await second.list('projects')).find(row => row.name === 'Portfólio mensal');
+  await second.save('movimentacoes', { name: 'Despesa fictícia do projeto', type: 'despesa', status: 'realizado',
+    value: 20, date: month + '14', project: 'projetos:' + project.id });
+  await assert.rejects(executeBatch(first, budgetDraft, true), /mudou/);
+
   await run(month + '14', reschedule, true);
   const improved = (await tasks()).find(row => row.name === 'Escrever rascunho');
   assert.ok(improved.deadline > month + '14');
