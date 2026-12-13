@@ -1,3 +1,4 @@
+import { readingJournal } from './reading-commands.js';
 import { UserError } from '../errors.js';
 import { bookProgress, bookStates, number, safeLink } from './rules.js';
 import { card, list, el, line, area, select, editor, editForm, entry, required, text } from './fields.js';
@@ -7,11 +8,13 @@ const int = value => value === '' ? null : number(value, { integer: true });
 
 export async function library(ctx) {
   const { planner, today, saved } = ctx;
-  const [items, quotes, targets] = await Promise.all([planner.list('books'), planner.list('quotes'), planner.list('readingGoals')]);
+  const [items, quotes, targets, history] = await Promise.all([planner.list('books'), planner.list('quotes'), planner.list('readingGoals'), planner.list('auroraHistory')]);
   const fields = line('Título da referência', 'name', 'text', 'required maxlength="170"') +
     select('Tipo de referência', 'kind', kinds) + select('Situação da leitura', 'state', bookStates) +
-    line('Autoria ou fonte', 'author', 'text', 'maxlength="150"') + line('Link de referência', 'link', 'url') +
+    line('Autoria ou fonte', 'author', 'text', 'maxlength="150"') + line('Gênero', 'genre', 'text', 'maxlength="100"') +
+    select('Formato', 'format', { fisico: 'Físico', digital: 'Digital', audio: 'Áudio' }, 'Sem formato') + line('Link de referência', 'link', 'url') +
     line('Total de páginas', 'pages', 'number', 'min="1"') + line('Páginas lidas', 'current', 'number', 'min="0"') +
+    line('Percentual informado', 'progressPercent', 'number', 'min="0" max="100" step=".1"') +
     line('Avaliação (0 a 5)', 'rating', 'number', 'min="0" max="5" step=".5"') +
     line('Data de conclusão', 'finished', 'date', 'max="' + today + '"') + area('Resenha', 'review');
   async function save(data, row) {
@@ -22,11 +25,18 @@ export async function library(ctx) {
     if (data.kind === 'link' && !link) throw new UserError('Informe o endereço do link.');
     const finished = data.state === 'concluido' ? data.finished || row?.finished || today : '';
     if (finished > today) throw new UserError('Use uma data de conclusão até hoje.');
-    await planner.save('books', { ...data, name: required(data.name), pages, current, link, finished,
-      rating: data.rating === '' ? null : number(data.rating, { max: 5 }) }, row?.id);
+    const fields = { ...data, name: required(data.name), pages, current, link, finished,
+      progressPercent: data.progressPercent === '' ? null : number(data.progressPercent, { max: 100 }),
+      rating: data.rating === '' ? null : number(data.rating, { max: 5 }) };
+    if (!row) await planner.save('books', fields);
+    else {
+      const changed = ['current','progressPercent','state','rating'].some(key => fields[key] !== (row[key] ?? null));
+      await planner.commitAurora(crypto.randomUUID(), [{ kind: 'books', id: row.id, before: row, fields },
+        ...(changed ? [readingJournal(row.id, fields, today)] : [])]);
+    }
     await saved('Referência salva.');
   }
-  const targetsView = [...targets].sort((a, b) => b.year - a.year);
+  const targetsView = targets.filter(row => row.year).sort((a, b) => b.year - a.year);
   const metadata = card('Metas anuais de leitura', list(targetsView, 'Nenhuma meta anual cadastrada.', row => {
     const li = entry(String(row.year));
     const count = items.filter(item => item.kind === 'livro' && item.state === 'concluido' && item.finished.startsWith(String(row.year) + '-')).length;
@@ -48,12 +58,28 @@ export async function library(ctx) {
       });
     await saved('Meta anual salva.');
   }));
-  return [card('Nova referência', editor(fields, 'Adicionar referência', {}, data => save(data))), metadata,
+  const monthly = card('Metas mensais de leitura', list(targets.filter(row => row.month).sort((a,b) => b.month.localeCompare(a.month)),
+    'Nenhuma meta mensal cadastrada.', row => {
+      const node = entry(row.month);
+      const done = items.filter(item => item.kind === 'livro' && item.state === 'concluido' && item.finished?.startsWith(row.month + '-')).length;
+      node.append(el('p', done + ' de ' + row.target + ' livros concluídos'));
+      return node;
+    }), editor(line('Mês da meta de leitura', 'month', 'month', 'required') +
+      line('Quantidade mensal de livros', 'target', 'number', 'required min="1"'), 'Salvar meta mensal',
+    { month: today.slice(0, 7) }, async data => {
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(data.month)) throw new UserError('Informe um mês válido.');
+      await planner.save('readingGoals', { month: data.month, target: number(data.target, { min: 1, integer: true }) },
+        targets.find(row => row.month === data.month)?.id, (row, rows) => {
+          if (rows('readingGoals').some(other => other.id !== row.id && other.month === row.month)) throw new UserError('Já existe uma meta para o mês.');
+        });
+      await saved('Meta mensal salva.');
+    }));
+  return [card('Nova referência', editor(fields, 'Adicionar referência', {}, data => save(data))), metadata, monthly,
     ...Object.entries(bookStates).map(([state, label]) => card(label,
       list(items.filter(row => row.state === state), 'Nenhuma referência nesta situação.', row => {
         const node = entry(row.name);
-        const percentage = bookProgress(row.pages, row.current, row.state);
-        node.append(el('p', [kinds[row.kind], row.author, row.current + (row.pages ? '/' + row.pages : '') + ' páginas',
+        const percentage = row.state === 'concluido' ? 100 : row.progressPercent ?? bookProgress(row.pages, row.current, row.state);
+        node.append(el('p', [kinds[row.kind], row.author, row.genre, row.format, row.current + (row.pages ? '/' + row.pages : '') + ' páginas',
           percentage == null ? null : percentage + '%', row.rating == null ? null : row.rating + '/5', row.finished].filter(Boolean).join(' · ')),
         el('p', row.review));
         if (row.link) {
@@ -63,6 +89,13 @@ export async function library(ctx) {
           link.rel = 'noopener noreferrer';
           node.append(link);
         }
+        const timeline = history.filter(item => item.action === 'book_progress' && item.target === row.id).slice(-8).reverse();
+        if (timeline.length) node.append(list(timeline, '', item => {
+          const li = entry();
+          li.append(el('p', [item.effective, item.correction && 'Correção', item.pages == null ? '' : item.pages + ' páginas',
+            item.percent == null ? '' : item.percent + '% informado', item.readingMinutes ? item.readingMinutes + ' min' : '', bookStates[item.state]].filter(Boolean).join(' · ')));
+          return li;
+        }));
         node.append(editForm('Editar referência', fields, 'Salvar referência', row, data => save(data, row)),
           list(quotes.filter(item => item.book === row.id), 'Sem citações.', quote => {
             const li = entry();

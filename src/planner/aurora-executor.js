@@ -1,3 +1,4 @@
+import { readingCommand, prepareReading, readingJournal } from './reading-commands.js';
 import { studyCommand, prepareStudy } from './study-commands.js';
 import { productivityCommand, prepareProductivity } from './productivity-commands.js';
 import { agendaSeriesCommand, prepareAgendaSeries } from './agenda-series.js';
@@ -16,6 +17,8 @@ const days = { hoje: 0, amanha: 1 };
 const frequencies = { diariamente: 'diaria', semanalmente: 'semanal', mensalmente: 'mensal' };
 
 export function parseOperation(text) {
+  const localReading = readingCommand(text);
+  if (localReading) return localReading;
   const study = studyCommand(text);
   if (study) return study;
   const productivity = productivityCommand(text);
@@ -62,7 +65,7 @@ export async function prepareBatch(ctx, input) {
   if (new Set(parts.map(normalize)).size !== parts.length) throw new UserError('Há comandos repetidos na mesma mensagem.');
   const specs = parts.map(part => {
     const parsed = parseOperation(part);
-    if (['daily','agenda-series','productivity','study'].includes(parsed?.type)) return parsed;
+    if (['daily','agenda-series','productivity','study','reading-local'].includes(parsed?.type)) return parsed;
     const action = ctx.planner.canCommitMixed && legacyCommand(part, ctx.today);
     return action ? { type: 'legacy', action } : parsed;
   });
@@ -70,6 +73,9 @@ export async function prepareBatch(ctx, input) {
   const plan = { id: uuid(), requiresConfirmation: false, steps: [], changes: [], legacy: [] };
   for (const action of specs) {
     switch (action.type) {
+      case 'reading-local':
+        await prepareReading(ctx, action, plan);
+        break;
       case 'study':
         await prepareStudy(ctx, action, plan);
         break;
@@ -120,7 +126,8 @@ export async function prepareBatch(ctx, input) {
         const [book] = books;
         if (book.pages && action.page > book.pages) throw new UserError('A página excede o total do livro.');
         plan.steps.push('Atualizar página de leitura');
-        plan.changes.push(update('books', book, { current: action.page }));
+        plan.changes.push(update('books', book, { current: action.page, progressPercent: null }),
+          readingJournal(book.id, { current: action.page }, ctx.today));
         break;
       }
       case 'routine': {

@@ -26,3 +26,18 @@ test('estudo registra duração e questões na mesma sessão, com revisão aprov
   assert.equal((await ctx.planner.list('reminders'))[0].date, '2027-03-05');
   assert.match((await run('Quanto evoluí nos estudos neste mês?')).reads[0], /120 minutos.*14 acertos/);
 });
+
+test('leitura distingue páginas, percentual, sessão e referência ambígua', async () => {
+  const { ctx, run } = example();
+  await run('cadastrar livro: Livro A; cadastrar livro: Livro B; retomar livro: Livro A; retomar livro: Livro B');
+  await assert.rejects(run('Li dez páginas hoje.'), /único livro/);
+  await run('Li dez páginas de Livro A hoje; pausar livro: Livro B');
+  await run('Estou em 35% do livro.');
+  await run('Li por 30 minutos hoje.');
+  await run('Terminei esse livro e dou cinco estrelas.');
+  assert.match((await run('Quantos livros já li este ano?')).reads[0], /1 livro/);
+  const book = (await ctx.planner.list('books')).find(row => row.name === 'Livro A');
+  assert.deepEqual([book.current, book.progressPercent, book.rating], [10,35,5]);
+  const history = await ctx.planner.list('auroraHistory');
+  assert.equal(history.filter(row => row.target === book.id && row.readingMinutes === 30).length, 1);
+});

@@ -226,3 +226,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - Estudos aceita cadastro da hierarquia pela Aurora, captura explícita de duração e questões, consulta mensal e revisão espaçada mediante aprovação. Os lembretes são reaproveitados por sessão e intervalo. Ao reorganizar um dia perdido, a proposta move apenas revisões pendentes, sem criar sessão ou resultado fictício.
 - Próximo ponto: Biblioteca, com edição de páginas, percentual, avaliação, histórico e seleção inequívoca do livro.
+
+- Biblioteca distingue livro ativo de referência ambígua. Comandos registram páginas, percentual independente, duração, avaliação e conclusão. O histórico registra correções, e a interface inclui formato, gênero, pausa e metas mensais.
+- Próximo ponto: ampliar balanços por período e recuperar conquistas da conta sem contabilizar itens arquivados.

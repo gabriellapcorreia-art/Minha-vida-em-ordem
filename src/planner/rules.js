@@ -5,7 +5,7 @@ export const projectStates = { ideia: 'Banco de ideias', planejado: 'Planejament
 export const taskStates = { aberta: 'A fazer', em_andamento: 'Em andamento', concluida: 'Concluída', cancelada: 'Cancelada', arquivada: 'Arquivada' };
 export const priorities = { baixa: 'Baixa', normal: 'Normal', alta: 'Alta' };
 export const studyKinds = { novo: 'Conteúdo novo', revisao: 'Revisão', diagnostico: 'Diagnóstico', fixacao: 'Fixação', treinamento: 'Treinamento' };
-export const bookStates = { desejado: 'Desejado', leitura: 'Em leitura', concluido: 'Concluído', abandonado: 'Abandonado' };
+export const bookStates = { desejado: 'Desejado', leitura: 'Em leitura', pausado: 'Pausado', concluido: 'Concluído', abandonado: 'Abandonado' };
 export const goalModes = { manual: 'Manual (%)', numerico: 'Numérico', projetos: 'Automático por tarefas', habitos: 'Automático por hábitos' };
 export const goalStates = { ativa: 'Ativa', pausada: 'Pausada', concluida: 'Concluída', cancelada: 'Cancelada', arquivada: 'Arquivada' };
 

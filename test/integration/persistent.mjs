@@ -304,6 +304,15 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   assert.equal((await p1.list('reminders')).filter(row => row.studyTopic).length, 4);
   assert.ok((await p1.list('sessions')).some(row => row.minutes === 120 && row.correct === 14));
   console.log('Estudos e revisão espaçada validados em duas sessões.');
+  const reading = { ...study, enabledModules: [...study.enabledModules, 'biblioteca'] };
+  await executeBatch(p1, await prepareBatch(reading, 'cadastrar livro: Leitura fictícia; retomar livro: Leitura fictícia; Li dez páginas hoje.'));
+  await executeBatch(p2, await prepareBatch({ ...reading, planner: p2 }, 'Estou em 35% do livro.'));
+  await executeBatch(p1, await prepareBatch(reading, 'Terminei esse livro e dou cinco estrelas.'));
+  const recordedBook = (await p2.list('books')).find(row => row.name === 'Leitura fictícia');
+  assert.deepEqual([recordedBook.current, recordedBook.progressPercent, recordedBook.rating], [10, 35, 5]);
+  assert.equal((await pB.list('books')).length, 0);
+  console.log('Biblioteca preservou páginas, percentual, avaliação e isolamento.');
+
 
 
 

@@ -127,9 +127,10 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
           journal.push({ kind: patch.kind, id: patch.id, before, after, ...(patch.identity && { identity: patch.identity }) });
         }
         const date = new Date().toISOString();
-        operations.push({ id: operation, date, count: journal.length + legacy.length, journal, ...(legacy.length && { mixed: true, legacyUndo: reversibleLegacy(legacy) }) });
+        const applied = changes.filter(patch => !patch.silent).length + legacy.length;
+        operations.push({ id: operation, date, count: applied, journal, ...(legacy.length && { mixed: true, legacyUndo: reversibleLegacy(legacy) }) });
         bucket(data, 'auroraHistory').push({ id: operation, action: 'lote', target: operation, date });
-        return { applied: journal.length + legacy.length, duplicate: false };
+        return { applied, duplicate: false };
       }, legacy.length ? (owner, revision, _retry, records) => repository.commitMixed(owner, revision, operation, records, legacy) : undefined);
     },
     async undoAurora(operation) {

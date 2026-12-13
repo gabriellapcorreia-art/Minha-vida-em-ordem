@@ -14,7 +14,7 @@ function naturalKey(kind, row) {
   if (kind === 'auroraAlerts') return row.window;
   if (kind === 'rituais') return row.date;
   if (kind === 'reminders' && row.source) return row.source;
-  if (kind === 'readingGoals') return String(row.year);
+  if (kind === 'readingGoals') return row.month || String(row.year);
   if (kind === 'faturas') return row.card && row.month ? row.card + ':' + row.month : '';
   return row.origin && row.date ? row.origin + ':' + row.date : '';
 }
