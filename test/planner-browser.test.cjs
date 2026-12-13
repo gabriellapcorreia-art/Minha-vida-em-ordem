@@ -275,7 +275,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await click('Atualizar previsão financeira', box('Item fictício de desejo'));
   await page.getByText('Previsão financeira atualizada.', { exact: true }).waitFor();
   await nav('evolucao', 'Período do balanço');
-  await page.getByLabel('Período').selectOption('mes');
+  await box('Período do balanço').locator('select[name=period]').selectOption('mes');
   await click('Atualizar balanço');
   await page.getByText(/sem registro · .* não programado/).waitFor();
   await nav('inicio', 'Ritual matinal');

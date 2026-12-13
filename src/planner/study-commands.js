@@ -1,3 +1,5 @@
+import { dayInZone } from '../domain.js';
+import { eventOnDay } from './rules.js';
 import { prepareCareer } from './career.js';
 import { normalize, toInstant } from '../domain.js';
 import { UserError } from '../errors.js';
@@ -132,11 +134,13 @@ export async function prepareStudy(ctx, action, plan) {
       !marks.some(mark => mark.reminder === row.id && mark.date === previous && (mark.done || mark.skipped)));
     if (!pending.length) { result('Nenhuma revisão pendente foi registrada para ontem.'); return; }
     plan.requiresConfirmation = true;
+    const calendar = ctx.enabledModules.includes('agenda') ? (await ctx.store.list('agenda')).filter(row => row.status === 'agendado' && !row.arquivado) : [];
+    const busy = day => calendar.some(event => eventOnDay(event, day, value => dayInZone(new Date(value), ctx.zone)));
     const occupied = new Set(reminders.filter(row => row.studyTopic && !row.archived && row.date >= ctx.today)
       .map(row => row.studyTopic + ':' + row.date));
     for (const row of pending) {
       let index = 1;
-      while (index <= 30 && occupied.has(row.studyTopic + ':' + future(ctx.today, index))) index++;
+      while (index <= 30 && (occupied.has(row.studyTopic + ':' + future(ctx.today, index)) || busy(future(ctx.today, index)))) index++;
       if (index > 30) throw new UserError('Nenhum dia livre para revisão nos próximos 30 dias.');
       const day = future(ctx.today, index);
       occupied.add(row.studyTopic + ':' + day);

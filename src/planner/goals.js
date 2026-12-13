@@ -20,8 +20,10 @@ export async function goals(ctx) {
   const modes = Object.fromEntries(Object.entries(goalModes).filter(([mode]) =>
     mode === 'projetos' ? ctx.enabledModules.includes('projetos') :
       mode === 'habitos' ? ctx.enabledModules.includes('habitos') : true));
-  const fields = line('Nome da meta', 'name', 'text', 'required maxlength="150"') + area('Descrição', 'description') +
-    line('Prazo', 'deadline', 'date') + select('Cálculo', 'mode', modes) +
+  const horizons = { livre: 'Sem período fixo', mensal: 'Mensal', trimestral: 'Trimestral', anual: 'Anual' };
+  const fields = (item = {}) => line('Nome da meta', 'name', 'text', 'required maxlength="150"') + area('Descrição', 'description') +
+    line('Prazo', 'deadline', 'date') + select('Horizonte da meta', 'horizon', horizons) +
+    select('Meta maior', 'parentGoal', options(goals.filter(goal => goal.id !== item.id)), 'Sem meta maior') + select('Cálculo', 'mode', modes) +
     line('Alvo numérico', 'target', 'number', 'min="0.01" step="any"') + line('Unidade', 'unit', 'text') +
     multiSelect('Projetos vinculados', 'projects', options(projects)) +
     select('Situação da meta', 'state', goalStates);
@@ -35,8 +37,17 @@ export async function goals(ctx) {
     await planner.save('goals', {
       name: required(data.name), description: text(data.description), deadline: data.deadline, mode: data.mode,
       target, unit: data.mode === 'manual' ? '%' : text(data.unit), projects: linkedProjects,
-      state: data.state, habits: row?.habits ?? [], createdDay: row?.createdDay ?? today,
-    }, row?.id);
+      state: data.state, horizon: data.horizon, parentGoal: data.parentGoal, habits: row?.habits ?? [], createdDay: row?.createdDay ?? today,
+    }, row?.id, (candidate, list) => {
+      const all = new Map(list('goals').map(goal => [goal.id,goal]));
+      const history = new Set([candidate.id]);
+      let parent = candidate.parentGoal;
+      while (parent) {
+        if (history.has(parent) || !all.has(parent)) throw new UserError('Escolha uma linhagem válida de metas, sem ciclos.');
+        history.add(parent);
+        parent = all.get(parent).parentGoal;
+      }
+    });
     await saved('Meta salva.');
   }
   return [card('Minhas metas', list(goals, 'Nenhuma meta cadastrada.', row => {
@@ -44,6 +55,11 @@ export async function goals(ctx) {
     const { value, target, unit } = goalProgress(row, { logs, tasks, records, habits, today });
     node.append(el('p', goalStates[row.state] + ' · ' + (target ? value + ' de ' + target + ' ' + unit : 'Sem tarefas no projeto')),
       el('p', row.description));
+    if (row.horizon && row.horizon !== 'livre') node.append(el('p', horizons[row.horizon]));
+    const parent = goals.find(goal => goal.id === row.parentGoal);
+    if (parent) node.append(el('p', 'Etapa de ' + parent.name));
+    const children = goals.filter(goal => goal.parentGoal === row.id);
+    if (children.length) node.append(el('p', children.filter(goal => goal.state === 'concluida').length + '/' + children.length + ' etapas concluídas.'));
     const linked = (row.habits ?? []).map(id => activeHabits.get(id)).filter(Boolean);
     if (linked.length) node.append(el('p', 'Hábitos vinculados: ' + linked.join(', ')));
     const linkedProjects = projects.filter(item => (row.projects ?? [row.project]).includes(item.id));
@@ -55,7 +71,7 @@ export async function goals(ctx) {
       progress.setAttribute('aria-label', 'Progresso de ' + row.name);
       node.append(progress);
     }
-    node.append(editForm('Editar meta', fields, 'Salvar meta', { ...row, projects: row.projects ?? [row.project] }, (data, form) => save(data, row, form)));
+    node.append(editForm('Editar meta', fields(row), 'Salvar meta', { ...row, projects: row.projects ?? [row.project] }, (data, form) => save(data, row, form)));
     if (activeHabits.size) {
       node.append(editForm('Vincular ou remover hábito', select('Hábito', 'habit', activeHabits), 'Atualizar vínculo', {}, async data => {
         if (!activeHabits.has(data.habit)) throw new UserError('Hábito indisponível.');
@@ -87,5 +103,5 @@ export async function goals(ctx) {
         }), history);
     }
     return node;
-  })), card('Nova meta', editor(fields, 'Criar meta', {}, (data, form) => save(data, undefined, form)))];
+  })), card('Nova meta', editor(fields(), 'Criar meta', { horizon: 'livre' }, (data, form) => save(data, undefined, form)))];
 }

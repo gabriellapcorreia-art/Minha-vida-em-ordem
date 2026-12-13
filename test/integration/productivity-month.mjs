@@ -38,6 +38,8 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   await run(month + '26', 'corrigir progresso da meta: Meta pessoal | data=2027-04-16 | valor=6 | motivo=Conferência', true);
   const goals = await run(month + '30', 'consultar meta: Meta pessoal; consultar meta: Meta profissional', false, second, otherStore);
   assert.match(goals.reads.join(' '), /informado · 6 de 40.*calculado · 1 de 2/);
+  const quarter = await applyPlan(context(month + '30', second, otherStore), { type: 'balanco', period: 'trimestral' });
+  assert.match(quarter, /120 min.*1 conquista.*1 livro/);
   const report = await applyPlan(context(month + '30', second, otherStore), { type: 'balanco', period: 'mensal' });
   assert.match(report, /120 min.*1 conquista.*1 livro/);
   const monthRows = (await otherStore.list('conquistas')).filter(row => row.data_conquista?.startsWith(month));

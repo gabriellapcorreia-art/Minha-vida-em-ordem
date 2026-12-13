@@ -99,6 +99,8 @@ export async function evolution(ctx) {
         books.filter(row => row.kind === 'livro' && row.state === 'concluido' && within(row.finished)).length,
         books.filter(row => row.kind === 'livro' && row.state === 'concluido' && earlier(row.finished)).length, 'livro(s) concluído(s)')] : []),
       metric('Conquistas', grat, rows => rows.length + ' conquista(s) registrada(s)'),
+      ...(ctx.enabledModules.includes('conquistas') ? [comparison('Comparação de conquistas', grat.length,
+        wins.filter(row => !row.arquivado && earlier(row.data_conquista)).length, 'conquista(s)')] : []),
       card('Metas · posição atual', goalList),
       metric('Fitness', workouts.filter(row => within(row.date)), rows => rows.filter(row => row.status === 'realizado').length + ' realizado(s) de ' + rows.length + ' registro(s)'),
       metric('Hidratação', hydration.filter(row => !row.archived && within(row.date)), rows => rows.reduce((n, row) => n + row.volume, 0) + ' ml registrados'),

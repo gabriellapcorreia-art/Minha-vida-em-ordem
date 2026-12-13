@@ -240,3 +240,7 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - Formação e carreira usa coleção privada em Estudos, com formação, certificado, currículo, candidatura e oportunidade. A interface e a Aurora cadastram, consultam, editam, arquivam e vinculam documentos privados sem duplicar o arquivo.
 - Próximo ponto exato: validar o calendário de revisões com disponibilidade da Agenda para o mês todo e apresentar antecipadamente os conflitos do replanejamento. Em seguida, oferecer retrospectiva mensal de conquistas e comparação mais abrangente de evolução antes de fechar o Grupo 2.
+
+- Metas aceitam horizonte mensal, trimestral ou anual e relação com uma meta maior, sem permitir ciclo. A comparação de evolução inclui conquistas. Revisões remarcadas respeitam dias com compromissos já lançados na Agenda.
+- A regressão mobile passou a selecionar o controle de período dentro do próprio cartão, distinguindo-o dos rótulos das comparações.
+- Ponto exato para retomar após a validação: em `src/planner/project-replan.js` e `productivity-commands.js`, somar despesas já vinculadas ao projeto sem copiar registros nem confundir custo previsto com realizado. Adicionar teste concorrente em que o orçamento muda antes da aprovação. Depois, ampliar a organização de aulas e conteúdos e o contexto conversacional de Biblioteca.
