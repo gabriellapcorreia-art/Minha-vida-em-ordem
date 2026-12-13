@@ -42,7 +42,7 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const today = dayInZone(new Date());
   const seed = {
     experience: { configured: true, nickname: 'Perfil fictício', assistant: 'Íris', palette: 'oceano', proactivity: 'ativa',
-      theme: 'automatico', style: 'direto', enabled: ['financeiro', 'metas', 'projetos', 'agenda', 'lembretes', 'backup', 'aurora-config'] },
+      theme: 'automatico', style: 'direto', enabled: ['financeiro', 'metas', 'projetos', 'agenda', 'lembretes', 'backup', 'aurora-config', 'estudos', 'biblioteca', 'conquistas'] },
     checklistMarks: { item: crypto.randomUUID(), date: today }, reminderMarks: { reminder: crypto.randomUUID(), date: today },
     goals: { state: 'ativa', mode: 'manual', target: 10, deadline: today },
     tasks: { state: 'aberta', deadline: today }, lembretes: {},
@@ -325,6 +325,14 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   assert.equal((await otherStore.list('conquistas')).find(row => row.id === achievement.id).arquivado, true);
   assert.equal((await coreB.list('conquistas')).length, 0);
   console.log('Pote preservou conquista retroativa, vínculo, arquivamento e isolamento.');
+  const career = { ...wins, enabledModules: [...wins.enabledModules, 'documentos'] };
+  const document = await p1.save('documentos', { name: 'Declaração fictícia' });
+  await executeBatch(p1, await prepareBatch(career, 'cadastrar carreira: Certificado | Curso de teste | Organização fictícia'));
+  await executeBatch(p2, await prepareBatch({ ...career, planner: p2 }, 'vincular carreira: Curso de teste | Declaração fictícia'));
+  assert.equal((await p1.list('careerRecords')).find(row => row.name === 'Curso de teste').document, document.id);
+  assert.equal((await pB.list('careerRecords')).length, 0);
+  console.log('Registro de carreira permaneceu associado ao documento privado da mesma conta.');
+
 
 
 
@@ -404,6 +412,18 @@ async function verifyMobile(config, account, otherDevice) {
     await habit.getByRole('button', { name: 'Personalizar lembrete', exact: true }).click();
     await page.getByText('Escolha sobre lembrete salva.', { exact: true }).waitFor({ timeout: 10000 });
 
+    await page.locator('nav a[href="#inicio"]').click();
+    await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
+    await page.locator('nav a[href="#metas"]').click();
+    const goal = page.getByRole('heading', { name: 'Progresso fictício', exact: true }).locator('..');
+    await goal.getByText(/Original · substituído/).waitFor({ timeout: 10000 });
+    await goal.getByRole('button', { name: 'Filtrar histórico', exact: true }).click();
+    await goal.getByText(/Correção/).first().waitFor({ timeout: 10000 });
+    await page.locator('nav a[href="#estudos"]').click();
+    await page.getByRole('heading', { name: 'Formação e carreira', exact: true }).waitFor({ timeout: 10000 });
+    await page.locator('nav a[href="#conquistas"]').click();
+    await page.getByRole('button', { name: 'Filtrar conquistas', exact: true }).click();
+    await page.getByRole('heading', { name: 'Conquistas arquivadas', exact: true }).waitFor({ timeout: 10000 });
     await page.locator('nav a[href="#inicio"]').click();
     await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));

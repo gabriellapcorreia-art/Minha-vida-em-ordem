@@ -1,3 +1,4 @@
+import { careerView } from './career.js';
 import { UserError } from '../errors.js';
 import { number, studyKinds } from './rules.js';
 import { card, el, list, line, area, select, options, editor, editForm, entry, required } from './fields.js';
@@ -48,6 +49,7 @@ export async function studies(ctx) {
     await planner.save(kind, { ...data, name: required(data.name) });
     await saved(message);
   }
+  const careers = await careerView(ctx);
   return [card('Organização de estudos', list(courses, 'Cadastre um curso para começar.', course => {
     const node = entry(course.name);
     const courseSubjects = subjects.filter(subject => subject.course === course.id);
@@ -81,8 +83,9 @@ export async function studies(ctx) {
       'Criar disciplina', {}, data => addTo('subjects', data, 'Disciplina criada.')))] : []),
     ...(subjects.length ? [card('Novo assunto', editor(fields('Nome do assunto', select('Disciplina', 'subject', subjectOptions) +
       line('Prazo do assunto', 'deadline', 'date')), 'Criar assunto', {}, data => addTo('topics', data, 'Assunto criado.')))] : []),
+    careers,
     ...(topics.length ? [card('Nova sessão', editor(sessionFields, 'Registrar sessão', { day: today }, data => saveSession(data))),
-      card('Histórico de estudos', list([...sessions].sort((a, b) => b.day.localeCompare(a.day)), 'Nenhuma sessão registrada.', row => {
+      card('Histórico de estudos', list([...sessions].sort((a, b) => (b.day ?? '').localeCompare(a.day ?? '')), 'Nenhuma sessão registrada.', row => {
         const node = entry(topicOptions.get(row.topic) ?? 'Sessão de estudo');
         node.append(el('p', [row.day, studyKinds[row.kind], row.minutes + ' min', row.questions + ' questões',
           row.correct + ' acertos', row.wrong + ' erros', row.score == null ? null : row.score + '/' + row.maximum + ' pontos',

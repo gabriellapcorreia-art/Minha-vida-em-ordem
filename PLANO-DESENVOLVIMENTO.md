@@ -237,3 +237,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - A Aurora também agenda prova, trabalho, aula ou atividade com data/hora informadas e vínculo ao assunto. Permite classificar assunto e vinculá-lo a uma meta. Reorganizar revisões evita escolher um dia já ocupado por outra revisão do mesmo assunto.
 - O cenário integrado de abril de 2027 usa duas sessões e inclui projetos, divergência concorrente, revisão, leitura, correções e conquistas retroativas. A liberação para uso real continua pendente.
 - Próximo ponto exato: separar formação, certificados, candidaturas e oportunidades em Estudos, com vínculo privado à Central de Documentos. Validar criação, edição, consulta e arquivamento na interface e na Aurora antes de considerar o Grupo 2 concluído.
+
+- Formação e carreira usa coleção privada em Estudos, com formação, certificado, currículo, candidatura e oportunidade. A interface e a Aurora cadastram, consultam, editam, arquivam e vinculam documentos privados sem duplicar o arquivo.
+- Próximo ponto exato: validar o calendário de revisões com disponibilidade da Agenda para o mês todo e apresentar antecipadamente os conflitos do replanejamento. Em seguida, oferecer retrospectiva mensal de conquistas e comparação mais abrangente de evolução antes de fechar o Grupo 2.

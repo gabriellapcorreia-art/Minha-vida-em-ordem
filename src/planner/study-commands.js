@@ -1,3 +1,4 @@
+import { prepareCareer } from './career.js';
 import { normalize, toInstant } from '../domain.js';
 import { UserError } from '../errors.js';
 import { number } from './rules.js';
@@ -24,6 +25,8 @@ export function studyCommand(text) {
   if (appointment) return { type: 'study', verb: 'appointment', category: normalize(appointment[1]), parts: appointment[2].split('|').map(value => value.trim()) };
   const update = /^(classificar assunto|vincular assunto a meta)\s*:\s*(.+)$/iu.exec(input);
   if (update) return { type: 'study', verb: normalize(update[1]), parts: update[2].split('|').map(value => value.trim()) };
+  const career = /^(cadastrar|consultar|corrigir|arquivar|vincular|atualizar)\s+carreira\s*:\s*(.+)$/iu.exec(input);
+  if (career) return { type: 'study', verb: 'career', operation: normalize(career[1]), parts: career[2].split('|').map(value => value.trim()) };
   const hierarchy = /^criar\s+(curso|disciplina|assunto)\s*:\s*(.+)$/iu.exec(input);
   if (hierarchy) return { type: 'study', verb: normalize(hierarchy[1]), parts: hierarchy[2].split('|').map(value => value.trim()) };
   return null;
@@ -41,6 +44,7 @@ function future(day, duration) {
 
 export async function prepareStudy(ctx, action, plan) {
   if (!ctx.enabledModules.includes('estudos')) throw new UserError('Ative Estudos para usar este comando.');
+  if (action.verb === 'career') return prepareCareer(ctx, action, plan);
   const [courses, subjects, topics, sessions, reminders, marks] = await Promise.all(
     ['courses','subjects','topics','sessions','reminders','reminderMarks'].map(async kind => {
       const rows = new Map((await ctx.planner.list(kind)).map(row => [row.id, row]));

@@ -44,7 +44,7 @@ export async function goals(ctx) {
     const { value, target, unit } = goalProgress(row, { logs, tasks, records, habits, today });
     node.append(el('p', goalStates[row.state] + ' · ' + (target ? value + ' de ' + target + ' ' + unit : 'Sem tarefas no projeto')),
       el('p', row.description));
-    const linked = row.habits.map(id => activeHabits.get(id)).filter(Boolean);
+    const linked = (row.habits ?? []).map(id => activeHabits.get(id)).filter(Boolean);
     if (linked.length) node.append(el('p', 'Hábitos vinculados: ' + linked.join(', ')));
     const linkedProjects = projects.filter(item => (row.projects ?? [row.project]).includes(item.id));
     if (linkedProjects.length) node.append(el('p', 'Projetos vinculados: ' + linkedProjects.map(item => item.name).join(', ')));
@@ -59,7 +59,8 @@ export async function goals(ctx) {
     if (activeHabits.size) {
       node.append(editForm('Vincular ou remover hábito', select('Hábito', 'habit', activeHabits), 'Atualizar vínculo', {}, async data => {
         if (!activeHabits.has(data.habit)) throw new UserError('Hábito indisponível.');
-        const current = row.habits.includes(data.habit) ? row.habits.filter(id => id !== data.habit) : [...row.habits, data.habit];
+        const known = row.habits ?? [];
+        const current = known.includes(data.habit) ? known.filter(id => id !== data.habit) : [...known, data.habit];
         await planner.save('goals', { habits: current }, row.id);
         await saved('Vínculo atualizado.');
       }));

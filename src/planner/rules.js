@@ -34,7 +34,7 @@ export function goalProgress(goal, { logs, tasks, records, habits, today }) {
   }
   if (goal.mode === 'habitos') {
     const linked = new Set(habits.map(habit => habit.id));
-    const value = new Set(records.filter(row => linked.has(row.habito_id) && goal.habits.includes(row.habito_id) &&
+    const value = new Set(records.filter(row => linked.has(row.habito_id) && (goal.habits ?? []).includes(row.habito_id) &&
       row.status === 'concluido' && row.data >= goal.createdDay && row.data <= (goal.deadline || today) && row.data <= today)
       .map(row => row.habito_id + ':' + row.data)).size;
     return { value, target: goal.target, unit: 'registros' };

@@ -48,3 +48,16 @@ test('comparação trimestral alinha dias transcorridos e não ultrapassa o per�
   assert.deepEqual(previousComparable('2027-04-10','trimestre'), { start: '2027-01-01', end: '2027-01-10' });
   assert.deepEqual(previousComparable('2027-03-31','mes'), { start: '2027-02-01', end: '2027-02-28' });
 });
+
+test('carreira preserva documento da conta e arquivamento confirmado', async () => {
+  const { ctx, run } = example();
+  ctx.enabledModules.push('documentos');
+  const doc = await ctx.planner.save('documentos', { name: 'Comprovante fictício' });
+  await run('cadastrar carreira: Certificado | Curso curto | Organização fictícia');
+  await run('vincular carreira: Curso curto | Comprovante fictício');
+  await assert.rejects(run('arquivar carreira: Curso curto'), /Confirme/);
+  await run('arquivar carreira: Curso curto', true);
+  assert.match((await run('consultar carreira: Curso curto')).reads[0], /Arquivado/);
+  const [row] = await ctx.planner.list('careerRecords');
+  assert.equal(row.document, doc.id);
+});
