@@ -56,7 +56,7 @@ export async function auroraSettings(ctx) {
   const history = list(operations.slice(-10).reverse(), 'Nenhum lote registrado.', row => {
     const node = entry();
     node.append(el('p', row.date.slice(0, 10) + ' · ' + row.count + ' alteração(ões)' + (row.undone ? ' · Desfeito' : '')));
-    if (!row.undone && !row.mixed) {
+    if (!row.undone && (!row.mixed || row.legacyUndo?.length)) {
       const button = el('button', 'Desfazer lote', 'quiet');
       button.onclick = () => run(button, async () => { await planner.undoAurora(row.id); await ctx.saved('Lote desfeito.'); });
       node.append(button);

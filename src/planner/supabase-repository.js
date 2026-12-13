@@ -26,6 +26,12 @@ export function supabaseRepository(db) {
     commit(owner, expected, writeId, records) {
       return write('mvo_commit_workspace', { owner_id: owner, expected_revision: expected, operation_id: writeId, new_records: records });
     },
+    async readLegacy(owner, name, id) {
+      if (!['habitos_registros','agenda'].includes(name)) throw new UserError('Origem indisponível.');
+      const { data, error } = await db.from(name).select('*').eq('user_id', owner).eq('id', id).maybeSingle();
+      if (error) throw error;
+      return data;
+    },
     commitMixed(owner, expected, operation, records, actions) {
       return write('mvo_commit_mixed', { owner_id: owner, expected_revision: expected, operation_id: operation,
         new_records: records, legacy_actions: actions });

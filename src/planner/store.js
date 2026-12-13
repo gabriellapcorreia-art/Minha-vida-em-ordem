@@ -5,6 +5,20 @@ import { UserError } from '../errors.js';
 
 export const collections = new Set(['checklists', 'checklistItems', 'checklistMarks', 'goals', 'progress', 'projects', 'tasks', 'courses', 'subjects', 'topics', 'sessions', 'books', 'quotes', 'readingGoals', 'rituais', 'reminders', 'reminderMarks', 'auroraHistory', 'auroraOperations', 'auroraPreferences', 'auroraMemory', 'auroraAlerts', 'experience', 'moduleLabels', 'customAreas', 'customFields', 'customEntries', 'personalInbox', ...Object.keys(templates)]);
 
+function reversibleLegacy(rows) {
+  const inverses = [];
+  for (const row of rows) {
+    const keys = Object.keys(row.fields);
+    if (row.table === 'habitos' && row.before && keys.every(key => Object.is(row.before[key], row.fields[key]))) continue;
+    if (row.table === 'habitos_registros' && keys.every(key => ['habito_id','data','status'].includes(key))) {
+      inverses.push({ ...row, restore: { status: row.before?.status ?? 'nao_registrado' } });
+    } else if (row.table === 'agenda' && row.before && keys.every(key => ['status','serie_excecao'].includes(key))) {
+      inverses.push({ ...row, restore: Object.fromEntries(keys.map(key => [key, row.before[key]])) });
+    } else return null;
+  }
+  return inverses.length ? inverses : null;
+}
+
 export function createPlanner(storage, verifyOwner, locks = globalThis.navigator?.locks, repository) {
   function key(owner) { return 'mvo-planner-2027:' + owner; }
   function bucket(data, name) {
@@ -105,15 +119,30 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
           journal.push({ kind: patch.kind, id: patch.id, before, after, ...(patch.identity && { identity: patch.identity }) });
         }
         const date = new Date().toISOString();
-        operations.push({ id: operation, date, count: journal.length + legacy.length, journal, ...(legacy.length && { mixed: true }) });
+        operations.push({ id: operation, date, count: journal.length + legacy.length, journal, ...(legacy.length && { mixed: true, legacyUndo: reversibleLegacy(legacy) }) });
         bucket(data, 'auroraHistory').push({ id: operation, action: 'lote', target: operation, date });
         return { applied: journal.length + legacy.length, duplicate: false };
       }, legacy.length ? (owner, revision, _retry, records) => repository.commitMixed(owner, revision, operation, records, legacy) : undefined);
     },
-    undoAurora(operation) {
-      return change(data => {
+    async undoAurora(operation) {
+      const account = await verifyOwner();
+      const snapshot = bucket(await read(account), 'auroraOperations').find(row => row.id === operation);
+      if (!snapshot || snapshot.undone || snapshot.mixed && !snapshot.legacyUndo) throw new UserError('Operação indisponível para desfazer.');
+      const inverses = [];
+      for (const step of snapshot.legacyUndo ?? []) {
+        const original = await repository.readLegacy(account, step.table, step.id);
+        const expected = { ...step.before, ...step.fields };
+        if (!original || Object.keys(expected).some(key => JSON.stringify(expected[key]) !== JSON.stringify(original[key]))) {
+          throw new UserError('Há alterações posteriores. Nenhum registro foi desfeito.');
+        }
+        inverses.push({ table: step.table, id: step.id, before: original, fields: step.restore });
+      }
+      if (await verifyOwner() !== account) throw new UserError('Sessão inválida.');
+      const undoId = crypto.randomUUID();
+      return change((data, owner) => {
+        if (owner !== account) throw new UserError('Sessão inválida.');
         const audit = bucket(data, 'auroraOperations').find(row => row.id === operation);
-        if (!audit || audit.undone || audit.mixed) throw new UserError('Operação indisponível para desfazer.');
+        if (!audit || audit.undone || JSON.stringify(audit) !== JSON.stringify(snapshot)) throw new UserError('Operação indisponível para desfazer.');
         for (const patch of [...audit.journal].reverse()) {
           const rows = bucket(data, patch.kind);
           const index = rows.findIndex(row => patch.identity ? Object.entries(patch.identity).every(([key, value]) => row[key] === value) : row.id === patch.id);
@@ -125,7 +154,12 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
         }
         audit.undone = true;
         audit.journal = [];
-      });
+        delete audit.legacyUndo;
+        bucket(data, 'auroraHistory').push({ id: undoId, action: 'desfazer', target: operation, date: new Date().toISOString() });
+      }, inverses.length ? (owner, revision, _retry, records) => {
+        if (owner !== account) throw new UserError('Sessão inválida.');
+        return repository.commitMixed(owner, revision, undoId, records, inverses);
+      } : undefined);
     },
     forgetAurora(id) {
       return change(data => {

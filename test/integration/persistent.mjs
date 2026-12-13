@@ -113,6 +113,11 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const [morning] = (await p1.list('checklists')).filter(row => row.name === 'Manhã');
   const [water] = (await p1.list('checklistItems')).filter(row => row.list === morning.id && row.kind === 'manual');
   assert.equal((await p1.list('checklistMarks')).some(mark => mark.item === water.id), false);
+  const finishedChecklist = await prepareBatch(daily, 'Fiz todo o checklist da manhã.');
+  await executeBatch(p1, finishedChecklist);
+  await p1.undoAurora(finishedChecklist.id);
+  assert.equal((await core.list('habitos_registros')).find(row => row.habito_id === vitamins.id).status, 'nao_registrado');
+  assert.equal((await p1.list('checklistMarks')).some(mark => mark.item === water.id), false);
   await executeBatch(p1, await prepareBatch(daily, 'Fiz todo o checklist da manhã.'));
   await executeBatch(p1, await prepareBatch(daily, 'Na verdade, ainda não tomei minhas vitaminas.'));
   assert.equal((await core.list('habitos_registros')).find(row => row.habito_id === vitamins.id).status, 'nao_concluido');

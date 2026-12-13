@@ -153,7 +153,7 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 ### Conclusão em lote do Grupo 1
 
-- O checklist de uma lista agora prepara um lote atômico que ignora itens já concluídos e fora da data e valida a lista, os itens e os vínculos antes da gravação. A conversa aceita lista explícita, exceção com contexto e correção de situação. A reabertura individual mantém o histórico. Desfazer um lote misto inteiro segue pendente.
+- O checklist de uma lista agora prepara um lote atômico que ignora itens já concluídos e fora da data e valida a lista, os itens e os vínculos antes da gravação. A conversa aceita lista explícita, exceção com contexto e correção de situação. A reabertura individual mantém o histórico. A compensação integral foi adicionada para lotes mistos de situação de checklist, hábito e Agenda. Lotes com outros tipos de escrita ainda exigem correção individual.
 - Próximo ponto: Agenda. Definir identidade estável da série e da ocorrência, preservação de ocorrências registradas e regras distintas de edição da série ou do compromisso.
 
 ### Agenda recorrente
@@ -173,3 +173,9 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - Ajuste de validação final: o reagendamento da série altera a hora comum das próximas ocorrências, mantendo duração, exceções e dias originais. O importador aceita backups anteriores às colunas de série e frequência. O teste mobile autenticado passou a criar uma série pela interface.
 - Próximo ponto exato: adicionar compensação atômica de um lote misto no histórico, validando os valores atuais das origens e restaurando as marcações anteriores sem apagar o histórico. Em seguida, validar uma semana completa em duas sessões com o relógio controlado, fila de lembretes e alteração concorrente.
+
+
+### Compensação do checklist em lote
+
+- O histórico pode desfazer lotes mistos de conclusão, desde que as marcações e compromissos ainda coincidam com os resultados gravados. A mudança usa a mesma transação de escrita, preserva o evento de auditoria e restaura uma marca nova de hábito para “sem registro”.
+- Próximo ponto exato: em `test/integration/persistent.mjs`, converter a semana fictícia em um teste com dois clientes autenticados e relógio controlado. Combinar rotina noturna, série com exceção, hábitos fora da programação, cancelamento de lembrete e restauração de uma sessão. Medir a consistência dos resumos ao final de cada dia.
