@@ -205,3 +205,9 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - Lembretes vinculados ao identificador da série agora derivam sua entrega da ocorrência individual. O servidor usa identidade por lembrete, ocorrência e data e cancela as entregas pendentes quando a série é cancelada.
 - Próximo ponto após a integração final do Grupo 1: começar Metas e Projetos pela camada de comandos da Aurora. Preservar ficha de progresso, vínculos Agenda–Tarefas e confirmação antes de alterar prioridades ou prazos.
+
+### Grupo 2 · primeira entrega de Metas e Projetos
+
+- A Aurora prepara cadastro, consulta, edição e mudanças de situação de metas, projetos e tarefas. Lotes podem criar um projeto, vinculá-lo à meta e gravar tarefa com prazo na Agenda usando o mesmo ID. Mudanças de prazo e prioridade exigem confirmação. Dependência aberta bloqueia conclusão.
+- A consulta distingue progresso manual de cálculo por tarefas. Balanços semanal, mensal e anual contam eventos com data registrada. As telas anteriores seguem disponíveis.
+- Próximo ponto exato: implementar rascunho de plano orientado por objetivo, com decomposição em etapas e estimativa de recursos, sem efetivar mudanças até aprovação. Depois ampliar consulta retrospectiva, histórico e sugestões de atraso de projetos antes de passar para Estudos.

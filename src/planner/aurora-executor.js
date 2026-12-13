@@ -1,3 +1,4 @@
+import { productivityCommand, prepareProductivity } from './productivity-commands.js';
 import { agendaSeriesCommand, prepareAgendaSeries } from './agenda-series.js';
 import { dailyCommand, prepareDaily } from './daily-commands.js';
 import { legacyCommand, prepareLegacy } from './assistant-legacy.js';
@@ -14,6 +15,8 @@ const days = { hoje: 0, amanha: 1 };
 const frequencies = { diariamente: 'diaria', semanalmente: 'semanal', mensalmente: 'mensal' };
 
 export function parseOperation(text) {
+  const productivity = productivityCommand(text);
+  if (productivity) return productivity;
   const series = agendaSeriesCommand(text);
   if (series) return series;
   let match;
@@ -56,7 +59,7 @@ export async function prepareBatch(ctx, input) {
   if (new Set(parts.map(normalize)).size !== parts.length) throw new UserError('Há comandos repetidos na mesma mensagem.');
   const specs = parts.map(part => {
     const parsed = parseOperation(part);
-    if (['daily','agenda-series'].includes(parsed?.type)) return parsed;
+    if (['daily','agenda-series','productivity'].includes(parsed?.type)) return parsed;
     const action = ctx.planner.canCommitMixed && legacyCommand(part, ctx.today);
     return action ? { type: 'legacy', action } : parsed;
   });
@@ -64,6 +67,9 @@ export async function prepareBatch(ctx, input) {
   const plan = { id: uuid(), requiresConfirmation: false, steps: [], changes: [], legacy: [] };
   for (const action of specs) {
     switch (action.type) {
+      case 'productivity':
+        await prepareProductivity(ctx, action, plan);
+        break;
       case 'agenda-series':
         await prepareAgendaSeries(ctx, action, plan);
         break;

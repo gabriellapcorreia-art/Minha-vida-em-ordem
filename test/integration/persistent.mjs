@@ -262,6 +262,17 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   await scheduledCycle(worker);
   assert.ok((await matches()).every(row => row.state === 'cancelada'));
   console.log('A fila seguiu a projeção de uma série e cancelou a entrega sem abrir a Agenda.');
+  const focus = { ...daily, enabledModules: [...daily.enabledModules, 'metas'] };
+  const productivity = await prepareBatch(focus,
+    'criar projeto: Feira fictícia | orçamento=100; criar meta: Fechamento fictício | cálculo=projetos | projetos=Feira fictícia; criar tarefa: Feira fictícia | Reservar sala | prazo=amanhã');
+  assert.equal((await executeBatch(p1, productivity)).applied, 4);
+  const [productivityTask] = (await p2.list('tasks')).filter(row => row.name === 'Reservar sala');
+  await executeBatch(p2, await prepareBatch({ ...focus, planner: p2, store: otherStore }, 'concluir tarefa: Feira fictícia | Reservar sala'));
+  assert.deepEqual((await core.list('agenda')).filter(row => row.id === productivityTask.id).map(row => row.status), ['concluido']);
+  const result = await executeBatch(p1, await prepareBatch(focus, 'consultar meta: Fechamento fictício'));
+  assert.match(result.reads[0], /calculado · 1 de 1 tarefas/);
+  console.log('Metas, projetos, tarefas e Agenda gravados juntos, com progresso calculado na segunda sessão.');
+
 
 
   assert.ok(cycle.completed > 0, 'Monitor processa sem navegador');
@@ -320,7 +331,8 @@ async function verifyMobile(config, account, otherDevice) {
     await create.getByLabel('Número de ocorrências').fill('2');
     await create.getByRole('button', { name: 'Adicionar compromisso' }).click();
     await page.getByText('Compromisso salvo.', { exact: true }).waitFor({ timeout: 10000 });
-    assert.equal(await page.getByRole('heading', { name: 'Série pela interface', exact: true }).count(), 2);
+    const eventsList = page.getByRole('heading', { name: 'Compromissos', exact: true }).locator('..');
+    assert.equal(await eventsList.getByRole('heading', { name: 'Série pela interface', exact: true }).count(), 2);
     await page.locator('nav a[href="#aurora-config"]').click();
     await page.getByRole('heading', { name: 'Lembretes dos hábitos', exact: true }).waitFor({ timeout: 10000 });
     const habit = page.getByRole('heading', { name: 'Leitura para fila', exact: true }).locator('..');
