@@ -180,3 +180,15 @@ test('uma semana de registros fictícios produz saldos de hidratação e hábito
   assert.match(daily, /0 ml registrados · Hábitos sem registro/);
   assert.match(weekly, /1 hábito\(s\) concluído\(s\) · 1 não realizado\(s\).*1350 ml registrados/);
 });
+
+test('reagendar e arquivar série conserva ocorrência civil e não toca exceção individual', async () => {
+  const { seriesUpdates } = await import('../src/planner/agenda-series.js');
+  const rows = [{ id: 'a', serie_id: 'x', serie_ocorrencia: '2027-01-06', status: 'agendado',
+    inicio: '2027-01-06T17:00:00.000Z', fim: '2027-01-06T18:00:00.000Z' },
+    { id: 'b', serie_id: 'x', serie_ocorrencia: '2027-01-07', status: 'agendado', serie_excecao: true }];
+  const options = ['2027-01-05','America/Sao_Paulo'];
+  const shifted = seriesUpdates(rows, 'x', { time: '16:00' }, ...options);
+  assert.deepEqual(shifted.map(row => [row.id, row.fields.inicio, row.fields.fim]),
+    [['a','2027-01-06T19:00:00.000Z','2027-01-06T20:00:00.000Z']]);
+  assert.deepEqual(seriesUpdates(rows, 'x', { archived: true }, ...options).map(row => row.id), ['a']);
+});

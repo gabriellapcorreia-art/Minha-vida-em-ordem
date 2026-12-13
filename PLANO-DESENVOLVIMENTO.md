@@ -170,3 +170,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - O monitor em loopback reconcilia hoje e amanhã por dispositivo, lembrete e dia. Conclusão, falta de autorização, cancelamento e arquivamento retiram entregas pendentes. Mudança de hora atualiza a ocorrência ainda sem tentativa e conserva o atraso das retentativas existentes.
 - A próxima execução deve ampliar a série de Agenda para alteração de horário, cancelamento e arquivo do conjunto, cobrindo exceções e histórico. Em seguida, colocar revisão e reversão integral de lotes mistos no histórico antes de marcar o Grupo 1 como concluído.
+
+- Ajuste de validação final: o reagendamento da série altera a hora comum das próximas ocorrências, mantendo duração, exceções e dias originais. O importador aceita backups anteriores às colunas de série e frequência. O teste mobile autenticado passou a criar uma série pela interface.
+- Próximo ponto exato: adicionar compensação atômica de um lote misto no histórico, validando os valores atuais das origens e restaurando as marcações anteriores sem apagar o histórico. Em seguida, validar uma semana completa em duas sessões com o relógio controlado, fila de lembretes e alteração concorrente.

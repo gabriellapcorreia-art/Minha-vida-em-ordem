@@ -22,19 +22,37 @@ export function seriesOccurrences(event, zone, frequency, count, series = crypto
   return actions;
 }
 
-export function seriesTitleUpdates(agenda, series, title, from) {
-  if (!title || title.length > 150) throw new UserError('Informe um título de até 150 caracteres.');
+export function seriesUpdates(agenda, series, changes, from, zone) {
+  if (changes.title !== undefined && (!changes.title || changes.title.length > 150)) throw new UserError('Informe um título de até 150 caracteres.');
+  if (changes.time !== undefined && !/^([01]\d|2[0-3]):[0-5]\d$/.test(changes.time)) throw new UserError('Informe hora=HH:MM.');
   const events = agenda.filter(row => row.serie_id === series && row.serie_ocorrencia >= from &&
-    row.status === 'agendado' && !row.arquivado && !row.serie_excecao);
-  return events.map(row => ({ table: 'agenda', id: row.id, before: row, fields: { titulo: title } }));
+    row.status === 'agendado' && !row.serie_excecao && (changes.archived === false ? row.arquivado : !row.arquivado));
+  return events.map(row => {
+    const fields = {};
+    if (changes.title !== undefined) fields.titulo = changes.title;
+    if (changes.archived !== undefined) fields.arquivado = changes.archived;
+    if (changes.time) {
+      const [day] = localDateTime(row.inicio, zone).split('T');
+      fields.inicio = toInstant(day + 'T' + changes.time, zone);
+      fields.fim = row.fim ? new Date(Date.parse(fields.inicio) + Date.parse(row.fim) - Date.parse(row.inicio)).toISOString() : null;
+      fields.dia_inteiro = false;
+    }
+    return { table: 'agenda', id: row.id, before: row, fields };
+  });
 }
+
+export const seriesTitleUpdates = (agenda, series, title, from) => seriesUpdates(agenda, series, { title }, from);
 
 export function agendaSeriesCommand(text) {
   const create = /^marcar serie:\s*([^|]+)\|\s*(hoje|amanha|\d{4}-\d{2}-\d{2})\s+as\s+([0-2]\d:[0-5]\d)\s*\|\s*(diaria|semanal)\s*\|\s*(\d+)$/i;
   const edit = /^renomear serie:\s*([^|]+)\|\s*(.+)$/i;
   const key = normalize(text);
   const match = create.exec(key) ?? edit.exec(key);
-  if (!match) return null;
+  if (!match) {
+    const shift = /^(reagendar|arquivar|reativar) serie:\s*([^|]+?)(?:\s*\|\s*(\d{2}:\d{2}))?$/.exec(key);
+    if (!shift || (shift[1] === 'reagendar') !== Boolean(shift[3])) return null;
+    return { type: 'agenda-series', name: shift[2].trim(), changes: shift[3] ? { time: shift[3] } : { archived: shift[1] === 'arquivar' } };
+  }
   const [title, editedTitle] = text.split('|').map(value => value.trim());
   const name = title.slice(title.indexOf(':') + 1).trim();
   return match.length === 6
@@ -45,11 +63,15 @@ export function agendaSeriesCommand(text) {
 export async function prepareAgendaSeries(ctx, action, plan) {
   if (!ctx.planner.canCommitMixed || !ctx.enabledModules.includes('agenda')) throw new UserError('Use a Agenda na prévia autenticada.');
   if (!action.name || action.name.length > 150) throw new UserError('Informe o título da série.');
-  if (action.newTitle) {
+  if (action.newTitle || action.changes) {
     const agenda = await ctx.store.list('agenda');
     const ids = new Set(agenda.filter(row => row.serie_id && normalize(row.titulo) === normalize(action.name)).map(row => row.serie_id));
     if (ids.size !== 1) throw new UserError('Identifique uma única série pelo título.');
-    plan.legacy.push(...seriesTitleUpdates(agenda, [...ids][0], action.newTitle, ctx.today));
+    const changes = action.changes ?? { title: action.newTitle };
+    const updates = seriesUpdates(agenda, [...ids][0], changes, ctx.today, ctx.zone);
+    if (!updates.length) throw new UserError('Nenhuma ocorrência elegível.');
+    plan.legacy.push(...updates);
+    plan.requiresConfirmation ||= changes.archived === true;
   } else {
     const day = action.day === 'hoje' ? ctx.today : action.day === 'amanha' ? nextDay(ctx.today) : action.day;
     const parsed = new Date(day + 'T00:00Z');

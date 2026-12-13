@@ -130,6 +130,10 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const recoveredOccurrence = (await core.list('agenda')).find(row => row.id === occurrence.id);
   assert.equal(recoveredOccurrence.arquivado, false);
   assert.equal(recoveredOccurrence.serie_excecao, true);
+  await executeBatch(p1, await prepareBatch(daily, 'reagendar série: Encontro semanal | 16:30'));
+  const remaining = (await core.list('agenda')).filter(row => row.serie_id === occurrence.serie_id && !row.serie_excecao);
+  assert.equal(remaining.length, 2);
+  assert.ok(remaining.every(row => new Date(row.inicio).toISOString().includes('T19:30')));
   console.log('Agenda validou criação e edição em lote das ocorrências recorrentes.');
   await executeBatch(p1, await prepareBatch(daily, 'programar hábito: Vitaminas | dias | seg, qua, sex'));
   const changedHabit = (await otherStore.list('habitos')).find(row => row.id === vitamins.id);
@@ -153,6 +157,9 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const sealed = await sealBackup(JSON.stringify(full), password);
   const fromFile = JSON.parse(await openBackup(sealed, password));
   await assert.rejects(inspectFull({ planner: pB, store: coreB }, fromFile), /outra conta/);
+  delete fromFile.legacy.agenda[0]?.arquivado;
+  delete fromFile.legacy.agenda[0]?.serie_excecao;
+  delete fromFile.legacy.habitos[0]?.programacao;
   const inspection = await inspectFull(ctx, fromFile);
   unlock(await first.from('test_notes').delete().eq('id', note.id));
   unlock(await first.storage.from('fotos-conquistas').remove([attachment]));
@@ -234,6 +241,16 @@ async function verifyMobile(config, account, otherDevice) {
     await page.getByText('Dados sincronizados.', { exact: true }).waitFor();
     await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
     await page.reload();
+    await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
+    await page.locator('nav a[href="#agenda"]').click();
+    const create = page.getByRole('heading', { name: 'Novo compromisso' }).locator('..');
+    await create.getByLabel('Título', { exact: true }).fill('Série pela interface');
+    await create.getByLabel('Repetição').selectOption('diaria');
+    await create.getByLabel('Número de ocorrências').fill('2');
+    await create.getByRole('button', { name: 'Adicionar compromisso' }).click();
+    await page.getByText('Compromisso salvo.', { exact: true }).waitFor({ timeout: 10000 });
+    assert.equal(await page.getByRole('heading', { name: 'Série pela interface', exact: true }).count(), 2);
+    await page.locator('nav a[href="#inicio"]').click();
     await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
     const resources = await page.evaluate(async () => {

@@ -31,7 +31,11 @@ export function supabaseRepository(db) {
         new_records: records, legacy_actions: actions });
     },
     restore(owner, expected, writeId, records, legacy) {
-      return write('mvo_restore_backup', { owner_id: owner, expected_revision: expected, operation_id: writeId, new_records: records, legacy });
+      const compatible = { ...legacy,
+        agenda: (legacy.agenda ?? []).map(row => ({ arquivado: false, serie_excecao: false, ...row })),
+        habitos: (legacy.habitos ?? []).map(row => ({ programacao: [], ...row })),
+      };
+      return write('mvo_restore_backup', { owner_id: owner, expected_revision: expected, operation_id: writeId, new_records: records, legacy: compatible });
     },
   };
 }

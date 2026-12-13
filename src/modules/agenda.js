@@ -1,4 +1,4 @@
-import { seriesOccurrences, seriesTitleUpdates } from '../planner/agenda-series.js';
+import { seriesOccurrences, seriesUpdates } from '../planner/agenda-series.js';
 import { UserError } from '../errors.js';
 import { localDateTime, toInstant } from '../domain.js';
 import { el, form, card, list, edit, values, required } from '../ui.js';
@@ -68,9 +68,13 @@ export async function agenda(ctx) {
         el('p', row.descricao), taskIds.has(row.id) ? taskLink : edit('Editar compromisso', editor(row)));
       if (capable && !taskIds.has(row.id)) {
         node.append(edit('Arquivamento', archive(row)));
-        if (row.serie_id) node.append(edit('Renomear próximas ocorrências da série', form(
-          line('Novo título da série', 'serie_title', 'text', 'required maxlength="150"'), 'Renomear série', async data => {
-            const changes = seriesTitleUpdates(await db.list('agenda'), row.serie_id, required(data.serie_title), today);
+        if (row.serie_id) node.append(edit('Editar próximas ocorrências da série', form(
+          line('Novo título da série', 'serie_title', 'text', 'maxlength="150"') +
+          line('Novo horário da série', 'serie_time', 'time'), 'Salvar série', async data => {
+            const title = optional(data.serie_title);
+            if (!title && !data.serie_time) throw new UserError('Informe título ou horário.');
+            const changes = seriesUpdates(await db.list('agenda'), row.serie_id,
+              { ...(title && { title }), ...(data.serie_time && { time: data.serie_time }) }, today, zone);
             if (!changes.length) throw new UserError('Nenhuma ocorrência elegível para edição.');
             await ctx.planner.commitAurora(crypto.randomUUID(), [], changes);
             await saved('Série atualizada.');
