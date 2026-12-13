@@ -165,3 +165,8 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - Hábitos aceitam frequência diária, semanal, alternada, dias específicos e intervalo. A regra ganha uma data de início e os resumos consultam a regra vigente em cada dia. A edição manual conserva a fase de implementação, consolidação ou manutenção, e o checklist do dia respeita a programação.
 - Próximo ponto: conciliar cada ocorrência elegível de lembrete com a fila persistente, descartando entregas canceladas, concluídas ou fora da janela e atualizando a hora sem duplicar a inscrição.
+
+### Fila de ocorrências e validação
+
+- O monitor em loopback reconcilia hoje e amanhã por dispositivo, lembrete e dia. Conclusão, falta de autorização, cancelamento e arquivamento retiram entregas pendentes. Mudança de hora atualiza a ocorrência ainda sem tentativa e conserva o atraso das retentativas existentes.
+- A próxima execução deve ampliar a série de Agenda para alteração de horário, cancelamento e arquivo do conjunto, cobrindo exceções e histórico. Em seguida, colocar revisão e reversão integral de lotes mistos no histórico antes de marcar o Grupo 1 como concluído.

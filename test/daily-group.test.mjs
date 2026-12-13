@@ -138,3 +138,45 @@ test('semana fictícia preserva regras históricas e distingue dias programados'
   const weekly = newHabitSchedule([], { frequency: 'semanal' }, week[0]);
   assert.deepEqual(week.filter(day => habitScheduled({ created_at, programacao: weekly }, day, zone)), [week[0]]);
 });
+
+test('ocorrências de lembretes têm identidade por dia e respeitam adiamento, cancelamento e conclusão', async () => {
+  const { desiredReminderDeliveries } = await import('../server/reminder-delivery.mjs');
+  const id = crypto.randomUUID();
+  const reminder = { id, date: '2027-01-05', time: '08:15', frequency: 'diaria' };
+  const input = { reminders: [reminder], marks: [], events: [], zone: 'America/Sao_Paulo', today: '2027-01-05' };
+  const first = desiredReminderDeliveries(input);
+  const key = 'lembrete:' + id + ':2027-01-05';
+  assert.equal(first.get(key).toISOString(), '2027-01-05T11:15:00.000Z');
+  reminder.time = '10:00';
+  assert.equal(desiredReminderDeliveries(input).get(key).toISOString(), '2027-01-05T13:00:00.000Z');
+  input.marks.push({ reminder: id, date: input.today, skipped: true });
+  assert.equal(desiredReminderDeliveries(input).has(key), false);
+  input.marks[0] = { reminder: id, date: input.today, done: true };
+  assert.equal(desiredReminderDeliveries(input).size, 1);
+});
+
+test('uma semana de registros fictícios produz saldos de hidratação e hábitos sem preencher lacunas', async () => {
+  const { applyPlan } = await import('../src/planner/aurora-plan.js');
+  const ctx = fixture();
+  const week = ['2027-01-04','2027-01-05','2027-01-06','2027-01-07','2027-01-08','2027-01-09','2027-01-10'];
+  const records = [];
+  ctx.enabledModules.push('habitos');
+  ctx.store.list = async kind => kind === 'habitos_registros' ? records : kind === 'agenda' ? [ctx.event] : [];
+  const run = async (day, text) => executeBatch(ctx.planner, await prepareBatch({ ...ctx, today: day }, text), true);
+  await run(week[0], 'criar checklist: Manhã; criar checklist: Noite');
+  await run(week[0], 'adicionar checklist: Manhã | Abrir agenda; adicionar checklist: Noite | Preparar roupa');
+  for (const [index, day] of week.entries()) {
+    if (index < 5) await run(day, 'concluir checklist: Manhã; bebi 250 ml');
+    if (index % 2 === 0) await run(day, 'concluir checklist: Noite');
+    if (index === 3) {
+      await run(day, 'reagendar checklist: Manhã | Abrir agenda | amanhã');
+      records.push({ data: day, status: 'nao_concluido' });
+    }
+    if (index === 4) records.push({ data: day, status: 'concluido' });
+  }
+  await run(week[6], 'corrigir hidratação: 250 ml para 350 ml | 2027-01-06');
+  const daily = await applyPlan({ ...ctx, today: week[6] }, { type: 'resumo_hoje' });
+  const weekly = await applyPlan({ ...ctx, today: week[6] }, { type: 'balanco', period: 'semanal' });
+  assert.match(daily, /0 ml registrados · Hábitos sem registro/);
+  assert.match(weekly, /1 hábito\(s\) concluído\(s\) · 1 não realizado\(s\).*1350 ml registrados/);
+});

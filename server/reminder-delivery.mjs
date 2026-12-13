@@ -1,0 +1,43 @@
+import { dayInZone, nextDay, toInstant } from '../src/domain.js';
+import { agendaReminder, reminderPending } from '../src/planner/reminder-rules.js';
+import { getMonitorPreferences } from '../src/planner/aurora-monitor.js';
+
+export function desiredReminderDeliveries({ reminders, marks, events, medical = new Map(), zone, today }) {
+  const desired = new Map();
+  for (const original of reminders) {
+    if (original.archived || !/^[a-f0-9-]{36}$/i.test(original.id)) continue;
+    const source = original.source && medical.get(original.source);
+    const medicalLink = /^(tratamentos|atendimentos):/.test(original.source ?? '');
+    if (medicalLink && (!source?.time || source.status === 'cancelado')) continue;
+    const row = medicalLink ? { ...original, date: source.date, time: source.time, end: source.end,
+      frequency: source.recurring ?? 'nenhuma' } : agendaReminder(original, events, zone);
+    for (const day of [today, nextDay(today)]) {
+      if (!row.time || !reminderPending(row, day, marks)) continue;
+      try {
+        desired.set('lembrete:' + row.id + ':' + day, new Date(toInstant(day + 'T' + row.time, zone)));
+      } catch {
+        // Horários civis inexistentes não geram avisos em outra hora.
+      }
+    }
+  }
+  return desired;
+}
+
+export async function syncReminderDeliveries(ctx, owner, outbox, now) {
+  const prefs = await getMonitorPreferences(ctx);
+  const desired = new Map();
+  if (prefs?.enabled && prefs.areas?.includes('lembretes') && ctx.enabledModules.includes('lembretes')) {
+    const [reminders, marks, events, treatments, encounters] = await Promise.all([
+      ctx.planner.list('reminders'), ctx.planner.list('reminderMarks'),
+      ctx.enabledModules.includes('agenda') ? ctx.store.list('agenda') : [],
+      ctx.enabledModules.includes('saude') ? ctx.planner.list('tratamentos') : [],
+      ctx.enabledModules.includes('saude') ? ctx.planner.list('atendimentos') : [],
+    ]);
+    const medical = new Map([...treatments.map(row => ['tratamentos:' + row.id, row]),
+      ...encounters.map(row => ['atendimentos:' + row.id, row])]);
+    for (const [key, due] of desiredReminderDeliveries({ reminders, marks, events, medical, zone: ctx.zone, today: dayInZone(now, ctx.zone) })) {
+      desired.set(key, due);
+    }
+  }
+  await outbox.syncReminders(owner, desired);
+}

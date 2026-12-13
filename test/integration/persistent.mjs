@@ -172,6 +172,22 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const cycle = await scheduledCycle(worker, new Date(), async () => { delivered++; return 'aceita'; });
   assert.equal(delivered, 1);
   const outbox = pushQueue(worker);
+  const tomorrow = new Date(Date.parse(today) + 86400000).toISOString().slice(0, 10);
+  const recurring = await p1.save('reminders', { name: 'Entrega fictícia', date: tomorrow, time: '10:00', frequency: 'diaria' });
+  const key = 'lembrete:' + recurring.id + ':' + tomorrow;
+  await scheduledCycle(worker);
+  const matching = async () => unlock(await worker.from('mvo_push_outbox').select('due_at,state').eq('user_id', owner).eq('window_key', key));
+  const [delivery] = await matching();
+  assert.equal(delivery.state, 'pendente');
+  await p1.save('reminders', { time: '11:00' }, recurring.id);
+  await scheduledCycle(worker);
+  assert.equal((await matching()).length, 1);
+  assert.equal(Date.parse((await matching())[0].due_at) - Date.parse(delivery.due_at), 3600000);
+  await p1.save('reminders', { archived: true }, recurring.id);
+  await scheduledCycle(worker);
+  assert.equal((await matching())[0].state, 'cancelada');
+  console.log('Fila sincronizou ocorrência de lembrete sem duplicar e cancelou após arquivamento.');
+
   await outbox.enqueue(owner, 'ficticia:cancelar', new Date());
   await outbox.revise(owner, 'ficticia:cancelar', null);
   await outbox.enqueue(owner, 'ficticia:reagendar', new Date());

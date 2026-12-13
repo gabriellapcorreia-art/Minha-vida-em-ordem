@@ -1,3 +1,4 @@
+import { syncReminderDeliveries } from './reminder-delivery.mjs';
 import { isolatedPushSender } from './web-push.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -50,13 +51,14 @@ export async function scheduledCycle(db, now = new Date(), sendPush) {
     return { planner, store, personal, zone,
       enabledModules: personal?.configured ? personal.enabled : [...modules.keys()] };
   }
+  const outbox = pushQueue(db);
   for (const { user_id: owner } of ownerRows) {
     const ctx = await context(owner);
+    await syncReminderDeliveries(ctx, owner, outbox, now);
     const window = checkWindow(now, ctx.zone, await getMonitorPreferences(ctx));
     if (window) unwrap(await db.from('aurora_check_jobs').upsert({ user_id: owner, window_key: window.key, due_at: now.toISOString() },
       { onConflict: 'user_id,window_key', ignoreDuplicates: true }));
   }
-  const outbox = pushQueue(db);
   const stats = await processAuroraJobs({
     claim: async limit => unwrap(await db.rpc('aurora_claim_checks', { max_jobs: limit })),
     evaluate: async ({ owner, window }) => {
@@ -65,7 +67,7 @@ export async function scheduledCycle(db, now = new Date(), sendPush) {
       if (!preferences?.enabled) return;
       await runAuroraCheck(ctx, now);
       const alerts = (await ctx.planner.list('auroraAlerts')).find(row => row.window === window);
-      if (alerts?.alerts?.length) await outbox.enqueue(owner, window, now);
+      if (alerts?.alerts?.length && alerts.keys?.some(key => !key.startsWith('lembretes:'))) await outbox.enqueue(owner, window, now);
     },
     finish: async (owner, window, lease, succeeded) => unwrap(await db.rpc('aurora_finish_check',
       { owner_id: owner, job_window: window, lease, succeeded })),

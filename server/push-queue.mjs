@@ -3,7 +3,24 @@ import { deliverPushJobs } from './web-push.mjs';
 const unwrap = result => { if (result.error) throw result.error; return result.data; };
 
 export function pushQueue(db) {
-  return {
+  const api = {
+    async syncReminders(owner, desired) {
+      const active = unwrap(await db.from('mvo_push_outbox').select('window_key,due_at,attempts').eq('user_id', owner)
+        .like('window_key', 'lembrete:%').eq('state', 'pendente'));
+      for (const key of new Set(active.map(row => row.window_key))) {
+        if (!desired.has(key)) await api.revise(owner, key, null);
+      }
+      for (const [key, due] of desired) {
+        if (active.some(row => row.window_key === key && row.attempts === 0 && Date.parse(row.due_at) !== +due)) {
+          unwrap(await db.from('mvo_push_outbox').update({ due_at: due.toISOString() })
+            .eq('user_id', owner).eq('window_key', key).eq('state', 'pendente').eq('attempts', 0));
+        }
+        // Uma ocorrência desativada pode voltar a ficar pendente; aceite e lease não são reabertos.
+        unwrap(await db.from('mvo_push_outbox').update({ state: 'pendente', due_at: due.toISOString() })
+          .eq('user_id', owner).eq('window_key', key).eq('state', 'cancelada').eq('attempts', 0));
+        await api.enqueue(owner, key, due);
+      }
+    },
     async enqueue(owner, window, due) {
       const devices = unwrap(await db.from('mvo_push_devices').select('id').eq('user_id', owner).eq('enabled', true));
       if (!devices.length) return;
@@ -26,4 +43,5 @@ export function pushQueue(db) {
       });
     },
   };
+  return api;
 }
