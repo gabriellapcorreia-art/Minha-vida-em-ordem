@@ -39,7 +39,8 @@ export function goalProgress(goal, { logs, tasks, records, habits, today }) {
       .map(row => row.habito_id + ':' + row.data)).size;
     return { value, target: goal.target, unit: 'registros' };
   }
-  const last = logs.filter(log => log.goal === goal.id).at(-1);
+  const last = logs.filter(log => log.goal === goal.id && (!log.date || !today || log.date <= today))
+    .sort((a,b) => (a.date ?? '').localeCompare(b.date ?? '')).at(-1);
   return { value: last?.value ?? 0, target: goal.target, unit: goal.unit };
 }
 

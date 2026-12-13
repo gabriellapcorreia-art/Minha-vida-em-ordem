@@ -59,3 +59,17 @@ test('meta por hábitos usa datas registradas e balanço só conta conclusões d
   await run('concluir meta: Constância');
   assert.match((await run('balanço anual de metas')).reads[0], /1 conclusão\(ões\) datada\(s\)/);
 });
+
+test('correção retroativa acrescenta trilha e conserva o progresso atual de data posterior', async () => {
+  const ctx = fixture();
+  const run = async (text, today, approved = false) => executeBatch(ctx.planner, await prepareBatch({ ...ctx, today },text), approved);
+  await run('criar meta: Páginas | alvo=50; progresso meta: Páginas | valor=12', '2027-02-01');
+  await run('progresso meta: Páginas | valor=25', '2027-02-03');
+  const correction = 'corrigir progresso da meta: Páginas | data=2027-02-01 | valor=10 | motivo=Contagem conferida';
+  await assert.rejects(run(correction, '2027-02-03'), /Confirme/);
+  await run(correction, '2027-02-03', true);
+  const history = await ctx.planner.list('progress');
+  assert.equal(history[2].correctionOf, history[0].id);
+  assert.equal(history[0].value, 12);
+  assert.match((await run('consultar meta: Páginas', '2027-02-03')).reads[0], /informado · 25 de 50/);
+});

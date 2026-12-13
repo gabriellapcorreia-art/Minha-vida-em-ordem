@@ -214,3 +214,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - A Aurora também apresenta rascunho de até cinco etapas dependentes para uma meta. O plano só grava após aprovação e deixa em branco recursos, responsáveis e prazos que a usuária não definiu. Vincular hábitos permite progresso calculado a partir de conclusões registradas. A consulta de projeto mostra atrasos e sugere revisão sem alterar dados.
 - Próximo passo exato do Grupo 2: ampliar histórico de conclusão e reabertura sem substituir datas anteriores, e incluir correção de lançamentos de progresso com motivo e trilha de auditoria. Depois validar relatórios históricos antes de avançar a Estudos.
+
+- Correções de progresso manual acrescentam uma versão ligada ao registro original. Corrigir um dia anterior não desloca o progresso atual de um dia posterior. Conclusões e reaberturas pela Aurora têm trilha datada, usada nos balanços.
+- Próximo ponto exato: em `src/planner/goals.js`, distinguir original e correção na lista visual de lançamentos, com filtro por período. Em `src/planner/productivity-commands.js`, ampliar o painel de prazos para sugerir redistribuição de etapas conforme dependências e orçamento sem aplicar alterações. Validar pela interface e pela conversa e só então passe para Estudos.

@@ -278,6 +278,13 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   await executeBatch(p1, proposal, true);
   assert.ok((await p2.list('projects')).some(row => row.name === 'Plano de revisão'));
   console.log('Rascunho de plano gravado em conjunto somente após aprovação.');
+  await executeBatch(p1, await prepareBatch(focus, 'criar meta: Progresso fictício | alvo=50; progresso meta: Progresso fictício | valor=12'));
+  const correction = await prepareBatch(focus, 'corrigir progresso da meta: Progresso fictício | data=' + today + ' | valor=10 | motivo=Contagem revisada');
+  await executeBatch(p1, correction, true);
+  const readable = await executeBatch(p2, await prepareBatch({ ...focus, planner: p2 }, 'consultar meta: Progresso fictício'));
+  assert.match(readable.reads[0], /informado · 10 de 50/);
+  console.log('Correção de progresso consultada em outra sessão com trilha preservada.');
+
 
 
 

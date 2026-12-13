@@ -13,6 +13,8 @@ const state = {
 const states = { meta: goalStates, projeto: projectStates, tarefa: taskStates };
 
 export function productivityCommand(text) {
+  const correction = /^corrigir progresso da meta\s*:\s*(.+)$/iu.exec(text);
+  if (correction) return { type: 'productivity', verb: 'corrigir-progresso', target: 'meta', input: correction[1] };
   const summary = /^balanco (semanal|mensal|anual) de (metas|projetos)$/.exec(normalize(text));
   if (summary) return { type: 'productivity', period: summary[1], target: summary[2] === 'metas' ? 'meta' : 'projeto' };
   const match = /^(criar|consultar|editar|corrigir|concluir|pausar|reativar|arquivar|cancelar|progresso|vincular|planejar)\s+(meta|projeto|tarefa)\s*:\s*(.+)$/iu.exec(text);
@@ -59,7 +61,11 @@ export async function prepareProductivity(ctx, action, plan) {
     const between = day => day && day >= begin && day <= ctx.today;
     const primary = await projected(ctx.planner, plan, kind);
     const details = await projected(ctx.planner, plan, target === 'meta' ? 'progress' : 'tasks');
-    const count = primary.filter(row => between(row.completedDay)).length;
+    const history = (await projected(ctx.planner, plan, 'auroraHistory')).filter(row =>
+      row.action === 'productivity_state' && row.entity === target && row.transition === 'concluir');
+    const withHistory = new Set(history.map(row => row.target));
+    const count = history.filter(row => between(row.effective)).length +
+      primary.filter(row => !withHistory.has(row.id) && between(row.completedDay)).length;
     const observed = details.filter(row => between(target === 'meta' ? row.date : row.completedDay)).length;
     (plan.reads ??= []).push(begin + ' a ' + ctx.today + ' · ' + count + ' conclusão(ões) datada(s) · ' +
       observed + (target === 'meta' ? ' lançamento(s) de progresso informado' : ' tarefa(s) com conclusão datada'));
@@ -117,6 +123,27 @@ export async function prepareProductivity(ctx, action, plan) {
       if (overdue.length) result.push('Revise o prazo ou divida em etapas: ' + overdue.slice(0, 3).map(row => row.name).join(', '));
     }
     (plan.reads ??= []).push(result.join(' · '));
+    return;
+  }
+  if (verb === 'corrigir-progresso' && ['manual','numerico'].includes(current.mode)) {
+    if (!fields.data || !fields.valor || !fields.motivo || Object.keys(fields).length !== 3) {
+      throw new UserError('Informe data, valor e motivo da correção.');
+    }
+    const day = date(fields.data, ctx.today);
+    if (day > ctx.today) throw new UserError('A correção deve indicar uma data passada ou hoje.');
+    const found = (await projected(ctx.planner, plan, 'progress')).filter(row => row.goal === current.id && row.date === day);
+    const corrected = new Set(found.map(row => row.correctionOf).filter(Boolean));
+    const active = found.filter(row => !corrected.has(row.id));
+    if (active.length !== 1) throw new UserError('Identifique uma data com um único lançamento ativo.');
+    const [original] = active;
+    plan.requiresConfirmation = true;
+    plan.changes.push({ kind: 'progress', id: crypto.randomUUID(), before: null,
+      fields: { goal: current.id, date: day, correctionOf: original.id,
+        value: number(fields.valor.replace(',', '.'), { max: current.mode === 'manual' ? 100 : Infinity }), note: fields.motivo.slice(0, 1000) },
+      validate: (_, list) => {
+        if (list('progress').some(row => row.correctionOf === original.id)) throw new UserError('O lançamento já foi corrigido em outra sessão.');
+      } });
+    plan.steps.push('Corrigir progresso · ' + name + ' · ' + day);
     return;
   }
   if (verb === 'progresso' && target === 'meta' && ['manual','numerico'].includes(current.mode) && Object.keys(fields).length === 1) {
@@ -210,5 +237,10 @@ export async function prepareProductivity(ctx, action, plan) {
     }
     validate?.(row, lists);
   } });
+  if (state[target][verb] && current.state !== changes.state) plan.changes.push({
+    kind: 'auroraHistory', id: crypto.randomUUID(), before: null,
+    fields: { action: 'productivity_state', target: id, entity: target, transition: verb,
+      previousState: current.state, newState: changes.state, effective: ctx.today, date: new Date().toISOString() },
+  });
   plan.steps.push(verb + ' ' + target + ' · ' + name);
 }
