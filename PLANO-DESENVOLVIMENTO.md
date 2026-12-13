@@ -202,3 +202,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - Séries finitas anteriores podem ser adotadas por uma regra versionada com autorização explícita na Agenda ou na Aurora. A reconciliação reaproveita o ID legado pela data original, preservando vínculos e exceções.
 - Ajuste da regressão mobile: a seleção de repetição usa rótulo exato para distinguir o seletor da regra e o campo de intervalo.
 - Próximo ponto: ampliar a confirmação e evidência das alterações de série em iPhone e validar uma sessão completa na homologação privada. Concluir o teste de disparo real apenas após autorização.
+
+- Lembretes vinculados ao identificador da série agora derivam sua entrega da ocorrência individual. O servidor usa identidade por lembrete, ocorrência e data e cancela as entregas pendentes quando a série é cancelada.
+- Próximo ponto após a integração final do Grupo 1: começar Metas e Projetos pela camada de comandos da Aurora. Preservar ficha de progresso, vínculos Agenda–Tarefas e confirmação antes de alterar prioridades ou prazos.

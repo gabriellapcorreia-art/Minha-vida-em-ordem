@@ -1,9 +1,10 @@
+import { recentAgendaRules } from './agenda-rules.js';
 import { prepareChecklistBatch } from './checklist-batch.js';
 import { validateActiveChecklistItem } from './checklist-items.js';
 import { prepareLegacy } from './assistant-legacy.js';
 import { nextDay, normalize } from '../domain.js';
 import { UserError } from '../errors.js';
-import { agendaReminder, reminderOccurs, reminderFrequencies } from './reminder-rules.js';
+import { agendaReminder, reminderOccurs, reminderFrequencies, seriesReminderOccurrences } from './reminder-rules.js';
 
 const routes = { lembrete: 'lembretes', checklist: 'checklists', hidratacao: 'fitness' };
 const collection = { lembrete: 'reminders', checklist: 'checklists', hidratacao: 'hidratacao' };
@@ -115,16 +116,22 @@ export async function prepareDaily(ctx, action, plan) {
     } else if (target === 'lembrete') {
       if (row.archived) throw new UserError('Reative o lembrete antes de alterar.');
       if (verb === 'vincular' && value) {
-        const origin = select(events.filter(item => item.status === 'agendado').map(item => ({ name: item.titulo, id: item.id })), value);
-        const source = 'agenda:' + origin.id;
-        patch(agendaReminder({ source }, events, ctx.zone), row, kind, { validate: (record, list) => {
+        const collection = /^s[ée]rie\s+(.+)$/i.exec(value);
+        const linked = collection && ctx.enabledModules.includes('agenda') ? select(
+          recentAgendaRules(await ctx.planner.list('agendaRules')).filter(item => !item.archived && !item.cancelled), collection[1]) : null;
+        const origin = linked ? null : select(events.filter(item => item.status === 'agendado').map(item => ({ name: item.titulo, id: item.id })), value);
+        const source = linked ? 'serie:' + (linked.root ?? linked.id) : 'agenda:' + origin.id;
+        const fields = linked ? { source, date: linked.start, time: linked.time, frequency: 'nenhuma' } : agendaReminder({ source }, events, ctx.zone);
+        patch(fields, row, kind, { validate: (record, list) => {
           if (list('reminders').some(other => other.id !== row.id && other.source === record.source && !other.archived)) {
             throw new UserError('Já existe um lembrete para esse compromisso.');
           }
         } });
       } else if (verb === 'concluir' || verb === 'cancelar') {
         const day = date(value, ctx.today);
-        if (verb === 'concluir' && day > ctx.today || !reminderOccurs(agendaReminder(row, events, ctx.zone), day)) throw new UserError('O lembrete não ocorre em uma data elegível.');
+        const scheduled = row.source?.startsWith('serie:') ? seriesReminderOccurrences(row, events, day, ctx.zone).length > 0
+          : reminderOccurs(agendaReminder(row, events, ctx.zone), day);
+        if (verb === 'concluir' && day > ctx.today || !scheduled) throw new UserError('O lembrete não ocorre em uma data elegível.');
         mark('reminderMarks', 'reminder', row.id, day, verb === 'concluir', verb === 'cancelar');
         plan.requiresConfirmation ||= verb === 'cancelar';
       } else if (verb === 'reagendar' && value && !row.source) {

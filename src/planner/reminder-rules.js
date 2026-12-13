@@ -50,3 +50,14 @@ export function agendaReminder(row, events, zone) {
 
 export const reminderPending = (row, day, marks) => reminderOccurs(row, day) &&
   !marks.some(mark => mark.reminder === row.id && mark.date === day && (mark.done || mark.skipped));
+
+export function seriesReminderOccurrences(row, events, day, zone) {
+  if (row.archived || !row.source?.startsWith('serie:')) return [];
+  const series = row.source.slice('serie:'.length);
+  return events.filter(event => event.serie_id === series && !event.arquivado && event.status === 'agendado')
+    .flatMap(event => {
+      const [date, time] = localDateTime(event.inicio, zone).split('T');
+      if (date !== day) return [];
+      return [{ ...row, date, time: event.dia_inteiro ? row.time : time, end: '', frequency: 'nenhuma', occurrenceId: event.id }];
+    });
+}

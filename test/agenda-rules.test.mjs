@@ -54,3 +54,18 @@ test('migração opcional mantém o identificador legado de um lembrete vinculad
   assert.equal(occurrences[0].id, event.id);
   assert.equal(occurrences[1].serie_ocorrencia, '2027-03-31');
 });
+
+test('lembrete da série mantém a fila por ocorrência e acompanha horário ou cancelamento', async () => {
+  const { desiredReminderDeliveries } = await import('../server/reminder-delivery.mjs');
+  const rule = { ...agendaRule(anchor, zone, { frequency: 'diaria' }), id: crypto.randomUUID() };
+  const events = await projectedAgenda([rule], [], '2027-02-01','2027-02-02');
+  const reminder = { id: crypto.randomUUID(), source: 'serie:' + rule.id, frequency: 'nenhuma', date: rule.start };
+  const config = { reminders: [reminder], marks: [], events, zone, today: '2027-02-01' };
+  const initial = desiredReminderDeliveries(config);
+  assert.equal(initial.size, 2);
+  events[0].inicio = '2027-02-01T18:30:00.000Z';
+  events[1].status = 'cancelado';
+  const changed = desiredReminderDeliveries(config);
+  assert.equal(changed.size, 1);
+  assert.equal(changed.get([...initial.keys()][0]).toISOString(), '2027-02-01T18:30:00.000Z');
+});

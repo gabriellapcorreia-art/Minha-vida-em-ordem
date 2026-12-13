@@ -1,9 +1,9 @@
-import { materializeAgenda } from './agenda-rules.js';
+import { materializeAgenda, recentAgendaRules } from './agenda-rules.js';
 import { habitReminderOccurs } from './habit-reminders.js';
 import { run } from '../ui.js';
 import { UserError } from '../errors.js';
 import { card, list, el, required, checkbox, line, select, editor, editForm, entry } from './fields.js';
-import { agendaReminder, reminderOccurs, makeCalendar, reminderFrequencies } from './reminder-rules.js';
+import { agendaReminder, reminderOccurs, makeCalendar, seriesReminderOccurrences, reminderFrequencies } from './reminder-rules.js';
 
 export function downloadFile(name, data, type) {
   const url = URL.createObjectURL(new Blob([data], { type }));
@@ -23,6 +23,9 @@ export async function reminders(ctx) {
   };
   const agenda = ctx.enabledModules.includes('agenda') ? await ctx.store.list('agenda') : [];
   const origins = new Map(agenda.map(row => ['agenda:' + row.id, { name: row.titulo }]));
+  if (ctx.enabledModules.includes('agenda')) for (const rule of recentAgendaRules(await planner.list('agendaRules'))) {
+    if (!rule.archived && !rule.cancelled) origins.set('serie:' + (rule.root ?? rule.id), { name: 'Série · ' + rule.name, date: rule.start, time: rule.time });
+  }
   for (const [kind, route] of Object.entries(collections)) {
     if (!ctx.enabledModules.includes(route)) continue;
     for (const row of await planner.list(kind)) origins.set(kind + ':' + row.id, row);
@@ -67,7 +70,7 @@ export async function reminders(ctx) {
     });
     await saved('Lembrete salvo.');
   }
-  return [card('Lembretes de hoje', list(reminders.map(currentRule).filter(row => reminderOccurs(row, today) && !marks.some(mark => mark.reminder === row.id && mark.date === today && mark.skipped)), 'Nenhum lembrete hoje.', row => {
+  return [card('Lembretes de hoje', list(reminders.flatMap(row => row.source?.startsWith('serie:') ? seriesReminderOccurrences(row, agenda, today, ctx.zone) : [currentRule(row)]).filter(row => reminderOccurs(row, today) && !marks.some(mark => mark.reminder === row.id && mark.date === today && mark.skipped)), 'Nenhum lembrete hoje.', row => {
     const node = entry();
     node.append(checkbox([row.name, row.time].filter(Boolean).join(' · '), marks.some(mark => mark.reminder === row.id && mark.date === today && mark.done), async done => {
       await planner.markReminder(row.id, today, done);
@@ -83,7 +86,7 @@ export async function reminders(ctx) {
       node.append(el('p', [row.date, row.time, reminderFrequencies[row.frequency], row.archived ? 'Arquivado' : null].filter(Boolean).join(' · ')),
         ...(row.source?.startsWith('habito:') ? [] :
           [editForm('Editar lembrete', fields, 'Salvar lembrete', persisted, data => save(data, persisted))]));
-      if (!row.archived && !row.source?.startsWith('habito:')) {
+      if (!row.archived && !/^(habito|serie):/.test(row.source ?? '')) {
         const button = el('button', 'Exportar para calendário', 'quiet');
         button.onclick = () => run(button, async () => downloadFile('lembrete.ics', makeCalendar(row), 'text/calendar'));
         node.append(button);

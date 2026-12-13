@@ -3,7 +3,7 @@ import { habitReminderOccurs } from '../planner/habit-reminders.js';
 import { aurora } from './aurora.js';
 import { run } from '../ui.js';
 import { area, editor, entry } from '../planner/fields.js';
-import { agendaReminder, reminderPending } from '../planner/reminder-rules.js';
+import { agendaReminder, reminderPending, seriesReminderOccurrences } from '../planner/reminder-rules.js';
 import { dayInZone, localDateTime } from '../domain.js';
 import { el, card, list } from '../ui.js';
 
@@ -58,7 +58,8 @@ export async function home(ctx) {
     });
     const medical = new Map([...treatments.map(row => ['tratamentos:' + row.id, row]),
       ...encounters.map(row => ['atendimentos:' + row.id, row])]);
-    const activeReminders = reminders.filter(row => {
+    const activeReminders = reminders.flatMap(row => row.source?.startsWith('serie:')
+      ? seriesReminderOccurrences(row, events, today, zone) : [row]).filter(row => {
       if (row.source?.startsWith('habito:')) {
         const habit = habits.find(item => 'habito:' + item.id === row.source);
         if (!habit || !habitReminderOccurs(row, habit, today, zone)) return false;

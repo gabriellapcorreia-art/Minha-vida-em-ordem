@@ -1,6 +1,6 @@
 import { habitReminderOccurs } from '../src/planner/habit-reminders.js';
 import { dayInZone, nextDay, toInstant } from '../src/domain.js';
-import { agendaReminder, reminderPending } from '../src/planner/reminder-rules.js';
+import { agendaReminder, reminderPending, seriesReminderOccurrences } from '../src/planner/reminder-rules.js';
 import { getMonitorPreferences } from '../src/planner/aurora-monitor.js';
 
 export function desiredReminderDeliveries({ reminders, marks, events, medical = new Map(), habits = new Map(), zone, today }) {
@@ -17,11 +17,15 @@ export function desiredReminderDeliveries({ reminders, marks, events, medical = 
       frequency: source.recurring ?? 'nenhuma' } : agendaReminder(original, events, zone);
     for (const day of [today, nextDay(today)]) {
       if (habit && !habitReminderOccurs(row, habit, day, zone)) continue;
-      if (!row.time || !reminderPending(row, day, marks)) continue;
-      try {
-        desired.set('lembrete:' + row.id + ':' + day, new Date(toInstant(day + 'T' + row.time, zone)));
-      } catch {
-        // Horários civis inexistentes não geram avisos em outra hora.
+      const instances = row.source?.startsWith('serie:') ? seriesReminderOccurrences(row, events, day, zone) : [row];
+      for (const instance of instances) {
+        if (!instance.time || !reminderPending(instance, day, marks)) continue;
+        try {
+          const key = 'lembrete:' + row.id + ':' + (instance.occurrenceId ? instance.occurrenceId + ':' : '') + day;
+          desired.set(key, new Date(toInstant(day + 'T' + instance.time, zone)));
+        } catch {
+          // Horários civis inexistentes não geram avisos em outra hora.
+        }
       }
     }
   }

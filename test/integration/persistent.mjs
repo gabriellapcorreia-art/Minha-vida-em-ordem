@@ -250,6 +250,19 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   await scheduledCycle(worker);
   assert.equal(await state(), 'pendente');
   console.log('Preferência de lembrete aprovada, cancelada e restaurada na fila real descartável.');
+  await executeBatch(p1, await prepareBatch(daily, 'criar lembrete: Aviso de série | amanhã | 15h'));
+  await executeBatch(p1, await prepareBatch(daily, 'vincular lembrete: Aviso de série | série Diário longo'));
+  const linkedReminder = (await p1.list('reminders')).find(row => row.name === 'Aviso de série');
+  await scheduledCycle(worker);
+  const matches = async () => unlock(await worker.from('mvo_push_outbox').select('window_key,state,due_at')
+    .eq('user_id', owner).like('window_key', 'lembrete:' + linkedReminder.id + ':%'));
+  const [queued] = await matches();
+  assert.equal(queued.state, 'pendente');
+  await executeBatch(p1, await prepareBatch(daily, 'cancelar série: Diário longo'), true);
+  await scheduledCycle(worker);
+  assert.ok((await matches()).every(row => row.state === 'cancelada'));
+  console.log('A fila seguiu a projeção de uma série e cancelou a entrega sem abrir a Agenda.');
+
 
   assert.ok(cycle.completed > 0, 'Monitor processa sem navegador');
   assert.ok((await p2.list('auroraAlerts')).some(row => row.alerts?.some(message => /orçamento/.test(message))),

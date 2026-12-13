@@ -82,7 +82,7 @@ export function aurora(ctx, { quick = false } = {}) {
   });
   const editor = form(line(quick ? 'Captura rápida por texto ou ditado' : 'Comando', 'comando', 'text', 'required maxlength="1200"'), quick ? 'Registrar' : 'Enviar', async (data, node) => {
     resetConfirmation();
-    if (/^(adaptar|revisar) lembretes d[eo] habitos$/.test(normalize(data.comando))) {
+    if (/^(adaptar|revisar) lembretes (?:de|dos) habitos$/.test(normalize(data.comando))) {
       const link = el('a', 'Revisar lembretes dos hábitos');
       link.href = '#aurora-config';
       reply.replaceChildren(link);
