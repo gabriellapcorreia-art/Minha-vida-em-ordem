@@ -10,3 +10,5 @@
 | Casa | Ambientes e tipos de tarefa, previsão por frequência e última execução registrada | Testar vínculos com Hábitos e Compras e o efeito de correções na série |
 
 Cenário mensal integrado, homologação persistente, ditado e avisos físicos permanecem separados da validação descartável.
+
+Checkpoint de código `973785a` aprovado na [execução 49338228312](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/49338228312). A suíte inclui edição familiar em tela estreita, atalho e lembrete intestinal, alimentação, utilização de tratamento registrado e comparações de treino. A aprovação é de desenvolvimento em pilha descartável. Os cenários existentes de semana e mês não substituem o mês integrado de aceitação do Grupo 3.

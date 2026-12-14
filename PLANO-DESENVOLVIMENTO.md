@@ -404,3 +404,5 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - Próximo ponto exato: ampliar as metas e o histórico de cargas em Atividade Física e os vínculos de Casa com Agenda, Hábitos e Compras. Revisar os cenários mobile de Família e Saúde Intestinal pendentes na matriz antes do cenário mensal completo do Grupo 3.
 
 - A prova de tela estreita confirma edição e recorrência familiar, guia de Bristol, alimentação, cadastro de lembrete opcional e atalho discreto. A preferência do atalho também pode ser ativada por perfis anteriores à configuração personalizada. Notificações físicas e ditado continuam pendentes.
+
+- Checkpoint `973785a` aprovado na execução 49338228312. A validação inclui Chromium em tela estreita, Supabase descartável, duas sessões, isolamento e os cenários de semana e mês já existentes. O Grupo 3 permanece aberto. Próxima tarefa: completar a vinculação de Casa com Hábitos e Compras e verificar o histórico de ajustes dos cronogramas de Beleza, preparando o mês integrado completo do Grupo 3.
