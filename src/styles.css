@@ -141,3 +141,12 @@ blockquote { margin: .4rem 0; padding-inline-start: .65rem; border-inline-start:
   to { transform: translateY(.6rem) rotate(5deg) scale(.55); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .pote-papel { display: none; } }
+
+.bristol-scale { display: grid; gap: .45rem; padding-inline-start: 1.75rem; }
+.bristol-shape { display: inline-grid; place-items: center; min-width: 6ch; margin-inline-end: .5rem;
+  padding: .15rem .35rem; border-radius: .5rem; color: var(--accent); background: var(--soft); }
+.bowel-icon { display: inline-grid; place-items: center; min-width: 2.8rem; padding: .25rem;
+  margin-inline-end: .35rem; border-radius: .6rem; border: 1px solid var(--line); background: var(--soft); }
+.bowel-dificuldade { border-style: dashed; }
+.bowel-ausencia { border-style: double; }
+.bowel-neutro { color: var(--muted); background: var(--paper); }

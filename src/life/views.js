@@ -258,6 +258,14 @@ export function lifeView(group) {
         { month: ctx.today.slice(0, 7),scope:'pessoal' }, data => update(data.month,data.scope)), preview,balance,accountBalances));
     }
     if (group === 'fitness') {
+      const meals = await ctx.planner.list('refeicoes');
+      const todayMeals = meals.filter(row => row.date === ctx.today);
+      const health = el('a','Abrir registros de alimentação');
+      health.href = '#saude';
+      result.push(card('Alimentação registrada',el('p',todayMeals.length
+        ? todayMeals.length + ' registro(s) hoje' : 'Nenhum registro de alimentação hoje.'),
+      ...(ctx.enabledModules.includes('saude') ? [health] : [])));
+
       const hydrated = datasets.hidratacao.filter(row => row.date === ctx.today && !row.archived).reduce((sum, row) => sum + row.volume, 0);
       let start = new Date(ctx.today + 'T00:00Z');
       start.setUTCDate(start.getUTCDate() - 6);

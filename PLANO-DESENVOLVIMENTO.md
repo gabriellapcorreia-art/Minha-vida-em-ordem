@@ -390,3 +390,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - Retomada de 1070101 com branch remota e código local idênticos. Família usa a mesma operação na interface e na Aurora para repetir eventos. O calendário preserva a âncora mensal, impede recriar a mesma ocorrência e permite concluir ou reagendar uma ocorrência específica sem alterar a origem.
 - Próxima etapa: complementar a escala de Bristol e ligar a fonte privada e opcional de alimentação a Saúde e Atividade Física.
+
+- Saúde Intestinal exibe guia ilustrado com padrões visuais dos sete tipos de Bristol e rótulos acessíveis. Os quatro estados do calendário têm texto, expressões e contornos distinguíveis. Alimentação é opcional, com uma única coleção privada lida por Saúde, Atividade Física e pelo cruzamento informativo intestinal.
+- Próximo ponto exato: verificar a suíte autenticada desses fluxos. Ampliar a matriz de Saúde geral com registro de utilização e vínculos profissionais, seguindo depois para Atividade Física, Beleza e Casa.

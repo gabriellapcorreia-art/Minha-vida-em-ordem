@@ -242,6 +242,16 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await click('Guardar registro intestinal',bowel);
   await page.getByText('Registro intestinal salvo.',{exact:true}).waitFor();
   await bowel.getByText(/Evacuação com dificuldade · 1/).waitFor();
+  await bowel.getByText('Guia visual da escala de Bristol',{exact:true}).click();
+  assert.equal(await bowel.locator('.bristol-scale li').count(),7);
+  await bowel.getByText('7 · Líquido',{exact:true}).filter({visible:true}).waitFor();
+  const meals = box('Alimentação opcional');
+  await meals.getByText('Novo registro',{exact:true}).click();
+  await meals.getByLabel('Título',{exact:true}).fill('Refeição fictícia');
+  await meals.getByLabel('Alimentos ou refeição',{exact:true}).fill('Arroz e feijão');
+  await click('Adicionar registro',meals);
+  await heading('Refeição fictícia').waitFor();
+  await bowel.getByText(/1 registro\(s\) de alimentação/).waitFor();
   await health.getByText('Novo registro',{exact:true}).click();
   await field('Título', health).fill('Orientação fictícia');
   await field('Horário informado', health).fill('08:00');

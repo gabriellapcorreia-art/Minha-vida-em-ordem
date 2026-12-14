@@ -129,15 +129,16 @@ export async function prepareBowel(ctx, action, plan) {
   plan.requiresConfirmation = true;
 }
 
+const bristolShapes = ['● ● ●','●●●●','━╏━╏━','━━━━━','●  ●','◕ ◔ ◕','≈ ≈ ≈'];
 const bristolOptions = {1:'1 · Bolinhas separadas',2:'2 · Alongado com grumos',3:'3 · Alongado com fissuras',4:'4 · Liso e macio',
   5:'5 · Pedaços macios',6:'6 · Pastoso',7:'7 · Líquido'};
 const checks = [['effort','Esforço'],['pain','Dor'],['bloating','Distensão'],['incomplete','Sensação de evacuação incompleta']]
   .map(([key,label]) => '<label><input type="checkbox" name="' + key + '"> ' + label + '</label>').join('');
 
 export async function bowelView(ctx) {
-  const [rows, hydration, workouts, treatment] = await Promise.all([
+  const [rows, hydration, workouts, treatment, meals] = await Promise.all([
     ctx.planner.list('intestino'),ctx.enabledModules.includes('fitness') ? ctx.planner.list('hidratacao') : [],
-    ctx.enabledModules.includes('fitness') ? ctx.planner.list('treinos') : [],ctx.planner.list('tratamentos'),
+    ctx.enabledModules.includes('fitness') ? ctx.planner.list('treinos') : [],ctx.planner.list('tratamentos'),ctx.planner.list('refeicoes'),
   ]);
   const fields = line('Data do registro intestinal','day','date','required max="' + ctx.today + '"') +
     select('Estado intestinal','state',states) + line('Hora opcional','time','time') + select('Escala de Bristol','bristol',bristolOptions,'Não informar') +
@@ -159,7 +160,7 @@ export async function bowelView(ctx) {
       list(summary.days,'',item => {
         const node = entry(item.day);
         const [icon,label] = appearance[item.state];
-        const symbol = el('span',icon);
+        const symbol = el('span',icon,'bowel-icon bowel-' + item.state);
         symbol.setAttribute('aria-hidden','true');
         node.append(symbol,el('span',' ' + label + (item.count ? ' · ' + item.count : '')));
         for (const row of item.records) node.append(editForm('Corrigir ocorrência' + (row.time ? ' às ' + row.time : ''),
@@ -172,7 +173,7 @@ export async function bowelView(ctx) {
       }),
       el('p','No mesmo período: ' + hydration.filter(row => inPeriod(row) && !row.archived).reduce((sum,row) => sum + (row.volume || 0),0) + ' ml informados de hidratação, ' +
         workouts.filter(inPeriod).length + ' registro(s) de atividade e ' + treatment.filter(row => inPeriod(row) &&
-          ['medicamento','suplemento'].includes(row.type)).length + ' registro(s) de medicamento ou suplemento. Alimentação sem fonte integrada.'),
+          ['medicamento','suplemento'].includes(row.type)).length + ' registro(s) de medicamento ou suplemento. ' + meals.filter(inPeriod).length + ' registro(s) de alimentação.'),
       el('p','Os registros do mesmo período não estabelecem causa.'));
   }
   draw(ctx.today,'mes');
@@ -199,7 +200,18 @@ export async function bowelView(ctx) {
         }}]);
       await ctx.saved('Lembrete privado atualizado.');
     })] : [];
-  return card('Saúde Intestinal',editor(fields,'Guardar registro intestinal',{day:ctx.today,state:'normal'},data => save(data)),
+  const guide = el('details');
+  const pictograms = Object.values(bristolOptions).map((label,index) => {
+    const item = el('li');
+    const shape = el('span',bristolShapes[index],'bristol-shape');
+    shape.setAttribute('aria-hidden','true');
+    item.append(shape,el('span',label));
+    return item;
+  });
+  const scale = el('ol',null,'bristol-scale');
+  scale.append(...pictograms);
+  guide.append(el('summary','Guia visual da escala de Bristol'),scale);
+  return card('Saúde Intestinal',guide,editor(fields,'Guardar registro intestinal',{day:ctx.today,state:'normal'},data => save(data)),
     editor(line('Data de referência','day','date','required max="' + ctx.today + '"') +
       select('Período intestinal','period',{dia:'Dia',semana:'Semana até a data',mes:'Mês até a data'}),'Consultar calendário intestinal',
     {day:ctx.today,period:'mes'},data => draw(data.day,data.period)),calendar,...shortcut,...optIn,

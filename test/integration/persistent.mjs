@@ -399,10 +399,10 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   await p1.save('familia',{scheduled:true},school.id);
   const repeat = await prepareBatch(familyCtx,'repetir familia: Escola semanal fictícia | filho=Espaço fictício A');
   await executeBatch(p1,repeat,true);
-  const occurrence = (await p2.list('familia')).find(row => row.origin === school.id);
+  const schoolOccurrence = (await p2.list('familia')).find(row => row.origin === school.id);
   await executeBatch(p1,await prepareBatch(familyCtx,
-    'concluir familia: Escola semanal fictícia | filho=Espaço fictício A | ocorrencia=' + occurrence.date),true);
-  assert.equal((await otherStore.list('agenda')).find(row => row.id === occurrence.id).status,'concluido');
+    'concluir familia: Escola semanal fictícia | filho=Espaço fictício A | ocorrencia=' + schoolOccurrence.date),true);
+  assert.equal((await otherStore.list('agenda')).find(row => row.id === schoolOccurrence.id).status,'concluido');
   assert.equal((await p2.list('familia')).find(row => row.id === school.id).status,'previsto');
   console.log('Vínculos familiares verificados em duas sessões e uma conta sem dependentes.');
   const healthCtx = {...familyCtx,enabledModules:['saude']};
@@ -413,6 +413,10 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   assert.notEqual(bowelRows[0].id,bowelRows[1].id);
   assert.equal((await pB.list('intestino')).length,0);
   await executeBatch(p1,await prepareBatch(healthCtx,'Hoje não consegui evacuar.'),true);
+  await executeBatch(p1,await prepareBatch(healthCtx,'Comi arroz e feijão às 12:30'),true);
+  const food = (await p2.list('refeicoes')).find(row => row.food === 'arroz e feijão');
+  assert.equal(food.time,'12:30');
+  assert.equal((await pB.list('refeicoes')).length,0);
   const healthBackup = await p1.exportBackup();
   assert.equal(healthBackup.records.intestino.filter(row => row.state === 'ausencia').length,1);
   const healthCipher = await sealBackup(JSON.stringify(healthBackup),password);

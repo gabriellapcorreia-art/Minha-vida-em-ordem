@@ -8,6 +8,9 @@ const catalog = new Map(Object.entries(groups).flatMap(([route, group]) =>
   Object.entries(group.entities).filter(([kind]) => !['extratos','intestino'].includes(kind)).map(([kind, [label]]) => [kind, { route, label }])));
 
 export function parseRecordCommand(text) {
+  const meal = /^(?:regist(?:re|rar) (?:uma )?refei[çc][ãa]o|comi)\s*:?\s+([^|]+?)(?:\s+às\s+(\d{2}:\d{2}))?$/iu.exec(text.trim());
+  if (meal) return {type:'records',verb:'criar',kinds:['refeicoes'],
+    detail:'Refeição | data=hoje | food=' + meal[1].trim() + (meal[2] ? ' | time=' + meal[2] : '')};
   const match = text.match(/^(consultar|mostrar|criar|adicionar|editar|corrigir|concluir|finalizar|reagendar|adiar|cancelar|arquivar|repetir)\s+(?:em\s+)?(área\s+|area\s+)?([^:]+?)(?:\s*:\s*(.+))?$/iu);
   if (!match) return null;
   const target = normalize(match[3]);

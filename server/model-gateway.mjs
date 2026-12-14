@@ -23,7 +23,7 @@ export async function prepareModelPlan({ provider, account, prompt, savePlan, no
   if (!account?.id || !Array.isArray(account.modules) || typeof prompt !== 'string' || prompt.length > 2000) {
     throw new UserError('Pedido ou sessão inválida.');
   }
-  if (bowelCommand(prompt)) throw new UserError('Esta solicitação deve permanecer no dispositivo.');
+  if (bowelCommand(prompt) || /^(?:comi|regist(?:re|rar) (?:uma )?refei[çc][ãa]o)\b/iu.test(prompt.trim())) throw new UserError('Esta solicitação deve permanecer no dispositivo.');
   const routes = account.modules;
   const kinds = Object.entries(entityModules).filter(([kind, route]) => routes.includes(route) && !deviceOnly(kind));
   const raw = await provider.plan({ prompt, tools: { count: routes.filter(route => !localCounts.has(route)), register: kinds.map(([kind]) => kind) } });
