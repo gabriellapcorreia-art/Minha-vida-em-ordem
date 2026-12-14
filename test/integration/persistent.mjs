@@ -437,7 +437,7 @@ async function verifyMobile(config, account, otherDevice) {
     await page.getByRole('heading', { name: 'Conquistas arquivadas', exact: true }).waitFor({ timeout: 10000 });
     const mobileWin = 'Conquista mobile fictícia';
     await page.getByLabel('Título', { exact:true }).fill(mobileWin);
-    await page.getByLabel('Foto', { exact:true }).setInputFiles({name:'ficticia.png',mimeType:'image/png',buffer:png});
+    await page.getByRole('heading', {name:'Nova conquista',exact:true}).locator('..').getByLabel('Foto').setInputFiles({name:'ficticia.png',mimeType:'image/png',buffer:png});
     await page.getByRole('button', {name:'Guardar conquista',exact:true}).click();
     const mobilePhoto = page.getByRole('img', {name:'Foto da conquista ' + mobileWin,exact:true});
     await mobilePhoto.waitFor();
