@@ -92,6 +92,7 @@ export async function lifeFields(kind, input) {
       values[key] = number(value, { min, max, integer: !['money', 'decimal', 'percent'].includes(field.type) });
     } else values[key] = field.type === 'url' ? safeLink(value) : value.slice(0, 2000);
   }
+  if (values.expires && values.date && values.expires < values.date) throw new UserError('A validade precisa ser igual ou posterior à data do documento.');
   if (values.end && values.date && values.end < values.date) throw new UserError('O fim deve ser igual ou posterior à data inicial.');
   return values;
 }

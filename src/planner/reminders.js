@@ -1,3 +1,4 @@
+import { datedSourceReminder, dueSource } from './source-reminder.js';
 import { materializeAgenda, recentAgendaRules } from './agenda-rules.js';
 import { habitReminderOccurs } from './habit-reminders.js';
 import { run } from '../ui.js';
@@ -30,6 +31,15 @@ export async function reminders(ctx) {
     if (!ctx.enabledModules.includes(route)) continue;
     for (const row of await planner.list(kind)) origins.set(kind + ':' + row.id, row);
   }
+  if (ctx.enabledModules.includes('documentos')) for (const row of await planner.list('documentos')) {
+    if (!row.archived && row.expires) origins.set('documentos:' + row.id,row);
+  }
+  const areas = (await planner.list('customAreas')).filter(row => row.enabled !== false);
+  for (const row of await planner.list('customEntries')) {
+    if (row.kind === 'lembrete' && row.day && !row.done && !row.archived && areas.some(area => area.id === row.area)) {
+      origins.set('customEntries:' + row.id,row);
+    }
+  }
   const habits = ctx.enabledModules.includes('habitos') ? await ctx.store.list('habitos') : [];
   const choices = new Map([...origins].map(([key, row]) => [key, row.name]));
   const fields = line('Título do lembrete', 'name', 'text', 'required maxlength="150"') +
@@ -38,6 +48,7 @@ export async function reminders(ctx) {
     select('Repetição', 'frequency', reminderFrequencies) +
     '<label class="check"><input type="checkbox" name="archived"> Arquivado</label>';
   function currentRule(row) {
+    if (dueSource(row.source)) return datedSourceReminder(row,origins.get(row.source));
     if (row.source?.startsWith('habito:')) {
       const habit = habits.find(item => 'habito:' + item.id === row.source);
       return { ...row, archived: !habit || !habitReminderOccurs(row, habit, today, ctx.zone) };
@@ -55,13 +66,14 @@ export async function reminders(ctx) {
     if (medical && !source.time) throw new UserError('Registre primeiro o horário informado no módulo de Saúde.');
     const linked = data.source?.startsWith('agenda:') ? agendaReminder({ source: data.source }, agenda, ctx.zone) : null;
     if (linked?.archived) throw new UserError('Vincule um compromisso agendado.');
-    const date = linked?.date ?? (medical ? source.date : data.date || source?.date);
+    const dated = dueSource(data.source) ? datedSourceReminder(data,source) : null;
+    const date = dated?.date ?? linked?.date ?? (medical ? source.date : data.date || source?.date);
     const time = linked?.time ?? (medical ? source.time : data.time || source?.time);
-    const end = linked ? '' : medical ? source.end : data.end;
+    const end = linked || dated ? '' : medical ? source.end : data.end;
     if (!date || end && end < date) throw new UserError('Confira o intervalo do lembrete.');
     await planner.save('reminders', {
       name: required(data.name), source: data.source, date, time, end,
-      frequency: linked ? 'nenhuma' : medical ? source.recurring ?? 'nenhuma' : source?.type === 'aniversario' ? 'anual' : data.frequency,
+      frequency: linked || dated ? 'nenhuma' : medical ? source.recurring ?? 'nenhuma' : source?.type === 'aniversario' ? 'anual' : data.frequency,
       archived: Boolean(data.archived),
     }, old?.id, (record, rows) => {
       if (record.source && rows('reminders').some(other => other.id !== record.id && other.source === record.source)) {

@@ -53,7 +53,7 @@ export const groups = {
     title: 'Espiritualidade',
     entities: {
       espiritual: ['Orações, gratidão e estudos', {
-        type: choice('Tipo', { oracao: 'Oração', gratidao: 'Gratidão', reflexao: 'Reflexão', estudo: 'Estudo', compromisso: 'Compromisso' }),
+        type: choice('Tipo', { oracao: 'Oração', gratidao: 'Gratidão', reflexao: 'Reflexão', estudo: 'Estudo', compromisso: 'Compromisso', pratica:'Prática pessoal' }),
         date, time: input('Hora', 'time'), status:choice('Situação',{...status.options,arquivado:'Arquivado'}), recurring: routine, source: input('Referência de estudo'), ...notes,
       }],
     },
@@ -74,7 +74,7 @@ export const groups = {
       destinos: ['Destinos desejados e viagens', {
         city: input('Destino', 'text', true), date: input('Ida', 'date'), end: input('Volta', 'date'),
         state: choice('Etapa', { desejado: 'Desejada', planejado: 'Planejada', reservado: 'Reservada', realizado: 'Realizada', cancelado: 'Cancelada' }),
-        budget: input('Orçamento (R$)', 'money'), ...notes,
+        budget: input('Orçamento (R$)', 'money'), goal:reference('Meta vinculada',['metas']), ...notes,
       }],
       roteiros: ['Roteiros, reservas e experiências', {
         trip: reference('Viagem vinculada', ['destinos'], true),
@@ -165,7 +165,8 @@ export const groups = {
   documentos: {
     title: 'Central de documentos',
     entities: {
-      documentos: ['Documentos privados', { category: input('Categoria'), date: input('Data do documento', 'date'), reference: input('Referência externa opcional', 'url'),
+      documentos: ['Documentos privados', { person:input('Pessoa de referência'), category: input('Categoria'), date: input('Data do documento', 'date'),
+        expires:input('Validade','date'), reference: input('Referência externa opcional', 'url'),
         related: reference('Vínculo com registro', ['familia', 'treinos', 'medidas', 'cuidados', 'tarefasdomesticas', 'movimentacoes', 'projetos', 'metas', 'books', 'atendimentos', 'tratamentos', 'diario', 'espiritual', 'social', 'destinos', 'roteiros', 'desejos']),
         file: input('Foto fictícia opcional', 'file'), ...notes }],
     },

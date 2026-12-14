@@ -388,7 +388,7 @@ export function lifeView(group) {
     if (group === 'documentos') {
       const search = el('input');
       search.type = 'search';
-      const label = el('label', 'Buscar por título ou categoria');
+      const label = el('label', 'Buscar por título, pessoa ou categoria');
       label.append(search);
       const exportButton = el('button', 'Exportar documentos desta conta', 'quiet');
       exportButton.onclick = async () => download(await ctx.planner.list('documentos'));
@@ -397,7 +397,7 @@ export function lifeView(group) {
         const term = search.value.trim().toLocaleLowerCase('pt-BR');
         documents.querySelector('ul')?.querySelectorAll(':scope > li').forEach((node, index) => {
           const item = datasets.documentos[index];
-          node.hidden = ![item.name, item.category].some(value => String(value ?? '').toLocaleLowerCase('pt-BR').includes(term));
+          node.hidden = ![item.name, item.person, item.category].some(value => String(value ?? '').toLocaleLowerCase('pt-BR').includes(term));
         });
       };
       return [card('Acervo da conta', label, exportButton), documents];
