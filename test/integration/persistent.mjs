@@ -424,6 +424,13 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   assert.ok((await p2.list('utilizacoes')).some(row => row.treatment === 'tratamentos:' + medicine.id));
   assert.equal((await p2.list('tratamentos')).find(row => row.id === medicine.id).instruction,'Orientação recebida fictícia');
   assert.equal((await pB.list('utilizacoes')).length,0);
+  const changeUse = await prepareBatch(healthCtx,'editar utilizacoes: Utilização fictícia | outcome=omitido');
+  await assert.rejects(executeBatch(p1,changeUse),/Confirme/);
+  await executeBatch(p1,changeUse,true);
+  const editedUse = (await p2.list('utilizacoes')).find(row => row.treatment === 'tratamentos:' + medicine.id);
+  assert.equal(editedUse.outcome,'omitido');
+  assert.ok((await p2.list('auroraHistory')).some(row => row.target === editedUse.id && row.previous?.outcome === 'utilizado'));
+
   const healthBackup = await p1.exportBackup();
   assert.equal(healthBackup.records.intestino.filter(row => row.state === 'ausencia').length,1);
   const healthCipher = await sealBackup(JSON.stringify(healthBackup),password);
@@ -495,12 +502,33 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await page.getByRole('heading', { name: 'Olá, Perfil fictício' }).waitFor({ timeout: 10000 });
     await page.waitForFunction(() => navigator.serviceWorker.getRegistration().then(Boolean));
     const [settings] = await otherDevice.list('experience');
-    await otherDevice.save('experience', { nickname: 'Perfil sincronizado' }, settings.id);
+    await otherDevice.save('experience', { nickname: 'Perfil sincronizado', enabled:[...new Set([...settings.enabled,'filhos'])] }, settings.id);
     await page.getByRole('button', { name: 'Atualizar dados' }).click();
     await page.getByText('Dados sincronizados.', { exact: true }).waitFor();
     await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
     await page.reload();
     await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
+    const mobileChild = await otherDevice.save('dependentes',{name:'Espaço móvel fictício',relation:'Dependente'});
+    await page.locator('nav a[href="#filhos"]').click();
+    const familyForm = page.getByRole('heading',{name:'Rotina, escola e desenvolvimento',exact:true}).locator('..').locator(':scope > details');
+    await familyForm.getByText('Novo registro',{exact:true}).click();
+    const kinds = await familyForm.locator('select[name=type] option').evaluateAll(options => options.map(option => option.value));
+    for (const value of ['escolar','extra','saude','vitamina','despesa','previdencia','conexao']) assert.ok(kinds.includes(value));
+    await familyForm.getByLabel('Título',{exact:true}).fill('Atividade móvel fictícia');
+    await familyForm.locator('select[name=child]').selectOption('dependentes:' + mobileChild.id);
+    await familyForm.locator('select[name=type]').selectOption('extra');
+    await familyForm.locator('input[name=date]').fill(dayInZone(new Date()));
+    await familyForm.locator('select[name=recurring]').selectOption('semanal');
+    await familyForm.getByRole('button',{name:'Adicionar registro',exact:true}).click();
+    const familyEntry = page.getByRole('heading',{name:'Atividade móvel fictícia',exact:true}).locator('..');
+    await familyEntry.getByText('Editar registro',{exact:true}).click();
+    await familyEntry.locator('select[name=status]').selectOption('realizado');
+    await familyEntry.getByRole('button',{name:'Salvar registro',exact:true}).click();
+    await page.getByText('Registro salvo.',{exact:true}).waitFor();
+    const mobileFamily = (await otherDevice.list('familia')).find(row => row.name === 'Atividade móvel fictícia');
+    assert.deepEqual([mobileFamily.child,mobileFamily.type,mobileFamily.recurring,mobileFamily.status],
+      ['dependentes:' + mobileChild.id,'extra','semanal','realizado']);
+
     await page.locator('nav a[href="#agenda"]').click();
     const create = page.getByRole('heading', { name: 'Novo compromisso' }).locator('..');
     await create.getByLabel('Título', { exact: true }).fill('Série pela interface');

@@ -18,3 +18,5 @@ Casa ganhou conclusão pela interface e pelo comando `Concluir tarefa de casa: <
 Beleza aceita consulta para hoje, ontem, amanhã ou data ISO. A troca de uma única etapa futura é proposta para aprovação e mantém as demais ocorrências. Correções de cronograma e de utilização ou omissão de medicamento/suplemento registram o estado anterior, visível na área correspondente. Alterações de utilização preservam a orientação do tratamento vinculado. Ainda faltam adiamento, replanejamento de série e a cobertura integrada dos demais fluxos de Saúde.
 
 Atividade Física compara frequência, carga, séries, repetições, peso, medidas e bioimpedância com base nas datas efetivamente registradas. Faltam metas físicas vinculadas, cobertura integrada de fotografia privada e aceitação móvel de Família antes do cenário mensal.
+
+O cenário descartável foi ampliado para a correção aprovada de utilização pela Aurora e para criação e conclusão de atividade extracurricular recorrente no formulário móvel, com conferência em outra sessão. As demais modalidades foram incluídas na verificação das opções do formulário e ainda precisam de exercícios completos por modalidade.
