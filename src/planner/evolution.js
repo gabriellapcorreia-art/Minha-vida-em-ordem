@@ -62,6 +62,39 @@ export function productivitySummary({ goals, logs, projects, tasks, history }, s
   };
 }
 
+export function evolutionComparison(data, today, period) {
+  const range = { start: periodStart(today, period), end: today };
+  const prior = previousComparable(today, period);
+  const collect = ({ start, end }) => {
+    const within = day => Boolean(day && day >= start && day <= end);
+    const productivity = productivitySummary(data, start, end);
+    const sessions = data.sessions.filter(row => within(row.day));
+    const studied = new Set(sessions.map(row => row.day));
+    const missed = new Set(data.history.filter(row => row.action === 'study_day_missed' &&
+      within(row.effective) && !studied.has(row.effective)).map(row => row.effective));
+    const books = data.books.filter(row => row.kind === 'livro' && row.state === 'concluido' && within(row.finished));
+    const wins = data.wins.filter(row => !row.arquivado && within(row.data_conquista));
+    const career = data.career.filter(row => within(row.date));
+    return { ...productivity, minutes:sessions.reduce((sum,row) => sum + row.minutes,0), sessions:sessions.length,
+      missed:missed.size, books:books.length, wins:wins.length, career:career.length };
+  };
+  return { range, prior, current:collect(range), previous:collect(prior) };
+}
+
+export function comparisonLines(report, enabled) {
+  const { previous } = report;
+  const observed = [
+    ['metas','Metas',previous.achieved + ' concluída(s), ' + previous.progress + ' registro(s) de progresso',previous.achieved + previous.progress],
+    ['projetos','Projetos',previous.projects + ' concluído(s), ' + previous.tasks + ' tarefa(s) concluída(s)',previous.projects + previous.tasks],
+    ['estudos','Estudos',previous.minutes + ' min, ' + previous.missed + ' dia(s) sem estudo informado(s)',previous.sessions + previous.missed],
+    ['estudos','Carreira',previous.career + ' registro(s)',previous.career],
+    ['biblioteca','Biblioteca',previous.books + ' livro(s) concluído(s)',previous.books],
+    ['conquistas','Conquistas',previous.wins + ' conquista(s)',previous.wins],
+  ].filter(([route]) => enabled.includes(route));
+  return observed.map(([,label,summary,evidence]) => label + ' no período anterior: ' +
+    (evidence ? summary : 'sem registros para comparação'));
+}
+
 export function weeklyStudyTotals(sessions, start, end) {
   const minutes = new Map();
   for (const row of sessions) {
@@ -74,11 +107,11 @@ export function weeklyStudyTotals(sessions, start, end) {
 
 export async function evolution(ctx) {
   const { planner, today, zone } = ctx;
-  const [habits, records, wins, goals, tasks, logs, sessions, workouts, hydration, diary, care, home, books, projects, history] = await Promise.all([
+  const [habits, records, wins, goals, tasks, logs, sessions, workouts, hydration, diary, care, home, books, projects, history, career] = await Promise.all([
     fromStore(ctx, 'habitos', 'habitos'), fromStore(ctx, 'habitos_registros', 'habitos'), fromStore(ctx, 'conquistas', 'conquistas'),
     planner.list('goals'), planner.list('tasks'), planner.list('progress'), planner.list('sessions'), planner.list('treinos'),
     planner.list('hidratacao'), planner.list('diario'), planner.list('cuidados'), planner.list('tarefasdomesticas'), ctx.enabledModules.includes('biblioteca') ? planner.list('books') : [],
-    planner.list('projects'), planner.list('auroraHistory'),
+    planner.list('projects'), planner.list('auroraHistory'), ctx.enabledModules.includes('estudos') ? planner.list('careerRecords') : [],
   ]);
   const areas = [
     ['Saúde', 'saude', ['atendimentos', 'tratamentos', 'sintomas']],
@@ -95,8 +128,8 @@ export async function evolution(ctx) {
   function draw(period) {
     const start = periodStart(today, period);
     const within = day => day && day >= start && day <= today;
-    const prior = previousComparable(today, period);
-    const earlier = day => day && day >= prior.start && day <= prior.end;
+    const report = evolutionComparison({ goals,logs,projects,tasks,history,sessions,books,wins,career },today,period);
+    const prior = report.prior;
     const comparison = (name, current, previous, unit) => {
       const max = Math.max(1, current, previous);
       const metrics = [['Período atual', current], ['Período anterior comparável', previous]].map(([label, value]) => {
@@ -123,7 +156,7 @@ export async function evolution(ctx) {
       li.append(el('p', minutes + ' min'), bar);
       return li;
     });
-    const productivity = productivitySummary({ goals, logs, projects, tasks, history }, start, today);
+    const productivity = report.current;
     const grat = wins.filter(row => !row.arquivado && within(row.data_conquista));
     const goalList = list(goals.filter(row => row.state !== 'arquivada'), 'Sem metas cadastradas.', row => {
       const li = entry(row.name);
@@ -133,18 +166,21 @@ export async function evolution(ctx) {
     });
     const metric = (name, rows, count) => card(name, el('p', rows.length ? count(rows) : 'Sem registro no período.'));
     summaries.replaceChildren(
+      card('Período anterior comparável', el('p', prior.start + ' a ' + prior.end),
+        ...comparisonLines(report,ctx.enabledModules).map(line => el('p',line))),
+      ...(ctx.enabledModules.includes('estudos') ? [card('Carreira e estudos no período',
+        el('p', productivity.career + ' registro(s) de carreira · ' + productivity.missed + ' dia(s) sem estudo informado(s)'))] : []),
       card('Hábitos', el('p', habit.concluido + ' concluído(s) · ' + habit.nao_concluido + ' não realizado(s)'),
         el('p', habit.nao_registrado + ' sem registro · ' + habit.nao_programado + ' não programado(s)', 'muted')),
       metric('Estudos', study, rows => rows.reduce((n, row) => n + row.minutes, 0) + ' min em ' + rows.length + ' sessão(ões)'),
       ...(ctx.enabledModules.includes('estudos') ? [comparison('Comparação de estudos',
-        study.reduce((n,row) => n + row.minutes, 0), sessions.filter(row => earlier(row.day)).reduce((n,row) => n + row.minutes, 0), 'min'),
+        report.current.minutes, report.previous.minutes, 'min'),
         ...(period === 'mes' ? [card('Estudos por semana', studySeries)] : [])] : []),
       ...(ctx.enabledModules.includes('biblioteca') ? [comparison('Comparação de leitura',
-        books.filter(row => row.kind === 'livro' && row.state === 'concluido' && within(row.finished)).length,
-        books.filter(row => row.kind === 'livro' && row.state === 'concluido' && earlier(row.finished)).length, 'livro(s) concluído(s)')] : []),
+        report.current.books, report.previous.books, 'livro(s) concluído(s)')] : []),
       metric('Conquistas', grat, rows => rows.length + ' conquista(s) registrada(s)'),
       ...(ctx.enabledModules.includes('conquistas') ? [comparison('Comparação de conquistas', grat.length,
-        wins.filter(row => !row.arquivado && earlier(row.data_conquista)).length, 'conquista(s)')] : []),
+        report.previous.wins, 'conquista(s)')] : []),
       card('Metas · posição atual', goalList),
       ...(ctx.enabledModules.includes('metas') ? [card('Metas no período',
         el('p', productivity.achieved + ' meta(s) concluída(s) · ' + productivity.progress + ' lançamento(s) de progresso'))] : []),

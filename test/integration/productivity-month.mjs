@@ -156,4 +156,11 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   const timeline = await run(month + '30','consultar carreira: Processo de abril',false,second,otherStore);
   assert.match(timeline.reads.join(' '),/Retorno de abril.*Entrevista fictícia.*Arquivado/);
   assert.equal((await otherStore.list('agenda')).filter(row => row.id === original.id).length, 1);
+  for (const period of ['diário','semanal','mensal','trimestral','anual']) {
+    const day = month + '30';
+    const report = await applyPlan(context(day,second,otherStore),{type:'balanco',period:period.normalize('NFD').replace(/\p{M}/gu,'')});
+    assert.match(report,/registro\(s\) de carreira/);
+    assert.match(report,/Carreira no período anterior:/);
+    assert.doesNotMatch(report,/infinito|NaN|crescimento/i);
+  }
 }

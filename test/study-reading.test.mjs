@@ -313,3 +313,22 @@ test('correção e arquivo de citação mantêm os textos anteriores na trilha',
   const history = (await ctx.planner.list('auroraHistory')).filter(row => row.action?.startsWith('quote_'));
   assert.deepEqual(history.map(row => row.text),['Original','Corrigida']);
 });
+
+test('balanços mistos usam a mesma janela anterior e distinguem correção, ausência e conclusão', async () => {
+  const { evolutionComparison, comparisonLines } = await import('../src/planner/evolution.js');
+  const today = '2027-04-16';
+  const data = {
+    goals:[{id:'g',completedDay:today}], projects:[{id:'p',completedDay:today}], tasks:[],
+    logs:[{id:'a',date:today},{id:'b',date:today,correctionOf:'a'}],
+    history:[{action:'study_day_missed',effective:today},{action:'study_day_missed',effective:'2027-04-15'}],
+    sessions:[{day:today,minutes:45}], books:[{kind:'livro',state:'concluido',finished:today}],
+    wins:[{data_conquista:today},{data_conquista:today,arquivado:true}], career:[{date:today}],
+  };
+  for (const period of ['dia','semana','mes','trimestre','ano']) {
+    const report = evolutionComparison(data,today,period);
+    for (const key of ['achieved','progress','projects','books','wins','career']) assert.equal(report.current[key],1);
+    assert.equal(report.current.minutes,45);
+    assert.equal(report.current.missed,period === 'dia' ? 0 : 1);
+    assert.match(comparisonLines(report,['metas'])[0],/sem registros/);
+  }
+});
