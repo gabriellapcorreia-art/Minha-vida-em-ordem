@@ -1,3 +1,4 @@
+import { statementStatus, statementCandidates, statementLink } from '../life/statements.js';
 import { normalize } from '../domain.js';
 import { UserError } from '../errors.js';
 import { advanceMonth, cents, expensePlan, lifeFields, obligationSettled, validateLifeRecord } from '../life/operations.js';
@@ -13,6 +14,7 @@ export function financeCommand(text) {
     'quais despesas vencem nesta semana':'vencimentos',
     'quanto dinheiro realmente tenho disponivel':'saldo',
     'como ficara meu orcamento nos proximos meses':'previsao',
+    'como esta a conciliacao do extrato':'extrato',
   };
   const scope = / empresarial$/.test(input) ? 'empresarial' : 'pessoal';
   const phrasing = input.replace(/ (pessoal|empresarial)$/,'');
@@ -21,7 +23,7 @@ export function financeCommand(text) {
   if (Object.hasOwn(queries,phrasing)) return {type:'finance-local',query:queries[phrasing],scope};
   const received = /^recebi\s+(?:r\$\s*)?(\d+(?:\.\d{3})*(?:,\d{1,2})?)\s*(?:reais?\s+)?(?:de|por)\s+(.+)$/iu.exec(text);
   if (received) return {type:'finance-local',verb:'receita efetiva',parts:[received[2],received[1]]};
-  const edit = /^(registrar pagamento da fatura|registrar estorno da fatura|corrigir valor de movimento|registrar compra no cart[ãa]o|registrar receita|conciliar obriga[çc][ãa]o|definir or[çc]amento de categoria|renegociar d[ií]vida|registrar transfer[êe]ncia|pausar conta recorrente|retomar conta recorrente|reajustar conta recorrente)\s*:\s*(.+)$/iu.exec(text);
+  const edit = /^(registrar pagamento da fatura|registrar estorno da fatura|corrigir valor de movimento|registrar compra no cart[ãa]o|registrar receita|conciliar obriga[çc][ãa]o|definir or[çc]amento de categoria|renegociar d[ií]vida|registrar transfer[êe]ncia|pausar conta recorrente|retomar conta recorrente|reajustar conta recorrente|conciliar linha do extrato|desvincular linha do extrato)\s*:\s*(.+)$/iu.exec(text);
   return edit ? {type:'finance-local',verb:normalize(edit[1]),parts:edit[2].split('|').map(value => value.trim())} : null;
 }
 
@@ -40,6 +42,24 @@ export async function prepareFinance(ctx, action, plan) {
   const month = ctx.today.slice(0,7);
   const money = financeCurrency;
   const reply = text => (plan.reads ??= []).push(text);
+  if (action.query === 'extrato' || ['conciliar linha do extrato','desvincular linha do extrato'].includes(action.verb)) {
+    const entries = await ctx.planner.list('extratos');
+    if (action.query) {
+      const scoped = entries.filter(row => banks.some(bank => 'saldos:' + bank.id === row.bank && financeScope(bank) === scope));
+      reply(scoped.length ? scoped.map(row => row.externalId + ' · ' + row.name + ' · ' + statementStatus(row,movements,entries)).join('\n') : 'Sem linhas de extrato nesta esfera.');
+      return;
+    }
+    const [reference,title] = action.parts;
+    const found = entries.filter(row => row.externalId === reference);
+    if (found.length !== 1) throw new UserError('Informe um identificador inequívoco do extrato.');
+    const [row] = found;
+    const exact = statementCandidates(row,movements).exact.filter(item => normalize(item.name) === normalize(title ?? ''));
+    if (action.verb === 'conciliar linha do extrato' && exact.length !== 1) throw new UserError('Informe um lançamento existente com data, valor e conta compatíveis.');
+    plan.requiresConfirmation = true;
+    plan.changes.push(...statementLink(row,exact[0]?.id ?? '',ctx.today));
+    plan.steps.push(action.verb + ' · ' + reference + ' · ' + row.name);
+    return;
+  }
   if (action.query === 'receber' || action.query === 'vencimentos') {
     const due = action.query === 'receber'
       ? financeOccurrences({...data,movements:data.movements.filter(row => row.obligation),bills:[],invoices:[],cards:[]},month + '-01',financeDay(month,31),scope)

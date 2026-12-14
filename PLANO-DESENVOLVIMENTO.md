@@ -362,3 +362,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - A integração confirmou o fluxo móvel de Finanças e revelou uma restrição indevida ao pausar assinatura antes do primeiro vencimento. A pausa antecipada foi corrigida e ganhou verificação direcionada e autenticada.
 
 - Checkpoint `70227fb` aprovado com 243 testes no GitHub Actions, incluindo Chromium autenticado, renovação de sessão, isolamento, cenário mensal e Supabase descartável. Transferências, crédito excedente e ajustes recorrentes estão validados em desenvolvimento. A próxima tarefa continua sendo revisar os vínculos de `dependentes` e `familia` com Saúde, Finanças, Agenda e Documentos, começando pela proteção em duas contas fictícias.
+
+- Retomada de 1a2531d sem alterações remotas posteriores ou diferenças no código local. Extratos em CSV local distinguem lançamentos existentes, divergências, possíveis duplicidades e ausência de correspondência. A conciliação vincula o movimento existente com confirmação, sem criar um segundo lançamento.
+- Próximo ponto exato: discriminar encargos e preservar o vínculo entre estornos e compra original, incluindo parcelas e competências distintas.

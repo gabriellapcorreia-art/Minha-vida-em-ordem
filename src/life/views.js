@@ -1,3 +1,4 @@
+import { parseStatement, statementStatus, statementCandidates, statementLink, validateStatement } from './statements.js';
 import { cashProjection, availableCash, invoiceBreakdown, categoryBudget } from './finance.js';
 import { el, card, list, run } from '../ui.js';
 import { area, line, entry, editor, editForm, select } from '../planner/fields.js';
@@ -180,6 +181,32 @@ export function lifeView(group) {
       return card(label, ...entries, editForm('Novo registro', markup(fields), 'Adicionar registro', { date: ctx.today }, data => save(kind, data)));
     }
     const result = [];
+    if (group === 'financeiro') {
+      const entries = datasets.extratos;
+      const reconcile = list(entries,'Nenhuma linha importada.',row => {
+        const node = entry(row.name);
+        const {exact} = statementCandidates(row,datasets.movimentacoes);
+        const bankName = canonical.get(row.bank)?.name ?? '';
+        node.append(el('p', [bankName,row.date,currency(cents(row.value)),statementStatus(row,datasets.movimentacoes,entries)].join(' · ')));
+        if (exact.length || row.movement) node.append(editForm('Revisar vínculo',
+          select('Movimento correspondente','movement',new Map(exact.map(item => [item.id,item.name])),'Sem vínculo'),
+          'Confirmar vínculo',row,async data => {
+            await ctx.planner.commitAurora(crypto.randomUUID(),statementLink(row,data.movement,ctx.today));
+            await ctx.saved('Vínculo de extrato atualizado.');
+          }));
+        return node;
+      });
+      result.push(card('Conciliação de extratos',el('p','Cole até 100 linhas de um CSV com cabeçalho data;descricao;valor;id. Valores negativos indicam saída.'),
+        editor(select('Conta do extrato','bank',new Map(datasets.saldos.map(row => ['saldos:' + row.id,row.name]))) +
+          area('Conteúdo do CSV','csv'),'Importar e conferir',{},async data => {
+            const rows = parseStatement(data.csv,data.bank);
+            await ctx.planner.commitAurora(crypto.randomUUID(),rows.map(fields => ({
+              kind:'extratos',id:crypto.randomUUID(),before:null,fields,validate:validateStatement,
+            })));
+            await ctx.saved('Extrato importado. Confira os vínculos.');
+          }),reconcile));
+    }
+
     if (group === 'saude') {
       result.push(card('Registros pessoais', el('p', 'Registre apenas orientações recebidas. A agenda e os lembretes não geram prescrições nem alteram tratamentos.')));
       for (const type of ['atendimentos', 'tratamentos']) {
@@ -239,6 +266,6 @@ export function lifeView(group) {
       };
       return [card('Acervo da conta', label, exportButton), documents];
     }
-    return [...result, ...Object.entries(definitions).map(([kind, [label, fields]]) => section(kind, label, fields))];
+    return [...result, ...Object.entries(definitions).filter(([kind]) => kind !== 'extratos').map(([kind, [label, fields]]) => section(kind, label, fields))];
   };
 }

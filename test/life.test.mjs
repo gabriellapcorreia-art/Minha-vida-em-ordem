@@ -210,3 +210,24 @@ test('pausa, retomada e reajuste alteram projeções de assinatura sem reescreve
   await run('pausar conta recorrente: Assinatura futura | 2027-04-01',true);
   assert.equal((await planner.list('ajustescontas')).length,4);
 });
+
+test('extrato local classifica divergências e concilia sem duplicar movimentos', async () => {
+  const {parseStatement,validateStatement,statementStatus} = await import('../src/life/statements.js');
+  const {prepareBatch,executeBatch} = await import('../src/planner/aurora-executor.js');
+  const planner = store();
+  const account = await planner.save('saldos',{name:'Conta fictícia'});
+  const bank = 'saldos:' + account.id;
+  const [row,different] = parseStatement('data;descricao;valor;id\n2027-02-10;Compra fictícia;-10,50;abc\n2027-02-12;Compra fictícia;-11;def',bank);
+  const movement = await planner.save('movimentacoes',{name:'Compra fictícia',type:'despesa',status:'realizado',bank,date:row.date,value:10.5});
+  const saved = await planner.save('extratos',row,undefined,validateStatement);
+  assert.equal(statementStatus(saved,[movement],[saved]),'Lançamento existente');
+  assert.equal(statementStatus(different,[movement],[saved]),'Divergência de data ou valor');
+  assert.equal(statementStatus(saved,[movement,{...movement,id:'outro'}],[saved]),'Possível duplicidade');
+  await assert.rejects(planner.save('extratos',row,undefined,validateStatement),/já importado/);
+  const ctx = {planner,today:'2027-02-12',enabledModules:['financeiro']};
+  const plan = await prepareBatch(ctx,'conciliar linha do extrato: abc | Compra fictícia');
+  await assert.rejects(executeBatch(planner,plan),/Confirme/);
+  await executeBatch(planner,plan,true);
+  assert.equal((await planner.list('extratos'))[0].movement,movement.id);
+  assert.equal((await planner.list('movimentacoes')).length,1);
+});

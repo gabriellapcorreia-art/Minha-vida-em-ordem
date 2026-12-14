@@ -221,4 +221,9 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   assert.match(adjusted,/2027-07.*132,50.*2027-08.*157,50/);
   assert.ok((await first.list('ajustescontas')).some(row => row.action === 'pausar' && row.date === '2027-06-25'));
 
+  await first.save('extratos',{name:'Pagamento no extrato',externalId:'extrato-ficticio',bank:'saldos:' + account.id,
+    date:'2027-06-10',value:55,type:'despesa',movement:''});
+  await run(financeToday,'conciliar linha do extrato: extrato-ficticio | Pagamento · Fatura de validação',true,second,otherStore);
+  assert.match((await run(financeToday,'Como está a conciliação do extrato?')).reads.join(' '),/extrato-ficticio.*Conciliado/);
+
 }
