@@ -1,3 +1,4 @@
+import { verifyHealthCycle } from './health-cycle.mjs';
 import assert from 'node:assert/strict';
 import { saveLife, syncLifeEvent } from '../../src/life/operations.js';
 import { prepareBatch, executeBatch } from '../../src/planner/aurora-executor.js';
@@ -69,6 +70,7 @@ export async function verifyLifeMonth(first, second, stranger, core, otherStore)
     ['atendimentos',visit.id],['tarefasdomesticas',home.id],['cuidados',care.id]]) {
     assert.ok(!(await stranger.list(kind)).some(row => row.id === id));
   }
+  await verifyHealthCycle(context('30'),second,stranger);
   const password = 'Chave de teste fictícia 2027';
   const backup = await openBackup(await sealBackup(JSON.stringify(await first.exportBackup()),password),password);
   assert.equal((await second.restoreBackup(backup)).added,0);

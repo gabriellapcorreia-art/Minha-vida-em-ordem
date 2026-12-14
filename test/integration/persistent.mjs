@@ -363,6 +363,9 @@ export async function verifyPersistent(config, accounts, env = process.env) {
 
   console.log('Etapa descartável concluída: monitor no servidor.');
   await verifyMobile(config, accounts[0], p2, otherStore);
+  assert.ok(!(await pB.list('documentos')).some(row => row.name.startsWith('Foto física fictícia')));
+  assert.ok(!(await pB.list('medidas')).some(row => row.name === 'Medida corporal móvel fictícia'));
+
   const another = client(config.base, config.key);
   unlock(await another.auth.signInWithPassword(accounts[1]));
   const pB2 = make(another, createStore(another, ownerB));
@@ -579,7 +582,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await page.getByRole('heading', { name: 'Olá, Perfil fictício' }).waitFor({ timeout: 10000 });
     await page.waitForFunction(() => navigator.serviceWorker.getRegistration().then(Boolean));
     const [settings] = await otherDevice.list('experience');
-    await otherDevice.save('experience', { nickname: 'Perfil sincronizado', enabled:[...new Set([...settings.enabled,'filhos'])] }, settings.id);
+    await otherDevice.save('experience', { nickname: 'Perfil sincronizado', enabled:[...new Set([...settings.enabled,'filhos','fitness','documentos'])] }, settings.id);
     await page.getByRole('button', { name: 'Atualizar dados' }).click();
     await page.getByText('Dados sincronizados.', { exact: true }).waitFor();
     await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
@@ -641,6 +644,50 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     }
     console.log('Interface móvel registrou modalidades familiares em espaços distintos e preservou as referências.');
 
+
+    await page.locator('nav a[href="#documentos"]').click();
+    const photoNames = ['Foto física fictícia inicial','Foto física fictícia substituta'];
+    const photoCard = page.getByRole('heading',{name:'Documentos privados',exact:true}).locator('..');
+    for (const name of photoNames) {
+      const docForm = photoCard.locator(':scope > details');
+      await docForm.getByText('Novo registro',{exact:true}).click();
+      await docForm.getByLabel('Título',{exact:true}).fill(name);
+      await docForm.locator('input[name=file]').setInputFiles({name:'imagem-ficticia.png',mimeType:'image/png',buffer:png});
+      await docForm.getByRole('button',{name:'Adicionar registro',exact:true}).click();
+      await photoCard.getByRole('heading',{name,exact:true}).waitFor();
+    }
+    const photos = (await otherDevice.list('documentos')).filter(row => photoNames.includes(row.name));
+    await page.locator('nav a[href="#fitness"]').click();
+    const measures = page.getByRole('heading',{name:'Medidas e bioimpedância',exact:true}).locator('..');
+    const measuresForm = measures.locator(':scope > details');
+    await measuresForm.getByText('Novo registro',{exact:true}).click();
+    await measuresForm.getByLabel('Título',{exact:true}).fill('Medida corporal móvel fictícia');
+    await measuresForm.locator('input[name=weight]').fill('61');
+    await measuresForm.locator('input[name=fat]').fill('23');
+    await measuresForm.locator('select[name=photo]').selectOption('documentos:' + photos.find(row => row.name === photoNames[0]).id);
+    await measuresForm.getByRole('button',{name:'Adicionar registro',exact:true}).click();
+    const measured = measures.getByRole('heading',{name:'Medida corporal móvel fictícia',exact:true}).locator('..');
+    const photoImage = measured.getByRole('img',{name:'Foto fictícia de Medida corporal móvel fictícia'});
+    await photoImage.waitFor();
+    await page.waitForFunction(() => [...document.images].some(image => image.alt === "Foto fictícia de Medida corporal móvel fictícia" && image.complete && image.naturalWidth > 0));
+    for (const reference of ['documentos:' + photos.find(row => row.name === photoNames[1]).id,'']) {
+      await measured.getByText('Editar registro',{exact:true}).click();
+      await measured.locator('select[name=photo]').selectOption(reference);
+      await measured.getByRole('button',{name:'Salvar registro',exact:true}).click();
+      if (reference) await measured.getByText('Foto de evolução · ' + photoNames[1],{exact:true}).waitFor();
+      else await photoImage.waitFor({state:'detached'});
+    }
+    const body = (await otherDevice.list('medidas')).find(row => row.name === 'Medida corporal móvel fictícia');
+    assert.deepEqual([body.weight,body.fat,body.photo],[61,23,'']);
+    const photoBackup = await otherDevice.exportBackup();
+    const owner = await otherStore.verifySession();
+    const memory = new Map();
+    const restored = createPlanner({getItem:key => memory.get(key),setItem:(key,value) => memory.set(key,value)},async () => owner,null);
+    const testPassword = 'Senha fictícia de foto corporal 2027';
+    await restored.restoreBackup(await openBackup(await sealBackup(JSON.stringify(photoBackup),testPassword),testPassword));
+    for (const photo of photos) assert.equal((await restored.list('documentos')).find(row => row.id === photo.id).image,photo.image);
+    assert.equal((await restored.list('medidas')).find(row => row.id === body.id).photo,'');
+    console.log('Fotos fictícias de evolução: upload móvel, visualização, substituição, desvinculação e restauração cifrada.');
 
     await page.locator('nav a[href="#agenda"]').click();
     const create = page.getByRole('heading', { name: 'Novo compromisso' }).locator('..');
