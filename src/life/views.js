@@ -10,7 +10,7 @@ import { parseStatement, statementStatus, statementCandidates, statementLink, va
 import { cashProjection, availableCash, invoiceBreakdown, categoryBudget } from './finance.js';
 import { el, card, list, run } from '../ui.js';
 import { area, line, entry, editor, editForm, select } from '../planner/fields.js';
-import { wishForecast, celebrateEntry } from '../planner/wellbeing.js';
+import { wishForecast, prepareWishShopping, celebrateEntry } from '../planner/wellbeing.js';
 import { groups } from './catalog.js';
 import { advanceMonth, socialAgendaDate, cents, collection, executeLifeOperation, expensePlan, familyOccurrencePlan, spiritualOccurrence, obligationSettled, periodDate, validateLifeRecord } from './operations.js';
 
@@ -177,6 +177,15 @@ export function lifeView(group) {
           }
           if (kind === 'social' && row.type === 'aniversario') {
             node.append(el('p', 'Próximo aniversário · ' + socialAgendaDate(row, ctx.today)));
+          }
+          if (kind === 'desejos' && ctx.enabledModules.includes('compras') && ctx.planner.canCommitMixed &&
+              !row.shoppingId && !['adquirido','arquivado'].includes(row.state)) {
+            node.append(editor('', 'Vincular à lista de compras', {}, async () => {
+              const plan = {changes:[],legacy:[]};
+              await prepareWishShopping(ctx,row,plan);
+              await ctx.planner.commitAurora(crypto.randomUUID(),plan.changes,plan.legacy);
+              await ctx.saved('Desejo vinculado à lista de compras.');
+            }));
           }
           if (kind === 'desejos' && ctx.enabledModules.includes('financeiro') && row.value !== '' && row.due && !['adquirido', 'arquivado'].includes(row.state)) {
             node.append(editor('', 'Atualizar previsão financeira', {}, async () => {

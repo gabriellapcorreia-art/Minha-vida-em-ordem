@@ -1,4 +1,4 @@
-import { prepareWishForecast } from './wellbeing.js';
+import { prepareWishForecast, prepareWishShopping } from './wellbeing.js';
 import { careReplanCommand, prepareCareReplan, prepareCareException, completeCare } from '../life/care-replan.js';
 import { houseCommand, prepareHouse } from '../life/house.js';
 import { fitnessMeasurements, fitnessQuery, fitnessReport, fitnessSummary } from '../life/fitness-summary.js';
@@ -25,6 +25,8 @@ const days = { hoje: 0, amanha: 1 };
 const frequencies = { diariamente: 'diaria', semanalmente: 'semanal', mensalmente: 'mensal' };
 
 export function parseOperation(text) {
+  const shoppingWish = /^adicionar desejo [àa]s compras\s*:\s*(.+)$/iu.exec(text);
+  if (shoppingWish) return {type:'wish-shopping',name:shoppingWish[1].trim()};
   const wish = /^planejar compra de desejo\s*:\s*(.+)$/iu.exec(text);
   if (wish) return {type:'wish-forecast',name:wish[1].trim()};
   const replan = careReplanCommand(text);
@@ -94,7 +96,7 @@ export async function prepareBatch(ctx, input) {
   if (new Set(parts.map(normalize)).size !== parts.length) throw new UserError('Há comandos repetidos na mesma mensagem.');
   const specs = parts.map(part => {
     const parsed = parseOperation(part);
-    if (['daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel','care-today','fitness-report','house-complete','care-edit','care-replan','finish-care','wish-forecast'].includes(parsed?.type)) return parsed;
+    if (['daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel','care-today','fitness-report','house-complete','care-edit','care-replan','finish-care','wish-forecast','wish-shopping'].includes(parsed?.type)) return parsed;
     const action = ctx.planner.canCommitMixed && legacyCommand(part, ctx.today);
     return action ? { type: 'legacy', action } : parsed;
   });
@@ -102,6 +104,14 @@ export async function prepareBatch(ctx, input) {
   const plan = { id: uuid(), requiresConfirmation: false, steps: [], changes: [], legacy: [] };
   for (const action of specs) {
     switch (action.type) {
+      case 'wish-shopping': {
+        moduleEnabled(ctx,'desejos');
+        const wishes = (await ctx.planner.list('desejos')).filter(row => normalize(row.name) === normalize(action.name));
+        if (wishes.length !== 1) throw new UserError('Identifique um único desejo pelo título.');
+        await prepareWishShopping(ctx,wishes[0],plan);
+        plan.steps.push('Vincular o desejo a um item da lista de compras');
+        break;
+      }
       case 'wish-forecast': {
         moduleEnabled(ctx,'desejos');
         moduleEnabled(ctx,'financeiro');

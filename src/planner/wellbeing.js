@@ -1,3 +1,4 @@
+import { normalize } from '../domain.js';
 import { UserError } from '../errors.js';
 import { lifeFields, validateLifeRecord } from '../life/operations.js';
 
@@ -24,6 +25,37 @@ export async function wishForecast(ctx,row) {
   const plan = {changes:[]};
   await prepareWishForecast(ctx,row,plan);
   await ctx.planner.commitAurora(crypto.randomUUID(),plan.changes,[],plan.checks);
+}
+
+export async function prepareWishShopping(ctx,wish,plan) {
+  if (!ctx.enabledModules.includes('compras') || !ctx.planner.canCommitMixed || ['adquirido','arquivado'].includes(wish.state)) {
+    throw new UserError('Use um desejo ativo e habilite Compras em uma sessão autenticada.');
+  }
+  if (wish.shoppingId) throw new UserError('Este desejo já tem um item na lista de compras.');
+  const rows = (await ctx.store.list('compras')).filter(item => !item.arquivado && !item.comprado && normalize(item.nome) === normalize(wish.name));
+  if (rows.length > 1) throw new UserError('Identifique um único item de compra com o título deste desejo.');
+  const [existing] = rows;
+  const id = existing?.id ?? crypto.randomUUID();
+  const fields = existing ? {nome:existing.nome} : {nome:wish.name,...(Number.isFinite(wish.value) && {valor_estimado:wish.value})};
+  plan.legacy.push({table:'compras',id,before:existing ?? null,fields});
+  plan.changes.push({kind:'desejos',id:wish.id,before:wish,fields:{shoppingId:id},validate:(_,list) => {
+    if (list('desejos').some(item => item.id !== wish.id && item.shoppingId === id)) {
+      throw new UserError('Esse item já está vinculado a outro desejo.');
+    }
+  }});
+}
+
+export async function syncWishAcquisition(ctx,purchase,checked,plan) {
+  const [wish] = (await ctx.planner.list('desejos')).filter(row => row.shoppingId === purchase.id);
+  if (wish && wish.state !== 'arquivado' && checked && wish.state !== 'adquirido') {
+    plan.changes.push({kind:'desejos',id:wish.id,before:wish,fields:{
+      state:'adquirido',shoppingPreviousState:wish.state,shoppingAcquired:true,
+    }});
+  } else if (wish && !checked && wish.state === 'adquirido' && wish.shoppingAcquired) {
+    plan.changes.push({kind:'desejos',id:wish.id,before:wish,fields:{
+      state:wish.shoppingPreviousState || 'desejado',shoppingPreviousState:'',shoppingAcquired:false,
+    }});
+  }
 }
 
 export async function celebrateEntry(ctx, row) {

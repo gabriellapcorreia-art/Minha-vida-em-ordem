@@ -1,3 +1,4 @@
+import { syncWishAcquisition } from './wellbeing.js';
 import { completeCare } from '../life/care-replan.js';
 import { materializeAgenda } from './agenda-rules.js';
 import { newHabitSchedule } from './habit-schedule.js';
@@ -103,7 +104,9 @@ export async function prepareLegacy(ctx, action, plan) {
   } else if (['editar','corrigir'].includes(action.verb) && action.value && action.value.length <= (route === 'notas' ? 1000 : 150) && route !== 'agenda') {
     add(find(), { [key]: action.value });
   } else if (action.verb === 'concluir' && route === 'compras') {
-    add(find(), { comprado: true, data_compra: new Date().toISOString() });
+    const item = find();
+    if (ctx.enabledModules.includes('desejos')) await syncWishAcquisition(ctx,item,true,plan);
+    add(item, { comprado: true, data_compra: new Date().toISOString() });
   } else if (['cancelar','arquivar','reativar'].includes(action.verb) && route === 'habitos') {
     add(find(), { ativo: action.verb === 'reativar' });
     plan.requiresConfirmation ||= action.verb !== 'reativar';

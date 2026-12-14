@@ -1,0 +1,13 @@
+# Grupo 4 · Continuidade de aceitação
+
+| Área | Implementado em desenvolvimento | Validação seguinte |
+| --- | --- | --- |
+| Desenvolvimento pessoal | Diário, consulta explícita de conteúdo privado, trilha de correções, arquivo e reativação. O Pote recebe somente o título e a data pelo vínculo existente. | Exercitar retrospectiva e Pote a partir de um diário corrigido e restaurado |
+| Espiritualidade | Recorrências com âncora, edição transacional, reaproveitamento da Agenda e arquivamento. | Percorrer os tipos de registros, editar uma ocorrência pela interface e verificar lembretes |
+| Relacionamentos | Projeção da próxima data válida de aniversário, exceção de data e edição do compromisso existente. | Exercitar o ciclo de aniversários e demais modalidades pela interface móvel |
+| Viagens | Reserva e roteiro vinculados à Agenda e relatório de orçamento que distingue realizado e previsto, com despesa existente contada uma vez. | Exercitar destinos, cancelamento, referências e experiência familiar no mesmo roteiro |
+| Compras e desejos | Previsão financeira idempotente e vínculo com compra pendente. Conclusão sincroniza o desejo na mesma transação. | Desmarcar em tela estreita, confirmar a origem da previsão e testar conflitos ao desvincular |
+| Documentos | Consulta e arquivo reversível da conta, com o anexo e os vínculos mantidos. | Validar pesquisa, referências e exportação com documentos arquivados |
+| Áreas personalizadas | Arquivo reversível de itens, com trilha e escopo por área. | Simular a configuração de áreas distintas, lembretes e indicadores em duas contas |
+
+O Grupo 4 permanece em desenvolvimento. Homologação privada persistente, funcionamento offline integral, restauração de anexos maiores, notificações reais, ditado no iPhone e integração oficial com ChatGPT pertencem à validação transversal.

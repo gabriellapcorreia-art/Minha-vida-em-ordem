@@ -614,6 +614,16 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const forecasts = (await p2.list('movimentacoes')).filter(row => row.origin === wish.id);
   assert.equal(forecasts.length,1);
   assert.equal(forecasts[0].status,'previsto');
+  const wishBuyCtx = {...wishCtx,enabledModules:[...wishCtx.enabledModules,'compras']};
+  const shoppingLink = await prepareBatch(wishBuyCtx,'Adicionar desejo às compras: Desejo fictício de integração');
+  await executeBatch(p1,shoppingLink);
+  const linkedWish = (await p2.list('desejos')).find(row => row.id === wish.id);
+  assert.ok((await otherStore.list('compras')).some(row => row.id === linkedWish.shoppingId && !row.comprado));
+  await assert.rejects(prepareBatch(wishBuyCtx,'Adicionar desejo às compras: Desejo fictício de integração'),/já tem/);
+  await executeBatch(p1,await prepareBatch(wishBuyCtx,'Concluir compras: Desejo fictício de integração'));
+  assert.equal((await p2.list('desejos')).find(row => row.id === wish.id).state,'adquirido');
+  assert.equal((await p2.list('movimentacoes')).find(row => row.id === forecasts[0].id).status,'previsto');
+
   const privateCtx = {...houseCtx,enabledModules:['documentos']};
   const privateDoc = await p1.save('documentos',{name:'Anexo privado fictício de arquivo',image:'data:image/png;base64,' + png.toString('base64')});
   const localArea = await p1.save('customAreas',{name:'Área fictícia para arquivamento'});

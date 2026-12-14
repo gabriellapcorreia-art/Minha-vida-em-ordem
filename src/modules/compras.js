@@ -1,3 +1,4 @@
+import { syncWishAcquisition } from '../planner/wellbeing.js';
 import { el, form, card, list, edit, values, required, checkbox } from '../ui.js';
 import { name, category, line, area, optional, sorted, entry } from './fields.js';
 
@@ -20,7 +21,12 @@ export async function shopping(ctx) {
   const items = list(sorted(rows.filter(row => !row.arquivado), 'nome').sort((a, b) => Number(a.comprado) - Number(b.comprado)), 'Nenhum item na lista.', row => {
     const node = entry();
     node.append(checkbox(row.nome, row.comprado, async checked => {
-      await db.update('compras', row.id, { comprado: checked, data_compra: checked ? new Date().toISOString() : null });
+      const fields = {comprado:checked,data_compra:checked ? new Date().toISOString() : null};
+      const plan = {changes:[]};
+      if (ctx.enabledModules.includes('desejos') && ctx.planner.canCommitMixed) await syncWishAcquisition(ctx,row,checked,plan);
+      if (plan.changes.length) {
+        await ctx.planner.commitAurora(crypto.randomUUID(),plan.changes,[{table:'compras',id:row.id,before:row,fields}]);
+      } else await db.update('compras',row.id,fields);
       await saved('Lista atualizada.');
     }), el('p', [row.quantidade + ' ' + (row.unidade ?? ''), row.categoria,
       row.valor_estimado == null ? null : Number(row.valor_estimado).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }),
