@@ -48,7 +48,7 @@ export async function saveSyncedTask(ctx, project, fields, previous) {
     await ctx.planner.commitAurora(crypto.randomUUID(), [{
       kind:'tasks',id,before:previous ?? null,fields:task,validate:(row,rows) => taskDependency(row,rows('tasks')),
     }],legacy,[{kind:'projects',before:project}]);
-    return task;
+    return (await ctx.planner.list('tasks')).find(row => row.id === id) ?? task;
   }
 
   const current = await ctx.planner.save('tasks', { ...fields, agendaPending: enabled }, previous?.id,

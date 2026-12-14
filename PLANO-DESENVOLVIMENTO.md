@@ -312,3 +312,5 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - Próximo ponto exato: verificar a matriz do Grupo 2 com os cenários móveis autenticados de Metas, Projetos, Carreira e Conquistas. Completar previsões e retrospectivas de Evolução para um período com registros mistos. O Grupo 3 continua condicionado ao fechamento funcional deste grupo.
 
 - Ao mover o horário da tarefa vinculada, a Agenda mantém a duração explícita do compromisso, se houver. A verificação móvel procura o estado arquivado no cartão de Carreira, sem confundi-lo com a opção no formulário.
+
+- A edição autenticada de tarefas devolve o registro como persistido pelo Supabase, para que a próxima edição use a mesma versão confirmada pelo banco.
