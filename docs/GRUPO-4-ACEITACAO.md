@@ -13,3 +13,9 @@
 O Grupo 4 permanece em desenvolvimento. Homologação privada persistente, funcionamento offline integral, restauração de anexos maiores, notificações reais, ditado no iPhone e integração oficial com ChatGPT pertencem à validação transversal.
 
 Checkpoint `a89d662` aprovado na [execução 49409866008](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/49409866008) com 265 testes, Chromium e Supabase descartável. O mês integrado de regressão do Grupo 3 também passou. As validações seguintes na matriz ainda não bloqueiam o encerramento do Grupo 3, já registrado separadamente.
+
+## Encerramento em desenvolvimento
+
+O checkpoint `e41cba6` passou com 266 testes e executou outubro fictício no Supabase descartável, com duas sessões autenticadas e isolamento entre contas. A prova cobriu Diário corrigido, Pote sem cópia do texto privado, recorrência espiritual, exceção de aniversário e lembrete, orçamento de viagem, documento e validade, compra compartilhada por Desejos, Casa e Beleza, configuração de área e backup cifrado. A reversão de compra foi exercitada em Chromium a 390 px, preservando nova anotação, desejo sem relação e previsão financeira. A tabela acima registra o plano de partida. [Execução descartável](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/49413060066)
+
+O Grupo 4 está encerrado funcionalmente em desenvolvimento. As verificações físicas e a operação persistente fazem parte da homologação posterior.

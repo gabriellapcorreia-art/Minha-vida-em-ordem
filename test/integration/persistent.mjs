@@ -1,3 +1,4 @@
+import { verifyAllGroupsMonth } from './all-groups-month.mjs';
 import { verifyGroupFourMonth } from './group-four-month.mjs';
 import { verifyLifeMonth } from './life-month.mjs';
 import { syncLifeEvent, validateLifeRecord } from '../../src/life/operations.js';
@@ -572,6 +573,7 @@ export async function verifyPersistent(config, accounts, env = process.env) {
 
   await verifyLifeMonth(p1,p2,pB,core,otherStore);
   await verifyGroupFourMonth(p1,p2,pB,core,otherStore);
+  await verifyAllGroupsMonth(p1,p2,pB,core,otherStore);
   const spiritualCtx = {...houseCtx,enabledModules:['espiritualidade','agenda']};
   const spiritual = await p1.save('espiritual',{name:'Compromisso espiritual fictício',date:'2027-07-31',time:'10:30',
     type:'compromisso',recurring:'mensal',status:'previsto',scheduled:true});
