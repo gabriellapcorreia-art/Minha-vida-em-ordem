@@ -182,7 +182,7 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   console.log('Etapa descartável concluída: renovação e isolamento.');
   const image = new Blob([png], { type: 'image/png' });
   const attachment = await core.upload('fotos-conquistas', image);
-  await core.add('conquistas', { titulo: 'Foto fictícia', foto_path: attachment });
+  const photoWin = await core.add('conquistas', { titulo: 'Foto fictícia', foto_path: attachment });
   const note = await core.add('test_notes', { content: 'Linha fictícia recuperável' });
   const ctx = { planner: p1, store: core };
   const full = await exportFull(ctx);
@@ -204,6 +204,17 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   assert.ok(Buffer.from(await recovered.arrayBuffer()).equals(png), 'Foto recuperada sem alteração');
   assert.ok(!(await coreB.list('conquistas')).length, 'Backup permanece privado');
 
+  const replacement = await otherStore.upload('fotos-conquistas', image);
+  assert.notEqual(replacement, attachment);
+  await otherStore.update('conquistas', photoWin.id, { foto_path: replacement });
+  assert.equal((await core.list('conquistas')).find(row => row.id === photoWin.id).foto_path, replacement);
+  await assert.rejects(coreB.photo('fotos-conquistas', replacement));
+  await core.update('conquistas', photoWin.id, { foto_path: null });
+  await otherStore.update('conquistas', photoWin.id, { arquivado: true });
+  const preserved = (await core.list('conquistas')).find(row => row.id === photoWin.id);
+  assert.equal(preserved.foto_path, null);
+  assert.equal(preserved.arquivado, true);
+  assert.equal(preserved.titulo, 'Foto fictícia');
   console.log('Etapa descartável concluída: restauração com foto.');
   const worker = monitorClient(env);
   const fictional = { endpoint: 'https://127.0.0.1:44003/device-test', keys: { auth: 'fake', p256dh: 'fake' } };
@@ -424,6 +435,19 @@ async function verifyMobile(config, account, otherDevice) {
     await page.locator('nav a[href="#conquistas"]').click();
     await page.getByRole('button', { name: 'Filtrar conquistas', exact: true }).click();
     await page.getByRole('heading', { name: 'Conquistas arquivadas', exact: true }).waitFor({ timeout: 10000 });
+    const mobileWin = 'Conquista mobile fictícia';
+    await page.getByLabel('Título', { exact:true }).fill(mobileWin);
+    await page.getByLabel('Foto', { exact:true }).setInputFiles({name:'ficticia.png',mimeType:'image/png',buffer:png});
+    await page.getByRole('button', {name:'Guardar conquista',exact:true}).click();
+    const mobilePhoto = page.getByRole('img', {name:'Foto da conquista ' + mobileWin,exact:true});
+    await mobilePhoto.waitFor();
+    await page.waitForFunction(name => [...document.images].some(image => image.alt === name && image.naturalWidth > 0), 'Foto da conquista ' + mobileWin);
+    const mobileEntry = page.getByRole('heading', {name:mobileWin,exact:true}).locator('..');
+    await mobileEntry.getByText('Editar conquista', {exact:true}).click();
+    await mobileEntry.getByLabel('Remover foto atual').check();
+    await mobileEntry.getByRole('button',{name:'Salvar conquista',exact:true}).click();
+    await mobilePhoto.waitFor({state:'detached'});
+    await mobileEntry.waitFor();
     await page.locator('nav a[href="#inicio"]').click();
     await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));

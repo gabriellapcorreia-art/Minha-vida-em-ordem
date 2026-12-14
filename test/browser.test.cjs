@@ -110,6 +110,13 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   await page.reload();
   await page.getByRole('heading', { name: 'Uma vitória' }).waitFor();
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'escuro');
+  await page.getByRole('img', { name: 'Foto da conquista Uma vitória' }).waitFor();
+  await page.getByText('Editar conquista', { exact: true }).click();
+  await page.getByLabel('Remover foto atual').check();
+  await page.getByRole('button', { name: 'Salvar conquista' }).click();
+  await page.getByText('Conquista guardada no pote.', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('img', { name: 'Foto da conquista Uma vitória' }).count(), 0);
+  await page.getByRole('heading', { name: 'Uma vitória' }).waitFor();
   await page.getByRole('button', { name: 'Sair' }).click();
   await page.getByRole('button', { name: 'Entrar' }).waitFor();
   assert.equal(await page.locator('#view').textContent(), '');

@@ -19,6 +19,7 @@ export async function achievements(ctx) {
     let pendingPath;
     return values(form(title + category + line('Data', 'data_conquista', 'date', 'required max="' + today + '"') +
       area('Descrição', 'descricao') + area('Reflexão', 'reflexao') + file +
+      (row?.foto_path ? '<label class="check"><input type="checkbox" name="removePhoto"> Remover foto atual</label>' : '') +
       (capable ? select('Vincular a', 'reference', available, 'Sem vínculo') : ''),
     row ? 'Salvar conquista' : 'Guardar conquista', async data => {
       const payload = {
@@ -32,6 +33,8 @@ export async function achievements(ctx) {
         payload.vinculo_tipo = linked?.kind ?? (data.reference === previous ? row?.vinculo_tipo : null) ?? null;
         payload.vinculo_id = linked?.id ?? (data.reference === previous ? row?.vinculo_id : null) ?? null;
       }
+      if (data.removePhoto && data.foto.size) throw new UserError('Escolha remover a foto ou enviar uma substituta.');
+      if (data.removePhoto && row?.foto_path) payload.foto_path = null;
       if (data.foto.size) {
         const fingerprint = [data.foto.name, data.foto.lastModified, data.foto.size, data.foto.type].join('|');
         if (pendingPhoto !== fingerprint) {
