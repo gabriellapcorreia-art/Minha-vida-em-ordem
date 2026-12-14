@@ -231,3 +231,28 @@ test('extrato local classifica divergências e concilia sem duplicar movimentos'
   assert.equal((await planner.list('extratos'))[0].movement,movement.id);
   assert.equal((await planner.list('movimentacoes')).length,1);
 });
+
+test('estorno repartido e encargos preservam a compra original e o caixa após pagamento', async () => {
+  const {prepareBatch,executeBatch} = await import('../src/planner/aurora-executor.js');
+  const {invoiceBreakdown} = await import('../src/life/finance.js');
+  const planner = store();
+  const ctx = {planner,today:'2027-02-20',enabledModules:['financeiro']};
+  const card = await planner.save('cartoes',{name:'Cartão fictício',closing:12,dueDay:20});
+  const cardRef = 'cartoes:' + card.id;
+  const first = await planner.save('faturas',{name:'Fatura A',card:cardRef,month:'2027-02'});
+  const second = await planner.save('faturas',{name:'Fatura B',card:cardRef,month:'2027-03'});
+  const buy = await planner.save('movimentacoes',{name:'Compra para terceiro',invoice:'faturas:' + first.id,type:'despesa',value:100,
+    installments:2,invoiceRole:'compra',date:'2027-02-01',status:'realizado'});
+  const run = async (command,approved) => executeBatch(planner,await prepareBatch(ctx,command),approved);
+  await run('estornar compra: Compra para terceiro | Fatura A | 30 | 2027-02-14 | 1; estornar compra: Compra para terceiro | Fatura B | 45 | 2027-02-14 | 2',true);
+  await assert.rejects(run('estornar compra: Compra para terceiro | Fatura B | 6 | 2027-02-15 | 2',true),/saldo disponível/);
+  await run('registrar encargo: Fatura A | juros | 3 | 2027-02-14',true);
+  await run('registrar devolução a receber: Compra para terceiro | Pessoa fictícia | 25 | 2027-02-21',true);
+  const movements = await planner.list('movimentacoes');
+  assert.ok(movements.filter(row => row.invoiceRole === 'estorno').every(row => row.originalPurchase === 'movimentacoes:' + buy.id));
+  assert.equal((await planner.list('obrigacoes'))[0].purchase,'movimentacoes:' + buy.id);
+  const a = invoiceBreakdown(first,movements,[card],[first,second]);
+  const b = invoiceBreakdown(second,movements,[card],[first,second]);
+  assert.deepEqual([a.purchases,a.fees,a.remaining,b.remaining],[5000,300,2300,500]);
+  assert.match((await run('consultar encargos da fatura: Fatura A')).reads[0],/juros.*3,00/);
+});

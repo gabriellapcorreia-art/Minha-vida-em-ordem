@@ -105,7 +105,7 @@ export function validateLifeRecord(kind, row, rows) {
       if (!linked) {
         throw new UserError('Vínculo não disponível nesta conta.');
       }
-      if (['card','invoice','bank','obligation','fromBank','toBank'].includes(field) && (linked.scope || 'pessoal') !== (row.scope || 'pessoal')) {
+      if (['card','invoice','bank','obligation','fromBank','toBank','originalPurchase','purchase'].includes(field) && (linked.scope || 'pessoal') !== (row.scope || 'pessoal')) {
         throw new UserError('Escolha um vínculo da mesma esfera financeira.');
       }
     }
@@ -113,6 +113,40 @@ export function validateLifeRecord(kind, row, rows) {
   if (kind === 'movimentacoes' && ['pagamento','estorno'].includes(row.invoiceRole) &&
       (!row.invoice || row.type !== (row.invoiceRole === 'pagamento' ? 'despesa' : 'receita'))) {
     throw new UserError('O pagamento ou estorno precisa de uma fatura e do tipo de movimento correspondente.');
+  }
+  if (kind === 'movimentacoes' && ((row.invoiceRole === 'encargo' && (!row.invoice || row.chargeType === 'principal' || !row.chargeType)) ||
+      (row.chargeType && row.chargeType !== 'principal' && (row.type !== 'despesa' || row.invoice && row.invoiceRole !== 'encargo')))) {
+    throw new UserError('Registre o encargo em uma despesa discriminada.');
+  }
+  if (kind === 'movimentacoes' && row.originalPurchase && row.status !== 'cancelado') {
+    const moves = rows(kind);
+    const original = moves.find(item => 'movimentacoes:' + item.id === row.originalPurchase);
+    const invoices = rows('faturas');
+    const source = invoices.find(item => 'faturas:' + item.id === original?.invoice);
+    const target = invoices.find(item => 'faturas:' + item.id === row.invoice);
+    const active = moves.filter(item => item.id !== row.id && item.originalPurchase === row.originalPurchase && item.status !== 'cancelado');
+    const refunded = list => list.reduce((sum,item) => sum + cents(item.value),cents(row.value));
+    const maximum = expensePlan(cents(original?.value || 0),original?.installments || 1)[row.refundPart - 1];
+    if (row.invoiceRole !== 'estorno' || original?.type !== 'despesa' || original.status === 'cancelado' ||
+        !['compra',undefined,''].includes(original.invoiceRole) || !source || !target || source.status === 'cancelado' ||
+        target.status === 'cancelado' || source.card !== target.card || !cents(row.value) || refunded(active) > cents(original.value) ||
+        (row.refundPart && (!maximum || refunded(active.filter(item => item.refundPart === row.refundPart)) > maximum))) {
+      throw new UserError('Confira a compra, o cartão e o saldo disponível para estorno.');
+    }
+  }
+  if (kind === 'movimentacoes' && rows(kind).some(item => item.originalPurchase === 'movimentacoes:' + row.id && item.status !== 'cancelado')) {
+    const prior = rows(kind).find(item => item.id === row.id);
+    if (prior && ['value','invoice','installments','scope','status','invoiceRole','type'].some(key =>
+      (prior[key] ?? '') !== (row[key] ?? ''))) throw new UserError('Revise os estornos vinculados antes de corrigir a compra.');
+  }
+  if (kind === 'obrigacoes' && row.purchase && row.status !== 'cancelado') {
+    const original = rows('movimentacoes').find(item => 'movimentacoes:' + item.id === row.purchase);
+    const total = rows(kind).filter(item => item.id !== row.id && item.purchase === row.purchase && item.status !== 'cancelado')
+      .reduce((sum,item) => sum + cents(item.value),cents(row.value));
+    if (row.type !== 'receber' || original?.type !== 'despesa' || original.status === 'cancelado' ||
+        ['pagamento','encargo'].includes(original.invoiceRole) || !cents(row.value) || total > cents(original.value)) {
+      throw new UserError('Confira o total a receber em relação à compra vinculada.');
+    }
   }
   if (kind === 'movimentacoes' && row.installments > 1 && (!row.invoice || row.invoiceRole !== 'compra' || row.type !== 'despesa')) {
     throw new UserError('Parcelas no cartão se aplicam à compra vinculada a uma fatura.');

@@ -365,3 +365,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - Retomada de 1a2531d sem alterações remotas posteriores ou diferenças no código local. Extratos em CSV local distinguem lançamentos existentes, divergências, possíveis duplicidades e ausência de correspondência. A conciliação vincula o movimento existente com confirmação, sem criar um segundo lançamento.
 - Próximo ponto exato: discriminar encargos e preservar o vínculo entre estornos e compra original, incluindo parcelas e competências distintas.
+
+- Estornos de compra passaram a manter o vínculo da origem e podem ser repartidos por parcela e fatura em um lote confirmado pela Aurora. A validação limita o total à compra e impede alterar a origem de estornos ativos. Encargos na fatura são separados do principal. Compras para terceiros aceitam recebível vinculado, com conciliação parcial no caixa.
+- Próxima retomada: verificar os cenários no Supabase descartável e cobrir isolamento dos vínculos do Universo dos Filhos antes de ampliar Saúde.

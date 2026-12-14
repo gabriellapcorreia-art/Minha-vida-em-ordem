@@ -89,6 +89,7 @@ export function lifeView(group) {
             const amounts = invoiceBreakdown(row,datasets.movimentacoes,datasets.cartoes,datasets.faturas);
             node.append(el('p','Compras e parcelas · ' + currency(amounts.purchases) + ' · Estornos · ' + currency(amounts.credits) +
               ' · Pago · ' + currency(amounts.paid) + ' · Em aberto · ' + currency(amounts.remaining)));
+            if (amounts.fees) node.append(el('p','Encargos discriminados · ' + currency(amounts.fees)));
             if (amounts.appliedCredit) node.append(el('p','Crédito anterior aplicado · ' + currency(amounts.appliedCredit)));
             if (amounts.credit) node.append(el('p','Crédito para próxima competência · ' + currency(amounts.credit)));
           }

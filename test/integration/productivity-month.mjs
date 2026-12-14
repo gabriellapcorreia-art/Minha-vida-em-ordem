@@ -226,4 +226,13 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   await run(financeToday,'conciliar linha do extrato: extrato-ficticio | Pagamento · Fatura de validação',true,second,otherStore);
   assert.match((await run(financeToday,'Como está a conciliação do extrato?')).reads.join(' '),/extrato-ficticio.*Conciliado/);
 
+  await first.save('faturas',{name:'Fatura de julho fictícia',scope:'pessoal',card:'cartoes:' + card.id,month:'2027-07',due:'2027-07-20',status:'previsto'});
+  await run(financeToday,'estornar compra: Compra da simulação | Fatura de validação | 7 | 2027-06-14 | 1; estornar compra: Compra da simulação | Fatura de julho fictícia | 11 | 2027-06-14 | 2',true,second,otherStore);
+  await run(financeToday,'registrar encargo: Fatura de validação | multa | 3 | 2027-06-14',true);
+  assert.match((await run(financeToday,'consultar encargos da fatura: Fatura de validação',false,second,otherStore)).reads[0],/multa.*3,00/);
+  assert.match((await run(financeToday,'consultar estornos da compra: Compra da simulação')).reads[0],/7,00[\s\S]*11,00/);
+  await run(financeToday,'registrar devolução a receber: Compra da simulação | Terceiro fictício | 25 | 2027-06-19',true);
+  await run(financeToday,'conciliar obrigação: Terceiro fictício | 1 | 10 | 2027-06-14 | Conta da simulação',true,second,otherStore);
+  assert.match((await run(financeToday,'Quanto preciso receber de outras pessoas neste mês?')).reads.join(' '),/Terceiro fictício.*15,00/);
+
 }

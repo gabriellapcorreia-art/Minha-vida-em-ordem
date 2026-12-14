@@ -27,6 +27,7 @@ function invoiceAmounts(invoice, movements, cards, invoices) {
   const applies = row => row.invoice === 'faturas:' + invoice.id && row.status !== 'cancelado';
   const index = Number(invoice.month.slice(0,4)) * 12 + Number(invoice.month.slice(5));
   let purchases = 0;
+  let fees = 0;
   let credits = 0;
   let paid = 0;
   let plannedPayments = 0;
@@ -41,15 +42,17 @@ function invoiceAmounts(invoice, movements, cards, invoices) {
     const start = invoices.find(item => row.invoice === 'faturas:' + item.id);
     if (!start?.month || start.status === 'cancelado' || start.card !== invoice.card) continue;
     const offset = index - Number(start.month.slice(0,4)) * 12 - Number(start.month.slice(5));
-    if (row.invoiceRole === 'estorno') {
+    if (row.invoiceRole === 'encargo') {
+      if (offset === 0) fees += cents(row.value);
+    } else if (row.invoiceRole === 'estorno') {
       if (offset === 0 && row.status === 'realizado') credits += cents(row.value);
     } else if (row.type === 'despesa') {
       purchases += expensePlan(cents(row.value),row.installments || 1)[offset] ?? 0;
     }
   }
   const card = cards.find(item => invoice.card === 'cartoes:' + item.id);
-  return { purchases, credits, paid, plannedPayments, remaining:Math.max(0,purchases - credits - paid),
-    credit:Math.max(0,credits + paid - purchases),
+  return { purchases, credits, paid, plannedPayments, ...(fees && {fees}), remaining:Math.max(0,purchases + fees - credits - paid),
+    credit:Math.max(0,credits + paid - purchases - fees),
     due:invoice.due || (card?.dueDay && invoice.month ? financeDay(invoice.month,card.dueDay) : '') };
 }
 

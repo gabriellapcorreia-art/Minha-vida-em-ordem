@@ -23,7 +23,7 @@ export function financeCommand(text) {
   if (Object.hasOwn(queries,phrasing)) return {type:'finance-local',query:queries[phrasing],scope};
   const received = /^recebi\s+(?:r\$\s*)?(\d+(?:\.\d{3})*(?:,\d{1,2})?)\s*(?:reais?\s+)?(?:de|por)\s+(.+)$/iu.exec(text);
   if (received) return {type:'finance-local',verb:'receita efetiva',parts:[received[2],received[1]]};
-  const edit = /^(registrar pagamento da fatura|registrar estorno da fatura|corrigir valor de movimento|registrar compra no cart[ãa]o|registrar receita|conciliar obriga[çc][ãa]o|definir or[çc]amento de categoria|renegociar d[ií]vida|registrar transfer[êe]ncia|pausar conta recorrente|retomar conta recorrente|reajustar conta recorrente|conciliar linha do extrato|desvincular linha do extrato)\s*:\s*(.+)$/iu.exec(text);
+  const edit = /^(registrar pagamento da fatura|registrar estorno da fatura|corrigir valor de movimento|registrar compra no cart[ãa]o|registrar receita|conciliar obriga[çc][ãa]o|definir or[çc]amento de categoria|renegociar d[ií]vida|registrar transfer[êe]ncia|pausar conta recorrente|retomar conta recorrente|reajustar conta recorrente|conciliar linha do extrato|desvincular linha do extrato|estornar compra|registrar encargo|registrar devolu[çc][ãa]o a receber|consultar estornos da compra|consultar encargos da fatura)\s*:\s*(.+)$/iu.exec(text);
   return edit ? {type:'finance-local',verb:normalize(edit[1]),parts:edit[2].split('|').map(value => value.trim())} : null;
 }
 
@@ -68,6 +68,40 @@ export async function prepareFinance(ctx, action, plan) {
     reply(due.length ? due.map(item => item.date + ' · ' + item.row.name + ' · ' + money(Math.abs(item.amount))).join('\n') +
       '\nTotal pendente · ' + money(due.reduce((sum,item) => sum + Math.abs(item.amount),0)) :
       'Nenhum valor pendente registrado para esse período na esfera ' + scope + '.');
+    return;
+  }
+  if (['estornar compra','registrar encargo','registrar devolucao a receber','consultar estornos da compra','consultar encargos da fatura'].includes(action.verb)) {
+    const [title,detail,raw,date,extra] = action.parts;
+    const find = (rows,name) => {
+      const matches = rows.filter(row => row.status !== 'cancelado' && normalize(row.name) === normalize(name ?? ''));
+      if (matches.length !== 1) throw new UserError('Informe o título de um único registro ativo.');
+      return matches[0];
+    };
+    const charge = ['registrar encargo','consultar encargos da fatura'].includes(action.verb);
+    const source = charge ? find(invoices,title) : find(movements,title);
+    const purchase = 'movimentacoes:' + source.id;
+    if (action.verb.startsWith('consultar')) {
+      const matches = movements.filter(row => row.status !== 'cancelado' && (charge
+        ? row.invoiceRole === 'encargo' && row.invoice === 'faturas:' + source.id
+        : row.originalPurchase === purchase));
+      reply(matches.length ? matches.map(row => row.name + ' · ' + row.date + ' · ' + financeCurrency(cents(row.value))).join('\n') : 'Sem registros vinculados.');
+      return;
+    }
+    const refund = action.verb === 'estornar compra';
+    const receiving = action.verb === 'registrar devolucao a receber';
+    if (!date || (!receiving && date > ctx.today)) throw new UserError('Informe data efetiva até hoje, ou o vencimento da devolução.');
+    const kind = receiving ? 'obrigacoes' : 'movimentacoes';
+    const invoice = refund ? find(invoices,detail) : source;
+    const common = {value:parseMoney(raw),scope:financeScope(source),status:receiving ? 'previsto' : 'realizado'};
+    const fields = await lifeFields(kind,receiving ? {...common,name:detail,type:'receber',due:date,purchase} : {
+      ...common,name:(refund ? 'Estorno · ' + source.name : detail + ' · ' + source.name),date,
+      type:refund ? 'receita' : 'despesa',invoice:'faturas:' + invoice.id,invoiceRole:refund ? 'estorno' : 'encargo',
+      originalPurchase:refund ? purchase : '',refundPart:refund ? extra : '',chargeType:refund ? 'principal' : normalize(detail ?? ''),
+      recurring:'nenhuma',category:source.category ?? '',
+    });
+    plan.requiresConfirmation = true;
+    plan.changes.push({kind,id:crypto.randomUUID(),before:null,fields,validate:(row,list) => validateLifeRecord(kind,row,list)});
+    plan.steps.push(action.verb + ' · ' + fields.name + ' · ' + financeCurrency(cents(fields.value)));
     return;
   }
   if (action.query === 'fatura') {
