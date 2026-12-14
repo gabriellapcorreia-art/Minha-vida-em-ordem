@@ -9,9 +9,9 @@ import { parseStatement, statementStatus, statementCandidates, statementLink, va
 import { cashProjection, availableCash, invoiceBreakdown, categoryBudget } from './finance.js';
 import { el, card, list, run } from '../ui.js';
 import { area, line, entry, editor, editForm, select } from '../planner/fields.js';
-import { wishForecast, celebrateEntry, annualNext } from '../planner/wellbeing.js';
+import { wishForecast, celebrateEntry } from '../planner/wellbeing.js';
 import { groups } from './catalog.js';
-import { advanceMonth, cents, collection, executeLifeOperation, expensePlan, familyOccurrencePlan, spiritualOccurrence, obligationSettled, periodDate, validateLifeRecord } from './operations.js';
+import { advanceMonth, socialAgendaDate, cents, collection, executeLifeOperation, expensePlan, familyOccurrencePlan, spiritualOccurrence, obligationSettled, periodDate, validateLifeRecord } from './operations.js';
 
 const currency = centsValue => (centsValue / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -62,7 +62,7 @@ export function lifeView(group) {
     }
     async function save(kind, data, row) {
       const record = await executeLifeOperation(ctx, { type: 'salvar_registro', kind, fields: data, id: row?.id, before:row });
-      if (row?.scheduled && ctx.enabledModules.includes('agenda') && !(['familia','atendimentos','tarefasdomesticas','cuidados','espiritual'].includes(kind) && ctx.planner.canCommitMixed)) {
+      if (row?.scheduled && ctx.enabledModules.includes('agenda') && !(['familia','atendimentos','tarefasdomesticas','cuidados','espiritual','social','roteiros'].includes(kind) && ctx.planner.canCommitMixed)) {
         try { await executeLifeOperation(ctx, { type: 'sincronizar_compromisso', record, category: groups[group].title }); }
         catch { return ctx.saved('Registro salvo. Sincronização pendente; use Enviar para agenda.'); }
       }
@@ -171,7 +171,7 @@ export function lifeView(group) {
             }));
           }
           if (kind === 'social' && row.type === 'aniversario') {
-            node.append(el('p', 'Próximo aniversário · ' + annualNext(row.date, ctx.today)));
+            node.append(el('p', 'Próximo aniversário · ' + socialAgendaDate(row, ctx.today)));
           }
           if (kind === 'desejos' && ctx.enabledModules.includes('financeiro') && row.value !== '' && row.due && !['adquirido', 'arquivado'].includes(row.state)) {
             node.append(editor('', 'Atualizar previsão financeira', {}, async () => {

@@ -584,6 +584,15 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   assert.equal((await p2.list('espiritual')).find(row => row.id === spiritualCopy.id).status,'arquivado');
   assert.ok((await otherStore.list('agenda')).some(row => row.id === spiritualCopy.id && row.inicio.startsWith('2027-09-02') && row.status === 'cancelado'));
   assert.ok(!(await pB.list('espiritual')).some(row => row.id === spiritualCopy.id));
+  const socialCtx = {...houseCtx,today:'2027-02-01',enabledModules:['social','agenda']};
+  const birthday = await p1.save('social',{name:'Aniversário fictício de teste',date:'2020-02-29',
+    type:'aniversario',time:'10:00',status:'previsto',scheduled:true});
+  await syncLifeEvent(socialCtx,birthday,'Relacionamentos e vida social');
+  assert.ok((await otherStore.list('agenda')).find(row => row.id === birthday.id).inicio.startsWith('2028-02-29'));
+  await executeBatch(p1,await prepareBatch(socialCtx,'Reagendar social: Aniversário fictício de teste | data=2028-03-01'),true);
+  assert.equal((await p2.list('social')).find(row => row.id === birthday.id).date,'2020-02-29');
+  assert.ok((await otherStore.list('agenda')).find(row => row.id === birthday.id).inicio.startsWith('2028-03-01'));
+
 
   console.log('Persistência, sessões, backup com foto, monitor sem app e prévia autenticada verificados.');
 }

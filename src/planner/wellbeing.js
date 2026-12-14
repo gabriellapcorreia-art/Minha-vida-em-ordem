@@ -1,14 +1,7 @@
 import { UserError } from '../errors.js';
-import { advanceMonth, saveLife } from '../life/operations.js';
+import { saveLife } from '../life/operations.js';
 
-export function annualNext(day, today) {
-  let years = Math.max(0, Number(today.slice(0, 4)) - Number(day.slice(0, 4)));
-  for (;;) {
-    const candidate = advanceMonth(day, years * 12);
-    if (candidate >= today && candidate.slice(5) === day.slice(5)) return candidate;
-    years++;
-  }
-}
+export { annualNext } from '../life/operations.js';
 
 export async function wishForecast(ctx, row) {
   const existing = (await ctx.planner.list('movimentacoes')).find(item => item.origin === row.id);

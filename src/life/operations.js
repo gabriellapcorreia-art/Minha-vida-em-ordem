@@ -20,6 +20,15 @@ export function advanceMonth(day, offset) {
   return next.toISOString().slice(0, 10);
 }
 
+export function annualNext(day, today) {
+  let years = Math.max(0, Number(today.slice(0, 4)) - Number(day.slice(0, 4)));
+  for (;;) {
+    const candidate = advanceMonth(day, years * 12);
+    if (candidate >= today && candidate.slice(5) === day.slice(5)) return candidate;
+    years++;
+  }
+}
+
 export function periodDate(day, frequency) {
   if (frequency === 'anual') return advanceMonth(day, 12);
   if (frequency === 'mensal') return advanceMonth(day, 1);
@@ -136,10 +145,14 @@ export function validateHouseEdit(row, before, rows) {
   }
 }
 
+export const linkedLifeCategories = {
+  espiritual:'Espiritualidade', social:'Relacionamentos e vida social', roteiros:'Viagens e experiências',
+};
+
 export async function saveLife(ctx, kind, input, id, identity = {}, before) {
   const values = await lifeFields(kind, input);
-  if (kind === 'espiritual' && id && before?.id === id) {
-    const legacy = before.scheduled && ctx.planner.canCommitMixed ? [await lifeAgendaPatch(ctx,before,values,'Espiritualidade')] : [];
+  if (Object.hasOwn(linkedLifeCategories,kind) && id && before?.id === id) {
+    const legacy = before.scheduled && ctx.planner.canCommitMixed ? [await lifeAgendaPatch(ctx,before,values,linkedLifeCategories[kind])] : [];
     await ctx.planner.commitAurora(crypto.randomUUID(),[{kind,id,before,fields:values,validate:(item,list) => validateLifeRecord(kind,item,list)}],legacy);
     return {...before,...values};
   }
@@ -326,20 +339,28 @@ export function lifeEventFields(row, category, zone) {
     dia_inteiro:!row.time,status:{previsto:'agendado',realizado:'concluido',cancelado:'cancelado',arquivado:'cancelado'}[row.status]};
 }
 
+export function socialAgendaDate(row,today) {
+  return row.agendaOverride && row.agendaOverride >= today ? row.agendaOverride : annualNext(row.date,today);
+}
+
+function agendaLifeRow(ctx,row,category) {
+  return category === linkedLifeCategories.social && row.type === 'aniversario' ? {...row,date:socialAgendaDate(row,ctx.today)} : row;
+}
+
 export async function lifeAgendaPatch(ctx, before, values, category) {
   if (!ctx.enabledModules.includes('agenda') || !ctx.planner.canCommitMixed) {
     throw new UserError('Ative a Agenda autenticada para atualizar o registro vinculado.');
   }
   const event = (await ctx.store.list('agenda')).find(row => row.id === before.id);
   if (!event) throw new UserError('Compromisso vinculado indisponível.');
-  const fields = lifeEventFields({...before,...values},category,ctx.zone);
+  const fields = lifeEventFields(agendaLifeRow(ctx,{...before,...values},category),category,ctx.zone);
   if (event.fim && !fields.dia_inteiro) fields.fim = new Date(Date.parse(fields.inicio) + Date.parse(event.fim) - Date.parse(event.inicio)).toISOString();
   else if (fields.dia_inteiro) fields.fim = null;
   return {table:'agenda',id:event.id,before:event,fields};
 }
 
 export async function syncLifeEvent(ctx, row, category) {
-  const fields = lifeEventFields(row,category,ctx.zone);
+  const fields = lifeEventFields(agendaLifeRow(ctx,row,category),category,ctx.zone);
   const exists = async () => (await ctx.store.list('agenda')).some(item => item.id === row.id);
   if (await exists()) return ctx.store.update('agenda', row.id, fields);
   try { return await ctx.store.add('agenda', { ...fields, id: row.id }); }

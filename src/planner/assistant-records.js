@@ -3,7 +3,7 @@ import { materializeAgenda } from './agenda-rules.js';
 import { UserError } from '../errors.js';
 import { localDateTime, nextDay, normalize, toInstant } from '../domain.js';
 import { groups, templates } from '../life/catalog.js';
-import { familyAudit, familyHabit, familyOccurrencePlan, spiritualOccurrence, houseReference, lifeAgendaPatch, lifeFields, lifeCorrection, validateHouseEdit, validateLifeRecord } from '../life/operations.js';
+import { familyAudit, familyHabit, familyOccurrencePlan, spiritualOccurrence, houseReference, lifeAgendaPatch, linkedLifeCategories, lifeFields, lifeCorrection, validateHouseEdit, validateLifeRecord } from '../life/operations.js';
 
 const catalog = new Map(Object.entries(groups).flatMap(([route, group]) =>
   Object.entries(group.entities).filter(([kind]) => !['extratos','intestino'].includes(kind)).map(([kind, [label]]) => [kind, { route, label }])));
@@ -148,13 +148,14 @@ export async function prepareRecordCommand(ctx, action, plan) {
   }
 
   if (!name || name.length > 150) throw new UserError('Informe um título de até 150 caracteres.');
-  if ((old?.scheduled && !kids && !house && !['atendimentos','cuidados','espiritual'].includes(kind)) || (!kids && !house && !['cuidados','espiritual'].includes(kind) && old?.origin) || (kind !== 'espiritual' && old?.source)) throw new UserError('Altere o registro pela tela para manter os vínculos sincronizados.');
+  if ((old?.scheduled && !kids && !house && !['atendimentos','cuidados'].includes(kind) && !Object.hasOwn(linkedLifeCategories,kind)) || (!kids && !house && !['cuidados','espiritual'].includes(kind) && old?.origin) || (kind !== 'espiritual' && old?.source)) throw new UserError('Altere o registro pela tela para manter os vínculos sincronizados.');
   const status = templates[kind]?.[1].status?.options;
   const values = old ? {} : { name };
   const dates = scope ? ['day'] : ['date','due','deadline'].filter(field => templates[kind]?.[1][field]);
   if (action.verb === 'reagendar') {
     if (dates.length !== 1 || !fields.data) throw new UserError('Informe data=amanhã ou uma data explícita.');
-    values[dates[0]] = dateValue(fields.data, ctx.today);
+    const rescheduleBirthday = kind === 'social' && old?.type === 'aniversario';
+    values[rescheduleBirthday ? 'agendaOverride' : dates[0]] = dateValue(fields.data, ctx.today);
     delete fields.data;
   }
   if (['cancelar','concluir','arquivar'].includes(action.verb)) {
@@ -183,7 +184,7 @@ export async function prepareRecordCommand(ctx, action, plan) {
       values.habit = await familyHabit(ctx,value);
       continue;
     }
-    if ((kids || ['utilizacoes','atendimentos','cuidados'].includes(kind)) && definition.collections && value && !value.includes(':')) {
+    if ((kids || ['utilizacoes','atendimentos','cuidados','social','roteiros'].includes(kind)) && definition.collections && value && !value.includes(':')) {
       const found = (await Promise.all(definition.collections.filter(kind => ctx.enabledModules.includes(catalog.get(kind)?.route))
         .map(async kind => (await ctx.planner.list(kind)).filter(row => normalize(row.name) === normalize(value))
           .map(row => kind + ':' + row.id)))).flat();
@@ -199,10 +200,11 @@ export async function prepareRecordCommand(ctx, action, plan) {
   if (child) values.child = 'dependentes:' + child.id;
   const validated = scope ? { ...values, ...(!old && { area: scope.id, kind: 'registro', done: false }) }
     : await lifeFields(kind, { ...old, ...values });
+  if (values.agendaOverride) validated.agendaOverride = values.agendaOverride;
   if ((house || ['atendimentos','cuidados'].includes(kind)) && old?.scheduled) {
     plan.legacy.push(await lifeAgendaPatch(ctx,old,validated,house ? 'Organização da casa' : kind === 'cuidados' ? 'Beleza e autocuidado' : 'Saúde'));
   }
-  if (kind === 'espiritual' && old?.scheduled) plan.legacy.push(await lifeAgendaPatch(ctx,old,validated,'Espiritualidade'));
+  if (Object.hasOwn(linkedLifeCategories,kind) && old?.scheduled) plan.legacy.push(await lifeAgendaPatch(ctx,old,validated,linkedLifeCategories[kind]));
   if (kids && old?.scheduled) plan.legacy.push(await lifeAgendaPatch(ctx,old,validated,'Filhos'));
   plan.requiresConfirmation = true;
   plan.steps.push(action.verb + ' ' + name + (scope ? ' · ' + scope.name : ''));

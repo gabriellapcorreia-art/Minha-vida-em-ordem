@@ -64,7 +64,7 @@ export const groups = {
       social: ['Datas, aniversários e memórias', {
         type: choice('Tipo', { data: 'Data importante', aniversario: 'Aniversário anual', presente: 'Presente', programa: 'Programa', compromisso: 'Compromisso', memoria: 'Memória' }),
         date, time: input('Hora', 'time'), nickname: input('Apelido (opcional)'), value: optionalValue,
-        document: reference('Documento ou foto privada', ['documentos']), status, ...notes,
+        document: reference('Documento ou foto privada', ['documentos']), status:choice('Situação',{...status.options,arquivado:'Arquivado'}), ...notes,
       }],
     },
   },
@@ -79,7 +79,7 @@ export const groups = {
       roteiros: ['Roteiros, reservas e experiências', {
         trip: reference('Viagem vinculada', ['destinos'], true),
         type: choice('Tipo', { roteiro: 'Roteiro', reserva: 'Reserva', familia: 'Experiência em família' }),
-        date, time: input('Hora', 'time'), value: optionalValue, status,
+        date, time: input('Hora', 'time'), value: optionalValue, status:choice('Situação',{...status.options,arquivado:'Arquivado'}),
         document: reference('Documento privado', ['documentos']), finance: reference('Despesa já registrada', ['movimentacoes']), ...notes,
       }],
     },
