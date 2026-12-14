@@ -48,7 +48,7 @@ export async function reminders(ctx) {
     select('Repetição', 'frequency', reminderFrequencies) +
     '<label class="check"><input type="checkbox" name="archived"> Arquivado</label>';
   function currentRule(row) {
-    if (dueSource(row.source)) return datedSourceReminder(row,origins.get(row.source));
+    if (dueSource(row.source)) return datedSourceReminder(row,origins.get(row.source),today);
     if (row.source?.startsWith('habito:')) {
       const habit = habits.find(item => 'habito:' + item.id === row.source);
       return { ...row, archived: !habit || !habitReminderOccurs(row, habit, today, ctx.zone) };
@@ -66,14 +66,14 @@ export async function reminders(ctx) {
     if (medical && !source.time) throw new UserError('Registre primeiro o horário informado no módulo de Saúde.');
     const linked = data.source?.startsWith('agenda:') ? agendaReminder({ source: data.source }, agenda, ctx.zone) : null;
     if (linked?.archived) throw new UserError('Vincule um compromisso agendado.');
-    const dated = dueSource(data.source) ? datedSourceReminder(data,source) : null;
+    const dated = dueSource(data.source) ? datedSourceReminder(data,source,today) : null;
     const date = dated?.date ?? linked?.date ?? (medical ? source.date : data.date || source?.date);
     const time = linked?.time ?? (medical ? source.time : data.time || source?.time);
     const end = linked || dated ? '' : medical ? source.end : data.end;
     if (!date || end && end < date) throw new UserError('Confira o intervalo do lembrete.');
     await planner.save('reminders', {
       name: required(data.name), source: data.source, date, time, end,
-      frequency: linked || dated ? 'nenhuma' : medical ? source.recurring ?? 'nenhuma' : source?.type === 'aniversario' ? 'anual' : data.frequency,
+      frequency: dated ? dated.frequency : linked ? 'nenhuma' : medical ? source.recurring ?? 'nenhuma' : source?.type === 'aniversario' ? 'anual' : data.frequency,
       archived: Boolean(data.archived),
     }, old?.id, (record, rows) => {
       if (record.source && rows('reminders').some(other => other.id !== record.id && other.source === record.source)) {

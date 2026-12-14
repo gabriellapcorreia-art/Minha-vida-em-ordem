@@ -39,7 +39,13 @@ export async function verifyGroupFourMonth(first, second, stranger, core, otherS
   await syncLifeEvent(context('12'),anniversary,'Relacionamentos e vida social');
   await first.save('social',{scheduled:true},anniversary.id);
   await run('13','Reagendar social: Outubro fictício · aniversário | data=' + month + '18',true);
-  assert.equal((await second.list('social')).find(row => row.id === anniversary.id).date,'2000-10-17');
+  const movedBirthday = (await second.list('social')).find(row => row.id === anniversary.id);
+  assert.equal(movedBirthday.date,'2000-10-17');
+  const birthdayAlert = {id:crypto.randomUUID(),source:'social:' + anniversary.id,time:'16:30',frequency:'anual'};
+  assert.deepEqual([...desiredReminderDeliveries({reminders:[birthdayAlert],marks:[],events:[],
+    dated:new Map([[birthdayAlert.source,movedBirthday]]),zone:context('17').zone,today:month + '17'}).keys()],
+    ['lembrete:' + birthdayAlert.id + ':' + month + '18']);
+
 
   const trip = await add('18','destinos',{name:'Outubro fictício · viagem',city:'Destino fictício',state:'planejado',budget:300});
   const document = await add('18','documentos',{name:'Outubro fictício · documento',category:'Viagem',related:'destinos:' + trip.id});

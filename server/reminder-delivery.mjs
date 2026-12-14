@@ -14,7 +14,7 @@ export function desiredReminderDeliveries({ reminders, marks, events, medical = 
     const source = original.source && medical.get(original.source);
     const medicalLink = /^(tratamentos|atendimentos):/.test(original.source ?? '');
     if (medicalLink && (!source?.time || ['cancelado','realizado'].includes(source.status))) continue;
-    const row = dueSource(original.source) ? datedSourceReminder(original,dated.get(original.source)) : medicalLink ? { ...original, date: source.date, time: source.time, end: source.end,
+    const row = dueSource(original.source) ? datedSourceReminder(original,dated.get(original.source),today) : medicalLink ? { ...original, date: source.date, time: source.time, end: source.end,
       frequency: source.recurring ?? 'nenhuma' } : agendaReminder(original, events, zone);
     if (row.archived) continue;
     for (const day of [today, nextDay(today)]) {
@@ -38,7 +38,7 @@ export async function syncReminderDeliveries(ctx, owner, outbox, now) {
   const prefs = await getMonitorPreferences(ctx);
   const desired = new Map();
   if (prefs?.enabled && prefs.areas?.includes('lembretes') && ctx.enabledModules.includes('lembretes')) {
-    const [reminders, marks, events, treatments, encounters, habits, documents, entries, areas] = await Promise.all([
+    const [reminders, marks, events, treatments, encounters, habits, documents, entries, areas, socials, spiritual, itineraries] = await Promise.all([
       ctx.planner.list('reminders'), ctx.planner.list('reminderMarks'),
       ctx.enabledModules.includes('agenda') ? ctx.store.list('agenda') : [],
       ctx.enabledModules.includes('saude') ? ctx.planner.list('tratamentos') : [],
@@ -46,10 +46,14 @@ export async function syncReminderDeliveries(ctx, owner, outbox, now) {
       ctx.enabledModules.includes('habitos') ? ctx.store.list('habitos') : [],
       ctx.enabledModules.includes('documentos') ? ctx.planner.list('documentos') : [],
       ctx.planner.list('customEntries'),ctx.planner.list('customAreas'),
+      ctx.enabledModules.includes('social') ? ctx.planner.list('social') : [],
+      ctx.enabledModules.includes('espiritualidade') ? ctx.planner.list('espiritual') : [],
+      ctx.enabledModules.includes('viagens') ? ctx.planner.list('roteiros') : [],
     ]);
     const medical = new Map([...treatments.map(row => ['tratamentos:' + row.id, row]),
       ...encounters.map(row => ['atendimentos:' + row.id, row])]);
     const dated = new Map([...documents.map(row => ['documentos:' + row.id,row]),
+      ...[ ['social',socials], ['espiritual',spiritual], ['roteiros',itineraries] ].flatMap(([kind,rows]) => rows.map(row => [kind + ':' + row.id,row])),
       ...entries.filter(row => areas.some(area => area.id === row.area && area.enabled !== false)).map(row => ['customEntries:' + row.id,row])]);
     for (const [key, due] of desiredReminderDeliveries({ reminders, marks, events, medical, dated, habits: new Map(habits.map(row => ['habito:' + row.id, row])), zone: ctx.zone, today: dayInZone(now, ctx.zone) })) {
       desired.set(key, due);
