@@ -105,8 +105,10 @@ export async function prepareLegacy(ctx, action, plan) {
     add(find(), { [key]: action.value });
   } else if (action.verb === 'concluir' && route === 'compras') {
     const item = find();
-    if (ctx.enabledModules.includes('desejos')) await syncWishAcquisition(ctx,item,true,plan);
-    add(item, { comprado: true, data_compra: new Date().toISOString() });
+    if (item.comprado) return;
+    const completedAt = new Date().toISOString();
+    if (ctx.enabledModules.includes('desejos')) await syncWishAcquisition(ctx,item,true,plan,completedAt);
+    add(item, { comprado: true, data_compra: completedAt });
   } else if (['cancelar','arquivar','reativar'].includes(action.verb) && route === 'habitos') {
     add(find(), { ativo: action.verb === 'reativar' });
     plan.requiresConfirmation ||= action.verb !== 'reativar';

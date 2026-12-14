@@ -149,8 +149,15 @@ export const linkedLifeCategories = {
   espiritual:'Espiritualidade', social:'Relacionamentos e vida social', roteiros:'Viagens e experiências',
 };
 
+export function preserveManualWishState(kind,before,fields) {
+  if (kind === 'desejos' && before?.shoppingAcquired && fields.state !== before.state) {
+    Object.assign(fields,{shoppingAcquired:false,shoppingAcquiredAt:'',shoppingPreviousState:''});
+  }
+}
+
 export async function saveLife(ctx, kind, input, id, identity = {}, before) {
   const values = await lifeFields(kind, input);
+  preserveManualWishState(kind,before,values);
   if (Object.hasOwn(linkedLifeCategories,kind) && id && before?.id === id) {
     const legacy = before.scheduled && ctx.planner.canCommitMixed ? [await lifeAgendaPatch(ctx,before,values,linkedLifeCategories[kind])] : [];
     await ctx.planner.commitAurora(crypto.randomUUID(),[{kind,id,before,fields:values,validate:(item,list) => validateLifeRecord(kind,item,list)}],legacy);

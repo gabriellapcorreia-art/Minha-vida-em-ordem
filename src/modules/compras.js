@@ -23,7 +23,7 @@ export async function shopping(ctx) {
     node.append(checkbox(row.nome, row.comprado, async checked => {
       const fields = {comprado:checked,data_compra:checked ? new Date().toISOString() : null};
       const plan = {changes:[]};
-      if (ctx.enabledModules.includes('desejos') && ctx.planner.canCommitMixed) await syncWishAcquisition(ctx,row,checked,plan);
+      if (ctx.enabledModules.includes('desejos') && ctx.planner.canCommitMixed) await syncWishAcquisition(ctx,row,checked,plan,fields.data_compra);
       if (plan.changes.length) {
         await ctx.planner.commitAurora(crypto.randomUUID(),plan.changes,[{table:'compras',id:row.id,before:row,fields}]);
       } else await db.update('compras',row.id,fields);

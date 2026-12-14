@@ -45,17 +45,24 @@ export async function prepareWishShopping(ctx,wish,plan) {
   }});
 }
 
-export async function syncWishAcquisition(ctx,purchase,checked,plan) {
-  const [wish] = (await ctx.planner.list('desejos')).filter(row => row.shoppingId === purchase.id);
-  if (wish && wish.state !== 'arquivado' && checked && wish.state !== 'adquirido') {
-    plan.changes.push({kind:'desejos',id:wish.id,before:wish,fields:{
-      state:'adquirido',shoppingPreviousState:wish.state,shoppingAcquired:true,
-    }});
-  } else if (wish && !checked && wish.state === 'adquirido' && wish.shoppingAcquired) {
-    plan.changes.push({kind:'desejos',id:wish.id,before:wish,fields:{
-      state:wish.shoppingPreviousState || 'desejado',shoppingPreviousState:'',shoppingAcquired:false,
-    }});
+export async function syncWishAcquisition(ctx,purchase,checked,plan,completedAt) {
+  const links = (await ctx.planner.list('desejos')).filter(row => row.shoppingId === purchase.id);
+  if (links.length > 1) throw new UserError('Revise os desejos vinculados a esta compra antes de alterar a situação.');
+  const [wish] = links;
+  if (!wish) return;
+  let fields;
+  if (checked && !purchase.comprado && !['arquivado','adquirido'].includes(wish.state)) {
+    fields = {state:'adquirido',shoppingPreviousState:wish.state,shoppingAcquired:true,shoppingAcquiredAt:completedAt};
+  } else if (!checked && purchase.comprado && wish.state === 'adquirido' && wish.shoppingAcquired &&
+      wish.shoppingAcquiredAt && Date.parse(wish.shoppingAcquiredAt) === Date.parse(purchase.data_compra)) {
+    fields = {state:wish.shoppingPreviousState || 'desejado',shoppingPreviousState:'',shoppingAcquired:false,shoppingAcquiredAt:''};
   }
+  if (!fields) return;
+  plan.changes.push({kind:'desejos',id:wish.id,before:wish,fields});
+  plan.changes.push({kind:'auroraHistory',id:crypto.randomUUID(),before:null,silent:true,fields:{
+    action:checked ? 'wish_purchase_completed' : 'wish_purchase_reversed',
+    target:wish.id,purchase:purchase.id,previousStatus:wish.state,date:new Date().toISOString(),
+  }});
 }
 
 export async function celebrateEntry(ctx, row) {

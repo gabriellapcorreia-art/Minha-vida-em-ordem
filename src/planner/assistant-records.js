@@ -4,7 +4,7 @@ import { materializeAgenda } from './agenda-rules.js';
 import { UserError } from '../errors.js';
 import { localDateTime, nextDay, normalize, toInstant } from '../domain.js';
 import { groups, templates } from '../life/catalog.js';
-import { familyAudit, familyHabit, familyOccurrencePlan, spiritualOccurrence, houseReference, lifeAgendaPatch, linkedLifeCategories, lifeFields, lifeCorrection, validateHouseEdit, validateLifeRecord } from '../life/operations.js';
+import { familyAudit, familyHabit, familyOccurrencePlan, spiritualOccurrence, houseReference, lifeAgendaPatch, linkedLifeCategories, lifeFields, lifeCorrection, preserveManualWishState, validateHouseEdit, validateLifeRecord } from '../life/operations.js';
 
 const catalog = new Map(Object.entries(groups).flatMap(([route, group]) =>
   Object.entries(group.entities).filter(([kind]) => !['extratos','intestino'].includes(kind)).map(([kind, [label]]) => [kind, { route, label }])));
@@ -209,6 +209,7 @@ export async function prepareRecordCommand(ctx, action, plan) {
   if (child) values.child = 'dependentes:' + child.id;
   const validated = scope ? { ...values, ...(!old && { area: scope.id, kind: 'registro', done: false }) }
     : await lifeFields(kind, { ...old, ...values });
+  preserveManualWishState(kind,old,validated);
   if (values.agendaOverride) validated.agendaOverride = values.agendaOverride;
   if ((house || ['atendimentos','cuidados'].includes(kind)) && old?.scheduled) {
     plan.legacy.push(await lifeAgendaPatch(ctx,old,validated,house ? 'Organização da casa' : kind === 'cuidados' ? 'Beleza e autocuidado' : 'Saúde'));
