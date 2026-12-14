@@ -13,6 +13,9 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   await run(month + '05', 'criar curso: Formação mensal; criar disciplina: Formação mensal | Direito; criar assunto: Direito | Temas de avaliação');
   await run(month + '07', 'Estudei duas horas de Temas de avaliação hoje; Fiz 20 questões e acertei 14; vincular assunto a meta: Temas de avaliação | Meta profissional');
   await run(month + '07', 'programar revisões: Temas de avaliação | 1,3,7,15', true);
+  await run(month + '07', 'criar aula: Temas de avaliação | Unidade fictícia');
+  assert.ok((await second.list('topics')).some(row => row.name === 'Unidade fictícia' && row.parentTopic));
+
   await run(month + '07', 'agendar prova: Temas de avaliação | 2027-04-20 | 14:00');
   await assert.rejects(run(month + '09', 'Não consegui estudar ontem. Reorganize meu planejamento.'), /Confirme/);
   await run(month + '09', 'Não consegui estudar ontem. Reorganize meu planejamento.', true);
@@ -37,7 +40,11 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   assert.ok(improved.deadline > month + '14');
   assert.equal(improved.id, original.id);
   await run(month + '16', 'progresso meta: Meta pessoal | valor=5; concluir tarefa: Portfólio mensal | Escrever rascunho');
-  await run(month + '20', 'Terminei esse livro e dou cinco estrelas.');
+  const scopedBook = await prepareBatch(context(month + '20'), 'selecionar livro: Livro do mês');
+  await executeBatch(first, scopedBook);
+  await executeBatch(first, await prepareBatch({ ...context(month + '20'), currentBook: scopedBook.bookContext },
+    'Terminei esse livro e dou cinco estrelas.'));
+
   await run(month + '23', 'registrar conquista: Certame fictício | 2027-04-20 | Prova revisada');
   await run(month + '24', 'corrigir conquista: Certame fictício | Prova revisada', false, second, otherStore);
   await run(month + '25', 'vincular conquista: Prova revisada | Estudo | Temas de avaliação');

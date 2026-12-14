@@ -16,7 +16,7 @@ export function readingCommand(text) {
   if (percent) return { type: 'reading-local', verb: 'percent', percent: Number(percent[1].replace(',', '.')), title: percent[2] };
   const finish = /^terminei esse livro e dou\s+(\d+|uma|duas|tres|quatro|cinco)\s+estrelas?$/u.exec(input);
   if (finish) return { type: 'reading-local', verb: 'finish', rating: count(finish[1]) };
-  const existing = /^(cadastrar|consultar|pausar|retomar|abandonar|corrigir)\s+livro\s*:\s*(.+)$/iu.exec(text);
+  const existing = /^(cadastrar|consultar|selecionar|pausar|retomar|abandonar|corrigir)\s+livro\s*:\s*(.+)$/iu.exec(text);
   if (existing) {
     const [title, value] = existing[2].split('|').map(item => item.trim());
     return { type: 'reading-local', verb: normalize(existing[1]), title, value };
@@ -61,9 +61,15 @@ export async function prepareReading(ctx, action, plan) {
     plan.steps.push('Cadastrar livro · ' + action.title);
     return;
   }
-  const candidates = named || books.filter(row => row.state === 'leitura');
+  const byContext = !named && ctx.currentBook ? books.filter(row => row.id === ctx.currentBook && row.state === 'leitura') : [];
+  const candidates = named || (byContext.length ? byContext : books.filter(row => row.state === 'leitura'));
   if (candidates.length !== 1) throw new UserError('Identifique um único livro pelo título. Nenhum progresso foi registrado.');
   const [book] = candidates;
+  plan.bookContext = book.id;
+  if (action.verb === 'selecionar') {
+    result('Livro selecionado · ' + book.name);
+    return;
+  }
   if (action.verb === 'consultar') {
     result([book.name, bookStates[book.state], book.current + ' páginas registradas', book.progressPercent == null ? '' : book.progressPercent + '% informado'].filter(Boolean).join(' · '));
     return;

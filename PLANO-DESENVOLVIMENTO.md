@@ -247,3 +247,10 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - Projetos consulta despesas realizadas e documentos já existentes pelos vínculos da conta. O replanejamento compara custo previsto e gasto realizado separadamente. Uma nova despesa vinculada invalida a aprovação anterior.
 - Ponto exato seguinte: acompanhar aulas e conteúdos em Estudos como itens próprios, acrescentar histórico de notas por avaliação e oferecer à Aurora contexto de livro explícito com possibilidade de revisar a escolha. Depois validar os fluxos no mesmo cenário mensal conservando o Grupo 3 em planejamento.
+
+- Aulas e conteúdos têm origem no assunto, e cursos e disciplinas podem ser renomeados ou arquivados mantendo o histórico. A Aurora permite selecionar explicitamente um livro por título para a conversa em curso.
+- Próximo ponto exato: criar avaliações independentes com situação, nota e histórico de revisão no domínio de Estudos. Usar os IDs de Agenda para compromissos já vinculados e comparar notas por período. No Pote, ampliar retrospectiva por categoria e vínculos de carreira, sem criar conquistas automaticamente. Só avançar ao Grupo 3 após fechar essas pendências do Grupo 2.
+
+### Retomada após interrupção
+
+- O remoto continha oito commits após o checkpoint de 210 testes. A cópia local também continha aulas, conteúdos e contexto de leitura ainda sem commit. A CI mais recente parara no texto do estado vazio do Pote, antes da integração. A mensagem inicial voltou a ser exibida quando nenhum filtro foi aplicado.

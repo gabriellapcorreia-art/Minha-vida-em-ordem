@@ -50,7 +50,7 @@ export async function achievements(ctx) {
   function draw(period = '') {
     const selection = rows.filter(row => !row.arquivado && (!period || row.data_conquista.startsWith(period)));
     memories.replaceChildren(el('p', selection.length + ' conquista(s) registrada(s)'), list(newest(selection, 'data_conquista'),
-      'Nenhuma conquista no período.', row => {
+      period ? 'Nenhuma conquista no período.' : 'Guarde sua primeira conquista.', row => {
       const node = entry();
       if (effects && row.id === ctx.highlight) {
         node.classList.add('celebrate');

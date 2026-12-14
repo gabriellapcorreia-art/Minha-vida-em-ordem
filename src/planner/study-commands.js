@@ -29,7 +29,7 @@ export function studyCommand(text) {
   if (update) return { type: 'study', verb: normalize(update[1]), parts: update[2].split('|').map(value => value.trim()) };
   const career = /^(cadastrar|consultar|corrigir|arquivar|vincular|atualizar)\s+carreira\s*:\s*(.+)$/iu.exec(input);
   if (career) return { type: 'study', verb: 'career', operation: normalize(career[1]), parts: career[2].split('|').map(value => value.trim()) };
-  const hierarchy = /^criar\s+(curso|disciplina|assunto)\s*:\s*(.+)$/iu.exec(input);
+  const hierarchy = /^criar\s+(curso|disciplina|assunto|aula|conte[úu]do)\s*:\s*(.+)$/iu.exec(input);
   if (hierarchy) return { type: 'study', verb: normalize(hierarchy[1]), parts: hierarchy[2].split('|').map(value => value.trim()) };
   return null;
 }
@@ -97,14 +97,17 @@ export async function prepareStudy(ctx, action, plan) {
     plan.steps.push('Atualizar assunto · ' + topic.name);
     return;
   }
-  if (['curso','disciplina','assunto'].includes(action.verb)) {
+  if (['curso','disciplina','assunto','aula','conteudo'].includes(action.verb)) {
     const [kind, parentKind, key, parents] = {
       curso: ['courses'], disciplina: ['subjects','courses','course',courses], assunto: ['topics','subjects','subject',subjects],
+      aula: ['topics','topics','parentTopic',topics], conteudo: ['topics','topics','parentTopic',topics],
     }[action.verb];
     const parent = key ? find(parents, action.parts[0]) : null;
     const name = action.parts[key ? 1 : 0];
     if (action.parts.length !== (key ? 2 : 1) || !name || name.length > 150) throw new UserError('Informe título e origem no formato “Origem | Título”.');
-    create(kind, { name, ...(parent && { [key]: parent.id }), ...(kind === 'topics' && { done: false, deadline: '' }) }, (row, list) => {
+    create(kind, { name, ...(parent && { [key]: parent.id }), ...(kind === 'topics' && { done: false, deadline: '' }),
+      ...(key === 'parentTopic' && { subject: parent.subject, studyItem: action.verb }) }, (row, list) => {
+      if (key === 'parentTopic' && parent.parentTopic) throw new UserError('Escolha o assunto principal.');
       if (parent && !list(parentKind).some(item => item.id === parent.id)) throw new UserError('A origem mudou.');
       if (list(kind).some(item => normalize(item.name) === normalize(row.name) && (!key || item[key] === row[key]))) {
         throw new UserError('Já existe um registro igual nessa origem.');

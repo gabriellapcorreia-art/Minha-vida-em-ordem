@@ -49,17 +49,42 @@ export async function studies(ctx) {
     await planner.save(kind, { ...data, name: required(data.name) });
     await saved(message);
   }
+  const editStructure = (kind, row, label, parentField) => editForm('Editar ' + label.toLowerCase(),
+    fields('Nome de ' + label.toLowerCase(), '<label><input type="checkbox" name="archived"> Arquivar sem remover histórico</label>'),
+    'Salvar ' + label.toLowerCase(), row, async data => {
+      await planner.save(kind, { name: required(data.name), archived: Boolean(data.archived) }, row.id, (candidate, rows) => {
+        if (rows(kind).some(item => item.id !== candidate.id && item.name.localeCompare(candidate.name, 'pt-BR', { sensitivity: 'base' }) === 0 &&
+            (!parentField || item[parentField] === candidate[parentField]))) throw new UserError('Já existe um título igual nessa origem.');
+      });
+      await saved('Estrutura de estudos atualizada.');
+    });
   const careers = await careerView(ctx);
   return [card('Organização de estudos', list(courses, 'Cadastre um curso para começar.', course => {
     const node = entry(course.name);
+    if (course.archived) node.append(el('p', 'Curso arquivado · histórico preservado.'));
+    node.append(editStructure('courses', course, 'Curso'));
     const courseSubjects = subjects.filter(subject => subject.course === course.id);
     const ids = new Set(courseSubjects.map(row => row.id));
     const allTopics = topics.filter(topic => ids.has(topic.subject));
     node.append(el('p', allTopics.filter(topic => topic.done).length + '/' + allTopics.length + ' assuntos concluídos'),
       list(courseSubjects, 'Sem disciplinas.', subject => {
         const li = entry(subject.name);
+        if (subject.archived) li.append(el('p', 'Disciplina arquivada.'));
+        li.append(editStructure('subjects', subject, 'Disciplina', 'course'));
         li.append(list(topics.filter(topic => topic.subject === subject.id), 'Sem assuntos.', topic => {
           const item = entry(topic.name);
+          const parent = topics.find(row => row.id === topic.parentTopic);
+          if (parent) item.append(el('p', (topic.studyItem === 'aula' ? 'Aula' : 'Conteúdo') + ' de ' + parent.name));
+          else item.append(editForm('Adicionar aula ou conteúdo', fields('Título da aula ou conteúdo',
+            select('Tipo de item', 'kind', { aula: 'Aula', conteudo: 'Conteúdo' })), 'Adicionar item', {}, async data => {
+              await planner.save('topics', { name: required(data.name), parentTopic: topic.id, subject: topic.subject,
+                studyItem: data.kind, done: false, deadline: '' }, undefined, (created, rows) => {
+                if (!rows('topics').some(row => row.id === topic.id) || rows('topics').some(row => row.parentTopic === topic.id && row.name === created.name)) {
+                  throw new UserError('Confira a origem ou o título do item.');
+                }
+              });
+              await saved('Item de estudo criado.');
+            }));
           const goal = goalRows.find(row => row.id === topic.goal);
           if (goal) item.append(el('p', 'Meta vinculada · ' + goal.name));
           const total = sessions.filter(session => session.topic === topic.id).reduce((sum, session) => sum + session.minutes, 0);

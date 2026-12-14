@@ -61,3 +61,15 @@ test('carreira preserva documento da conta e arquivamento confirmado', async () 
   const [row] = await ctx.planner.list('careerRecords');
   assert.equal(row.document, doc.id);
 });
+
+test('aulas pertencem ao assunto e a seleção explícita desambigua uma leitura', async () => {
+  const { ctx, run } = example();
+  await run('criar curso: Formação; criar disciplina: Formação | Área; criar assunto: Área | Fundamentos; criar aula: Fundamentos | Unidade 1');
+  const topics = await ctx.planner.list('topics');
+  assert.equal(topics.find(row => row.name === 'Unidade 1').parentTopic, topics.find(row => row.name === 'Fundamentos').id);
+  await run('cadastrar livro: Primeiro; cadastrar livro: Segundo; retomar livro: Primeiro; retomar livro: Segundo');
+  const chosen = await prepareBatch(ctx, 'selecionar livro: Segundo');
+  const progress = await prepareBatch({ ...ctx, currentBook: chosen.bookContext }, 'Li dez páginas hoje');
+  await executeBatch(ctx.planner, progress);
+  assert.equal((await ctx.planner.list('books')).find(row => row.name === 'Segundo').current, 10);
+});
