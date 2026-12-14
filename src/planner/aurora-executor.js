@@ -1,6 +1,6 @@
 import { renameCustomArea } from './custom-areas.js';
 import { datedSourceReminder } from './source-reminder.js';
-import { prepareWishForecast, prepareWishShopping } from './wellbeing.js';
+import { prepareWishForecast, prepareWishShopping, prepareProductRestock } from './wellbeing.js';
 import { careReplanCommand, prepareCareReplan, prepareCareException, completeCare } from '../life/care-replan.js';
 import { houseCommand, prepareHouse } from '../life/house.js';
 import { fitnessMeasurements, fitnessQuery, fitnessReport, fitnessSummary } from '../life/fitness-summary.js';
@@ -33,6 +33,8 @@ export function parseOperation(text) {
   if (celebration) return {type:'diary-celebration',name:celebration[1].trim()};
   const validity = /^lembrar validade do documento\s*:\s*(.+?)\s*\|\s*([01]\d|2[0-3]):([0-5]\d)$/iu.exec(text);
   if (validity) return {type:'document-reminder',name:validity[1].trim(),time:validity[2] + ':' + validity[3]};
+  const restock = /^vincular reposi[çc][ãa]o [àa]s compras\s*:\s*(.+)$/iu.exec(text);
+  if (restock) return {type:'product-restock',name:restock[1].trim()};
   const shoppingWish = /^adicionar desejo [àa]s compras\s*:\s*(.+)$/iu.exec(text);
   if (shoppingWish) return {type:'wish-shopping',name:shoppingWish[1].trim()};
   const wish = /^planejar compra de desejo\s*:\s*(.+)$/iu.exec(text);
@@ -104,7 +106,7 @@ export async function prepareBatch(ctx, input) {
   if (new Set(parts.map(normalize)).size !== parts.length) throw new UserError('Há comandos repetidos na mesma mensagem.');
   const specs = parts.map(part => {
     const parsed = parseOperation(part);
-    if (['daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel','care-today','fitness-report','house-complete','care-edit','care-replan','finish-care','wish-forecast','wish-shopping','document-reminder','diary-celebration','rename-custom-area'].includes(parsed?.type)) return parsed;
+    if (['daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel','care-today','fitness-report','house-complete','care-edit','care-replan','finish-care','wish-forecast','wish-shopping','product-restock','document-reminder','diary-celebration','rename-custom-area'].includes(parsed?.type)) return parsed;
     const action = ctx.planner.canCommitMixed && legacyCommand(part, ctx.today);
     return action ? { type: 'legacy', action } : parsed;
   });
@@ -154,6 +156,14 @@ export async function prepareBatch(ctx, input) {
         plan.changes.push({kind:'reminders',id:before?.id ?? uuid(),before:before ?? null,fields});
         plan.requiresConfirmation = true;
         plan.steps.push('Programar lembrete privado para ' + fields.date + ' às ' + fields.time);
+        break;
+      }
+      case 'product-restock': {
+        moduleEnabled(ctx,'beleza');
+        const selection = (await ctx.planner.list('produtos')).filter(row => normalize(row.name) === normalize(action.name));
+        if (selection.length !== 1) throw new UserError('Identifique um único produto cadastrado pelo título.');
+        await prepareProductRestock(ctx,selection[0],plan);
+        plan.steps.push('Vincular a reposição ao item da lista de compras');
         break;
       }
       case 'wish-shopping': {

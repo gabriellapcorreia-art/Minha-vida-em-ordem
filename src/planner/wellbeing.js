@@ -45,6 +45,21 @@ export async function prepareWishShopping(ctx,wish,plan) {
   }});
 }
 
+export async function prepareProductRestock(ctx,product,plan) {
+  if (!ctx.enabledModules.includes('compras') || !ctx.planner.canCommitMixed) {
+    throw new UserError('Habilite Compras em uma sessão autenticada para vincular a reposição.');
+  }
+  const pending = (await ctx.store.list('compras')).filter(row => !row.comprado && !row.arquivado &&
+    (row.id === product.shoppingId || normalize(row.nome) === normalize(product.name)));
+  if (pending.length > 1) throw new UserError('Há mais de uma compra pendente para esse produto.');
+  const [existing] = pending;
+  if (existing && product.shoppingId === existing.id) return;
+  const id = existing?.id ?? crypto.randomUUID();
+  plan.legacy.push({table:'compras',id,before:existing ?? null,fields:existing ? {nome:existing.nome} :
+    {nome:product.name,categoria:'Reposição'}});
+  plan.changes.push({kind:'produtos',id:product.id,before:product,fields:{shoppingId:id}});
+}
+
 export async function syncWishAcquisition(ctx,purchase,checked,plan,completedAt) {
   const links = (await ctx.planner.list('desejos')).filter(row => row.shoppingId === purchase.id);
   if (links.length > 1) throw new UserError('Revise os desejos vinculados a esta compra antes de alterar a situação.');

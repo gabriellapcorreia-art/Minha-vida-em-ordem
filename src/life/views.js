@@ -10,7 +10,7 @@ import { parseStatement, statementStatus, statementCandidates, statementLink, va
 import { cashProjection, availableCash, invoiceBreakdown, categoryBudget } from './finance.js';
 import { el, card, list, run } from '../ui.js';
 import { area, line, entry, editor, editForm, select } from '../planner/fields.js';
-import { wishForecast, prepareWishShopping, celebrateEntry } from '../planner/wellbeing.js';
+import { wishForecast, prepareWishShopping, prepareProductRestock, celebrateEntry } from '../planner/wellbeing.js';
 import { groups } from './catalog.js';
 import { advanceMonth, socialAgendaDate, cents, collection, executeLifeOperation, expensePlan, familyOccurrencePlan, spiritualOccurrence, obligationSettled, periodDate, validateLifeRecord } from './operations.js';
 
@@ -138,6 +138,14 @@ export function lifeView(group) {
           }
           if (kind === 'produtos' && row.quantity !== '' && row.minimum !== '' && row.quantity <= row.minimum) {
             node.append(el('p', 'Reposição necessária.'));
+            if (ctx.enabledModules.includes('compras') && ctx.planner.canCommitMixed) node.append(
+              editor('', 'Vincular reposição às compras',{},async () => {
+                const plan = {changes:[],legacy:[]};
+                await prepareProductRestock(ctx,row,plan);
+                if (plan.changes.length) await ctx.planner.commitAurora(crypto.randomUUID(),plan.changes,plan.legacy);
+                await ctx.saved('Reposição disponível na lista de compras.');
+              }));
+
           }
           if (['cuidados','utilizacoes','atendimentos','sintomas'].includes(kind)) {
             const updates = corrections.filter(entry => entry.target === row.id && entry.action === kind + '_correction');

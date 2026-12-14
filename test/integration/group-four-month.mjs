@@ -8,7 +8,7 @@ import { sealBackup, openBackup } from '../../src/planner/encrypted-backup.js';
 export async function verifyGroupFourMonth(first, second, stranger, core, otherStore) {
   const month = '2027-10-';
   const scope = ['pessoal','espiritualidade','social','viagens','compras','desejos','documentos','agenda',
-    'financeiro','metas','evolucao','conquistas','lembretes'];
+    'financeiro','metas','evolucao','casa','beleza','conquistas','lembretes'];
   const context = (day,planner = first,store = core) => ({planner,store,today:month + day,
     zone:'America/Sao_Paulo',enabledModules:scope});
   const run = async (day,command,approved = false) => executeBatch(first,await prepareBatch(context(day),command),approved);
@@ -62,6 +62,14 @@ export async function verifyGroupFourMonth(first, second, stranger, core, otherS
 
   const wish = await add('23','desejos',{name:'Outubro fictício · compra',state:'planejado',priority:'normal',value:30,due:month + '30'});
   await run('24','Planejar compra de desejo: Outubro fictício · compra; Adicionar desejo às compras: Outubro fictício · compra',true);
+  const product = await add('24','produtos',{name:wish.name,quantity:0,minimum:1});
+  await run('26','Vincular reposição às compras: Outubro fictício · compra');
+  const linkedProduct = (await second.list('produtos')).find(row => row.id === product.id);
+  const task = await add('27','tarefasdomesticas',{name:'Outubro fictício · repor produto',type:'reposicao',status:'previsto',
+    recurring:'nenhuma',restock:'compras:' + linkedProduct.shoppingId});
+  await run('27','Concluir tarefa de casa: Outubro fictício · repor produto');
+  assert.equal((await second.list('tarefasdomesticas')).find(row => row.id === task.id).status,'realizado');
+  assert.equal((await otherStore.list('compras')).filter(row => row.nome === wish.name && !row.arquivado).length,1);
   await run('29','Concluir compras: Outubro fictício · compra');
   assert.equal((await second.list('desejos')).find(row => row.id === wish.id).state,'adquirido');
   assert.equal((await second.list('movimentacoes')).filter(row => row.origin === wish.id).length,1);
