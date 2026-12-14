@@ -8,7 +8,7 @@ const types = { text: 'Texto', number: 'Número', date: 'Data' };
 const recordTypes = { registro: 'Registro', tarefa: 'Tarefa', meta: 'Meta', lembrete: 'Lembrete' };
 
 export function validateCustomEntry(data) {
-  if (!Object.hasOwn(recordTypes,data.kind)) throw new UserError('Escolha um tipo de item válido.');
+  if (!Object.hasOwn(recordTypes,data.kind ?? 'registro')) throw new UserError('Escolha um tipo de item válido.');
   if (data.kind === 'lembrete' && !data.day) throw new UserError('Informe a data do lembrete.');
   if (data.kind === 'meta' && !(Number(data.target) > 0)) throw new UserError('Informe um alvo maior que zero.');
 }
@@ -57,7 +57,7 @@ export function customAreaView(areaId) {
       })),card('Indicadores', el('p', active.length + ' item(ns) · ' + active.filter(row => row.done).length + ' concluído(s) · ' + due.length + ' lembrete(s) em aberto')),
       card('Itens de ' + current.name, list(rows, 'Nenhum item nesta área.', row => {
         const node = entry(row.name);
-        node.append(el('p', [recordTypes[row.kind], row.category, row.day, row.done && 'Concluído'].filter(Boolean).join(' · ')));
+        node.append(el('p', [recordTypes[row.kind ?? 'registro'], row.category, row.day, row.done && 'Concluído'].filter(Boolean).join(' · ')));
         if (row.kind === 'meta') node.append(el('p', (row.progress || '0') + ' de ' + row.target));
         for (const field of fields) if (row['field_' + field.id]) node.append(el('p', field.name + ' · ' + row['field_' + field.id]));
         const toggle = el('button', row.done ? 'Reabrir' : 'Concluir', 'quiet');
@@ -70,7 +70,7 @@ export function customAreaView(areaId) {
         node.append(editForm(row.archived ? 'Reativar item' : 'Arquivar item','','Confirmar',{},async () => {
           await planner.commitAurora(crypto.randomUUID(),archivePrivateRecord('customEntries',row,!row.archived,ctx.today));
           await saved(row.archived ? 'Item reativado.' : 'Item arquivado.');
-        }),editForm('Editar item', markup, 'Salvar item', row, data => save(data, row)));
+        }),editForm('Editar item', markup, 'Salvar item', {...row,kind:row.kind ?? 'registro'}, data => save(data, row)));
         return node;
       }), editor(markup, 'Adicionar item', {}, data => save(data))),
       card('Campos da área', list(fields,'Sem campos adicionais.',field => {
