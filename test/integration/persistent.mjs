@@ -614,6 +614,17 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const forecasts = (await p2.list('movimentacoes')).filter(row => row.origin === wish.id);
   assert.equal(forecasts.length,1);
   assert.equal(forecasts[0].status,'previsto');
+  const privateCtx = {...houseCtx,enabledModules:['documentos']};
+  const privateDoc = await p1.save('documentos',{name:'Anexo privado fictício de arquivo',image:'data:image/png;base64,' + png.toString('base64')});
+  const localArea = await p1.save('customAreas',{name:'Área fictícia para arquivamento'});
+  const localItem = await p1.save('customEntries',{name:'Item privado fictício',area:localArea.id});
+  await executeBatch(p1,await prepareBatch(privateCtx,'Arquivar documentos: Anexo privado fictício de arquivo'),true);
+  await executeBatch(p1,await prepareBatch(privateCtx,'Arquivar área Área fictícia para arquivamento: Item privado fictício'),true);
+  assert.equal((await p2.list('documentos')).find(row => row.id === privateDoc.id).image,privateDoc.image);
+  assert.equal((await p2.list('customEntries')).find(row => row.id === localItem.id).archived,true);
+  assert.ok(!(await pB.list('documentos')).some(row => row.id === privateDoc.id));
+  assert.ok(!(await pB.list('customEntries')).some(row => row.id === localItem.id));
+
 
 
 

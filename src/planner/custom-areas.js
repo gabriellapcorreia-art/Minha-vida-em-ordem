@@ -1,3 +1,4 @@
+import { archivePrivateRecord } from '../life/private-diary.js';
 import { UserError } from '../errors.js';
 import { el, card, list, required, run } from '../ui.js';
 import { line, area, select, editor, editForm, entry } from './fields.js';
@@ -26,8 +27,9 @@ export function customAreaView(areaId) {
       await planner.save('customEntries', { ...data, name, area: areaId, done: old?.done ?? false }, old?.id);
       await saved('Item salvo.');
     }
-    const due = rows.filter(row => row.kind === 'lembrete' && row.day <= ctx.today && !row.done);
-    return [card('Indicadores', el('p', rows.length + ' item(ns) · ' + rows.filter(row => row.done).length + ' concluído(s) · ' + due.length + ' lembrete(s) em aberto')),
+    const active = rows.filter(row => !row.archived);
+    const due = active.filter(row => row.kind === 'lembrete' && row.day <= ctx.today && !row.done);
+    return [card('Indicadores', el('p', active.length + ' item(ns) · ' + active.filter(row => row.done).length + ' concluído(s) · ' + due.length + ' lembrete(s) em aberto')),
       card('Itens de ' + current.name, list(rows, 'Nenhum item nesta área.', row => {
         const node = entry(row.name);
         node.append(el('p', [recordTypes[row.kind], row.category, row.day, row.done && 'Concluído'].filter(Boolean).join(' · ')));
@@ -38,7 +40,12 @@ export function customAreaView(areaId) {
           await planner.save('customEntries', { done: !row.done }, row.id);
           await saved('Situação atualizada.');
         });
-        node.append(toggle, editForm('Editar item', markup, 'Salvar item', row, data => save(data, row)));
+        if (row.archived) node.append(el('p','Item arquivado'));
+        else node.append(toggle);
+        node.append(editForm(row.archived ? 'Reativar item' : 'Arquivar item','','Confirmar',{},async () => {
+          await planner.commitAurora(crypto.randomUUID(),archivePrivateRecord('customEntries',row,!row.archived,ctx.today));
+          await saved(row.archived ? 'Item reativado.' : 'Item arquivado.');
+        }),editForm('Editar item', markup, 'Salvar item', row, data => save(data, row)));
         return node;
       }), editor(markup, 'Adicionar item', {}, data => save(data))),
       card('Campos da área', el('p', fields.map(field => field.name + ' (' + types[field.type] + ')').join(' · ') || 'Sem campos adicionais.'),

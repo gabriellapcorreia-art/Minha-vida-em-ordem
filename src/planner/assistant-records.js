@@ -1,5 +1,5 @@
 import { tripSummary, tripSummaryLines } from '../life/trip-summary.js';
-import { diaryArchive, diaryAudit } from '../life/private-diary.js';
+import { archivePrivateRecord, diaryAudit } from '../life/private-diary.js';
 import { materializeAgenda } from './agenda-rules.js';
 import { UserError } from '../errors.js';
 import { localDateTime, nextDay, normalize, toInstant } from '../domain.js';
@@ -113,10 +113,11 @@ export async function prepareRecordCommand(ctx, action, plan) {
   const child = kids && fields.filho && unique(await ctx.planner.list('dependentes'), fields.filho);
   if (kids) delete fields.filho;
   if (kids && !child) throw new UserError('Identifique o espaço com filho=nome.');
+  const privateArchive = ['diario','documentos','customEntries'].includes(kind);
   const rows = (await ctx.planner.list(kind)).filter(row => (!scope || row.area === scope.id) && (!child || row.child === 'dependentes:' + child.id));
   if (action.verb === 'consultar') {
     if (Object.keys(fields).length) throw new UserError('A consulta aceita apenas título e escopo.');
-    const selected = name ? [unique(rows, name)] : kind === 'diario' ? rows.filter(row => !row.archived) : rows;
+    const selected = name ? [unique(rows, name)] : privateArchive ? rows.filter(row => !row.archived) : rows;
     if (kind === 'destinos' && name) {
       const [trip] = selected;
       const [entries,movements] = await Promise.all([ctx.planner.list('roteiros'),
@@ -134,18 +135,18 @@ export async function prepareRecordCommand(ctx, action, plan) {
       (selected.length ? ' · ' + selected.slice(0, 5).map(row => row.name).join(', ') : ''));
     return;
   }
-  if (['tratamentos','documentos'].includes(kind)) throw new UserError('Use a tela do módulo para modificar tratamentos ou anexos.');
   const house = kind === 'tarefasdomesticas';
   const occurrence = (kids || house || ['cuidados','espiritual'].includes(kind)) && fields.ocorrencia && dateValue(fields.ocorrencia,ctx.today);
   if (occurrence) delete fields.ocorrencia;
   const old = action.verb === 'criar' ? null : unique(occurrence ? rows.filter(row => row.date === occurrence) : rows,name);
-  if (kind === 'diario' && ['arquivar','reativar'].includes(action.verb)) {
+  if (privateArchive && ['arquivar','reativar'].includes(action.verb)) {
     if (Object.keys(fields).length) throw new UserError('Informe apenas o título da entrada.');
-    plan.changes.push(...diaryArchive(old,action.verb === 'arquivar',ctx.today));
+    plan.changes.push(...archivePrivateRecord(kind,old,action.verb === 'arquivar',ctx.today));
     plan.requiresConfirmation = true;
     plan.steps.push(action.verb + ' entrada privada · ' + old.name);
     return;
   }
+  if (['tratamentos','documentos'].includes(kind)) throw new UserError('Use a tela do módulo para modificar tratamentos ou anexos.');
   if ((kids || kind === 'espiritual') && action.verb === 'repetir') {
     const next = kids ? await familyOccurrencePlan(ctx,old) : await spiritualOccurrence(ctx,old);
     plan.changes.push(...next.changes);

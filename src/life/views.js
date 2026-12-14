@@ -1,5 +1,5 @@
 import { tripSummary, tripSummaryLines } from './trip-summary.js';
-import { diaryArchive } from './private-diary.js';
+import { archivePrivateRecord } from './private-diary.js';
 import { prepareCareReplan, completeCare } from './care-replan.js';
 import { fitnessMeasurements, fitnessReport, fitnessSummary } from './fitness-summary.js';
 import { prepareHouse } from './house.js';
@@ -157,11 +157,11 @@ export function lifeView(group) {
               await ctx.saved('Registro de hidratação atualizado.');
             }));
           }
-          if (kind === 'diario') {
+          if (['diario','documentos'].includes(kind)) {
             if (row.archived) node.append(el('p','Entrada arquivada'));
             node.append(editForm(row.archived ? 'Reativar entrada' : 'Arquivar entrada','',
               row.archived ? 'Confirmar reativação' : 'Confirmar arquivo',{},async () => {
-                await ctx.planner.commitAurora(crypto.randomUUID(),diaryArchive(row,!row.archived,ctx.today));
+                await ctx.planner.commitAurora(crypto.randomUUID(),archivePrivateRecord(kind,row,!row.archived,ctx.today));
                 await ctx.saved(row.archived ? 'Entrada reativada.' : 'Entrada arquivada.');
               }));
           }
@@ -388,7 +388,7 @@ export function lifeView(group) {
         const term = search.value.trim().toLocaleLowerCase('pt-BR');
         documents.querySelector('ul')?.querySelectorAll(':scope > li').forEach((node, index) => {
           const item = datasets.documentos[index];
-          node.hidden = ![item.name, item.category].some(value => value.toLocaleLowerCase('pt-BR').includes(term));
+          node.hidden = ![item.name, item.category].some(value => String(value ?? '').toLocaleLowerCase('pt-BR').includes(term));
         });
       };
       return [card('Acervo da conta', label, exportButton), documents];

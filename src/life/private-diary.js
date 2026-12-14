@@ -7,7 +7,13 @@ export function diaryAudit(row,action,today) {
   }};
 }
 
-export function diaryArchive(row,archived,today) {
+export function archivePrivateRecord(kind,row,archived,today) {
   if (Boolean(row.archived) === archived) throw new UserError(archived ? 'Esta entrada já está arquivada.' : 'Esta entrada já está ativa.');
-  return [{kind:'diario',id:row.id,before:row,fields:{archived}},diaryAudit(row,archived ? 'archive' : 'restore',today)];
+  const action = archived ? 'archive' : 'restore';
+  const audit = kind === 'diario' ? diaryAudit(row,action,today) : {
+    kind:'auroraHistory',id:crypto.randomUUID(),before:null,silent:true,fields:{
+      action:kind + '_' + action,target:row.id,date:new Date().toISOString(),effective:today,
+    },
+  };
+  return [{kind,id:row.id,before:row,fields:{archived}},audit];
 }

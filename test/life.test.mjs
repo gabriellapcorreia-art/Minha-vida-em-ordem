@@ -525,3 +525,23 @@ test('orçamento de viagem usa lançamento vinculado uma vez e distingue estimat
   const total = tripSummary(trip,entries,[{id:'hotel',type:'despesa',status:'realizado',value:50}]);
   assert.deepEqual(total,{actual:5000,planned:1500,missing:1,entries:4,budget:10000});
 });
+
+test('arquivo privado de documentos e itens personalizados preserva anexos, vínculos e escopo', async () => {
+  const planner = store();
+  const {prepareBatch,executeBatch} = await import('../src/planner/aurora-executor.js');
+  const ctx = {planner,today:'2027-07-01',enabledModules:['documentos']};
+  const run = async (command,approved) => executeBatch(planner,await prepareBatch(ctx,command),approved);
+  const doc = await planner.save('documentos',{name:'Anexo fictício',image:'data:image/png;base64,iVBORw0KGgo='});
+  const area = await planner.save('customAreas',{name:'Área fictícia A'});
+  const otherArea = await planner.save('customAreas',{name:'Área fictícia B'});
+  const item = await planner.save('customEntries',{area:area.id,name:'Item fictício'});
+  const other = await planner.save('customEntries',{area:otherArea.id,name:'Item fictício'});
+  await run('arquivar documentos: Anexo fictício',true);
+  await run('arquivar área Área fictícia A: Item fictício',true);
+  assert.equal((await planner.list('documentos')).find(row => row.id === doc.id).image,doc.image);
+  const rows = await planner.list('customEntries');
+  assert.equal(rows.find(row => row.id === item.id).archived,true);
+  assert.equal(rows.find(row => row.id === other.id).archived,undefined);
+  await run('reativar documentos: Anexo fictício',true);
+  assert.equal((await planner.list('documentos')).find(row => row.id === doc.id).archived,false);
+});
