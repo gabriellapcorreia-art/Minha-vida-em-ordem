@@ -44,7 +44,7 @@ export function lifeView(group) {
       }).join('');
     }
     async function save(kind, data, row) {
-      const record = await executeLifeOperation(ctx, { type: 'salvar_registro', kind, fields: data, id: row?.id });
+      const record = await executeLifeOperation(ctx, { type: 'salvar_registro', kind, fields: data, id: row?.id, before:row });
       if (row?.scheduled && ctx.enabledModules.includes('agenda')) {
         try { await executeLifeOperation(ctx, { type: 'sincronizar_compromisso', record, category: groups[group].title }); }
         catch { return ctx.saved('Registro salvo. Sincronização pendente; use Enviar para agenda.'); }

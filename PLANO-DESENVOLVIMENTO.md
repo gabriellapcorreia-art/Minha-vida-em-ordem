@@ -355,3 +355,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - Contas fixas e assinaturas aceitam pausa, retomada e reajuste datados. A projeção reaproveita a série original, sem copiar lançamentos nem reescrever pagamentos já efetivados. Alterações conflitantes no mesmo dia são recusadas. A interface usa a mesma coleção que a Aurora.
 - Próximo ponto exato: no teste móvel autenticado em `test/integration/persistent.mjs`, verificar criação e edição de transferência e criação de ajuste recorrente. Incluir a prova de isolamento antes de iniciar Universo dos Filhos e manter Saúde Intestinal na sequência documentada.
+
+- As edições de transferências e ajustes recorrentes na interface conferem a versão aberta e registram os valores anteriores na trilha. A validação autenticada cobre registro e correção de transferência e cadastro de pausa, com leitura em outra sessão. A verificação de isolamento do Supabase inclui as coleções adicionadas.
+- Próxima retomada: revisar a matriz financeira com os resultados autenticados e iniciar os vínculos privados do Universo dos Filhos. O próximo arquivo de implementação é `src/life/catalog.js`, nas entidades `dependentes` e `familia`, seguido dos testes de isolamento de vínculos e documentos.

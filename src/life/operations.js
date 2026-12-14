@@ -81,8 +81,19 @@ export function obligationSettled(row, index, movements) {
     .reduce((total,item) => total + cents(item.value),0);
 }
 
-export async function saveLife(ctx, kind, input, id, identity = {}) {
+export async function saveLife(ctx, kind, input, id, identity = {}, before) {
   const values = await lifeFields(kind, input);
+  if (id && before?.id === id && ['transferencias','ajustescontas'].includes(kind)) {
+    const previous = {previousDate:before.date ?? '',previousValue:before.value ?? null};
+    if (kind === 'transferencias') Object.assign(previous,{previousOrigin:before.fromBank,previousDestination:before.toBank,previousStatus:before.status});
+    else Object.assign(previous,{previousBill:before.bill,previousAction:before.action});
+    await ctx.planner.commitAurora(crypto.randomUUID(),[{kind,id,before,fields:values,
+      validate:(row,list) => validateLifeRecord(kind,row,list)},
+      {kind:'auroraHistory',id:crypto.randomUUID(),before:null,silent:true,fields:{
+        action:'finance_record_edit',target:id,kind,effective:ctx.today,date:new Date().toISOString(),...previous,
+      }}]);
+    return {...before,...values};
+  }
   return ctx.planner.save(kind, { ...values, ...identity }, id, (row, rows) => validateLifeRecord(kind, row, rows));
 }
 
@@ -182,7 +193,7 @@ export async function syncLifeEvent(ctx, row, category) {
 export async function executeLifeOperation(ctx, action) {
   // A Aurora pode construir ações tipadas por regras locais. A interface usa o mesmo contrato.
   switch (action.type) {
-    case 'salvar_registro': return saveLife(ctx, action.kind, action.fields, action.id, action.identity);
+    case 'salvar_registro': return saveLife(ctx, action.kind, action.fields, action.id, action.identity, action.before);
     case 'sincronizar_compromisso': return syncLifeEvent(ctx, action.record, action.category);
     default: throw new UserError('Operação indisponível.');
   }
