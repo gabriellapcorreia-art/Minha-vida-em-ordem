@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Agent, createServer } from 'node:https';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createECDH, randomBytes } from 'node:crypto';
@@ -213,7 +213,7 @@ test('piloto compara cinco modelos por respostas fictícias, aplica orçamento e
   await assert.rejects(compareFixtures({ cases: [{ synthetic: false }], candidates, maxMicroUsd: 1000 }), /fictícios/);
 });
 
-test('documento de 19 MB é restaurado por partes e corrupção não publica destino parcial', async () => {
+test('documento de 19 MB é restaurado por partes e corrupção não publica destino parcial', async t => {
   const { sealDocument, restoreDocument } = await import('../src/planner/backup-parts.js');
   const size = 19 * 1024 * 1024;
   const bytes = new Uint8Array(size);
@@ -233,4 +233,22 @@ test('documento de 19 MB é restaurado por partes e corrupção não publica des
   await restoreDocument(manifest, password, index => archive[index], stage);
   assert.equal(published, true);
   assert.deepEqual(memory, bytes);
+  const {privateFileStage} = await import('../server/restore-file.mjs');
+  const directory = mkdtempSync(join(tmpdir(),'mvo-restauracao-'));
+  t.after(() => rmSync(directory,{recursive:true,force:true}));
+  const destination = join(directory,'anexo-restaurado.bin');
+  await assert.rejects(restoreDocument(manifest,password,index => index === 2 ? undefined : archive[index],
+    await privateFileStage(destination)),/ausente/);
+  assert.deepEqual(readdirSync(directory),[]);
+  await restoreDocument(manifest,password,index => archive[index],await privateFileStage(destination));
+  assert.deepEqual(readFileSync(destination),Buffer.from(bytes));
+  const existing = join(directory,'existente.bin');
+  writeFileSync(existing,'Original fictício');
+  const exclusive = await privateFileStage(existing);
+  await exclusive.write(new Uint8Array([42]),0);
+  await assert.rejects(exclusive.commit(),{code:'EEXIST'});
+  await exclusive.abort();
+  assert.equal(readFileSync(existing,'utf8'),'Original fictício');
+  assert.deepEqual(readdirSync(directory).sort(),['anexo-restaurado.bin','existente.bin']);
+
 });

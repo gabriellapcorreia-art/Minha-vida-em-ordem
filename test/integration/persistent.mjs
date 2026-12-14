@@ -1014,6 +1014,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await offline.getByRole('button',{name:'Confirmar envio',exact:true}).click();
     await offline.getByText('1 alteração(ões) sincronizada(s).',{exact:true}).waitFor();
     assert.equal((await otherDevice.list('personalInbox')).filter(row => row.name === 'Rascunho offline fictício').length,1);
+    console.log('Fila móvel criptografada: bloqueio, senha incorreta, revisão e sincronização única.');
 
     await page.locator('nav a[href="#inicio"]').click();
     await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });

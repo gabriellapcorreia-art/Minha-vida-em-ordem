@@ -59,13 +59,13 @@ export async function sealDocument(blob, password, write, blockBytes = 4 * 1024 
 }
 
 export async function restoreDocument(manifest, password, read, stage) {
-  const archive = await inspectBackupParts(manifest, password, read);
-  if (archive.length < 1) throw new UserError('Documento segmentado vazio.');
-  const meta = JSON.parse(await archive.open(0));
-  if (meta.format !== 'mvo-document-parts-1' || !Number.isSafeInteger(meta.size) || meta.size < 0 ||
-      !Number.isInteger(meta.blockBytes) || meta.blockBytes < 1 || meta.blockBytes > 4 * 1024 * 1024 ||
-      archive.length !== 1 + Math.ceil(meta.size / meta.blockBytes)) throw new UserError('Metadados de documento inválidos.');
   try {
+    const archive = await inspectBackupParts(manifest, password, read);
+    if (archive.length < 1) throw new UserError('Documento segmentado vazio.');
+    const meta = JSON.parse(await archive.open(0));
+    if (meta.format !== 'mvo-document-parts-1' || !Number.isSafeInteger(meta.size) || meta.size < 0 ||
+        !Number.isInteger(meta.blockBytes) || meta.blockBytes < 1 || meta.blockBytes > 4 * 1024 * 1024 ||
+        archive.length !== 1 + Math.ceil(meta.size / meta.blockBytes)) throw new UserError('Metadados de documento inválidos.');
     let offset = 0;
     for (let index = 1; index < archive.length; index++) {
       const bytes = Uint8Array.from(atob(await archive.open(index)), character => character.charCodeAt(0));
