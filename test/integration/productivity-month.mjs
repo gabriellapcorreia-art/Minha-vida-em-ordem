@@ -1,3 +1,4 @@
+import { saveSyncedTask } from '../../src/planner/task-agenda.js';
 import assert from 'node:assert/strict';
 import { prepareBatch, executeBatch } from '../../src/planner/aurora-executor.js';
 import { applyPlan } from '../../src/planner/aurora-plan.js';
@@ -10,6 +11,13 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   const month = '2027-04-';
   await run(month + '02', 'criar projeto: Portfólio mensal | orçamento=250; criar projeto: Curso mensal; criar meta: Meta pessoal | alvo=40; criar meta: Meta profissional | cálculo=projetos | projetos=Portfólio mensal');
   await run(month + '03', 'criar tarefa: Portfólio mensal | Escrever rascunho | prazo=2027-04-04 | custo=20; criar tarefa: Portfólio mensal | Revisar rascunho | depende de=Escrever rascunho | prazo=2027-04-06');
+  const studyProject = (await first.list('projects')).find(row => row.name === 'Curso mensal');
+  const taskFields = {name:'Tarefa pela interface',project:studyProject.id,state:'aberta',deadline:month + '07',agendaTime:'09:30'};
+  const firstTask = await saveSyncedTask(context(month + '03'),studyProject,taskFields);
+  await saveSyncedTask(context(month + '03',second,otherStore),studyProject,{...taskFields,deadline:month + '10'},firstTask);
+  await assert.rejects(saveSyncedTask(context(month + '03'),studyProject,{...taskFields,deadline:month + '11'},firstTask),/mudou/);
+  assert.equal((await first.list('tasks')).find(row => row.id === firstTask.id).deadline,month + '10');
+  assert.match((await otherStore.list('agenda')).find(row => row.id === firstTask.id).inicio,/^2027-04-10T12:30/);
   await run(month + '05', 'criar curso: Formação mensal; criar disciplina: Formação mensal | Direito; criar assunto: Direito | Temas de avaliação');
   await run(month + '07', 'Estudei duas horas de Temas de avaliação hoje; Fiz 20 questões e acertei 14; vincular assunto a meta: Temas de avaliação | Meta profissional');
   await run(month + '07', 'programar revisões: Temas de avaliação | 1,3,7,15', true);

@@ -1,3 +1,4 @@
+import { UserError } from '../errors.js';
 import { saveSyncedTask, taskTime } from './task-agenda.js';
 export { syncTaskEvent } from './task-agenda.js';
 import { projectStates, taskStates, priorities, dependencies, number } from './rules.js';
@@ -7,7 +8,7 @@ const money = value => value.toLocaleString('pt-BR', { style: 'currency', curren
 const amount = value => value === '' ? null : number(value);
 
 export async function projects(ctx) {
-  const { planner, saved, zone } = ctx;
+  const { planner, saved, zone, today } = ctx;
   const [projects, tasks, agenda, expenses, documents] = await Promise.all([
     planner.list('projects'), planner.list('tasks'), fromStore(ctx, 'agenda', 'agenda'),
     ctx.enabledModules.includes('financeiro') ? planner.list('movimentacoes') : [],
@@ -18,9 +19,14 @@ export async function projects(ctx) {
     line('Responsável (apelido)', 'owner', 'text', 'maxlength="80"') + line('Prazo do projeto', 'deadline', 'date') +
     line('Orçamento (R$)', 'budget', 'number', 'min="0" step="0.01"');
   async function saveProject(data, row) {
-    await planner.save('projects', {
-      ...data, name: required(data.name), owner: text(data.owner), budget: amount(data.budget),
-    }, row?.id);
+    const fields = {...data,name:required(data.name),owner:text(data.owner),budget:amount(data.budget)};
+    const validate = (project,list) => {
+      if (project.state === 'concluido' && list('tasks').some(task => task.project === project.id &&
+          ['aberta','em_andamento'].includes(task.state))) throw new UserError('Conclua ou reorganize as tarefas abertas primeiro.');
+    };
+    if (fields.state === 'concluido' && row?.state !== fields.state) fields.completedDay = today;
+    if (row) await planner.commitAurora(crypto.randomUUID(),[{kind:'projects',id:row.id,before:row,fields,validate}]);
+    else await planner.save('projects',fields,undefined,validate);
     await saved('Projeto salvo.');
   }
   function renderProject(project) {

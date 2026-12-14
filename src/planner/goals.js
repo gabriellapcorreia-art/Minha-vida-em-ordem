@@ -10,6 +10,24 @@ export function goalHistory(logs, start = '', end = '') {
     }));
 }
 
+export function goalCorrection(goal, original, value, reason) {
+  const note = reason?.trim();
+  if (!note) throw new UserError('Informe o motivo da correção.');
+  return {
+    kind:'progress',id:crypto.randomUUID(),before:null,
+    fields:{ goal:goal.id,date:original.date,correctionOf:original.id,
+      value:number(value.replace(',', '.'),{max:goal.mode === 'manual' ? 100 : Infinity}),note:note.slice(0,1000) },
+    validate:(_,list) => {
+      const current = list('goals').find(row => row.id === goal.id);
+      if (!current || current.mode !== goal.mode) throw new UserError('A configuração da meta mudou. Revise a correção.');
+      if (!list('progress').some(row => row.id === original.id && row.goal === goal.id) ||
+          list('progress').some(row => row.correctionOf === original.id)) {
+        throw new UserError('O lançamento já foi corrigido em outra sessão.');
+      }
+    },
+  };
+}
+
 export async function goals(ctx) {
   const { planner, today, saved } = ctx;
   const [goals, logs, projects, tasks, habits, records] = await Promise.all([
@@ -34,12 +52,15 @@ export async function goals(ctx) {
     if (row?.mode && row.mode !== data.mode && logs.some(log => log.goal === row.id)) {
       throw new UserError('Crie outra meta para trocar o tipo de cálculo sem perder o histórico.');
     }
-    await planner.save('goals', {
+    const fields = {
       name: required(data.name), description: text(data.description), deadline: data.deadline, mode: data.mode,
       target, unit: data.mode === 'manual' ? '%' : text(data.unit), projects: linkedProjects,
       state: data.state, horizon: data.horizon, parentGoal: data.parentGoal, habits: row?.habits ?? [], createdDay: row?.createdDay ?? today,
-    }, row?.id, (candidate, list) => {
+    };
+    if (data.state === 'concluida' && row?.state !== data.state) fields.completedDay = today;
+    const validate = (candidate, list) => {
       const all = new Map(list('goals').map(goal => [goal.id,goal]));
+      if (linkedProjects.some(id => !list('projects').some(project => project.id === id))) throw new UserError('Um projeto vinculado está indisponível.');
       const history = new Set([candidate.id]);
       let parent = candidate.parentGoal;
       while (parent) {
@@ -47,7 +68,9 @@ export async function goals(ctx) {
         history.add(parent);
         parent = all.get(parent).parentGoal;
       }
-    });
+    };
+    if (row) await planner.commitAurora(crypto.randomUUID(),[{kind:'goals',id:row.id,before:row,fields,validate}]);
+    else await planner.save('goals',fields,undefined,validate);
     await saved('Meta salva.');
   }
   return [card('Minhas metas', list(goals, 'Nenhuma meta cadastrada.', row => {
@@ -77,7 +100,7 @@ export async function goals(ctx) {
         if (!activeHabits.has(data.habit)) throw new UserError('Hábito indisponível.');
         const known = row.habits ?? [];
         const current = known.includes(data.habit) ? known.filter(id => id !== data.habit) : [...known, data.habit];
-        await planner.save('goals', { habits: current }, row.id);
+        await planner.commitAurora(crypto.randomUUID(),[{kind:'goals',id:row.id,before:row,fields:{habits:current}}]);
         await saved('Vínculo atualizado.');
       }));
     }
@@ -93,6 +116,14 @@ export async function goals(ctx) {
       const draw = (start = '', end = '') => history.replaceChildren(list(goalHistory(source, start, end), 'Sem registros no período.', item => {
         const li = entry();
         li.append(el('p', [item.date, item.label, item.value, item.note].filter(value => value !== '').join(' · ')));
+        if (!source.some(other => other.correctionOf === item.id) && item.date <= today) {
+          li.append(editForm('Corrigir lançamento',line('Valor corrigido','value','number','required min="0" step="any"') +
+            area('Motivo da correção','reason'),'Confirmar correção de progresso',item,async data => {
+              await planner.commitAurora(crypto.randomUUID(),[goalCorrection(row,item,data.value,data.reason)],[],
+                [{kind:'goals',before:row}]);
+              await saved('Progresso corrigido.');
+            }));
+        }
         return li;
       }));
       draw();

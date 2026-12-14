@@ -1,9 +1,10 @@
+import { goalCorrection } from './goals.js';
 import { proposeProjectReplan } from './project-replan.js';
 import { periodStart } from './evolution.js';
-import { nextDay, normalize, toInstant } from '../domain.js';
+import { nextDay, normalize } from '../domain.js';
 import { UserError } from '../errors.js';
 import { goalModes, goalProgress, goalStates, number, priorities, projectStates, taskDependency, taskStates } from './rules.js';
-import { taskEventState } from './task-agenda.js';
+import { taskAgendaFields } from './task-agenda.js';
 
 const kinds = { meta: ['goals','metas'], projeto: ['projects','projetos'], tarefa: ['tasks','projetos'] };
 const state = {
@@ -167,12 +168,7 @@ export async function prepareProductivity(ctx, action, plan) {
     if (active.length !== 1) throw new UserError('Identifique uma data com um único lançamento ativo.');
     const [original] = active;
     plan.requiresConfirmation = true;
-    plan.changes.push({ kind: 'progress', id: crypto.randomUUID(), before: null,
-      fields: { goal: current.id, date: day, correctionOf: original.id,
-        value: number(fields.valor.replace(',', '.'), { max: current.mode === 'manual' ? 100 : Infinity }), note: fields.motivo.slice(0, 1000) },
-      validate: (_, list) => {
-        if (list('progress').some(row => row.correctionOf === original.id)) throw new UserError('O lançamento já foi corrigido em outra sessão.');
-      } });
+    plan.changes.push(goalCorrection(current,original,fields.valor,fields.motivo));
     plan.steps.push('Corrigir progresso · ' + name + ' · ' + day);
     return;
   }
@@ -251,14 +247,13 @@ export async function prepareProductivity(ctx, action, plan) {
       if (!list('projects').some(record => record.id === project.id)) throw new UserError('Projeto indisponível.');
       taskDependency(row, list('tasks'));
     };
-    if (ctx.enabledModules.includes('agenda') && task.deadline) {
-      if (!ctx.planner.canCommitMixed) throw new UserError('Use a prévia autenticada para gravar tarefa e Agenda no mesmo lote.');
+    if (ctx.enabledModules.includes('agenda')) {
       const before = (await ctx.store.list('agenda')).find(event => event.id === task.id) ?? null;
-      const time = task.agendaTime || '12:00';
-      plan.legacy.push({ table: 'agenda', id, before, fields: { titulo: task.name, categoria: 'Projetos',
-        descricao: 'Tarefa do projeto ' + project.name, inicio: toInstant(task.deadline + 'T' + time, ctx.zone),
-        dia_inteiro: !task.agendaTime, status: taskEventState(task.state) } });
-      changes.agendaPending = false;
+      if (before || task.deadline) {
+        if (!ctx.planner.canCommitMixed) throw new UserError('Use a prévia autenticada para gravar tarefa e Agenda no mesmo lote.');
+        plan.legacy.push({table:'agenda',id,before,fields:taskAgendaFields(task,project,ctx.zone)});
+        changes.agendaPending = false;
+      }
     }
   }
   plan.changes.push({ kind, id, before: current, fields: changes, validate: (row, lists) => {

@@ -1,3 +1,4 @@
+import { goalCorrection } from '../../src/planner/goals.js';
 import { verifyProductivityMonth } from './productivity-month.mjs';
 import { materializeAgenda } from '../../src/planner/agenda-rules.js';
 import { decideHabitReminder, habitReminderModels } from '../../src/planner/habit-reminders.js';
@@ -430,6 +431,15 @@ async function verifyMobile(config, account, otherDevice) {
     await goal.getByText(/Original · substituído/).waitFor({ timeout: 10000 });
     await goal.getByRole('button', { name: 'Filtrar histórico', exact: true }).click();
     await goal.getByText(/Correção/).first().waitFor({ timeout: 10000 });
+    await goal.getByText('Corrigir lançamento',{exact:true}).click();
+    await goal.getByLabel('Valor corrigido',{exact:true}).fill('11');
+    await goal.getByLabel('Motivo da correção',{exact:true}).fill('Correção na tela fictícia');
+    const goalRow = (await otherDevice.list('goals')).find(row => row.name === 'Progresso fictício');
+    const progressRows = (await otherDevice.list('progress')).filter(row => row.goal === goalRow.id);
+    const currentProgress = progressRows.find(row => !progressRows.some(item => item.correctionOf === row.id));
+    await otherDevice.commitAurora(crypto.randomUUID(),[goalCorrection(goalRow,currentProgress,'9','Segunda sessão fictícia')]);
+    await goal.getByRole('button',{name:'Confirmar correção de progresso',exact:true}).click();
+    await page.getByText('O lançamento já foi corrigido em outra sessão.',{exact:true}).waitFor();
     await page.locator('nav a[href="#estudos"]').click();
     await page.getByRole('heading', { name: 'Formação e carreira', exact: true }).waitFor({ timeout: 10000 });
     const weekCard = page.getByRole('heading',{name:'Plano semanal de estudos',exact:true}).locator('..');
@@ -449,7 +459,7 @@ async function verifyMobile(config, account, otherDevice) {
     const careerForm = page.getByRole('heading',{name:'Formação e carreira',exact:true}).locator('..').locator(':scope > form');
     const interviewName = 'Entrevista móvel fictícia';
     await careerForm.getByLabel('Título de carreira',{exact:true}).fill(interviewName);
-    await careerForm.getByLabel('Categoria de carreira',{exact:true}).selectOption('entrevista');
+    await careerForm.locator('select[name=type]').selectOption('entrevista');
     const deadline = dayInZone(new Date(Date.now() + 2 * 86400000),'America/Sao_Paulo');
     await careerForm.getByLabel('Prazo de carreira',{exact:true}).fill(deadline);
     await careerForm.getByRole('button',{name:'Cadastrar registro de carreira',exact:true}).click();
@@ -464,7 +474,7 @@ async function verifyMobile(config, account, otherDevice) {
     await careerEntry.getByRole('button',{name:'Confirmar compromisso de carreira',exact:true}).click();
     await page.getByText('Compromisso de carreira salvo.',{exact:true}).waitFor();
     await careerEntry.getByText('Editar carreira',{exact:true}).click();
-    await careerEntry.getByLabel('Situação de carreira',{exact:true}).selectOption('arquivado');
+    await careerEntry.locator('select[name=state]').selectOption('arquivado');
     await careerEntry.getByRole('button',{name:'Salvar carreira',exact:true}).click();
     await careerEntry.getByText(/Arquivado/).waitFor();
     await page.locator('nav a[href="#conquistas"]').click();

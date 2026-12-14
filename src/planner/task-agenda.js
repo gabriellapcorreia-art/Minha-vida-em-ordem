@@ -7,6 +7,15 @@ export function taskEventState(state) {
   return 'agendado';
 }
 
+export function taskAgendaFields(task, project, zone, time = task.agendaTime ?? '') {
+  if (!task.deadline) return {status:'cancelado'};
+  return {
+    titulo:task.name, descricao:'Tarefa do projeto ' + project.name, categoria:'Projetos',
+    inicio:toInstant(task.deadline + 'T' + (time || '12:00'),zone), dia_inteiro:!time,
+    status:taskEventState(task.state),
+  };
+}
+
 export async function syncTaskEvent(store, task, project, zone, time = task.agendaTime ?? '') {
   const find = async () => (await store.list('agenda')).find(row => row.id === task.id);
   const existing = await find();
@@ -14,11 +23,7 @@ export async function syncTaskEvent(store, task, project, zone, time = task.agen
     if (existing) return store.update('agenda', task.id, { status: 'cancelado' });
     return;
   }
-  const fields = {
-    titulo: task.name, descricao: 'Tarefa do projeto ' + project.name, categoria: 'Projetos',
-    inicio: toInstant(task.deadline + 'T' + (time || '12:00'), zone), dia_inteiro: !time,
-    status: taskEventState(task.state),
-  };
+  const fields = taskAgendaFields(task,project,zone,time);
   if (existing) return store.update('agenda', task.id, fields);
   try {
     return await store.add('agenda', { ...fields, id: task.id });
@@ -30,6 +35,19 @@ export async function syncTaskEvent(store, task, project, zone, time = task.agen
 
 export async function saveSyncedTask(ctx, project, fields, previous) {
   const enabled = ctx.enabledModules.includes('agenda');
+  if (ctx.planner.canCommitMixed) {
+    const id = previous?.id ?? crypto.randomUUID();
+    const task = {...previous,...fields,id,agendaPending:false,
+      ...(fields.state === 'concluida' && previous?.state !== fields.state && {completedDay:ctx.today})};
+    const event = enabled ? (await ctx.store.list('agenda')).find(row => row.id === id) ?? null : null;
+    const legacy = enabled && (event || task.deadline) ? [{table:'agenda', id, before:event,
+      fields:taskAgendaFields(task,project,ctx.zone)}] : [];
+    await ctx.planner.commitAurora(crypto.randomUUID(), [{
+      kind:'tasks',id,before:previous ?? null,fields:task,validate:(row,rows) => taskDependency(row,rows('tasks')),
+    }],legacy,[{kind:'projects',before:project}]);
+    return task;
+  }
+
   const current = await ctx.planner.save('tasks', { ...fields, agendaPending: enabled }, previous?.id,
     (row, rows) => taskDependency(row, rows('tasks')));
   if (!enabled) return current;

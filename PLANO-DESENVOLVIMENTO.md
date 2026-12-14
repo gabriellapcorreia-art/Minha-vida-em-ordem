@@ -307,3 +307,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - Biblioteca corrige e arquiva citações pela interface ou pela Aurora. O texto anterior e a página permanecem na trilha de auditoria, e a consulta de citações ativas omite os arquivos. Alterações pela Aurora exigem confirmação.
 - Próximo ponto exato: em `src/planner/goals.js` e `src/planner/projects.js`, cobrir pela interface os vínculos e as correções concorrentes que a matriz já cobre pela Aurora. Em seguida, validar os balanços mistos e o fechamento funcional do Grupo 2 antes de avançar para Finanças.
+
+- Metas corrige lançamentos pela própria interface, com o mesmo histórico e a mesma proteção de concorrência da Aurora. Edições de metas e projetos protegem a versão aberta. Na prévia autenticada, a edição de tarefas grava também o compromisso na mesma transação e mantém o ID ao remover prazo, cancelar ou reagendar.
+- Próximo ponto exato: verificar a matriz do Grupo 2 com os cenários móveis autenticados de Metas, Projetos, Carreira e Conquistas. Completar previsões e retrospectivas de Evolução para um período com registros mistos. O Grupo 3 continua condicionado ao fechamento funcional deste grupo.
