@@ -236,3 +236,17 @@ test('planejamento mantém a data mínima da revisão espaçada e resolve prova 
   const [review] = await ctx.planner.list('reminders');
   assert.deepEqual([review.studyReviewDay,review.date,review.time],['2027-03-02','2027-03-03','18:00']);
 });
+
+test('Biblioteca recebe metadados, resenha e citações privadas em comandos de edição', async () => {
+  const { ctx, run } = example();
+  await run('cadastrar livro: Livro fictício');
+  await run('editar livro: Livro fictício | autor=Autoria fictícia | gênero=Crônica | formato=Áudio');
+  assert.match((await run('consultar livro: Livro fictício')).reads[0],/Autoria fictícia.*Crônica/);
+  await run('resenhar livro: Livro fictício | Primeira resenha');
+  await assert.rejects(run('resenhar livro: Livro fictício | Segunda resenha'),/Confirme/);
+  await run('resenhar livro: Livro fictício | Segunda resenha',true);
+  await run('citar livro: Livro fictício | Frase fictícia | 4');
+  await assert.rejects(run('citar livro: Livro fictício | Frase fictícia | 4'),/já está registrada/);
+  assert.match((await run('consultar citações do livro: Livro fictício')).reads[0],/Frase fictícia · pág. 4/);
+  assert.equal((await ctx.planner.list('books'))[0].review,'Segunda resenha');
+});

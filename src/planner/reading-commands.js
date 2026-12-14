@@ -19,6 +19,11 @@ export function readingCommand(text) {
   if (percent) return { type: 'reading-local', verb: 'percent', percent: Number(percent[1].replace(',', '.')), title: percent[2] };
   const finish = /^terminei esse livro e dou\s+(\d+|uma|duas|tres|quatro|cinco)\s+estrelas?$/u.exec(input);
   if (finish) return { type: 'reading-local', verb: 'finish', rating: count(finish[1]) };
+  const metadata = /^(editar livro|resenhar livro|citar livro|consultar cita[çc][õo]es do livro)\s*:\s*(.+)$/iu.exec(text);
+  if (metadata) {
+    const [title, ...parts] = metadata[2].split('|').map(value => value.trim());
+    return { type:'reading-local', verb:normalize(metadata[1]), title, parts };
+  }
   const habit = /^vincular h[áa]bito de leitura\s*:\s*(.+?)\s*\|\s*(.+)$/iu.exec(text);
   if (habit) return { type: 'reading-local', verb: 'link-habit', title: habit[1].trim(), value: habit[2].trim() };
   const existing = /^(cadastrar|consultar|selecionar|pausar|retomar|abandonar|corrigir)\s+livro\s*:\s*(.+)$/iu.exec(text);
@@ -114,6 +119,54 @@ export async function prepareReading(ctx, action, plan) {
     result('Livro selecionado · ' + book.name);
     return;
   }
+  if (action.verb === 'consultar citacoes do livro') {
+    const quotes = (await ctx.planner.list('quotes')).filter(row => row.book === book.id);
+    result(quotes.length ? quotes.map(row => row.text + (row.page ? ' · pág. ' + row.page : '')).join('\n') : 'Sem citações registradas.');
+    return;
+  }
+  if (action.verb === 'citar livro') {
+    const [text,pageText] = action.parts;
+    if (!text || text.length > 2000 || action.parts.length > 2) throw new UserError('Informe a citação (até 2.000 caracteres) e a página opcional.');
+    const page = pageText ? number(pageText,{min:1,max:book.pages || Infinity,integer:true}) : null;
+    plan.changes.push({ kind:'quotes', id:crypto.randomUUID(), before:null, fields:{book:book.id,text,page},
+      validate:(row,list) => {
+        if (!list('books').some(item => item.id === row.book)) throw new UserError('A referência mudou.');
+        if (list('quotes').some(item => item.book === row.book && (item.page ?? null) === row.page && item.text === row.text)) {
+          throw new UserError('Essa citação já está registrada.');
+        }
+      } });
+    if (!plan.changes.some(row => row.kind === 'books' && row.id === book.id)) {
+      (plan.checks ??= []).push({kind:'books',before:book});
+    }
+    plan.steps.push('Guardar citação · ' + book.name + (page ? ' · pág. ' + page : ''));
+    return;
+  }
+  if (['editar livro','resenhar livro'].includes(action.verb)) {
+    const fields = {};
+    if (action.verb === 'resenhar livro') {
+      if (action.parts.length !== 1 || !action.parts[0] || action.parts[0].length > 4000) throw new UserError('Informe uma resenha de até 4.000 caracteres.');
+      fields.review = action.parts[0];
+    } else {
+      const keys = { autor:'author', genero:'genre', formato:'format' };
+      for (const part of action.parts) {
+        const match = /^([^=]+)=(.+)$/.exec(part);
+        const key = match ? normalize(match[1]) : '';
+        const field = Object.hasOwn(keys,key) ? keys[key] : null;
+        const value = match?.[2].trim();
+        if (!field || !value || value.length > (field === 'genre' ? 100 : 150) || Object.hasOwn(fields,field)) {
+          throw new UserError('Use autor=, gênero= ou formato= com um valor em cada campo.');
+        }
+        fields[field] = field === 'format' ? normalize(value) : value;
+        if (field === 'format' && !['fisico','digital','audio'].includes(fields.format)) throw new UserError('Escolha físico, digital ou áudio.');
+      }
+      if (!Object.keys(fields).length) throw new UserError('Informe os campos que deseja editar.');
+    }
+    plan.requiresConfirmation ||= Object.keys(fields).some(field => book[field] && book[field] !== fields[field]);
+    plan.changes.push({kind:'books',id:book.id,before:book,fields});
+    plan.steps.push('Atualizar livro · ' + book.name + (fields.review ? ' · resenha' :
+      ' · ' + [fields.author,fields.genre,fields.format].filter(Boolean).join(' · ')));
+    return;
+  }
   if (action.verb === 'link-habit') {
     const matches = (await readingHabits(ctx)).filter(row => normalize(row.nome) === normalize(action.value));
     if (matches.length !== 1) throw new UserError('Informe o nome exato de um único hábito ativo.');
@@ -127,7 +180,7 @@ export async function prepareReading(ctx, action, plan) {
     return;
   }
   if (action.verb === 'consultar') {
-    result([book.name, bookStates[book.state], book.current + ' páginas registradas', book.progressPercent == null ? '' : book.progressPercent + '% informado'].filter(Boolean).join(' · '));
+    result([book.name, book.author, book.genre, book.format, bookStates[book.state], book.current + ' páginas registradas', book.progressPercent == null ? '' : book.progressPercent + '% informado'].filter(Boolean).join(' · '));
     return;
   }
   let fields;

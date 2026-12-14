@@ -76,6 +76,8 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   await executeBatch(first, await prepareBatch({ ...context(month + '20'), currentBook: scopedBook.bookContext },
     'Terminei esse livro e dou cinco estrelas.'));
   assert.match((await run(month + '20', 'consultar meta de leitura: 2027-04', false, second, otherStore)).reads[0], /1 de 2/);
+  await run(month + '20','editar livro: Livro do mês | autor=Autoria fictícia | gênero=Conto | formato=Digital; resenhar livro: Livro do mês | Resenha fictícia; citar livro: Livro do mês | Citação fictícia | 5');
+  assert.match((await run(month + '21','consultar citações do livro: Livro do mês',false,second,otherStore)).reads[0],/Citação fictícia · pág. 5/);
 
   await run(month + '20', 'registrar nota avaliação: Avaliação mensal | 7 | 10', false, second, otherStore);
   const correction = 'revisar nota avaliação: Avaliação mensal | 8 | 10 | Conferência da nota';

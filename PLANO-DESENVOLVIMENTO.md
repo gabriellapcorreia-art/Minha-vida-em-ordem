@@ -289,3 +289,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - Revisões incluídas no planejamento semanal mantêm a data mínima do espaçamento e atualizam seu lembrete existente. A Aurora identifica “essa matéria” quando há uma única matéria com prova registrada na próxima semana. Se houver várias, pede o assunto. A aprovação perde validade quando um horário já passou.
 - A [matriz de aceitação do Grupo 2](docs/GRUPO-2-ACEITACAO.md) reúne o escopo testado e os pontos ainda funcionais. Próximo ponto exato: em `src/planner/reading-commands.js`, completar a edição conversacional de metadados, resenhas e citações da Biblioteca com confirmação para substituições. Depois validar a linha do tempo de Carreira no fluxo autenticado e retomar a proteção transacional da proposta semanal.
+
+- A Aurora edita autor, gênero e formato, registra resenhas e consulta ou guarda citações privadas da Biblioteca. A substituição de metadados existentes ou de uma resenha exige confirmação. O cenário mensal exercita o registro em lote e leitura em outra sessão.
+- Próximo ponto exato: ampliar em `src/planner/career.js` a linha do tempo de candidaturas e oportunidades com entrevistas e retornos independentes. Na sequência, fechar a proteção transacional do plano semanal e repetir a cobertura da matriz antes de seguir ao Grupo 3.
