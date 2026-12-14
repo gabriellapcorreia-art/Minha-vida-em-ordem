@@ -107,3 +107,20 @@ test('retrospectiva agrupa apenas as conquistas ativas do período', async () =>
   assert.equal(selection.length, 3);
   assert.deepEqual(categories, [['Carreira', 2], ['Pessoal', 1]]);
 });
+
+test('evolução usa conclusões datadas e conta apenas a versão vigente do progresso', async () => {
+  const { productivitySummary, weeklyStudyTotals } = await import('../src/planner/evolution.js');
+  const data = {
+    goals: [{ id: 'g', state: 'arquivada', completedDay: '2027-04-02' }, { id: 'no-date', state: 'concluida' }],
+    logs: [{ id: 'a', date: '2027-04-02' }, { id: 'b', date: '2027-04-02', correctionOf: 'a' }],
+    projects: [],
+    tasks: [{ id: 't', state: 'aberta', deadline: '2027-04-10' }, { id: 'x', state: 'cancelada', deadline: '2027-04-02' }],
+    history: [{ action: 'productivity_state', entity: 'meta', transition: 'concluir', target: 'g', effective: '2027-04-02' }],
+  };
+  data.history.push({ ...data.history[0] });
+  assert.deepEqual(productivitySummary(data, '2027-04-01', '2027-04-30'),
+    { achieved: 1, progress: 1, projects: 0, tasks: 0, overdue: 1 });
+  assert.deepEqual(weeklyStudyTotals([{ day: '2027-03-31', minutes: 50 }, { day: '2027-04-01', minutes: 30 },
+    { day: '2027-04-02', minutes: 20 }, { day: '2027-04-06', minutes: 40 }],
+    '2027-04-01', '2027-04-30'), [['2027-03-29', 50], ['2027-04-05', 40]]);
+});

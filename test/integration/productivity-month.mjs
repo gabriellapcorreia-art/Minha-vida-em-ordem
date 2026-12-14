@@ -66,6 +66,7 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   assert.match(quarter, /120 min.*1 conquista.*1 livro/);
   const report = await applyPlan(context(month + '30', second, otherStore), { type: 'balanco', period: 'mensal' });
   assert.match(report, /120 min.*1 conquista.*1 livro/);
+  assert.match(report, /1 lançamento\(s\) de progresso.*1 tarefa\(s\) concluída\(s\)/);
   const monthRows = (await otherStore.list('conquistas')).filter(row => row.data_conquista?.startsWith(month));
   assert.equal(monthRows.length, 1);
   assert.equal(monthRows[0].titulo, 'Prova revisada');

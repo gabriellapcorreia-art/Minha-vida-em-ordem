@@ -2,7 +2,7 @@ import { materializeAgenda } from './agenda-rules.js';
 import { personalContext } from './conversation-context.js';
 import { normalize, dayInZone } from '../domain.js';
 import { UserError } from '../errors.js';
-import { periodStart } from './evolution.js';
+import { habitSummary, periodStart, productivitySummary } from './evolution.js';
 import { agendaReminder, reminderPending } from './reminder-rules.js';
 import { lifeFields } from '../life/operations.js';
 
@@ -31,13 +31,17 @@ export async function applyPlan(ctx, action, confirmed = false) {
     const between = day => day >= start && day <= ctx.today;
     const core = (route, collection) => ctx.enabledModules.includes(route) ? ctx.store.list(collection) : [];
     const local = (route, collection) => ctx.enabledModules.includes(route) ? ctx.planner.list(collection) : [];
-    const [habits, wins, sessions, hydration, books] = await Promise.all([
-      core('habitos', 'habitos_registros'), core('conquistas', 'conquistas'),
+    const [habits, definitions, wins, sessions, hydration, books, goals, logs, projects, tasks, history] = await Promise.all([
+      core('habitos', 'habitos_registros'), core('habitos', 'habitos'), core('conquistas', 'conquistas'),
       local('estudos', 'sessions'), local('fitness', 'hidratacao'), local('biblioteca', 'books'),
+      local('metas', 'goals'), local('metas', 'progress'), local('projetos', 'projects'), local('projetos', 'tasks'),
+      ctx.enabledModules.some(route => ['metas','projetos'].includes(route)) ? ctx.planner.list('auroraHistory') : [],
     ]);
     const observed = habits.filter(row => between(row.data));
     const done = observed.filter(row => row.status === 'concluido').length;
     const missed = observed.filter(row => row.status === 'nao_concluido').length;
+    const schedule = habitSummary(definitions, observed, start, ctx.today, ctx.zone);
+    const productivity = productivitySummary({ goals, logs, projects, tasks, history }, start, ctx.today);
     const minutes = sessions.filter(row => between(row.day)).reduce((s, row) => s + row.minutes, 0);
     const water = hydration.filter(row => !row.archived && between(row.date)).reduce((s, row) => s + row.volume, 0);
     const winsCount = wins.filter(row => !row.arquivado && between(row.data_conquista)).length;
@@ -45,7 +49,13 @@ export async function applyPlan(ctx, action, confirmed = false) {
     const summary = (observed.length ? done + ' hábito(s) concluído(s) · ' + missed + ' não realizado(s)' : 'Hábitos sem registro') +
       ' · ' + minutes + ' min de estudo registrados · ' + water + ' ml registrados · ' + winsCount + ' conquista(s)' +
       (ctx.enabledModules.includes('biblioteca') ? ' · ' +
-        books.filter(row => row.kind === 'livro' && row.state === 'concluido' && between(row.finished)).length + ' livro(s) concluído(s)' : '');
+        books.filter(row => row.kind === 'livro' && row.state === 'concluido' && between(row.finished)).length + ' livro(s) concluído(s)' : '') +
+      (definitions.length ? ' · ' + schedule.nao_registrado + ' ocorrência(s) sem registro · ' + schedule.nao_programado + ' fora da programação' : '') +
+      (ctx.enabledModules.includes('metas') ? ' · ' + productivity.achieved + ' meta(s) concluída(s) · ' +
+        productivity.progress + ' lançamento(s) de progresso' : '') +
+      (ctx.enabledModules.includes('projetos') ? ' · ' + productivity.projects + ' projeto(s) concluído(s) · ' +
+        productivity.tasks + ' tarefa(s) concluída(s)' + (productivity.overdue ?
+          ' · ' + productivity.overdue + ' tarefa(s) hoje em atraso. Revise prioridades e dependências antes de reagendar.' : '') : '');
     if (style === 'acolhedor') return 'Veja como foi o período. ' + summary;
     if (style === 'detalhado') return start + ' a ' + ctx.today + ' — ' + summary;
     return summary;

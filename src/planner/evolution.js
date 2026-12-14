@@ -42,12 +42,43 @@ export function habitSummary(habits, records, start, end, zone) {
   return counts;
 }
 
+export function productivitySummary({ goals, logs, projects, tasks, history }, start, end) {
+  const within = day => Boolean(day && day >= start && day <= end);
+  const completed = (rows, entity) => {
+    const markers = history.filter(row => row.action === 'productivity_state' && row.entity === entity && row.transition === 'concluir');
+    const tracked = new Set(markers.map(row => row.target));
+    return new Set([
+      ...markers.filter(row => within(row.effective)).map(row => row.target),
+      ...rows.filter(row => !tracked.has(row.id) && within(row.completedDay)).map(row => row.id),
+    ]).size;
+  };
+  const superseded = new Set(logs.map(row => row.correctionOf).filter(Boolean));
+  return {
+    achieved: completed(goals, 'meta'),
+    progress: logs.filter(row => within(row.date) && !superseded.has(row.id)).length,
+    projects: completed(projects, 'projeto'),
+    tasks: completed(tasks, 'tarefa'),
+    overdue: tasks.filter(row => row.deadline && row.deadline < end && ['aberta','em_andamento'].includes(row.state)).length,
+  };
+}
+
+export function weeklyStudyTotals(sessions, start, end) {
+  const minutes = new Map();
+  for (const row of sessions) {
+    if (!row.day || row.day < start || row.day > end) continue;
+    const week = periodStart(row.day, 'semana');
+    minutes.set(week, (minutes.get(week) ?? 0) + row.minutes);
+  }
+  return [...minutes].sort(([a], [b]) => a.localeCompare(b));
+}
+
 export async function evolution(ctx) {
   const { planner, today, zone } = ctx;
-  const [habits, records, wins, goals, tasks, logs, sessions, workouts, hydration, diary, care, home, books] = await Promise.all([
+  const [habits, records, wins, goals, tasks, logs, sessions, workouts, hydration, diary, care, home, books, projects, history] = await Promise.all([
     fromStore(ctx, 'habitos', 'habitos'), fromStore(ctx, 'habitos_registros', 'habitos'), fromStore(ctx, 'conquistas', 'conquistas'),
     planner.list('goals'), planner.list('tasks'), planner.list('progress'), planner.list('sessions'), planner.list('treinos'),
     planner.list('hidratacao'), planner.list('diario'), planner.list('cuidados'), planner.list('tarefasdomesticas'), ctx.enabledModules.includes('biblioteca') ? planner.list('books') : [],
+    planner.list('projects'), planner.list('auroraHistory'),
   ]);
   const areas = [
     ['Saúde', 'saude', ['atendimentos', 'tratamentos', 'sintomas']],
@@ -81,6 +112,18 @@ export async function evolution(ctx) {
     };
     const habit = habitSummary(habits, records, start, today, zone);
     const study = sessions.filter(row => within(row.day));
+    const weekly = weeklyStudyTotals(study, start, today);
+    const weeklyMax = weekly.reduce((max, [, minutes]) => Math.max(max, minutes), 1);
+    const studySeries = list(weekly, 'Sem sessões registradas no período.', ([week, minutes]) => {
+      const li = entry('Semana de ' + week);
+      const bar = el('meter');
+      bar.max = weeklyMax;
+      bar.value = minutes;
+      bar.setAttribute('aria-label', 'Minutos registrados na semana de ' + week);
+      li.append(el('p', minutes + ' min'), bar);
+      return li;
+    });
+    const productivity = productivitySummary({ goals, logs, projects, tasks, history }, start, today);
     const grat = wins.filter(row => !row.arquivado && within(row.data_conquista));
     const goalList = list(goals.filter(row => row.state !== 'arquivada'), 'Sem metas cadastradas.', row => {
       const li = entry(row.name);
@@ -94,7 +137,8 @@ export async function evolution(ctx) {
         el('p', habit.nao_registrado + ' sem registro · ' + habit.nao_programado + ' não programado(s)', 'muted')),
       metric('Estudos', study, rows => rows.reduce((n, row) => n + row.minutes, 0) + ' min em ' + rows.length + ' sessão(ões)'),
       ...(ctx.enabledModules.includes('estudos') ? [comparison('Comparação de estudos',
-        study.reduce((n,row) => n + row.minutes, 0), sessions.filter(row => earlier(row.day)).reduce((n,row) => n + row.minutes, 0), 'min')] : []),
+        study.reduce((n,row) => n + row.minutes, 0), sessions.filter(row => earlier(row.day)).reduce((n,row) => n + row.minutes, 0), 'min'),
+        ...(period === 'mes' ? [card('Estudos por semana', studySeries)] : [])] : []),
       ...(ctx.enabledModules.includes('biblioteca') ? [comparison('Comparação de leitura',
         books.filter(row => row.kind === 'livro' && row.state === 'concluido' && within(row.finished)).length,
         books.filter(row => row.kind === 'livro' && row.state === 'concluido' && earlier(row.finished)).length, 'livro(s) concluído(s)')] : []),
@@ -102,6 +146,11 @@ export async function evolution(ctx) {
       ...(ctx.enabledModules.includes('conquistas') ? [comparison('Comparação de conquistas', grat.length,
         wins.filter(row => !row.arquivado && earlier(row.data_conquista)).length, 'conquista(s)')] : []),
       card('Metas · posição atual', goalList),
+      ...(ctx.enabledModules.includes('metas') ? [card('Metas no período',
+        el('p', productivity.achieved + ' meta(s) concluída(s) · ' + productivity.progress + ' lançamento(s) de progresso'))] : []),
+      ...(ctx.enabledModules.includes('projetos') ? [card('Projetos no período',
+        el('p', productivity.projects + ' projeto(s) concluído(s) · ' + productivity.tasks + ' tarefa(s) concluída(s)'),
+        ...(productivity.overdue ? [el('p', productivity.overdue + ' tarefa(s) hoje em atraso. Revise prioridades e dependências antes de reagendar.')] : []))] : []),
       metric('Fitness', workouts.filter(row => within(row.date)), rows => rows.filter(row => row.status === 'realizado').length + ' realizado(s) de ' + rows.length + ' registro(s)'),
       metric('Hidratação', hydration.filter(row => !row.archived && within(row.date)), rows => rows.reduce((n, row) => n + row.volume, 0) + ' ml registrados'),
       metric('Desenvolvimento pessoal', diary.filter(row => within(row.date)), rows => rows.length + ' registro(s)'),
