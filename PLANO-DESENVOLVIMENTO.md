@@ -301,3 +301,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - A disponibilidade de Estudos aceita janelas independentes no mesmo dia, editáveis ou removíveis sem alterar as demais. O limite diário é compartilhado entre essas janelas, e o limite de hoje prevalece quando informado. O backup valida especificamente janelas e blocos de estudo, preservando a rejeição de objetos arbitrários.
 - Próximo ponto exato: exercitar as janelas de Estudos e o ciclo de acompanhamento de Carreira pela interface móvel autenticada. Em seguida, revisar correções de citações e os vínculos de Metas e Projetos no cenário mensal da matriz de aceitação do Grupo 2.
+
+- A verificação móvel autenticada cobre duas janelas no mesmo dia, remoção independente, cadastro de entrevista, lembrete, compromisso e arquivamento, além de upload visual e remoção da referência de foto. A imagem sintética usada pelo teste agora tem um PNG íntegro para permitir a verificação real de decodificação.
+- Próximo ponto exato: completar correção e arquivamento de citações em `src/planner/reading-commands.js` e `src/planner/library.js`. Depois revisar vínculos de Metas e Projetos no cenário mensal, sem antecipar a implementação do Grupo 3.

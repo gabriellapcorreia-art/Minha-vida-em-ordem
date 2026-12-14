@@ -21,7 +21,7 @@ import { monitorClient, scheduledCycle } from '../../server/monitor-disposable.m
 
 const unlock = result => { if (result.error) throw result.error; return result.data; };
 const client = (base, key) => createClient(base, key, { auth: { persistSession: false, autoRefreshToken: false } });
-const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jQMcAAAAASUVORK5CYII=', 'base64');
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGOc4pXDwMDAxMDAwMDAAAAPygFOEnAE6gAAAABJRU5ErkJggg==', 'base64');
 
 export async function verifyPersistent(config, accounts, env = process.env) {
   if (!config.provision || !config.plannerMigration || env.MVO_DISPOSABLE !== 'yes') return;
@@ -432,6 +432,41 @@ async function verifyMobile(config, account, otherDevice) {
     await goal.getByText(/Correção/).first().waitFor({ timeout: 10000 });
     await page.locator('nav a[href="#estudos"]').click();
     await page.getByRole('heading', { name: 'Formação e carreira', exact: true }).waitFor({ timeout: 10000 });
+    const weekCard = page.getByRole('heading',{name:'Plano semanal de estudos',exact:true}).locator('..');
+    const days = weekCard.getByLabel('Dias disponíveis (seg,ter,qua,qui,sex,sab,dom)',{exact:true});
+    const starts = weekCard.getByLabel('Início da disponibilidade',{exact:true});
+    const ends = weekCard.getByLabel('Fim da disponibilidade',{exact:true});
+    for (const [start,end] of [['08:00','09:00'],['18:00','20:00']]) {
+      await days.fill('seg');
+      await starts.fill(start);
+      await ends.fill(end);
+      await weekCard.getByRole('button',{name:'Salvar disponibilidade',exact:true}).click();
+      await weekCard.getByRole('button',{name:'Remover seg às ' + start,exact:true}).waitFor();
+    }
+    await weekCard.getByRole('button',{name:'Remover seg às 08:00',exact:true}).click();
+    await weekCard.getByRole('button',{name:'Remover seg às 08:00',exact:true}).waitFor({state:'detached'});
+    await weekCard.getByRole('button',{name:'Remover seg às 18:00',exact:true}).waitFor();
+    const careerForm = page.getByRole('heading',{name:'Formação e carreira',exact:true}).locator('..').locator(':scope > form');
+    const interviewName = 'Entrevista móvel fictícia';
+    await careerForm.getByLabel('Título de carreira',{exact:true}).fill(interviewName);
+    await careerForm.getByLabel('Categoria de carreira',{exact:true}).selectOption('entrevista');
+    const deadline = dayInZone(new Date(Date.now() + 2 * 86400000),'America/Sao_Paulo');
+    await careerForm.getByLabel('Prazo de carreira',{exact:true}).fill(deadline);
+    await careerForm.getByRole('button',{name:'Cadastrar registro de carreira',exact:true}).click();
+    const careerEntry = page.getByRole('heading',{name:interviewName,exact:true}).locator('..');
+    await careerEntry.getByText('Lembrete do prazo',{exact:true}).click();
+    await careerEntry.getByLabel('Horário do lembrete de carreira',{exact:true}).fill('13:00');
+    await careerEntry.getByRole('button',{name:'Salvar lembrete de carreira',exact:true}).click();
+    await page.getByText('Lembrete de carreira salvo.',{exact:true}).waitFor();
+    await careerEntry.getByText('Agendar acompanhamento',{exact:true}).click();
+    await careerEntry.getByLabel('Data do compromisso',{exact:true}).fill(deadline);
+    await careerEntry.getByLabel('Horário de carreira',{exact:true}).fill('15:00');
+    await careerEntry.getByRole('button',{name:'Confirmar compromisso de carreira',exact:true}).click();
+    await page.getByText('Compromisso de carreira salvo.',{exact:true}).waitFor();
+    await careerEntry.getByText('Editar carreira',{exact:true}).click();
+    await careerEntry.getByLabel('Situação de carreira',{exact:true}).selectOption('arquivado');
+    await careerEntry.getByRole('button',{name:'Salvar carreira',exact:true}).click();
+    await careerEntry.getByText(/Arquivado/).waitFor();
     await page.locator('nav a[href="#conquistas"]').click();
     await page.getByRole('button', { name: 'Filtrar conquistas', exact: true }).click();
     await page.getByRole('heading', { name: 'Conquistas arquivadas', exact: true }).waitFor({ timeout: 10000 });
