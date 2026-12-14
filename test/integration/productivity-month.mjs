@@ -19,6 +19,15 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   await run(month + '07', 'agendar prova: Temas de avaliação | 2027-04-20 | 14:00');
   await run(month + '07', 'criar avaliação: Avaliação mensal | Temas de avaliação | 2027-04-20');
   await run(month + '07', 'vincular agenda avaliação: Avaliação mensal | Prova · Temas de avaliação');
+  const rescheduleExam = 'reagendar avaliação: Avaliação mensal | 2027-04-19 | 15:00';
+  const examPlan = await prepareBatch(context(month + '08'), rescheduleExam);
+  await assert.rejects(executeBatch(first, examPlan), /Confirme/);
+  const examId = (await second.list('studyAssessments')).find(row => row.name === 'Avaliação mensal').agendaId;
+  await otherStore.update('agenda', examId, { local: 'Sala fictícia revisada' });
+  await assert.rejects(executeBatch(first, examPlan, true), /alterado|mudou|conflito/i);
+  assert.equal((await second.list('studyAssessments')).find(row => row.name === 'Avaliação mensal').day, '2027-04-20');
+  await run(month + '08', rescheduleExam, true);
+  assert.match((await otherStore.list('agenda')).find(row => row.id === examId).inicio, /^2027-04-19T18:00/);
   await assert.rejects(run(month + '09', 'Não consegui estudar ontem. Reorganize meu planejamento.'), /Confirme/);
   await run(month + '09', 'Não consegui estudar ontem. Reorganize meu planejamento.', true);
   await run(month + '11', 'cadastrar livro: Livro do mês; retomar livro: Livro do mês; Li dez páginas hoje');

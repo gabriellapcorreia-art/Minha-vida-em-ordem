@@ -1,5 +1,5 @@
 import { UserError } from '../errors.js';
-import { normalize } from '../domain.js';
+import { dayInZone, normalize, toInstant } from '../domain.js';
 import { number } from './rules.js';
 import { card, editor, editForm, el, entry, line, list, options, select } from './fields.js';
 
@@ -8,7 +8,7 @@ const iso = value => /^\d{4}-\d{2}-\d{2}$/.test(value ?? '') && Number.isFinite(
   new Date(value).toISOString().slice(0,10) === value;
 
 export function assessmentCommand(text) {
-  const match = /^(criar|consultar|registrar nota|revisar nota|vincular agenda|cancelar)\s+avalia[çc][ãa]o\s*:\s*(.+)$/iu.exec(text);
+  const match = /^(criar|consultar|corrigir|reagendar|registrar nota|revisar nota|vincular agenda|cancelar)\s+avalia[çc][ãa]o\s*:\s*(.+)$/iu.exec(text);
   return match ? { verb: normalize(match[1]), parts: match[2].split('|').map(value => value.trim()) } : null;
 }
 
@@ -25,6 +25,9 @@ function validateAssessment(row, collection) {
   if (!collection('topics').some(topic => topic.id === row.topic)) throw new UserError('Assunto indisponível.');
   if (collection('studyAssessments').some(item => item.id !== row.id && item.topic === row.topic &&
       normalize(item.name) === normalize(row.name) && item.day === row.day)) throw new UserError('Já existe uma avaliação igual para este assunto.');
+  if (row.agendaId && collection('studyAssessments').some(item => item.id !== row.id && item.agendaId === row.agendaId)) {
+    throw new UserError('Esse compromisso já está vinculado a outra avaliação.');
+  }
 }
 
 function assessmentPatch(plan, before, fields, today, reason = '') {
@@ -41,6 +44,27 @@ function assessmentPatch(plan, before, fields, today, reason = '') {
 function points(score, maximum) {
   const max = number(String(maximum ?? '').replace(',', '.'), { min: .01 });
   return { score: number(String(score ?? '').replace(',', '.'), { max }), maximum: max };
+}
+
+async function changeSchedule(ctx, plan, row, day, hour, cancel = false) {
+  if (row.state !== 'prevista') throw new UserError('A avaliação precisa estar prevista para alterar a programação.');
+  if (!cancel && (!iso(day) || day < ctx.today)) throw new UserError('Informe uma data válida a partir de hoje.');
+  if (row.agendaId) {
+    if (!ctx.enabledModules.includes('agenda') || !ctx.planner.canCommitMixed) {
+      throw new UserError('Ative a Agenda autenticada para alterar a avaliação vinculada.');
+    }
+    const event = (await ctx.store.list('agenda')).find(item => item.id === row.agendaId);
+    if (!event || event.arquivado || event.status !== 'agendado') throw new UserError('O compromisso vinculado já mudou de situação.');
+    let fields = { status: 'cancelado' };
+    if (!cancel) {
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(hour ?? '')) throw new UserError('Informe também o novo horário da Agenda.');
+      const inicio = toInstant(day + 'T' + hour, ctx.zone);
+      const duration = event.fim ? Date.parse(event.fim) - Date.parse(event.inicio) : null;
+      fields = { inicio, ...(duration > 0 && { fim: new Date(Date.parse(inicio) + duration).toISOString() }) };
+    }
+    plan.legacy.push({ table: 'agenda', id: event.id, before: event, fields });
+  }
+  return cancel ? { state: 'cancelada' } : { day };
 }
 
 export async function prepareAssessment(ctx, cmd, plan) {
@@ -60,12 +84,17 @@ export async function prepareAssessment(ctx, cmd, plan) {
     if (!ctx.enabledModules.includes('agenda')) throw new UserError('Ative a Agenda.');
     const references = await ctx.planner.list('auroraHistory');
     const linked = new Set(references.filter(row => row.action === 'study_agenda' && row.studyTopic === before.topic).map(row => row.target));
-    const event = exact((await ctx.store.list('agenda')).filter(row => linked.has(row.id) && !row.arquivado)
+    const event = exact((await ctx.store.list('agenda')).filter(row => linked.has(row.id) && !row.arquivado &&
+      row.status === 'agendado' && dayInZone(new Date(row.inicio), ctx.zone) === before.day)
       .map(row => ({ id: row.id, name: row.titulo })), first);
     fields = { agendaId: event.id };
-  } else if (cmd.verb === 'cancelar') {
+  } else if (cmd.verb === 'corrigir') {
+    const topic = second ? exact(await ctx.planner.list('topics'), second) : null;
+    if (topic && before.agendaId && topic.id !== before.topic) throw new UserError('Use o mesmo assunto do compromisso vinculado.');
+    fields = { name: first, ...(topic && { topic: topic.id }) };
+  } else if (['cancelar','reagendar'].includes(cmd.verb)) {
     plan.requiresConfirmation = true;
-    fields = { state: 'cancelada' };
+    fields = await changeSchedule(ctx, plan, before, first, second, cmd.verb === 'cancelar');
   } else {
     if (before.day > ctx.today || before.state === 'cancelada') throw new UserError('A avaliação ainda não ocorreu ou está cancelada.');
     if (cmd.verb === 'registrar nota' && before.score != null) throw new UserError('Já existe nota. Use revisar nota com o motivo.');
@@ -100,6 +129,24 @@ export function assessmentView(ctx, topics, rows, history) {
         item.append(el('p', [change.effective, change.score + '/' + change.maximum, change.reason].filter(Boolean).join(' · ')));
         return item;
       }));
+      node.append(editForm('Corrigir avaliação', line('Novo título','name','text','required maxlength="150"') +
+        (!row.agendaId ? select('Novo assunto','topic',topicOptions) : ''), 'Salvar correção', row, async data => {
+          await ctx.planner.commitAurora(crypto.randomUUID(), [
+            { kind: 'studyAssessments', id: row.id, before: row, fields: data, validate: validateAssessment },
+          ]);
+          await ctx.saved('Avaliação corrigida.');
+        }));
+      if (row.state === 'prevista') {
+        const saveSchedule = async (data, cancel) => {
+          const plan = { changes: [], legacy: [] };
+          assessmentPatch(plan, row, await changeSchedule(ctx, plan, row, data.day, data.hour, cancel), ctx.today);
+          await ctx.planner.commitAurora(crypto.randomUUID(), plan.changes, plan.legacy);
+          await ctx.saved(cancel ? 'Avaliação cancelada.' : 'Avaliação reagendada.');
+        };
+        node.append(editForm('Reagendar avaliação', line('Nova data','day','date','required') +
+          (row.agendaId ? line('Novo horário','hour','time','required') : ''), 'Confirmar reagendamento', row, data => saveSchedule(data, false)),
+          editForm('Cancelar avaliação', '', 'Confirmar cancelamento', row, data => saveSchedule(data, true)));
+      }
       if (row.state !== 'cancelada') {
         node.append(editForm('Registrar ou revisar nota', line('Nota','score','number','required min="0" step="any"') +
           line('Nota máxima','maximum','number','required min="0.01" step="any"') +

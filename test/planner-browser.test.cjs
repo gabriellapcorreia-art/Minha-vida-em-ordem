@@ -127,6 +127,18 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await click('Registrar sessão');
   await page.getByText(/30 min · 10 questões · 8 acertos · 2 erros/).waitFor();
 
+  await field('Título da avaliação').fill('Prova fictícia');
+  await click('Cadastrar avaliação');
+  const assessment = box('Prova fictícia');
+  await assessment.getByText('Sem nota registrada', { exact: false }).waitFor();
+  await assessment.getByText('Corrigir avaliação', { exact: true }).click();
+  await field('Novo título', assessment).fill('Prova corrigida');
+  await click('Salvar correção', assessment);
+  const correctedAssessment = box('Prova corrigida');
+  await correctedAssessment.getByText('Cancelar avaliação', { exact: true }).click();
+  await click('Confirmar cancelamento', correctedAssessment);
+  await correctedAssessment.getByText(/Cancelada/).waitFor();
+
   await nav('biblioteca', 'Nova referência');
   await field('Título da referência').fill('Livro Fictício');
   await page.getByLabel('Situação da leitura').selectOption('concluido');

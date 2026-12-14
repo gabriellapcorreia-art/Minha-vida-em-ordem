@@ -124,3 +124,17 @@ test('evolução usa conclusões datadas e conta apenas a versão vigente do pro
     { day: '2027-04-02', minutes: 20 }, { day: '2027-04-06', minutes: 40 }],
     '2027-04-01', '2027-04-30'), [['2027-03-29', 50], ['2027-04-05', 40]]);
 });
+
+test('Aurora corrige e reagenda uma avaliação prevista e encerra com confirmação', async () => {
+  const { ctx, run } = example();
+  await run('criar curso: Formação; criar disciplina: Formação | Área; criar assunto: Área | Fundamentos');
+  await run('criar avaliação: Prova | Fundamentos | 2027-03-03');
+  await run('corrigir avaliação: Prova | Prova revisada');
+  await assert.rejects(run('reagendar avaliação: Prova revisada | 2027-03-09'), /Confirme/);
+  await run('reagendar avaliação: Prova revisada | 2027-03-09', true);
+  await run('cancelar avaliação: Prova revisada', true);
+  await assert.rejects(run('reagendar avaliação: Prova revisada | 2027-03-10', true), /prevista/);
+  const [assessment] = await ctx.planner.list('studyAssessments');
+  assert.deepEqual([assessment.name, assessment.day, assessment.state, assessment.score],
+    ['Prova revisada', '2027-03-09', 'cancelada', null]);
+});
