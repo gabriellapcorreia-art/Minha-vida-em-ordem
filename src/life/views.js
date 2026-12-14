@@ -3,7 +3,7 @@ import { el, card, list, run } from '../ui.js';
 import { area, line, entry, editor, editForm, select } from '../planner/fields.js';
 import { wishForecast, celebrateEntry, annualNext } from '../planner/wellbeing.js';
 import { groups } from './catalog.js';
-import { advanceMonth, cents, collection, executeLifeOperation, expensePlan, obligationSettled, validateLifeRecord } from './operations.js';
+import { advanceMonth, cents, collection, executeLifeOperation, expensePlan, obligationSettled, periodDate, validateLifeRecord } from './operations.js';
 
 const currency = centsValue => (centsValue / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -99,7 +99,7 @@ export function lifeView(group) {
               part.append(el('p', (index + 1) + '/' + parts.length + ' · ' + advanceMonth(row.due, index) + ' · ' + currency(value)));
               const paid = obligationSettled(row,index,datasets.movimentacoes ?? []);
               if (paid) part.append(el('p','Liquidado na conta · ' + currency(paid) + ' · Pendente · ' + currency(value - paid)));
-              if (row.status === 'previsto' && !paid) {
+              if (row.status === 'previsto' && !paid && !row.renegotiatedTo) {
                 const button = el('button', row.settled?.includes(index) ? 'Reabrir parcela ' + (index + 1) : 'Liquidar parcela ' + (index + 1), 'quiet');
                 button.onclick = () => run(button, async () => {
                     const old = row.settled ?? [];
@@ -113,6 +113,7 @@ export function lifeView(group) {
               installments.append(part);
             });
             node.append(installments);
+            if (row.renegotiatedTo) node.append(el('p','Renegociada · previsão transferida ao novo acordo.'));
           }
           if (kind === 'produtos' && row.quantity !== '' && row.minimum !== '' && row.quantity <= row.minimum) {
             node.append(el('p', 'Reposição necessária.'));

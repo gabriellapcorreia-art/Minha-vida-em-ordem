@@ -196,5 +196,9 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   await run(financeToday,'definir orçamento de categoria: Material | 80 | 2027-06 | pessoal',true,second,otherStore);
   const budget = (await run(financeToday,'Como está meu orçamento de material?')).reads.join(' ');
   assert.match(budget,/80,00.*100,00.*acima do limite.*20,00/);
+  await first.save('obrigacoes',{name:'Dívida da simulação',type:'divida',scope:'pessoal',due:'2027-06-20',value:60,status:'previsto'});
+  await run(financeToday,'renegociar dívida: Dívida da simulação | 65 | 2027-07-12 | 2 | Acordo fictício',true);
+  const debts = (await second.list('obrigacoes')).filter(row => row.name.includes('Dívida da simulação'));
+  assert.equal(debts.find(row => row.name === 'Dívida da simulação').renegotiatedTo,debts.find(row => row.renegotiatedFrom).id);
 
 }

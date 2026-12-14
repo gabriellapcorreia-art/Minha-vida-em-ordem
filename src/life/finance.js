@@ -89,6 +89,7 @@ export function financeOccurrences(data, start, end, scope = 'pessoal') {
     if (financeScope(row) !== scope || !row.due || row.status === 'cancelado') continue;
     expensePlan(cents(row.value),row.parts || 1).forEach((amount,index) => {
       const legacySettled = row.status === 'realizado' || row.settled?.includes(index);
+      if (row.renegotiatedTo && !legacySettled) return;
       const paid = obligationSettled(row,index,moves);
       const remaining = Math.max(0,amount - paid);
       if (remaining) add(row,advanceMonth(row.due,index),remaining * (row.type === 'receber' ? 1 : -1),

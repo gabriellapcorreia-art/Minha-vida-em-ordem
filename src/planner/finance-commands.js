@@ -1,6 +1,6 @@
 import { normalize } from '../domain.js';
 import { UserError } from '../errors.js';
-import { advanceMonth, cents, lifeFields, validateLifeRecord } from '../life/operations.js';
+import { advanceMonth, cents, expensePlan, lifeFields, obligationSettled, validateLifeRecord } from '../life/operations.js';
 import { availableCash, cardCycle, categoryBudget, cashProjection, financeCurrency, financeDay, financeOccurrences, financeScope, invoiceBreakdown, weekEnd } from '../life/finance.js';
 
 const parseMoney = value => value?.replace(/^R\$\s*/i,'').replace(/\.(?=\d{3}(?:\D|$))/g,'').replace(',','.');
@@ -21,7 +21,7 @@ export function financeCommand(text) {
   if (Object.hasOwn(queries,phrasing)) return {type:'finance-local',query:queries[phrasing],scope};
   const received = /^recebi\s+(?:r\$\s*)?(\d+(?:\.\d{3})*(?:,\d{1,2})?)\s*(?:reais?\s+)?(?:de|por)\s+(.+)$/iu.exec(text);
   if (received) return {type:'finance-local',verb:'receita efetiva',parts:[received[2],received[1]]};
-  const edit = /^(registrar pagamento da fatura|registrar estorno da fatura|corrigir valor de movimento|registrar compra no cart[ãa]o|registrar receita|conciliar obriga[çc][ãa]o|definir or[çc]amento de categoria)\s*:\s*(.+)$/iu.exec(text);
+  const edit = /^(registrar pagamento da fatura|registrar estorno da fatura|corrigir valor de movimento|registrar compra no cart[ãa]o|registrar receita|conciliar obriga[çc][ãa]o|definir or[çc]amento de categoria|renegociar d[ií]vida)\s*:\s*(.+)$/iu.exec(text);
   return edit ? {type:'finance-local',verb:normalize(edit[1]),parts:edit[2].split('|').map(value => value.trim())} : null;
 }
 
@@ -98,9 +98,35 @@ export async function prepareFinance(ctx, action, plan) {
       (before ? money(cents(before.value)) + ' → ' : '') + money(cents(fields.value)));
     return;
   }
+  if (action.verb === 'renegociar divida') {
+    const [title,raw,due,parts,reason] = action.parts;
+    const found = obligations.filter(row => row.type === 'divida' && row.status === 'previsto' && !row.renegotiatedTo &&
+      normalize(row.name) === normalize(title ?? ''));
+    if (found.length !== 1 || !due || due < ctx.today || !reason) {
+      throw new UserError('Informe uma dívida pendente, valor acordado, data futura ou de hoje, parcelas e motivo.');
+    }
+    const [before] = found;
+    const oldAmount = expensePlan(cents(before.value),before.parts || 1).reduce((sum,amount,index) =>
+      sum + (before.settled?.includes(index) ? 0 : Math.max(0,amount - obligationSettled(before,index,movements))),0);
+    if (!oldAmount) throw new UserError('A dívida já está liquidada.');
+    const fields = await lifeFields('obrigacoes',{name:'Acordo · ' + before.name,type:'divida',scope:financeScope(before),
+      category:before.category,value:parseMoney(raw),due,parts,status:'previsto',note:reason});
+    if (!cents(fields.value)) throw new UserError('Informe um valor acordado positivo.');
+    const newId = crypto.randomUUID();
+    (plan.checks ??= []).push({kind:'movimentacoes',filter:{obligation:'obrigacoes:' + before.id,status:'realizado'},
+      rows:movements.filter(row => row.obligation === 'obrigacoes:' + before.id && row.status === 'realizado')});
+    plan.changes.push({kind:'obrigacoes',id:before.id,before,fields:{renegotiatedTo:newId}},
+      {kind:'obrigacoes',id:newId,before:null,fields:{...fields,renegotiatedFrom:before.id}},
+      {kind:'auroraHistory',id:crypto.randomUUID(),before:null,silent:true,fields:{action:'finance_refinance',
+        target:before.id,effective:ctx.today,previousValue:oldAmount / 100,value:fields.value,reason:reason.slice(0,500)}});
+    plan.requiresConfirmation = true;
+    plan.steps.push('Renegociar ' + before.name + ' · saldo pendente ' + money(oldAmount) + ' → ' +
+      money(cents(fields.value)) + ' · ' + (fields.parts || 1) + ' parcela(s) a partir de ' + due);
+    return;
+  }
   if (action.verb === 'conciliar obrigacao') {
     const [title,parcel,value,date,account] = action.parts;
-    const found = obligations.filter(row => normalize(row.name) === normalize(title ?? '') && row.status === 'previsto');
+    const found = obligations.filter(row => normalize(row.name) === normalize(title ?? '') && row.status === 'previsto' && !row.renegotiatedTo);
     if (found.length !== 1) throw new UserError('Informe uma única obrigação pendente.');
     if (!date || date > ctx.today) throw new UserError('Informe a data efetiva, até hoje.');
     const [debt] = found;

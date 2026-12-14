@@ -137,3 +137,23 @@ test('orçamento por categoria separa compromisso do cartão e não soma o pagam
   await run('definir orçamento de categoria: Alimentação | 100 | 2027-02',true);
   assert.equal((await planner.list('orcamentos')).length,1);
 });
+
+test('renegociação preserva pagamento efetivo e move só a previsão ao novo acordo', async () => {
+  const {prepareBatch,executeBatch} = await import('../src/planner/aurora-executor.js');
+  const planner = store();
+  const ctx = {planner,today:'2027-02-18',enabledModules:['financeiro']};
+  const bank = await planner.save('saldos',{name:'Conta fictícia',value:600,date:'2027-01-31',scope:'pessoal'});
+  const old = await planner.save('obrigacoes',{name:'Dívida fictícia',type:'divida',scope:'pessoal',value:100,
+    due:'2027-02-15',status:'previsto'});
+  const run = async (command,approved) => executeBatch(planner,await prepareBatch(ctx,command),approved);
+  await run('conciliar obrigação: Dívida fictícia | 1 | 40 | 2027-02-16 | Conta fictícia',true);
+  const refinance = 'renegociar dívida: Dívida fictícia | 65 | 2027-03-12 | 2 | Acordo fictício';
+  await assert.rejects(run(refinance),/Confirme/);
+  await run(refinance,true);
+  const obligations = await planner.list('obrigacoes');
+  const movements = await planner.list('movimentacoes');
+  assert.deepEqual(movements.map(row => [row.bank,row.obligation,row.value]),[['saldos:' + bank.id,'obrigacoes:' + old.id,40]]);
+  assert.equal(obligations[0].renegotiatedTo,obligations[1].id);
+  assert.deepEqual(cashProjection({movements,bills:[],obligations},'2027-02'),{actual:-4000,expected:0,total:-4000});
+  assert.equal(cashProjection({movements,bills:[],obligations},'2027-03').expected,-3250);
+});

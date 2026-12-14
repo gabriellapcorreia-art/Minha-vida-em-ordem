@@ -109,7 +109,7 @@ export function validateLifeRecord(kind, row, rows) {
   if (kind === 'movimentacoes' && row.obligation && row.status !== 'cancelado') {
     const debt = rows('obrigacoes').find(item => 'obrigacoes:' + item.id === row.obligation);
     const part = (row.obligationPart || 1) - 1;
-    if (row.invoice || !debt?.due || debt.status !== 'previsto' || debt.settled?.includes(part) ||
+    if (row.invoice || !debt?.due || debt.renegotiatedTo || debt.status !== 'previsto' || debt.settled?.includes(part) ||
         row.status !== 'realizado' || row.type !== (debt.type === 'receber' ? 'receita' : 'despesa')) {
       throw new UserError('Concilie apenas uma parcela pendente com movimento efetivo do mesmo tipo.');
     }
@@ -120,6 +120,9 @@ export function validateLifeRecord(kind, row, rows) {
     }
   }
   if (kind === 'obrigacoes') {
+    const prior = rows(kind).find(item => item.id === row.id && item.renegotiatedTo);
+    if (prior && ['value','due','parts','scope','type','status','settled'].some(key =>
+        JSON.stringify(prior[key]) !== JSON.stringify(row[key]))) throw new UserError('A obrigação foi renegociada. Edite o novo acordo.');
     const movements = rows('movimentacoes').filter(item => item.obligation === 'obrigacoes:' + row.id && item.status === 'realizado');
     if (movements.length) {
       const parts = expensePlan(cents(row.value),row.parts || 1);

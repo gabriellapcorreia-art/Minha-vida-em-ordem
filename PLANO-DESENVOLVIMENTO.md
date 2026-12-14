@@ -337,3 +337,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - Finanças oferece orçamento por categoria, esfera e competência, com edição e consulta autenticadas. O painel separa realizado, previsto, comprometido no cartão e estornos categorizados. O pagamento da fatura não é contado novamente como gasto da categoria. Estorno sem categoria permanece na fatura e não é redistribuído automaticamente.
 - Próximo ponto exato: em `src/life/finance.js`, revisar o horizonte de recorrências, saldos históricos após renegociação e encargos explícitos. Depois concluir a matriz de aceitação de Finanças antes de abrir Universo dos Filhos. Saúde Intestinal, homologação privada e as demais pendências transversais permanecem no planejamento.
+
+- Renegociação de dívida na Aurora exige valor acordado, vencimento, parcelas e motivo. Preserva os pagamentos efetivos e transfere só a previsão pendente para um novo acordo vinculado. O histórico não é apagado. A regressão da criação de ocorrência recorrente pela interface foi corrigida.
+- Próximo ponto exato: homologar pela interface móvel o ciclo de Finanças com cadastros fictícios e conferir recibos, juros informados e recorrências com renegociação. Em seguida, avançar para o Universo dos Filhos, mantendo Saúde Intestinal no planejamento.
