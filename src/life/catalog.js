@@ -19,14 +19,19 @@ export const groups = {
         food:input('Alimentos ou refeição','text'), ...notes }],
       atendimentos: ['Consultas, exames e retornos', {
         type: choice('Tipo', { consulta: 'Consulta', exame: 'Exame', retorno: 'Retorno', vacina: 'Vacina' }),
-        specialty: input('Especialidade', 'text', true), date, time: input('Hora', 'time'), status,
-        result: input('Resultado ou orientação recebida', 'textarea'), document: reference('Documento privado', ['documentos']), ...notes,
+        specialty: input('Especialidade', 'text', true), professional:input('Profissional'), date, time: input('Hora', 'time'), status,
+        result: input('Resultado ou orientação recebida', 'textarea'), document: reference('Documento privado', ['documentos']),
+        expense:reference('Despesa já registrada',['movimentacoes']), ...notes,
       }],
       tratamentos: ['Prescrições, medicamentos e suplementos', {
         type: choice('Tipo', { prescricao: 'Prescrição registrada', medicamento: 'Medicamento registrado', suplemento: 'Suplemento registrado' }),
         specialty: input('Especialidade'), date, end: input('Fim informado', 'date'), time: input('Horário informado', 'time'), recurring: routine,
         instruction: input('Orientação recebida (transcrição)', 'textarea', true),
         document: reference('Documento privado', ['documentos']), ...notes,
+      }],
+      utilizacoes: ['Utilização de medicamentos e suplementos', {
+        treatment:reference('Medicamento ou suplemento registrado',['tratamentos'],true), date,
+        time:input('Horário registrado','time'), outcome:choice('Utilização informada',{utilizado:'Utilizado',omitido:'Não utilizado'}), ...notes,
       }],
       sintomas: ['Sintomas e ciclo menstrual', {
         type: choice('Tipo', { sintoma: 'Sintoma', ciclo: 'Registro do ciclo menstrual' }), date,
@@ -132,7 +137,7 @@ export const groups = {
   fitness: {
     title: 'Fitness',
     entities: {
-      treinos: ['Treinos e frequência', { date, status, duration: input('Duração (min)', 'integer'), ...notes }],
+      treinos: ['Treinos e frequência', { date, modality:input('Modalidade personalizada'), status, duration: input('Duração (min)', 'integer'), ...notes }],
       exercicios: ['Exercícios e cargas', { workout: reference('Treino', ['treinos']), sets: input('Séries', 'integer'), repetitions: input('Repetições', 'integer'), load: input('Carga (kg)', 'decimal'), ...notes }],
       medidas: ['Medidas e bioimpedância', { date, weight: input('Peso (kg)', 'decimal'), waist: input('Cintura (cm)', 'decimal'), hip: input('Quadril (cm)', 'decimal'),
         fat: input('Gordura corporal (%)', 'percent'), muscle: input('Massa muscular (kg)', 'decimal'), water: input('Água corporal (%)', 'percent'),

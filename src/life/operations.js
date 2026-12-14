@@ -47,7 +47,7 @@ async function fakePhoto(file) {
 export async function lifeFields(kind, input) {
   const template = templates[kind];
   if (!template) throw new UserError('Módulo indisponível.');
-  const name = input.name?.trim();
+  const name = input.name?.trim() || (kind === 'refeicoes' && [input.food,input.time,input.note].some(value => value?.trim()) ? 'Refeição' : '');
   if (!name || name.length > 150) throw new UserError('Informe um título de até 150 caracteres.');
   const values = { name };
   for (const [key, field] of Object.entries(template[1])) {
@@ -138,6 +138,16 @@ export function validateLifeRecord(kind, row, rows) {
       if (['card','invoice','bank','obligation','fromBank','toBank','originalPurchase','purchase'].includes(field) && (linked.scope || 'pessoal') !== (row.scope || 'pessoal')) {
         throw new UserError('Escolha um vínculo da mesma esfera financeira.');
       }
+    }
+  }
+  if (kind === 'utilizacoes') {
+    const treatment = rows('tratamentos').find(item => 'tratamentos:' + item.id === row.treatment);
+    if (!['medicamento','suplemento'].includes(treatment?.type) || (treatment.date && treatment.date > row.date)) {
+      throw new UserError('Selecione um medicamento ou suplemento já registrado para essa data.');
+    }
+    if (rows(kind).some(item => item.id !== row.id && item.treatment === row.treatment &&
+        item.date === row.date && (item.time ?? '') === (row.time ?? ''))) {
+      throw new UserError('Já existe uma utilização para este medicamento ou suplemento neste horário.');
     }
   }
   if (kind === 'movimentacoes' && ['pagamento','estorno'].includes(row.invoiceRole) &&

@@ -43,8 +43,8 @@ export function lifeView(group) {
     const familyHabits = group === 'filhos' && ctx.enabledModules.includes('habitos')
       ? new Map((await ctx.store.list('habitos')).filter(row => row.ativo !== false).map(row => ['habitos:' + row.id,row.nome]))
       : new Map();
-    function markup(fields) {
-      return line('Título', 'name', 'text', 'required maxlength="150"') + Object.entries(fields).map(([name, field]) => {
+    function markup(fields, kind) {
+      return line('Título', 'name', 'text', kind === 'refeicoes' ? 'maxlength="150"' : 'required maxlength="150"') + Object.entries(fields).map(([name, field]) => {
         if (name === 'habit' && group === 'filhos') return familyHabits.size ? select(field.label,name,familyHabits,'Sem vínculo') : '';
         const refs = new Map((field.collections ?? []).flatMap(kind => datasets[kind].map(row => [kind + ':' + row.id, row.name])));
         return fieldMarkup(field, name, refs);
@@ -128,7 +128,7 @@ export function lifeView(group) {
           if (kind === 'produtos' && row.quantity !== '' && row.minimum !== '' && row.quantity <= row.minimum) {
             node.append(el('p', 'Reposição necessária.'));
           }
-          node.append(editForm('Editar registro', markup(fields), 'Salvar registro', row, data => save(kind, data, row)));
+          node.append(editForm('Editar registro', markup(fields, kind), 'Salvar registro', row, data => save(kind, data, row)));
           if (kind === 'hidratacao') {
             if (row.archived) node.append(el('p', 'Arquivado · fora do total do dia.'));
             node.append(editor('', row.archived ? 'Reativar hidratação' : 'Arquivar hidratação', {}, async () => {
@@ -191,7 +191,7 @@ export function lifeView(group) {
         ? [...new Set(rows.map(row => row.specialty || 'Sem especialidade'))].flatMap(specialty =>
           [el('h3', specialty), recordsList(rows.filter(row => (row.specialty || 'Sem especialidade') === specialty))])
         : [recordsList(rows)];
-      return card(label, ...entries, editForm('Novo registro', markup(fields), 'Adicionar registro', { date: ctx.today }, data => save(kind, data)));
+      return card(label, ...entries, editForm('Novo registro', markup(fields, kind), 'Adicionar registro', { date: ctx.today }, data => save(kind, data)));
     }
     const result = [];
     if (group === 'financeiro') {
@@ -266,6 +266,16 @@ export function lifeView(group) {
         ? todayMeals.length + ' registro(s) hoje' : 'Nenhum registro de alimentação hoje.'),
       ...(ctx.enabledModules.includes('saude') ? [health] : [])));
 
+      const monday = new Date(ctx.today + 'T00:00Z');
+      monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
+      const week = monday.toISOString().slice(0,10);
+      const sunday = new Date(monday.getTime() + 6 * 86400000).toISOString().slice(0,10);
+      const weekly = datasets.treinos.filter(row => row.date >= week && row.date <= sunday).sort((a,b) => a.date.localeCompare(b.date));
+      result.push(card('Planejamento semanal de treino',list(weekly,'Nenhum treino registrado nesta semana.',row => {
+        const item = entry(row.name);
+        item.append(el('p',[row.date,row.modality,{previsto:'Planejado',realizado:'Realizado',cancelado:'Cancelado'}[row.status]].filter(Boolean).join(' · ')));
+        return item;
+      })));
       const hydrated = datasets.hidratacao.filter(row => row.date === ctx.today && !row.archived).reduce((sum, row) => sum + row.volume, 0);
       let start = new Date(ctx.today + 'T00:00Z');
       start.setUTCDate(start.getUTCDate() - 6);

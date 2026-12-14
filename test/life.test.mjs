@@ -324,3 +324,14 @@ test('recorrência familiar mantém a âncora de fim de mês e impede repetir a 
   assert.equal(feb.date,'2027-02-28');
   assert.equal(march.date,'2027-03-31');
 });
+
+test('utilização é vinculada ao tratamento existente e não modifica a orientação registrada', async () => {
+  const planner = store();
+  const ctx = {planner,today:'2027-02-20'};
+  const medicine = await planner.save('tratamentos',{name:'Suplemento fictício',type:'suplemento',date:'2027-02-10',instruction:'Orientação fictícia'});
+  const data = {name:'Uso fictício',treatment:'tratamentos:' + medicine.id,date:'2027-02-20',time:'08:00',outcome:'utilizado'};
+  await saveLife(ctx,'utilizacoes',data);
+  await assert.rejects(saveLife(ctx,'utilizacoes',data),/Já existe/);
+  await assert.rejects(saveLife(ctx,'utilizacoes',{...data,date:'2027-02-01'}),/já registrado/);
+  assert.equal((await planner.list('tratamentos'))[0].instruction,'Orientação fictícia');
+});

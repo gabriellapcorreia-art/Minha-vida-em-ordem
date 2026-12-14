@@ -165,7 +165,7 @@ export async function prepareRecordCommand(ctx, action, plan) {
       values.habit = await familyHabit(ctx,value);
       continue;
     }
-    if (kids && definition.collections && value && !value.includes(':')) {
+    if ((kids || kind === 'utilizacoes' || kind === 'atendimentos') && definition.collections && value && !value.includes(':')) {
       const found = (await Promise.all(definition.collections.filter(kind => ctx.enabledModules.includes(catalog.get(kind)?.route))
         .map(async kind => (await ctx.planner.list(kind)).filter(row => normalize(row.name) === normalize(value))
           .map(row => kind + ':' + row.id)))).flat();

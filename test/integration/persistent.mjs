@@ -417,6 +417,12 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const food = (await p2.list('refeicoes')).find(row => row.food === 'arroz e feijão');
   assert.equal(food.time,'12:30');
   assert.equal((await pB.list('refeicoes')).length,0);
+  const medicine = await p1.save('tratamentos',{name:'Medicamento fictício observado',type:'medicamento',date:today,
+    instruction:'Orientação recebida fictícia'});
+  await executeBatch(p1,await prepareBatch(healthCtx,'criar utilizacoes: Utilização fictícia | treatment=Medicamento fictício observado | data=hoje | time=08:00 | outcome=utilizado'),true);
+  assert.ok((await p2.list('utilizacoes')).some(row => row.treatment === 'tratamentos:' + medicine.id));
+  assert.equal((await p2.list('tratamentos')).find(row => row.id === medicine.id).instruction,'Orientação recebida fictícia');
+  assert.equal((await pB.list('utilizacoes')).length,0);
   const healthBackup = await p1.exportBackup();
   assert.equal(healthBackup.records.intestino.filter(row => row.state === 'ausencia').length,1);
   const healthCipher = await sealBackup(JSON.stringify(healthBackup),password);

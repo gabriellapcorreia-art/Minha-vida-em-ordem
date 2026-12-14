@@ -393,3 +393,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - Saúde Intestinal exibe guia ilustrado com padrões visuais dos sete tipos de Bristol e rótulos acessíveis. Os quatro estados do calendário têm texto, expressões e contornos distinguíveis. Alimentação é opcional, com uma única coleção privada lida por Saúde, Atividade Física e pelo cruzamento informativo intestinal.
 - Próximo ponto exato: verificar a suíte autenticada desses fluxos. Ampliar a matriz de Saúde geral com registro de utilização e vínculos profissionais, seguindo depois para Atividade Física, Beleza e Casa.
+
+- Saúde ganhou registro de utilização ou não utilização de medicamento e suplemento. O vínculo local preserva a orientação original e impede duplicidade de horário. Consultas podem referenciar profissional e despesa existente. Atividade Física ganhou modalidades livres e visão da semana com planejado, realizado, cancelado e ausência de registros.
+- Próximo ponto exato: validar os cenários novos, completar metas e comparações de Atividade Física e então avançar para a programação diária de Beleza e as recorrências de Casa. O cenário mensal integrado deste grupo permanece pendente.
