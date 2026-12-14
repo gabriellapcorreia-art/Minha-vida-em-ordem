@@ -93,3 +93,17 @@ test('avaliação separa nota de estudo e conserva a nota original após revisã
   assert.deepEqual(revisions.map(row => [row.priorScore, row.score, row.reason]), [[null,7.5,''],[7.5,8,'Conferência']]);
   assert.equal((await ctx.planner.list('sessions')).length, 0);
 });
+
+test('retrospectiva agrupa apenas as conquistas ativas do período', async () => {
+  const { achievementRetrospective } = await import('../src/planner/achievement-commands.js');
+  const rows = [
+    { data_conquista: '2027-04-01', categoria: 'Carreira' },
+    { data_conquista: '2027-04-08', categoria: 'Carreira' },
+    { data_conquista: '2027-04-09', arquivado: true, categoria: 'Estudos' },
+    { data_conquista: '2027-05-01', categoria: 'Bem-estar' },
+    { data_conquista: '2027-04-30' },
+  ];
+  const { selection, categories } = achievementRetrospective(rows, '2027-04');
+  assert.equal(selection.length, 3);
+  assert.deepEqual(categories, [['Carreira', 2], ['Pessoal', 1]]);
+});

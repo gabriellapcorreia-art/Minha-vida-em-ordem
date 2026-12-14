@@ -9,7 +9,7 @@ export function achievementCommand(text) {
 
 export async function achievementLinks(ctx) {
   const kinds = [['goals','metas','Meta'], ['projects','projetos','Projeto'],
-    ['topics','estudos','Estudo'], ['books','biblioteca','Leitura']];
+    ['topics','estudos','Estudo'], ['careerRecords','estudos','Carreira'], ['books','biblioteca','Leitura']];
   const pairs = await Promise.all(kinds.map(async ([kind, route, label]) => {
     const rows = ctx.enabledModules.includes(route) ? await ctx.planner.list(kind) : [];
     return rows.filter(row => row.name).map(row => [kind + ':' + row.id, { row, id: row.id, name: row.name, kind, label }]);
@@ -17,14 +17,25 @@ export async function achievementLinks(ctx) {
   return new Map(pairs.flat());
 }
 
+export function achievementRetrospective(rows, period) {
+  const selection = rows.filter(row => !row.arquivado && (!period || row.data_conquista?.startsWith(period)));
+  const categories = new Map();
+  for (const row of selection) {
+    const category = row.categoria?.trim() || 'Pessoal';
+    categories.set(category, (categories.get(category) ?? 0) + 1);
+  }
+  return { selection, categories: [...categories].sort(([a], [b]) => a.localeCompare(b, 'pt-BR')) };
+}
+
 export async function prepareAchievement(ctx, action, plan) {
   if (!ctx.enabledModules.includes('conquistas')) throw new UserError('Ative o Pote das Conquistas.');
-  const [title, value, detail] = action.parts;
+  const [title, value, detail, category] = action.parts;
   const wins = await ctx.store.list('conquistas');
   if (action.verb === 'consultar') {
     if (!/^\d{4}(?:-(?:0[1-9]|1[0-2]))?$/.test(title)) throw new UserError('Informe o ano ou o mês, por exemplo 2027-03.');
-    const selected = wins.filter(row => !row.arquivado && row.data_conquista?.startsWith(title));
-    (plan.reads ??= []).push(selected.length + ' conquista(s) · ' + selected.slice(0,8).map(row => row.titulo).join(', '));
+    const { selection, categories } = achievementRetrospective(wins, title);
+    (plan.reads ??= []).push([selection.length + ' conquista(s)', categories.map(([category, count]) => category + ' (' + count + ')').join(', '),
+      selection.slice(0,8).map(row => row.titulo).join(', ')].filter(Boolean).join(' · '));
     return;
   }
   if (!ctx.planner.canCommitMixed) throw new UserError('Use a prévia autenticada para registrar conquistas pela Aurora.');
@@ -37,7 +48,7 @@ export async function prepareAchievement(ctx, action, plan) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(day)) ||
         new Date(day).toISOString().slice(0,10) !== day || day > ctx.today) throw new UserError('Informe hoje ou uma data anterior no formato AAAA-MM-DD.');
     if (candidates.some(row => row.data_conquista === day && !row.arquivado)) throw new UserError('Já existe uma conquista igual nesse dia.');
-    fields = { titulo: title, data_conquista: day, descricao: detail ?? '', categoria: 'Pessoal' };
+    fields = { titulo: title, data_conquista: day, descricao: detail ?? '', categoria: category?.slice(0, 80) || 'Pessoal' };
   } else {
     if (candidates.length !== 1) throw new UserError('Informe o título exato de uma única conquista.');
     [before] = candidates;

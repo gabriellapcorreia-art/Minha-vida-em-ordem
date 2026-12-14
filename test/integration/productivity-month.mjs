@@ -56,7 +56,7 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   assert.equal(assessment.score, 8);
   assert.ok((await otherStore.list('agenda')).some(row => row.id === assessment.agendaId));
 
-  await run(month + '23', 'registrar conquista: Certame fictício | 2027-04-20 | Prova revisada');
+  await run(month + '23', 'registrar conquista: Certame fictício | 2027-04-20 | Prova revisada | Formação');
   await run(month + '24', 'corrigir conquista: Certame fictício | Prova revisada', false, second, otherStore);
   await run(month + '25', 'vincular conquista: Prova revisada | Estudo | Temas de avaliação');
   await run(month + '26', 'corrigir progresso da meta: Meta pessoal | data=2027-04-16 | valor=6 | motivo=Conferência', true);
@@ -70,5 +70,10 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   assert.equal(monthRows.length, 1);
   assert.equal(monthRows[0].titulo, 'Prova revisada');
   assert.equal(monthRows[0].vinculo_tipo, 'topics');
+  await run(month + '30', 'cadastrar carreira: Certificado | Formação mensal | Instituição fictícia');
+  await run(month + '30', 'vincular conquista: Prova revisada | Carreira | Formação mensal');
+  const [memory] = (await otherStore.list('conquistas')).filter(row => row.id === monthRows[0].id);
+  assert.equal(memory.vinculo_tipo, 'careerRecords');
+  assert.match((await run(month + '30', 'consultar conquista: 2027-04')).reads[0], /Formação \(1\)/);
   assert.equal((await otherStore.list('agenda')).filter(row => row.id === original.id).length, 1);
 }

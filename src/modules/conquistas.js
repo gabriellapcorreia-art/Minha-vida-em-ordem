@@ -1,4 +1,4 @@
-import { achievementLinks } from '../planner/achievement-commands.js';
+import { achievementLinks, achievementRetrospective } from '../planner/achievement-commands.js';
 import { UserError } from '../errors.js';
 import { select } from '../planner/fields.js';
 import { el, form, card, list, edit, values, required, photo } from '../ui.js';
@@ -48,8 +48,11 @@ export async function achievements(ctx) {
   const memories = el('div');
   memories.setAttribute('aria-live', 'polite');
   function draw(period = '') {
-    const selection = rows.filter(row => !row.arquivado && (!period || row.data_conquista.startsWith(period)));
-    memories.replaceChildren(el('p', selection.length + ' conquista(s) registrada(s)'), list(newest(selection, 'data_conquista'),
+    const { selection, categories } = achievementRetrospective(rows, period);
+    const summary = el('ul');
+    for (const [label, count] of categories) summary.append(el('li', label + ' · ' + count));
+    memories.replaceChildren(el('p', selection.length + ' conquista(s) registrada(s)'), ...(categories.length ? [summary] : []),
+      list(newest(selection, 'data_conquista'),
       period ? 'Nenhuma conquista no período.' : 'Guarde sua primeira conquista.', row => {
       const node = entry();
       if (effects && row.id === ctx.highlight) {
