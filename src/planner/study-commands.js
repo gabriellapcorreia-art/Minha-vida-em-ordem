@@ -35,7 +35,7 @@ export function studyCommand(text) {
   if (appointment) return { type: 'study', verb: 'appointment', category: normalize(appointment[1]), parts: appointment[2].split('|').map(value => value.trim()) };
   const update = /^(classificar assunto|vincular assunto a meta)\s*:\s*(.+)$/iu.exec(input);
   if (update) return { type: 'study', verb: normalize(update[1]), parts: update[2].split('|').map(value => value.trim()) };
-  const career = /^(cadastrar|consultar|corrigir|arquivar|vincular|atualizar)\s+carreira\s*:\s*(.+)$/iu.exec(input);
+  const career = /^(cadastrar|consultar|corrigir|arquivar|vincular|atualizar|agendar|definir prazo de|lembrar prazo de)\s+carreira\s*:\s*(.+)$/iu.exec(input);
   if (career) return { type: 'study', verb: 'career', operation: normalize(career[1]), parts: career[2].split('|').map(value => value.trim()) };
   const hierarchy = /^criar\s+(curso|disciplina|assunto|aula|conte[úu]do)\s*:\s*(.+)$/iu.exec(input);
   if (hierarchy) return { type: 'study', verb: normalize(hierarchy[1]), parts: hierarchy[2].split('|').map(value => value.trim()) };

@@ -283,3 +283,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - Próximo ponto exato: consolidar os fluxos de Carreira e o ciclo das fotos do Pote, aplicando a privacidade existente e ampliando o cenário mensal descartável.
 
 - Pote permite remover a associação da foto sem apagar o registro. A troca grava um novo objeto privado, sem sobrescrever anexos existentes. As cópias atuais incluem os arquivos referenciados no momento da exportação, inclusive fotos de conquistas arquivadas. Objetos anteriores ficam privados no Storage e não são apagados automaticamente. A cobertura exercita visualização móvel, troca em segunda sessão, remoção, arquivamento, isolamento e recuperação byte a byte de foto vinculada.
+
+- Carreira registra experiências, competências, qualificações, cursos, objetivos e entrevistas além das categorias anteriores. Liga referências existentes de Metas, Estudos, Documentos e Conquistas. Agenda e reagenda o acompanhamento usando o mesmo compromisso autenticado, e o lembrete do prazo acompanha alterações e arquivo. Os estados profissionais registram acompanhamento interno.
+- Próximo ponto exato: conferir a matriz de aceitação do Grupo 2 com a validação integrada destes checkpoints. Completar os fluxos que permanecerem pendentes antes de ativar o Grupo 3.

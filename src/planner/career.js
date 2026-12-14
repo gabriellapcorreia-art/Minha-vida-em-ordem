@@ -1,9 +1,63 @@
 import { UserError } from '../errors.js';
-import { normalize } from '../domain.js';
+import { normalize, toInstant } from '../domain.js';
 import { card, el, list, entry, editor, editForm, line, area, select, options, required } from './fields.js';
 
-const types = { formacao: 'Formação', certificado: 'Certificado', curriculo: 'Currículo', candidatura: 'Candidatura', oportunidade: 'Oportunidade' };
-const states = { rascunho: 'Rascunho', andamento: 'Em andamento', enviado: 'Enviado', concluido: 'Concluído', arquivado: 'Arquivado' };
+const types = { formacao: 'Formação', curso: 'Curso', certificado: 'Certificado', experiencia: 'Experiência profissional',
+  competencia: 'Competência', qualificacao: 'Qualificação', curriculo: 'Currículo', objetivo: 'Objetivo de carreira',
+  candidatura: 'Candidatura', entrevista: 'Entrevista', oportunidade: 'Oportunidade' };
+const states = { rascunho: 'Rascunho', andamento: 'Em andamento', enviado: 'Envio registrado', retorno: 'Aguardando retorno',
+  concluido: 'Concluído', recusado: 'Encerrado sem avanço', arquivado: 'Arquivado' };
+const links = {
+  documento: ['documentos','documentos','Documento privado','document'],
+  meta: ['goals','metas','Meta','goal'],
+  estudo: ['topics','estudos','Assunto de Estudos','topic'],
+};
+const validDay = value => /^\d{4}-\d{2}-\d{2}$/.test(value ?? '') && Number.isFinite(Date.parse(value)) &&
+  new Date(value).toISOString().slice(0,10) === value;
+const validTime = value => /^([01]\d|2[0-3]):[0-5]\d$/.test(value ?? '');
+
+async function scheduleCareer(ctx, plan, before, day, time) {
+  if (!ctx.enabledModules.includes('agenda') || !ctx.planner.canCommitMixed) throw new UserError('Ative a Agenda autenticada.');
+  if (!validDay(day) || day < ctx.today || !validTime(time)) throw new UserError('Informe data e hora válidas a partir de hoje.');
+  const agenda = await ctx.store.list('agenda');
+  const event = before.agendaId ? agenda.find(row => row.id === before.agendaId) : null;
+  if (before.agendaId && (!event || event.arquivado || event.status !== 'agendado')) {
+    throw new UserError('O compromisso vinculado precisa estar ativo para reagendar.');
+  }
+  const id = before.agendaId ?? crypto.randomUUID();
+  const inicio = toInstant(day + 'T' + time, ctx.zone);
+  const fim = event?.fim ? new Date(Date.parse(inicio) + Date.parse(event.fim) - Date.parse(event.inicio)).toISOString() : null;
+  plan.legacy.push({ table:'agenda', id, before:event, fields:{ titulo:'Carreira · ' + before.name,
+    categoria:'Carreira', inicio, ...(fim && { fim }) } });
+  plan.requiresConfirmation = true;
+  plan.steps.push(before.name + ' · ' + [before.appointmentDay, before.appointmentTime].filter(Boolean).join(' ') +
+    (event ? ' → ' : ' · ') + day + ' às ' + time);
+  return { agendaId:id, appointmentDay:day, appointmentTime:time };
+}
+
+async function careerReminder(ctx, plan, before, time) {
+  if (!ctx.enabledModules.includes('lembretes')) throw new UserError('Ative Lembretes.');
+  if (!before.deadline || before.deadline < ctx.today || !validTime(time)) throw new UserError('Informe primeiro um prazo futuro e um horário válido.');
+  const source = 'career:' + before.id;
+  const previous = (await ctx.planner.list('reminders')).find(row => row.source === source);
+  plan.changes.push({ kind:'reminders', id:previous?.id ?? crypto.randomUUID(), before:previous ?? null,
+    fields:{ name:'Prazo de carreira · ' + before.name, date:before.deadline, time, source, frequency:'nenhuma', archived:false },
+    validate:(row,list) => {
+      if (list('reminders').some(item => item.id !== row.id && item.source === source)) throw new UserError('Já existe um lembrete para esse prazo.');
+    } });
+  plan.requiresConfirmation = true;
+  (plan.checks ??= []).push({kind:'careerRecords', before});
+}
+
+async function refreshCareerReminder(ctx, plan, before, fields) {
+  if (!before || !Object.hasOwn(fields,'deadline') && !Object.hasOwn(fields,'name') && fields.state !== 'arquivado') return;
+  const reminder = (await ctx.planner.list('reminders')).find(row => row.source === 'career:' + before.id);
+  if (!reminder) return;
+  const deadline = fields.deadline ?? before.deadline;
+  const active = fields.state !== 'arquivado' && validDay(deadline) && deadline >= ctx.today && !reminder.archived;
+  plan.changes.push({kind:'reminders',id:reminder.id,before:reminder,
+    fields:{ name:'Prazo de carreira · ' + (fields.name ?? before.name), date:deadline || reminder.date, archived:!active }});
+}
 
 export function validateCareer(item, list) {
   if (!Object.hasOwn(types, item.type) || !Object.hasOwn(states, item.state)) throw new UserError('Confira categoria e situação.');
@@ -12,7 +66,9 @@ export function validateCareer(item, list) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(value)) ||
         new Date(value).toISOString().slice(0,10) !== value) throw new UserError('Informe uma data válida.');
   }
-  if (item.document && !list('documentos').some(row => row.id === item.document)) throw new UserError('Documento privado indisponível.');
+  for (const [kind,,label,field] of Object.values(links)) {
+    if (item[field] && !list(kind).some(row => row.id === item[field])) throw new UserError(label + ' indisponível.');
+  }
   if (list('careerRecords').some(row => row.id !== item.id && row.type === item.type && normalize(row.name) === normalize(item.name))) {
     throw new UserError('Já existe um registro nessa categoria com esse título.');
   }
@@ -26,7 +82,8 @@ export async function prepareCareer(ctx, action, plan) {
   if (!add && found.length !== 1) throw new UserError('Informe o título exato de um registro de carreira.');
   const before = add ? null : found[0];
   if (action.operation === 'consultar') {
-    (plan.reads ??= []).push([before.name, types[before.type], states[before.state], before.deadline, before.organization].filter(Boolean).join(' · '));
+    (plan.reads ??= []).push([before.name, types[before.type], states[before.state], before.deadline && 'prazo ' + before.deadline,
+      before.organization, before.appointmentDay && 'Agenda ' + before.appointmentDay + ' ' + before.appointmentTime].filter(Boolean).join(' · '));
     return;
   }
   let fields;
@@ -37,40 +94,81 @@ export async function prepareCareer(ctx, action, plan) {
   } else if (action.operation === 'corrigir') {
     fields = { name: second };
   } else if (action.operation === 'vincular') {
-    if (!ctx.enabledModules.includes('documentos')) throw new UserError('Ative Documentos para escolher um vínculo.');
-    const documents = (await ctx.planner.list('documentos')).filter(row => normalize(row.name) === normalize(second ?? ''));
-    if (documents.length !== 1) throw new UserError('Informe o título exato de um documento privado.');
-    fields = { document: documents[0].id };
+    const [kind,route,label,field] = links[third ? normalize(second ?? '') : 'documento'] ?? [];
+    if (!kind || !ctx.enabledModules.includes(route)) throw new UserError('Ative a área do vínculo e informe documento, meta ou estudo.');
+    const found = (await ctx.planner.list(kind)).filter(row => normalize(row.name) === normalize((third ?? second) || ''));
+    if (found.length !== 1) throw new UserError('Informe o título exato de um único registro para ' + label + '.');
+    fields = { [field]:found[0].id };
+  } else if (action.operation === 'agendar') {
+    fields = await scheduleCareer(ctx, plan, before, second, third);
+  } else if (action.operation === 'lembrar prazo de') {
+    await careerReminder(ctx, plan, before, second);
+    plan.steps.push('Lembrete de prazo · ' + before.name + ' · ' + before.deadline + ' às ' + second);
+    return;
+  } else if (action.operation === 'definir prazo de') {
+    if (!validDay(second)) throw new UserError('Informe um prazo válido.');
+    fields = { deadline:second };
+    plan.requiresConfirmation = true;
   } else {
     fields = { state: normalize(second ?? '') };
   }
+  await refreshCareerReminder(ctx, plan, before, fields);
   plan.changes.push({ kind: 'careerRecords', id: before?.id ?? crypto.randomUUID(), before, fields, validate: validateCareer });
   plan.steps.push(action.operation + ' carreira · ' + (before?.name ?? second));
 }
 
 export async function careerView(ctx) {
-  const documents = ctx.enabledModules.includes('documentos') ? await ctx.planner.list('documentos') : [];
-  const choices = options(documents);
+  const sources = await Promise.all(Object.values(links).map(async ([kind,route,label,field]) =>
+    [label,field,options(ctx.enabledModules.includes(route) ? await ctx.planner.list(kind) : [])]));
   const rows = await ctx.planner.list('careerRecords');
   const form = line('Título de carreira', 'name', 'text', 'required maxlength="150"') +
     select('Categoria de carreira', 'type', types) + select('Situação de carreira', 'state', states) +
     line('Organização', 'organization', 'text', 'maxlength="150"') + line('Data do registro', 'date', 'date') +
     line('Prazo de carreira', 'deadline', 'date') + area('Notas de carreira', 'note');
   async function save(data, row) {
-    await ctx.planner.save('careerRecords', { ...data, name: required(data.name) }, row?.id, validateCareer);
+    const fields = { ...data, name: required(data.name) };
+    if (!row) await ctx.planner.save('careerRecords', fields, undefined, validateCareer);
+    else {
+      const plan = { changes:[{ kind:'careerRecords', id:row.id, before:row, fields, validate:validateCareer }] };
+      await refreshCareerReminder(ctx, plan, row, fields);
+      await ctx.planner.commitAurora(crypto.randomUUID(),plan.changes);
+    }
     await ctx.saved('Registro de carreira salvo.');
   }
   return card('Formação e carreira', list(rows, 'Nenhum registro de carreira.', row => {
     const node = entry(row.name);
     node.append(el('p', [types[row.type], states[row.state], row.organization, row.deadline].filter(Boolean).join(' · ')),
       el('p', row.note), editForm('Editar carreira', form, 'Salvar carreira', row, data => save(data, row)));
-    const linked = choices.get(row.document);
-    if (linked) node.append(el('p', 'Documento privado · ' + linked));
-    if (choices.size) node.append(editForm('Vincular documento privado', select('Documento de carreira', 'document', choices, 'Sem vínculo'),
-      'Salvar vínculo de carreira', row, async data => {
-        await ctx.planner.save('careerRecords', { document: data.document }, row.id, validateCareer);
-        await ctx.saved('Vínculo salvo.');
+    for (const [label,field,choices] of sources) {
+      const linked = choices.get(row[field]);
+      if (linked) node.append(el('p', label + ' · ' + linked));
+      if (choices.size) node.append(editForm('Vincular ' + label.toLowerCase(), select(label + ' de carreira', field, choices, 'Sem vínculo'),
+        'Salvar vínculo', row, async data => {
+          await ctx.planner.commitAurora(crypto.randomUUID(),[{kind:'careerRecords',id:row.id,before:row,fields:data,validate:validateCareer}]);
+          await ctx.saved('Vínculo salvo.');
+        }));
+    }
+    if (row.appointmentDay) node.append(el('p','Agenda · ' + row.appointmentDay + ' às ' + row.appointmentTime));
+    if (ctx.enabledModules.includes('agenda') && ctx.planner.canCommitMixed && row.state !== 'arquivado') {
+      node.append(editForm('Agendar acompanhamento', line('Data do compromisso','day','date','required') +
+        line('Horário de carreira','time','time','required'), 'Confirmar compromisso de carreira',
+      {day:row.appointmentDay ?? ctx.today,time:row.appointmentTime}, async data => {
+        const plan = {changes:[],legacy:[],steps:[]};
+        const fields = await scheduleCareer(ctx,plan,row,data.day,data.time);
+        await ctx.planner.commitAurora(crypto.randomUUID(),
+          [{kind:'careerRecords',id:row.id,before:row,fields,validate:validateCareer}],plan.legacy);
+        await ctx.saved('Compromisso de carreira salvo.');
       }));
+    }
+    if (row.deadline && row.state !== 'arquivado' && ctx.enabledModules.includes('lembretes')) {
+      node.append(editForm('Lembrete do prazo',line('Horário do lembrete de carreira','time','time','required'),
+        'Salvar lembrete de carreira',{},async data => {
+          const plan = {changes:[]};
+          await careerReminder(ctx,plan,row,data.time);
+          await ctx.planner.commitAurora(crypto.randomUUID(),plan.changes,[],plan.checks);
+          await ctx.saved('Lembrete de carreira salvo.');
+        }));
+    }
     return node;
   }), editor(form, 'Cadastrar registro de carreira', { date: ctx.today }, data => save(data)));
 }

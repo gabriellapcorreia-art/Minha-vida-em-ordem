@@ -197,3 +197,23 @@ test('planejamento de estudos exige duração e aprovação, respeita Agenda e d
   assert.equal(lesson.studyBlock.start,'2027-03-01T23:00:00.000Z');
   assert.equal((await ctx.planner.list('sessions')).length,0);
 });
+
+test('Carreira mantém uma meta, um assunto e um lembrete por prazo', async () => {
+  const { ctx, run } = example();
+  ctx.enabledModules.push('metas');
+  await run('criar curso: Formação; criar disciplina: Formação | Área; criar assunto: Área | Fundamentos');
+  const goal = await ctx.planner.save('goals',{name:'Meta fictícia'});
+  await run('cadastrar carreira: Entrevista | Seleção fictícia | Organização fictícia');
+  await run('vincular carreira: Seleção fictícia | Meta | Meta fictícia');
+  await run('vincular carreira: Seleção fictícia | Estudo | Fundamentos');
+  await run('definir prazo de carreira: Seleção fictícia | 2027-03-09',true);
+  await assert.rejects(run('lembrar prazo de carreira: Seleção fictícia | 15:00'),/Confirme/);
+  await run('lembrar prazo de carreira: Seleção fictícia | 15:00',true);
+  await run('definir prazo de carreira: Seleção fictícia | 2027-03-10',true);
+  const [career] = await ctx.planner.list('careerRecords');
+  assert.equal(career.goal,goal.id);
+  assert.ok(career.topic);
+  assert.deepEqual((await ctx.planner.list('reminders')).map(row => row.date), ['2027-03-10']);
+  await run('arquivar carreira: Seleção fictícia',true);
+  assert.equal((await ctx.planner.list('reminders'))[0].archived,true);
+});

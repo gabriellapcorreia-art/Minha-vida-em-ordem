@@ -105,5 +105,23 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   const [memory] = (await otherStore.list('conquistas')).filter(row => row.id === monthRows[0].id);
   assert.equal(memory.vinculo_tipo, 'careerRecords');
   assert.match((await run(month + '30', 'consultar conquista: 2027-04')).reads[0], /Formação \(1\)/);
+  await run(month + '28','cadastrar carreira: Entrevista | Entrevista fictícia | Organização fictícia');
+  await run(month + '28','vincular carreira: Entrevista fictícia | Meta | Meta profissional');
+  await run(month + '28','vincular carreira: Entrevista fictícia | Estudo | Temas de avaliação');
+  await run(month + '28','definir prazo de carreira: Entrevista fictícia | 2027-04-30',true);
+  await run(month + '28','lembrar prazo de carreira: Entrevista fictícia | 15:00',true);
+  await assert.rejects(run(month + '28','agendar carreira: Entrevista fictícia | 2027-04-29 | 15:00'),/Confirme/);
+  await run(month + '28','agendar carreira: Entrevista fictícia | 2027-04-29 | 15:00',true);
+  const interview = (await second.list('careerRecords')).find(row => row.name === 'Entrevista fictícia');
+  assert.ok(interview.topic && interview.goal && interview.agendaId);
+  await run(month + '28','agendar carreira: Entrevista fictícia | 2027-04-30 | 16:00',true,second,otherStore);
+  const events = (await store.list('agenda')).filter(row => row.titulo === 'Carreira · Entrevista fictícia');
+  assert.equal(events.length,1);
+  assert.equal(events[0].id,interview.agendaId);
+  assert.match(events[0].inicio,/^2027-04-30T19:00/);
+  await run(month + '28','definir prazo de carreira: Entrevista fictícia | 2027-05-03',true);
+  assert.equal((await second.list('reminders')).find(row => row.source === 'career:' + interview.id).date,'2027-05-03');
+  await run(month + '30','arquivar carreira: Entrevista fictícia',true);
+  assert.ok((await second.list('reminders')).find(row => row.source === 'career:' + interview.id).archived);
   assert.equal((await otherStore.list('agenda')).filter(row => row.id === original.id).length, 1);
 }
