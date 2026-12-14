@@ -1,4 +1,4 @@
-import { completedBooks, readingHabits, readingJournal, validateReadingTarget } from './reading-commands.js';
+import { completedBooks, readingHabits, readingJournal, validateReadingTarget, quoteFields, patchQuote } from './reading-commands.js';
 import { UserError } from '../errors.js';
 import { bookProgress, bookStates, number, safeLink } from './rules.js';
 import { card, list, el, line, area, select, editor, editForm, entry, required, text } from './fields.js';
@@ -101,16 +101,22 @@ export async function library(ctx) {
         }));
         if (row.habitId) node.append(el('p', habitsById.get(row.habitId) ?? 'Hábito vinculado'));
         node.append(editForm('Editar referência', fields + habitField(row), 'Salvar referência', row, data => save(data, row)),
-          list(quotes.filter(item => item.book === row.id), 'Sem citações.', quote => {
+          list(quotes.filter(item => item.book === row.id && !item.archived), 'Sem citações.', quote => {
             const li = entry();
-            li.append(el('blockquote', quote.text), el('small', quote.page ? 'Página ' + quote.page : ''));
+            const saveQuote = async fields => {
+              await planner.commitAurora(crypto.randomUUID(),patchQuote(row,quote,fields,today),[],[{kind:'books',before:row}]);
+              await saved(fields.archived ? 'Citação arquivada.' : 'Citação corrigida.');
+            };
+            li.append(el('blockquote', quote.text), el('small', quote.page ? 'Página ' + quote.page : ''),
+              editForm('Corrigir citação',area('Texto corrigido','text') + line('Página corrigida','page','number','min="1"'),
+                'Salvar citação corrigida',quote,data => saveQuote(quoteFields(row,data.text,data.page))),
+              editForm('Arquivar citação','','Confirmar arquivo da citação',quote,() => saveQuote({archived:true})));
             return li;
           }),
           editForm('Nova citação', area('Texto da citação', 'quote') + line('Página da citação', 'page', 'number', 'min="1"'),
             'Guardar citação', {}, async data => {
-              const page = int(data.page);
-              if (page !== null && (page < 1 || (row.pages && page > row.pages))) throw new UserError('Informe uma página dentro da referência.');
-              await planner.save('quotes', { book: row.id, text: required(data.quote), page });
+              const changes = patchQuote(row,null,quoteFields(row,required(data.quote),data.page),today);
+              await planner.commitAurora(crypto.randomUUID(),changes,[],[{kind:'books',before:row}]);
               await saved('Citação guardada.');
             }));
         return node;

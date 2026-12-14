@@ -301,3 +301,15 @@ test('backup valida disponibilidade e blocos sem permitir objetos arbitrários',
   backup.records.studyPlanning[0].windows.seg[0].extra = { content:'inválido' };
   await assert.rejects(ctx.planner.inspectBackup(JSON.stringify(backup)),/Formato interno/);
 });
+
+test('correção e arquivo de citação mantêm os textos anteriores na trilha', async () => {
+  const { ctx, run } = example();
+  await run('cadastrar livro: Livro fictício; citar livro: Livro fictício | Original | 4');
+  await assert.rejects(run('corrigir citação de livro: Livro fictício | Original | Corrigida'),/Confirme/);
+  await run('corrigir citação de livro: Livro fictício | Original | Corrigida',true);
+  assert.match((await run('consultar citações do livro: Livro fictício')).reads[0],/Corrigida · pág. 4/);
+  await run('arquivar citação de livro: Livro fictício | Corrigida',true);
+  assert.match((await run('consultar citações do livro: Livro fictício')).reads[0],/Sem citações/);
+  const history = (await ctx.planner.list('auroraHistory')).filter(row => row.action?.startsWith('quote_'));
+  assert.deepEqual(history.map(row => row.text),['Original','Corrigida']);
+});

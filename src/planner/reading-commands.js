@@ -19,7 +19,7 @@ export function readingCommand(text) {
   if (percent) return { type: 'reading-local', verb: 'percent', percent: Number(percent[1].replace(',', '.')), title: percent[2] };
   const finish = /^terminei esse livro e dou\s+(\d+|uma|duas|tres|quatro|cinco)\s+estrelas?$/u.exec(input);
   if (finish) return { type: 'reading-local', verb: 'finish', rating: count(finish[1]) };
-  const metadata = /^(editar livro|resenhar livro|citar livro|consultar cita[çc][õo]es do livro)\s*:\s*(.+)$/iu.exec(text);
+  const metadata = /^(editar livro|resenhar livro|citar livro|corrigir cita[çc][ãa]o de livro|arquivar cita[çc][ãa]o de livro|consultar cita[çc][õo]es do livro)\s*:\s*(.+)$/iu.exec(text);
   if (metadata) {
     const [title, ...parts] = metadata[2].split('|').map(value => value.trim());
     return { type:'reading-local', verb:normalize(metadata[1]), title, parts };
@@ -49,6 +49,27 @@ export function validateReadingTarget(row, collection) {
       (row.month ? item.month === row.month : item.year === row.year))) {
     throw new UserError('Já existe uma meta para esse período. Atualize a página e tente novamente.');
   }
+}
+
+export function quoteFields(book,text,pageText) {
+  if (!text?.trim() || text.length > 2000) throw new UserError('Informe a citação (até 2.000 caracteres).');
+  const page = pageText ? number(pageText,{min:1,max:book.pages || Infinity,integer:true}) : null;
+  return {book:book.id,text:text.trim(),page};
+}
+
+export function validateQuote(row,list) {
+  if (!list('books').some(item => item.id === row.book)) throw new UserError('A referência mudou.');
+  if (!row.archived && list('quotes').some(item => item.id !== row.id && !item.archived && item.book === row.book &&
+      (item.page ?? null) === row.page && item.text === row.text)) throw new UserError('Essa citação já está registrada.');
+}
+
+export function patchQuote(book,before,fields,today) {
+  const patch = {kind:'quotes',id:before?.id ?? crypto.randomUUID(),before:before ?? null,fields,validate:validateQuote};
+  if (!before || Object.entries(fields).every(([key,value]) => before[key] === value)) return [patch];
+  return [patch,{kind:'auroraHistory',id:crypto.randomUUID(),before:null,silent:true,fields:{
+    action:fields.archived ? 'quote_archive' : 'quote_correction',target:before.id,book:book.id,
+    effective:today,date:new Date().toISOString(),text:before.text,page:before.page ?? null,
+  }}];
 }
 
 export function readingJournal(id, fields, today) {
@@ -120,25 +141,30 @@ export async function prepareReading(ctx, action, plan) {
     return;
   }
   if (action.verb === 'consultar citacoes do livro') {
-    const quotes = (await ctx.planner.list('quotes')).filter(row => row.book === book.id);
+    const quotes = (await ctx.planner.list('quotes')).filter(row => row.book === book.id && !row.archived);
     result(quotes.length ? quotes.map(row => row.text + (row.page ? ' · pág. ' + row.page : '')).join('\n') : 'Sem citações registradas.');
     return;
   }
-  if (action.verb === 'citar livro') {
-    const [text,pageText] = action.parts;
-    if (!text || text.length > 2000 || action.parts.length > 2) throw new UserError('Informe a citação (até 2.000 caracteres) e a página opcional.');
-    const page = pageText ? number(pageText,{min:1,max:book.pages || Infinity,integer:true}) : null;
-    plan.changes.push({ kind:'quotes', id:crypto.randomUUID(), before:null, fields:{book:book.id,text,page},
-      validate:(row,list) => {
-        if (!list('books').some(item => item.id === row.book)) throw new UserError('A referência mudou.');
-        if (list('quotes').some(item => item.book === row.book && (item.page ?? null) === row.page && item.text === row.text)) {
-          throw new UserError('Essa citação já está registrada.');
-        }
-      } });
+  if (['citar livro','corrigir citacao de livro','arquivar citacao de livro'].includes(action.verb)) {
+    const [first,second,third] = action.parts;
+    let before;
+    let fields;
+    if (action.verb === 'citar livro') {
+      if (action.parts.length > 2) throw new UserError('Informe a citação e a página opcional.');
+      fields = quoteFields(book,first,second);
+    } else {
+      const matches = (await ctx.planner.list('quotes')).filter(row => row.book === book.id && !row.archived && row.text === first);
+      if (matches.length !== 1) throw new UserError('Informe o texto exato de uma única citação ativa.');
+      [before] = matches;
+      fields = action.verb === 'arquivar citacao de livro' ? {archived:true} : quoteFields(book,second,third || before.page);
+      plan.requiresConfirmation = true;
+    }
+    plan.changes.push(...patchQuote(book,before,fields,ctx.today));
     if (!plan.changes.some(row => row.kind === 'books' && row.id === book.id)) {
       (plan.checks ??= []).push({kind:'books',before:book});
     }
-    plan.steps.push('Guardar citação · ' + book.name + (page ? ' · pág. ' + page : ''));
+    plan.steps.push((before ? fields.archived ? 'Arquivar citação' : 'Corrigir citação' : 'Guardar citação') + ' · ' + book.name +
+      (fields.page ? ' · pág. ' + fields.page : ''));
     return;
   }
   if (['editar livro','resenhar livro'].includes(action.verb)) {

@@ -304,3 +304,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - A verificação móvel autenticada cobre duas janelas no mesmo dia, remoção independente, cadastro de entrevista, lembrete, compromisso e arquivamento, além de upload visual e remoção da referência de foto. A imagem sintética usada pelo teste agora tem um PNG íntegro para permitir a verificação real de decodificação.
 - Próximo ponto exato: completar correção e arquivamento de citações em `src/planner/reading-commands.js` e `src/planner/library.js`. Depois revisar vínculos de Metas e Projetos no cenário mensal, sem antecipar a implementação do Grupo 3.
+
+- Biblioteca corrige e arquiva citações pela interface ou pela Aurora. O texto anterior e a página permanecem na trilha de auditoria, e a consulta de citações ativas omite os arquivos. Alterações pela Aurora exigem confirmação.
+- Próximo ponto exato: em `src/planner/goals.js` e `src/planner/projects.js`, cobrir pela interface os vínculos e as correções concorrentes que a matriz já cobre pela Aurora. Em seguida, validar os balanços mistos e o fechamento funcional do Grupo 2 antes de avançar para Finanças.
