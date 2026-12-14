@@ -148,7 +148,7 @@ export async function saveLife(ctx, kind, input, id, identity = {}, before) {
       validateLifeRecord(kind,row,list);
     };
     if (id && before?.id === id) {
-      const legacy = before.scheduled ? [await lifeAgendaPatch(ctx,before,after,'Organização da casa')] : [];
+      const legacy = before.scheduled && ctx.planner.canCommitMixed ? [await lifeAgendaPatch(ctx,before,after,'Organização da casa')] : [];
       await ctx.planner.commitAurora(crypto.randomUUID(),[{kind,id,before,fields:values,validate}],legacy);
       return after;
     }
@@ -157,7 +157,7 @@ export async function saveLife(ctx, kind, input, id, identity = {}, before) {
   if (id && before?.id === id && ['utilizacoes','cuidados','atendimentos','sintomas'].includes(kind) &&
       Object.entries(values).some(([key,value]) => value !== (before[key] ?? ''))) {
     const category = kind === 'cuidados' ? 'Beleza e autocuidado' : 'Saúde';
-    const legacy = ['cuidados','atendimentos'].includes(kind) && before.scheduled ? [await lifeAgendaPatch(ctx,before,values,category)] : [];
+    const legacy = ['cuidados','atendimentos'].includes(kind) && before.scheduled && ctx.planner.canCommitMixed ? [await lifeAgendaPatch(ctx,before,values,category)] : [];
     await ctx.planner.commitAurora(crypto.randomUUID(), [
       { kind, id, before, fields:values, validate:(row,list) => validateLifeRecord(kind,row,list) },
       lifeCorrection(kind,before,ctx.today),
@@ -165,7 +165,7 @@ export async function saveLife(ctx, kind, input, id, identity = {}, before) {
     return {...before,...values};
   }
   if (kind === 'familia' && id && before?.id === id) {
-    const legacy = before.scheduled ? [await lifeAgendaPatch(ctx,before,values,'Filhos')] : [];
+    const legacy = before.scheduled && ctx.planner.canCommitMixed ? [await lifeAgendaPatch(ctx,before,values,'Filhos')] : [];
     await ctx.planner.commitAurora(crypto.randomUUID(),[{kind,id,before,fields:values,
       validate:(row,list) => validateLifeRecord(kind,row,list)},familyAudit(before,ctx.today)],legacy);
     return {...before,...values};
@@ -347,10 +347,10 @@ export async function familyOccurrencePlan(ctx, row) {
   const anchor = row.occurrenceAnchor ?? row.date;
   const offset = row.recurring === 'anual' ? step * 12 : step;
   const date = ['mensal','anual'].includes(row.recurring) ? advanceMonth(anchor,offset) : periodDate(row.date,row.recurring);
-  if (row.scheduled && (!ctx.enabledModules.includes('agenda') || !ctx.planner.canCommitMixed)) {
+  if (row.scheduled && ctx.planner.canCommitMixed && !ctx.enabledModules.includes('agenda')) {
     throw new UserError('Ative a Agenda autenticada para repetir o registro familiar vinculado.');
   }
-  const scheduled = Boolean(row.scheduled);
+  const scheduled = Boolean(row.scheduled && ctx.planner.canCommitMixed);
   const fields = {...await lifeFields('familia',{...row,date,status:'previsto'}),origin,occurrenceIndex:step,
     occurrenceAnchor:anchor,scheduled};
   const changes = [{kind:'familia',id,before:null,fields,validate:(candidate,rows) => {

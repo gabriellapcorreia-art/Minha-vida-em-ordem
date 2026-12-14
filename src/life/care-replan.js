@@ -5,8 +5,8 @@ import { lifeCorrection, lifeAgendaPatch, lifeEventFields, validDate, validateLi
 import { hairCare, nextRoutine, routineOccurs, routineToday } from './recurrence.js';
 
 export function careReplanCommand(text) {
-  const match = /^replanejar etapa capilar\s*:\s*([^|]+)\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(\d+)\s*dias?$/iu.exec(text);
-  return match ? { type:'care-replan', name:match[1].trim(), date:match[2], interval:Number(match[3]) } : null;
+  const match = /^replanejar etapa capilar\s*:\s*([^|]+)\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(\d+)\s*dias?(?:\s*\|\s*produto\s*=\s*(.+))?$/iu.exec(text);
+  return match ? { type:'care-replan', name:match[1].trim(), date:match[2], interval:Number(match[3]), product:match[4]?.trim() } : null;
 }
 
 export async function prepareCareReplan(ctx, action, plan) {
@@ -26,6 +26,14 @@ export async function prepareCareReplan(ctx, action, plan) {
   const seriesRoot = row.seriesRoot ?? row.id;
   const {id: previousId, until, ...base} = row;
   const replacement = {...base, seriesRoot, date:action.date, status:'previsto', recurring:'nenhuma', intervalDays:action.interval};
+  let product;
+  if (action.product) {
+    const matchingProducts = (await ctx.planner.list('produtos')).filter(item => 'produtos:' + item.id === action.product || normalize(item.name) === normalize(action.product));
+    if (matchingProducts.length !== 1) throw new UserError('Informe o título de um único produto cadastrado.');
+    product = matchingProducts[0];
+    replacement.product = 'produtos:' + product.id;
+    (plan.checks ??= []).push({kind:'produtos',before:matchingProducts[0]});
+  }
   const dayBefore = new Date(Date.parse(action.date) - 86400000).toISOString().slice(0,10);
   const previousNext = routineOccurs(row,action.date) ? action.date : nextRoutine(row,dayBefore);
   const exceptions = rows.filter(item => item.origin === seriesRoot && item.date >= action.date);
@@ -43,7 +51,7 @@ export async function prepareCareReplan(ctx, action, plan) {
   }
   plan.requiresConfirmation = true;
   plan.steps.push('A partir de ' + action.date + ', replanejar ' + row.name + ' a cada ' + action.interval + ' dia(s). Próxima etapa no plano anterior: ' + previousNext +
-    '. Exceções preservadas: ' + exceptions.length + '. A primeira previsão do novo plano é ' + action.date + '.');
+    '. Exceções preservadas: ' + exceptions.length + '. A primeira previsão do novo plano é ' + action.date + (product ? ' com ' + product.name : '') + '.');
   (plan.checks ??= []).push({kind:'cuidados',filter:{},rows});
   plan.changes.push({kind:'cuidados', id:previousId, before:row,fields:{until:action.date}},
     {kind:'cuidados',id,before:null,fields:replacement},lifeCorrection('cuidados',row,ctx.today));

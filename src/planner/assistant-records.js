@@ -122,7 +122,7 @@ export async function prepareRecordCommand(ctx, action, plan) {
   }
   if (['tratamentos','documentos'].includes(kind)) throw new UserError('Use a tela do módulo para modificar tratamentos ou anexos.');
   const house = kind === 'tarefasdomesticas';
-  const occurrence = (kids || house) && fields.ocorrencia && dateValue(fields.ocorrencia,ctx.today);
+  const occurrence = (kids || house || kind === 'cuidados') && fields.ocorrencia && dateValue(fields.ocorrencia,ctx.today);
   if (occurrence) delete fields.ocorrencia;
   const old = action.verb === 'criar' ? null : unique(occurrence ? rows.filter(row => row.date === occurrence) : rows,name);
   if (kids && action.verb === 'repetir') {
@@ -135,7 +135,7 @@ export async function prepareRecordCommand(ctx, action, plan) {
   }
 
   if (!name || name.length > 150) throw new UserError('Informe um título de até 150 caracteres.');
-  if ((old?.scheduled && !kids && !house && !['atendimentos','cuidados'].includes(kind)) || (!kids && !house && old?.origin) || old?.source) throw new UserError('Altere o registro pela tela para manter os vínculos sincronizados.');
+  if ((old?.scheduled && !kids && !house && !['atendimentos','cuidados'].includes(kind)) || (!kids && !house && kind !== 'cuidados' && old?.origin) || old?.source) throw new UserError('Altere o registro pela tela para manter os vínculos sincronizados.');
   const status = templates[kind]?.[1].status?.options;
   const values = old ? {} : { name };
   const dates = scope ? ['day'] : ['date','due','deadline'].filter(field => templates[kind]?.[1][field]);

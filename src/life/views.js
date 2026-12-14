@@ -203,11 +203,12 @@ export function lifeView(group) {
             const review = el('div');
             review.setAttribute('aria-live','polite');
             node.append(editForm('Replanejar próximas etapas',
-              line('Vigência','date','date','required') + line('Intervalo em dias','interval','number','required min="1" max="365"'),
+              line('Vigência','date','date','required') + line('Intervalo em dias','interval','number','required min="1" max="365"') +
+              select('Produto a partir da vigência','product',new Map(datasets.produtos.map(item => ['produtos:' + item.id,item.name])), 'Manter o produto'),
               'Propor mudança',{date:ctx.today,interval:row.intervalDays},async data => {
                 review.replaceChildren();
                 const plan = {changes:[],steps:[],legacy:[]};
-                await prepareCareReplan(ctx,{name:row.name,date:data.date,interval:Number(data.interval)},plan);
+                await prepareCareReplan(ctx,{name:row.name,date:data.date,interval:Number(data.interval),product:data.product},plan);
                 review.append(el('p',plan.steps[0]),editor('', 'Aplicar replanejamento', {}, async () => {
                   await ctx.planner.commitAurora(crypto.randomUUID(),plan.changes,plan.legacy,plan.checks);
                   await ctx.saved('Cronograma replanejado.');
