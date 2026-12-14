@@ -1,3 +1,4 @@
+import { fitnessReport, fitnessSummary } from './fitness-summary.js';
 import { hairCare, nextRoutine, routineToday } from './recurrence.js';
 import { bowelView } from './bowel.js';
 import { UserError } from '../errors.js';
@@ -272,6 +273,13 @@ export function lifeView(group) {
         { month: ctx.today.slice(0, 7),scope:'pessoal' }, data => update(data.month,data.scope)), preview,balance,accountBalances));
     }
     if (group === 'fitness') {
+      const performance = el('div');
+      performance.setAttribute('aria-live','polite');
+      const compare = period => performance.replaceChildren(...fitnessReport(fitnessSummary(datasets.treinos,ctx.today,period))
+        .map(text => el('p',text)));
+      compare('semana');
+      result.push(card('Comparar períodos de treino',editor(select('Período','period',{semana:'Semana',mes:'Mês'}),
+        'Consultar comparação',{period:'semana'},data => compare(data.period)),performance));
       const meals = await ctx.planner.list('refeicoes');
       const todayMeals = meals.filter(row => row.date === ctx.today);
       const health = el('a','Abrir registros de alimentação');

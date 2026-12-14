@@ -435,6 +435,11 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const care = await executeBatch(p2,await prepareBatch({...careCtx,planner:p2},'Qual a etapa capilar de hoje?'));
   assert.match(care.reads.join(' '),/Lavagem alternada fictícia/);
   assert.equal((await pB.list('cuidados')).length,0);
+  await p1.save('treinos',{name:'Treino fictício realizado',modality:'Artes marciais',date:today,status:'realizado'});
+  await p1.save('treinos',{name:'Treino fictício cancelado',modality:'Academia',date:today,status:'cancelado'});
+  const training = await executeBatch(p2,await prepareBatch({...familyCtx,planner:p2,enabledModules:['fitness']},
+    'Como foram meus treinos nesta semana?'));
+  assert.match(training.reads[0],/1 realizado.*1 cancelado/);
 
 
   console.log('Persistência, sessões, backup com foto, monitor sem app e prévia autenticada verificados.');

@@ -399,3 +399,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - Beleza ganhou estágios adicionais, skincare diurno e noturno e intervalos em dias. A tela e a Aurora consultam o cronograma do dia sem inferir execução e indicam dias sem lavagem quando houver um cronograma. Casa ganhou categorias e previsão com última execução. Os testes cobrem alternância e exceção cancelada.
 - Próximo ponto exato: conferir a execução integrada e fechar a cobertura de correções de utilização em Saúde, metas e comparação em Atividade Física, histórico dos ajustes de Beleza e vínculos de Casa com Hábitos e Compras. A matriz está em [Rotinas do Grupo 3](docs/GRUPO-3-ROTINAS.md).
+
+- Atividade Física usa o mesmo balanço comparável de semana e mês na tela e na Aurora. São separados planejados, realizados, cancelados e dias sem registro. A ausência de base histórica aparece como informação indisponível.
+- Próximo ponto exato: ampliar as metas e o histórico de cargas em Atividade Física e os vínculos de Casa com Agenda, Hábitos e Compras. Revisar os cenários mobile de Família e Saúde Intestinal pendentes na matriz antes do cenário mensal completo do Grupo 3.

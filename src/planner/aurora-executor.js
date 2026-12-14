@@ -1,3 +1,4 @@
+import { fitnessQuery, fitnessReport, fitnessSummary } from '../life/fitness-summary.js';
 import { hairCare, routineToday } from '../life/recurrence.js';
 import { bowelCommand, prepareBowel } from '../life/bowel.js';
 import { financeCommand, prepareFinance } from './finance-commands.js';
@@ -21,6 +22,8 @@ const days = { hoje: 0, amanha: 1 };
 const frequencies = { diariamente: 'diaria', semanalmente: 'semanal', mensalmente: 'mensal' };
 
 export function parseOperation(text) {
+  const fitness = fitnessQuery(text);
+  if (fitness) return fitness;
   const query = normalize(text).replace(/[.!?]$/,'');
   if (['qual e meu autocuidado de hoje','qual a etapa capilar de hoje'].includes(query)) return {type:'care-today'};
   const bowel = bowelCommand(text);
@@ -77,7 +80,7 @@ export async function prepareBatch(ctx, input) {
   if (new Set(parts.map(normalize)).size !== parts.length) throw new UserError('Há comandos repetidos na mesma mensagem.');
   const specs = parts.map(part => {
     const parsed = parseOperation(part);
-    if (['daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel','care-today'].includes(parsed?.type)) return parsed;
+    if (['daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel','care-today','fitness-report'].includes(parsed?.type)) return parsed;
     const action = ctx.planner.canCommitMixed && legacyCommand(part, ctx.today);
     return action ? { type: 'legacy', action } : parsed;
   });
@@ -85,6 +88,11 @@ export async function prepareBatch(ctx, input) {
   const plan = { id: uuid(), requiresConfirmation: false, steps: [], changes: [], legacy: [] };
   for (const action of specs) {
     switch (action.type) {
+      case 'fitness-report': {
+        moduleEnabled(ctx,'fitness');
+        (plan.reads ??= []).push(...fitnessReport(fitnessSummary(await ctx.planner.list('treinos'),ctx.today,action.period)));
+        break;
+      }
       case 'care-today': {
         moduleEnabled(ctx,'beleza');
         const care = await ctx.planner.list('cuidados');

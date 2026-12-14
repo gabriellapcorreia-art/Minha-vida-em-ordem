@@ -344,3 +344,11 @@ test('cronograma mostra dias alternados sem inventar execução e preserva exce�
   assert.equal(routineToday([row],'2027-02-03')[0].status,'previsto');
   assert.deepEqual(routineToday([row,{...row,id:'excecao',origin:row.id,date:'2027-02-03',status:'cancelado'}],'2027-02-03'),[]);
 });
+
+test('comparação de treino distingue falta de dados de cancelamento', async () => {
+  const {fitnessReport,fitnessSummary} = await import('../src/life/fitness-summary.js');
+  const rows = [{date:'2027-02-01',status:'realizado'},{date:'2027-02-01',status:'previsto'},{date:'2027-02-02',status:'cancelado'}];
+  const summary = fitnessSummary(rows,'2027-02-03','semana');
+  assert.deepEqual(summary.current,{planned:1,done:1,cancelled:1,missing:1,count:3});
+  assert.match(fitnessReport(summary)[1],/sem registros para comparação/);
+});
