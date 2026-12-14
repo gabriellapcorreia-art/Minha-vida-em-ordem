@@ -22,6 +22,8 @@ export function studyCommand(text) {
   const questions = /^fiz\s+(\d+)\s+questoes\s+e\s+acertei\s+(\d+)(?:\s+em\s+(.+))?$/u.exec(fixed);
   if (questions) return { type: 'study', verb: 'questions', count: Number(questions[1]), correct: Number(questions[2]), title: questions[3] };
   if (fixed === 'nao consegui estudar ontem. reorganize meu planejamento') return { type: 'study', verb: 'replan' };
+  const missed = /^nao consegui estudar (hoje|ontem)$/.exec(fixed);
+  if (missed) return { type: 'study', verb: 'missed', day: missed[1] };
   if (fixed === 'quais materias preciso revisar esta semana') return { type: 'study', verb: 'reviews' };
   if (fixed === 'quanto evolui nos estudos neste mes') return { type: 'study', verb: 'summary' };
   const schedule = /^programar revisoes?:\s*(.+?)\s*\|\s*([\d,\s]+)$/u.exec(fixed);
@@ -127,11 +129,32 @@ export async function prepareStudy(ctx, action, plan) {
     result(upcoming.length ? upcoming.map(row => row.name + ' · ' + row.date).join(' · ') : 'Nenhuma revisão registrada para o restante da semana.');
     return;
   }
+  if (['replan','missed'].includes(action.verb)) {
+    const day = dateFor(action.day ?? 'ontem', ctx.today);
+    const declared = (await ctx.planner.list('auroraHistory')).some(row =>
+      row.action === 'study_day_missed' && row.effective === day) ||
+      plan.changes.some(row => row.fields.action === 'study_day_missed' && row.fields.effective === day);
+    if (sessions.some(row => row.day === day)) throw new UserError('Há uma sessão no dia indicado. Confira antes de registrar que não estudou.');
+    if (!declared) {
+      create('auroraHistory', { action: 'study_day_missed', effective: day, date: new Date().toISOString() }, (_, list) => {
+        if (list('sessions').some(row => row.day === day) || list('auroraHistory').some(row =>
+          row.action === 'study_day_missed' && row.effective === day)) throw new UserError('Os registros de estudo deste dia mudaram.');
+      });
+      plan.steps.push('Registrar dia sem estudo informado · ' + day);
+    } else if (action.verb === 'missed') result('O dia sem estudo já foi registrado.');
+    if (action.verb === 'missed') return;
+  }
   if (action.verb === 'summary') {
     const current = sessions.filter(row => row.day >= periodStart(ctx.today, 'mes') && row.day <= ctx.today);
-    if (!current.length) result('Sem sessões de estudo registradas neste mês.');
-    else result(current.length + ' sessão(ões) · ' + current.reduce((sum, row) => sum + (row.minutes ?? 0), 0) +
-      ' minutos registrados · ' + current.reduce((sum, row) => sum + (row.correct ?? 0), 0) + ' acertos registrados.');
+    const studiedDays = new Set(current.map(row => row.day));
+    const history = await ctx.planner.list('auroraHistory');
+    const missed = new Set(history.filter(row => row.action === 'study_day_missed' &&
+      row.effective >= periodStart(ctx.today, 'mes') && row.effective <= ctx.today &&
+      !studiedDays.has(row.effective)).map(row => row.effective));
+    const summary = current.length ? current.length + ' sessão(ões) · ' + current.reduce((sum, row) => sum + (row.minutes ?? 0), 0) +
+      ' minutos registrados · ' + current.reduce((sum, row) => sum + (row.correct ?? 0), 0) + ' acertos registrados.' :
+      'Sem sessões de estudo registradas neste mês.';
+    result(summary + (missed.size ? ' ' + missed.size + ' dia(s) sem estudo informado(s).' : ''));
     return;
   }
   if (action.verb === 'replan') {
@@ -151,7 +174,12 @@ export async function prepareStudy(ctx, action, plan) {
       if (index > 30) throw new UserError('Nenhum dia livre para revisão nos próximos 30 dias.');
       const day = future(ctx.today, index);
       occupied.add(row.studyTopic + ':' + day);
-      update('reminders', row, { date: day });
+      update('reminders', row, { date: day }, (_, list) => {
+        if (list('reminderMarks').some(mark => mark.reminder === row.id && mark.date === previous && (mark.done || mark.skipped)) ||
+          list('reminders').some(item => item.id !== row.id && item.studyTopic === row.studyTopic && item.date === day && !item.archived)) {
+          throw new UserError('A programação de revisão mudou. Revise a proposta.');
+        }
+      });
       plan.steps.push(row.name + ' · ' + previous + ' → ' + day);
     }
     return;

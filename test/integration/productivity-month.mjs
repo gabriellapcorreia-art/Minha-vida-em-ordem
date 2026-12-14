@@ -30,6 +30,8 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   assert.match((await otherStore.list('agenda')).find(row => row.id === examId).inicio, /^2027-04-19T18:00/);
   await assert.rejects(run(month + '09', 'Não consegui estudar ontem. Reorganize meu planejamento.'), /Confirme/);
   await run(month + '09', 'Não consegui estudar ontem. Reorganize meu planejamento.', true);
+  const studySummary = await run(month + '10', 'Quanto evoluí nos estudos neste mês?', false, second, otherStore);
+  assert.match(studySummary.reads[0], /1 dia\(s\) sem estudo informado/);
   await run(month + '11', 'cadastrar livro: Livro do mês; retomar livro: Livro do mês; Li dez páginas hoje');
   await run(month + '12', 'criar hábitos: Leitura mensal fictícia');
   await run(month + '12', 'vincular hábito de leitura: Livro do mês | Leitura mensal fictícia');

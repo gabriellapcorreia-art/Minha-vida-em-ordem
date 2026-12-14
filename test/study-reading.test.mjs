@@ -25,6 +25,11 @@ test('estudo registra duração e questões na mesma sessão, com revisão aprov
   await run('Não consegui estudar ontem. Reorganize meu planejamento.', true);
   assert.equal((await ctx.planner.list('reminders'))[0].date, '2027-03-06');
   assert.match((await run('Quanto evoluí nos estudos neste mês?')).reads[0], /120 minutos.*14 acertos/);
+  assert.match((await run('Quanto evoluí nos estudos neste mês?')).reads[0], /1 dia\(s\) sem estudo informado/);
+  await run('Não consegui estudar ontem.');
+  assert.equal((await ctx.planner.list('auroraHistory')).filter(row => row.action === 'study_day_missed').length, 1);
+  await run('Estudei 10 minutos de Direito Penal ontem.');
+  assert.doesNotMatch((await run('Quanto evoluí nos estudos neste mês?')).reads[0], /sem estudo informado/);
 });
 
 test('leitura distingue páginas, percentual, sessão e referência ambígua', async () => {
