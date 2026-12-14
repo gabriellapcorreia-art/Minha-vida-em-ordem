@@ -392,6 +392,13 @@ test('corrigir omissão preserva orientação registrada e histórico privado', 
   assert.equal((await planner.list('utilizacoes'))[0].outcome,'utilizado');
   assert.equal((await planner.list('tratamentos'))[0].instruction,'Orientação fictícia');
   assert.equal((await planner.list('auroraHistory')).find(row => row.target === entry.id).previous.outcome,'omitido');
+  const snapshot = await planner.exportBackup();
+  const reopened = store();
+  await reopened.restoreBackup(JSON.stringify(snapshot));
+  assert.equal((await reopened.list('auroraHistory')).find(row => row.target === entry.id).previous.outcome,'omitido');
+  snapshot.records.auroraHistory.find(row => row.target === entry.id).previous.outcome = {unexpected:true};
+  await assert.rejects(reopened.restoreBackup(JSON.stringify(snapshot)),/Formato interno/);
+
 });
 
 test('comparação física lê somente exercícios realizados e mantém ausências de medidas explícitas', async () => {

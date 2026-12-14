@@ -437,7 +437,7 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const healthPlain = await openBackup(healthCipher,password);
   assert.ok(await p2.inspectBackup(healthPlain));
   await assert.rejects(pB.inspectBackup(healthPlain),/desta conta/);
-  console.log('Saúde Intestinal preservou ocorrências separadas, backup e isolamento de contas.');
+  console.log('Saúde Intestinal e correções de utilização preservadas no backup com isolamento de contas.');
   const careCtx = {...familyCtx,enabledModules:['beleza','casa']};
   await p1.save('cuidados',{name:'Lavagem alternada fictícia',type:'lavagem',date:today,intervalDays:2,status:'previsto'});
   const care = await executeBatch(p2,await prepareBatch({...careCtx,planner:p2},'Qual a etapa capilar de hoje?'));

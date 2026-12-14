@@ -37,6 +37,16 @@ function studyObject(kind, field, value) {
   return false;
 }
 
+function lifeAuditSnapshot(kind, row, key, value) {
+  if (kind !== 'auroraHistory' || key !== 'previous' || !value || Object.getPrototypeOf(value) !== Object.prototype) return false;
+  const fields = {
+    utilizacoes_correction: ['treatment','outcome','date','time'],
+    cuidados_correction: ['type','date','status','recurring','intervalDays'],
+  }[row.action];
+  return Array.isArray(fields) && Object.keys(value).length === fields.length && fields.every(name =>
+    Object.hasOwn(value,name) && (typeof value[name] === 'string' || name === 'intervalDays' && Number.isInteger(value[name])));
+}
+
 function sanitize(kind, row) {
   if (!row || Object.getPrototypeOf(row) !== Object.prototype) throw new UserError('Registro de backup inválido.');
   if (!['checklistMarks', 'reminderMarks'].includes(kind) && !idPattern.test(row.id ?? '')) {
@@ -46,7 +56,7 @@ function sanitize(kind, row) {
   for (const [key, value] of Object.entries(row)) {
     if (['__proto__', 'prototype', 'constructor'].includes(key) ||
         value && typeof value === 'object' && (!Array.isArray(value) || value.some(item => item != null && typeof item === 'object')) &&
-        !studyObject(kind,key,value)) {
+        !studyObject(kind,key,value) && !lifeAuditSnapshot(kind,row,key,value)) {
       throw new UserError('Formato interno do backup inválido.');
     }
     if (value && (templates[kind]?.[1]?.[key]?.type === 'url' || kind === 'books' && key === 'link')) safeLink(value);

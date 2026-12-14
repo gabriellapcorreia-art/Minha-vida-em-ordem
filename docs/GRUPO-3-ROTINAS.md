@@ -2,12 +2,12 @@
 
 | Área | Cobertura em desenvolvimento | Próximo critério |
 | --- | --- | --- |
-| Família | Recorrências familiares e edição de ocorrência individual, com vínculos existentes mantidos | Cobrir pela interface móvel todas as modalidades familiares e sincronização de exceções |
+| Família | Recorrências, edição de ocorrência individual e validação móvel em ampliação | Exercitar cada modalidade com seus vínculos, incluindo documentos, despesas, previdência e exceções sincronizadas |
 | Saúde Intestinal | Estados acessíveis, visualização Bristol, registros independentes, fonte alimentar compartilhada e confirmações locais | Exercitar no iPhone o ditado e lembretes; verificar a apresentação e a restauração autenticada após alimentação |
-| Saúde geral | Uso ou omissão informados sem alterar tratamentos, profissionais e vínculo financeiro de consultas | Completar correções de utilização, ginecologia e calendário de check-ups, preservando as instruções registradas |
-| Atividade Física | Modalidades livres, semana de treino, hidratação e leitura da alimentação existente | Fechar metas, evolução por modalidades e comparação de períodos |
-| Beleza | Etapas personalizáveis, intervalos em dias, leitura do dia e previsão de dias sem lavagem | Validar mudança de cronograma, históricos e reposição com múltiplos produtos |
-| Casa | Ambientes e tipos de tarefa, previsão por frequência e última execução registrada | Testar vínculos com Hábitos e Compras e o efeito de correções na série |
+| Saúde geral | Uso ou omissão com histórico de correções, check-ups e ginecologia vinculáveis à Agenda | Exercitar os ciclos completos com documentos, despesas e lembretes, incluindo tratamentos e ciclo menstrual |
+| Atividade Física | Modalidades livres, semana de treino, hidratação, alimentação e comparação de exercícios realizados e medidas | Vincular metas existentes a indicadores físicos e validar fotografias privadas no fluxo integrado |
+| Beleza | Etapas personalizáveis, intervalos, consulta por data, histórico de mudanças, troca e adiamento aprovados | Replanejar série com data de vigência, preservar Agenda e validar periodicidades e reposições |
+| Casa | Ambientes, previsão por frequência, última execução e conclusão conjunta com Agenda, Hábitos e Compras | Exercitar correções, reagendamentos e reversão com reposição no mês integrado |
 
 Cenário mensal integrado, homologação persistente, ditado e avisos físicos permanecem separados da validação descartável.
 
