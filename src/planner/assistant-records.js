@@ -2,7 +2,7 @@ import { materializeAgenda } from './agenda-rules.js';
 import { UserError } from '../errors.js';
 import { localDateTime, nextDay, normalize, toInstant } from '../domain.js';
 import { groups, templates } from '../life/catalog.js';
-import { familyAudit, familyHabit, familyOccurrencePlan, houseReference, lifeAgendaPatch, lifeEventFields, lifeFields, lifeCorrection, validateHouseEdit, validateLifeRecord } from '../life/operations.js';
+import { familyAudit, familyHabit, familyOccurrencePlan, houseReference, lifeAgendaPatch, lifeFields, lifeCorrection, validateHouseEdit, validateLifeRecord } from '../life/operations.js';
 
 const catalog = new Map(Object.entries(groups).flatMap(([route, group]) =>
   Object.entries(group.entities).filter(([kind]) => !['extratos','intestino'].includes(kind)).map(([kind, [label]]) => [kind, { route, label }])));
@@ -189,12 +189,7 @@ export async function prepareRecordCommand(ctx, action, plan) {
   if ((house || ['atendimentos','cuidados'].includes(kind)) && old?.scheduled) {
     plan.legacy.push(await lifeAgendaPatch(ctx,old,validated,house ? 'Organização da casa' : kind === 'cuidados' ? 'Beleza e autocuidado' : 'Saúde'));
   }
-  if (kids && old?.scheduled) {
-    if (!ctx.enabledModules.includes('agenda') || !ctx.planner.canCommitMixed) throw new UserError('Ative a Agenda autenticada para atualizar o compromisso vinculado.');
-    const event = (await ctx.store.list('agenda')).find(row => row.id === old.id);
-    if (!event) throw new UserError('Compromisso vinculado indisponível.');
-    plan.legacy.push({table:'agenda',id:old.id,before:event,fields:lifeEventFields({...old,...validated},'Filhos',ctx.zone)});
-  }
+  if (kids && old?.scheduled) plan.legacy.push(await lifeAgendaPatch(ctx,old,validated,'Filhos'));
   plan.requiresConfirmation = true;
   plan.steps.push(action.verb + ' ' + name + (scope ? ' · ' + scope.name : ''));
   if (kids && old) plan.changes.push(familyAudit(old,ctx.today));

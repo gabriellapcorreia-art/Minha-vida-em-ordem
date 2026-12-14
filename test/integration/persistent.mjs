@@ -642,6 +642,16 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
       assert.deepEqual([savedFamily.type,savedFamily.child],[type,'dependentes:' + secondMobileChild.id]);
       if (field) assert.equal(savedFamily[field],reference);
     }
+    const mobileSchool = page.getByRole('heading',{name:'Família móvel fictícia · escolar',exact:true}).locator('..');
+    await mobileSchool.getByText('Editar registro',{exact:true}).click();
+    await mobileSchool.locator('select[name=recurring]').selectOption('semanal');
+    await mobileSchool.getByRole('button',{name:'Salvar registro',exact:true}).click();
+    await mobileSchool.getByText('Frequência · Semanal',{exact:true}).waitFor();
+    await mobileSchool.getByRole('button',{name:'Criar próxima ocorrência',exact:true}).click();
+    await page.getByRole('heading',{name:'Família móvel fictícia · escolar',exact:true}).nth(1).waitFor();
+    const schoolRows = (await otherDevice.list('familia')).filter(row => row.name === 'Família móvel fictícia · escolar');
+    assert.equal(schoolRows.length,2);
+    assert.ok(schoolRows.every(row => row.document === 'documentos:' + schoolDoc.id));
     console.log('Interface móvel registrou modalidades familiares em espaços distintos e preservou as referências.');
 
 

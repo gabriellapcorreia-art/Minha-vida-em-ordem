@@ -166,13 +166,7 @@ export async function saveLife(ctx, kind, input, id, identity = {}, before) {
     return {...before,...values};
   }
   if (kind === 'familia' && id && before?.id === id) {
-    const legacy = [];
-    if (before.scheduled && ctx.planner.canCommitMixed) {
-      if (!ctx.enabledModules.includes('agenda')) throw new UserError('Ative a Agenda para alterar o compromisso vinculado.');
-      const event = (await ctx.store.list('agenda')).find(item => item.id === id);
-      if (!event) throw new UserError('Compromisso vinculado indisponível.');
-      legacy.push({table:'agenda',id,before:event,fields:lifeEventFields({...before,...values},'Filhos',ctx.zone)});
-    }
+    const legacy = before.scheduled ? [await lifeAgendaPatch(ctx,before,values,'Filhos')] : [];
     await ctx.planner.commitAurora(crypto.randomUUID(),[{kind,id,before,fields:values,
       validate:(row,list) => validateLifeRecord(kind,row,list)},familyAudit(before,ctx.today)],legacy);
     return {...before,...values};
@@ -354,7 +348,10 @@ export async function familyOccurrencePlan(ctx, row) {
   const anchor = row.occurrenceAnchor ?? row.date;
   const offset = row.recurring === 'anual' ? step * 12 : step;
   const date = ['mensal','anual'].includes(row.recurring) ? advanceMonth(anchor,offset) : periodDate(row.date,row.recurring);
-  const scheduled = !!row.scheduled && ctx.enabledModules.includes('agenda') && ctx.planner.canCommitMixed;
+  if (row.scheduled && (!ctx.enabledModules.includes('agenda') || !ctx.planner.canCommitMixed)) {
+    throw new UserError('Ative a Agenda autenticada para repetir o registro familiar vinculado.');
+  }
+  const scheduled = Boolean(row.scheduled);
   const fields = {...await lifeFields('familia',{...row,date,status:'previsto'}),origin,occurrenceIndex:step,
     occurrenceAnchor:anchor,scheduled};
   const changes = [{kind:'familia',id,before:null,fields,validate:(candidate,rows) => {

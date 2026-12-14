@@ -229,7 +229,7 @@ export function lifeView(group) {
             }));
           }
           if (row.date && ctx.enabledModules.includes('agenda') &&
-              (kind === 'familia' && ['compromisso','escolar','extra','conexao','passeio','tradicao','tarefa'].includes(row.type) && row.status !== 'arquivado' || ['cuidados', 'tarefasdomesticas', 'atendimentos', 'social', 'roteiros'].includes(kind) || kind === 'espiritual' && row.type === 'compromisso')) {
+              (kind === 'familia' && ['compromisso','escolar','extra','saude','vitamina','conexao','passeio','tradicao','tarefa','desenvolvimento'].includes(row.type) && row.status !== 'arquivado' || ['cuidados', 'tarefasdomesticas', 'atendimentos', 'social', 'roteiros'].includes(kind) || kind === 'espiritual' && row.type === 'compromisso')) {
             node.append(editor('', 'Enviar para agenda', {}, async () => {
               await executeLifeOperation(ctx, { type: 'sincronizar_compromisso', record: row, category: groups[group].title });
               await ctx.planner.save(kind, { scheduled: true }, row.id);
