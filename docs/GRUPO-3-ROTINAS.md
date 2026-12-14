@@ -30,3 +30,5 @@ O replanejamento com vigência mantém o segmento anterior da série e preserva 
 A meta por dias com treino realizado é calculada nos registros existentes e pode ser configurada em Metas ou pela Aurora. Evolução compara janelas equivalentes. Validação de fotografia privada e outros indicadores como metas automáticas permanece aberta.
 
 Casa preserva o identificador do compromisso ao reagendar um registro vinculado pela interface ou pela Aurora. A conclusão de tarefas vinculadas usa o lote dedicado. A reversão integral com reposição e a validação de todos os tipos de tarefa continuam abertas.
+
+Procedimentos e etapas individuais vinculados à Agenda mantêm o compromisso existente ao corrigir horário, data ou produto. O histórico inclui produto e horário anteriores. O compromisso vinculado continua disponível para o checklist de Agenda. Falta executar vínculos diretos com Hábitos e a edição de séries de Beleza que já possuem compromissos vinculados.

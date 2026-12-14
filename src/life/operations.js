@@ -37,6 +37,7 @@ export function lifeCorrection(kind, row, today) {
   return { kind:'auroraHistory', id:crypto.randomUUID(), before:null, silent:true, fields:{
     action:kind + '_correction', target:row.id, effective:today, date:new Date().toISOString(),
     previous:Object.fromEntries(keys.map(key => [key,row[key] ?? ''])),
+    ...(kind === 'cuidados' && {previousProduct:row.product ?? '',previousTime:row.time ?? ''}),
   }};
 }
 
@@ -150,10 +151,11 @@ export async function saveLife(ctx, kind, input, id, identity = {}, before) {
   if (kind === 'familia') values.habit = input.habit === undefined || input.habit === before?.habit ? before?.habit ?? '' : await familyHabit(ctx,input.habit);
   if (id && before?.id === id && ['utilizacoes','cuidados'].includes(kind) &&
       Object.entries(values).some(([key,value]) => value !== (before[key] ?? ''))) {
+    const legacy = kind === 'cuidados' && before.scheduled ? [await lifeAgendaPatch(ctx,before,values,'Beleza e autocuidado')] : [];
     await ctx.planner.commitAurora(crypto.randomUUID(), [
       { kind, id, before, fields:values, validate:(row,list) => validateLifeRecord(kind,row,list) },
       lifeCorrection(kind,before,ctx.today),
-    ]);
+    ],legacy);
     return {...before,...values};
   }
   if (kind === 'atendimentos' && id && before?.id === id && before.scheduled && ctx.planner.canCommitMixed) {

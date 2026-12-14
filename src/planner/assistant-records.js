@@ -135,7 +135,7 @@ export async function prepareRecordCommand(ctx, action, plan) {
   }
 
   if (!name || name.length > 150) throw new UserError('Informe um título de até 150 caracteres.');
-  if ((old?.scheduled && !kids && !house && kind !== 'atendimentos') || (!kids && !house && old?.origin) || old?.source) throw new UserError('Altere o registro pela tela para manter os vínculos sincronizados.');
+  if ((old?.scheduled && !kids && !house && !['atendimentos','cuidados'].includes(kind)) || (!kids && !house && old?.origin) || old?.source) throw new UserError('Altere o registro pela tela para manter os vínculos sincronizados.');
   const status = templates[kind]?.[1].status?.options;
   const values = old ? {} : { name };
   const dates = scope ? ['day'] : ['date','due','deadline'].filter(field => templates[kind]?.[1][field]);
@@ -170,7 +170,7 @@ export async function prepareRecordCommand(ctx, action, plan) {
       values.habit = await familyHabit(ctx,value);
       continue;
     }
-    if ((kids || kind === 'utilizacoes' || kind === 'atendimentos') && definition.collections && value && !value.includes(':')) {
+    if ((kids || ['utilizacoes','atendimentos','cuidados'].includes(kind)) && definition.collections && value && !value.includes(':')) {
       const found = (await Promise.all(definition.collections.filter(kind => ctx.enabledModules.includes(catalog.get(kind)?.route))
         .map(async kind => (await ctx.planner.list(kind)).filter(row => normalize(row.name) === normalize(value))
           .map(row => kind + ':' + row.id)))).flat();
@@ -186,8 +186,8 @@ export async function prepareRecordCommand(ctx, action, plan) {
   if (child) values.child = 'dependentes:' + child.id;
   const validated = scope ? { ...values, ...(!old && { area: scope.id, kind: 'registro', done: false }) }
     : await lifeFields(kind, { ...old, ...values });
-  if ((house || kind === 'atendimentos') && old?.scheduled) {
-    plan.legacy.push(await lifeAgendaPatch(ctx,old,validated,house ? 'Organização da casa' : 'Saúde'));
+  if ((house || ['atendimentos','cuidados'].includes(kind)) && old?.scheduled) {
+    plan.legacy.push(await lifeAgendaPatch(ctx,old,validated,house ? 'Organização da casa' : kind === 'cuidados' ? 'Beleza e autocuidado' : 'Saúde'));
   }
   if (kids && old?.scheduled) {
     if (!ctx.enabledModules.includes('agenda') || !ctx.planner.canCommitMixed) throw new UserError('Ative a Agenda autenticada para atualizar o compromisso vinculado.');

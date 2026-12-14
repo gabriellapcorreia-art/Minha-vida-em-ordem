@@ -15,7 +15,7 @@ import { approvedContext } from './context-memory.js';
 import { UserError } from '../errors.js';
 import { normalize, nextDay } from '../domain.js';
 import { parseRecordCommand, prepareRecordCommand } from './assistant-records.js';
-import { lifeCorrection, lifeFields, validDate, validateLifeRecord } from '../life/operations.js';
+import { lifeCorrection, lifeAgendaPatch, lifeFields, validDate, validateLifeRecord } from '../life/operations.js';
 
 const uuid = () => crypto.randomUUID();
 const create = (kind, fields) => ({ kind, id: uuid(), before: null, fields });
@@ -125,8 +125,12 @@ export async function prepareBatch(ctx, input) {
         if (matching.length !== 1 || row.date === action.day && row.status === 'realizado') {
           throw new UserError('Identifique uma única etapa capilar que ainda esteja prevista.');
         }
-        if (row.scheduled) throw new UserError('Esta etapa tem um compromisso na Agenda. Use a edição do registro vinculado.');
         const recurring = !row.origin && (row.intervalDays || row.recurring && row.recurring !== 'nenhuma');
+        if (row.scheduled && (recurring || row.origin)) {
+          throw new UserError('Esta ocorrência pertence a uma série vinculada à Agenda. Use a edição do registro vinculado.');
+        }
+        if (row.scheduled) plan.legacy.push(await lifeAgendaPatch(ctx,row,action.destination ? {date:action.destination} :
+          {name:'Capilar · ' + action.stage},'Beleza e autocuidado'));
         if (recurring && row.date === action.day) {
           throw new UserError('Use a edição da série para alterar a data que ancora este cronograma.');
         }

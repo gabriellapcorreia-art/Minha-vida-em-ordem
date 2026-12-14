@@ -505,6 +505,16 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const adjusted = await p2.list('cuidados');
   assert.equal(adjusted.find(row => row.id === anchor.id).until,offset(7));
   assert.ok(adjusted.some(row => row.seriesRoot === anchor.id && row.date === offset(7) && row.intervalDays === 3));
+  const procedure = await p1.save('cuidados',{name:'Procedimento fictício com Agenda',type:'procedimento',
+    date:today,time:'11:30',recurring:'nenhuma',status:'previsto',scheduled:true});
+  const product = await p1.save('produtos',{name:'Produto de teste para procedimento'});
+  const editCare = {...forecastCtx,enabledModules:['beleza','agenda']};
+  await syncLifeEvent(editCare,procedure,'Beleza e autocuidado');
+  await executeBatch(p1,await prepareBatch(editCare,'editar cuidados: Procedimento fictício com Agenda | produto vinculado=Produto de teste para procedimento | horário opcional=12:30'),true);
+  assert.equal((await p2.list('cuidados')).find(row => row.id === procedure.id).product,'produtos:' + product.id);
+  assert.ok((await otherStore.list('agenda')).find(row => row.id === procedure.id).inicio.includes('15:30'));
+  assert.ok((await p2.list('auroraHistory')).some(row => row.target === procedure.id && row.previousTime === '11:30'));
+
 
 
 
