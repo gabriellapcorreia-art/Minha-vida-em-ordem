@@ -563,6 +563,42 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     const mobileFamily = (await otherDevice.list('familia')).find(row => row.name === 'Atividade móvel fictícia');
     assert.deepEqual([mobileFamily.child,mobileFamily.type,mobileFamily.recurring,mobileFamily.status],
       ['dependentes:' + mobileChild.id,'extra','semanal','realizado']);
+    const secondMobileChild = await otherDevice.save('dependentes',{name:'Outro espaço móvel fictício',relation:'Dependente'});
+    const todayMobile = dayInZone(new Date());
+    const schoolDoc = await otherDevice.save('documentos',{name:'Arquivo escolar móvel fictício',date:todayMobile});
+    const medical = await otherDevice.save('atendimentos',{name:'Consulta familiar móvel fictícia',type:'consulta',date:todayMobile,
+      specialty:'Clínica',status:'previsto'});
+    const vitamin = await otherDevice.save('tratamentos',{name:'Vitamina móvel fictícia',type:'suplemento',date:todayMobile,
+      instruction:'Transcrição fictícia',recurring:'nenhuma'});
+    const plannedExpense = await otherDevice.save('movimentacoes',{name:'Despesa escolar móvel fictícia',date:todayMobile,
+      type:'despesa',value:12,scope:'pessoal',status:'previsto'});
+    const reserve = await otherDevice.save('reservas',{name:'Reserva familiar móvel fictícia',type:'reserva',scope:'pessoal'});
+    await page.getByRole('button',{name:'Atualizar dados'}).click();
+    await page.getByText('Dados sincronizados.',{exact:true}).waitFor();
+    const cases = [
+      ['escolar','document','documentos:' + schoolDoc.id],
+      ['saude','health','atendimentos:' + medical.id],
+      ['vitamina','health','tratamentos:' + vitamin.id],
+      ['despesa','finance','movimentacoes:' + plannedExpense.id],
+      ['previdencia','finance','reservas:' + reserve.id],
+      ['desenvolvimento'], ['tarefa'], ['conexao'],
+    ];
+    for (const [type,field,reference] of cases) {
+      await familyForm.getByText('Novo registro',{exact:true}).click();
+      const name = 'Família móvel fictícia · ' + type;
+      await familyForm.getByLabel('Título',{exact:true}).fill(name);
+      await familyForm.locator('select[name=child]').selectOption('dependentes:' + secondMobileChild.id);
+      await familyForm.locator('select[name=type]').selectOption(type);
+      await familyForm.locator('input[name=date]').fill(todayMobile);
+      if (field) await familyForm.locator('select[name=' + field + ']').selectOption(reference);
+      await familyForm.getByRole('button',{name:'Adicionar registro',exact:true}).click();
+      await page.getByRole('heading',{name,exact:true}).waitFor();
+      const savedFamily = (await otherDevice.list('familia')).find(row => row.name === name);
+      assert.deepEqual([savedFamily.type,savedFamily.child],[type,'dependentes:' + secondMobileChild.id]);
+      if (field) assert.equal(savedFamily[field],reference);
+    }
+    console.log('Interface móvel registrou modalidades familiares em espaços distintos e preservou as referências.');
+
 
     await page.locator('nav a[href="#agenda"]').click();
     const create = page.getByRole('heading', { name: 'Novo compromisso' }).locator('..');
