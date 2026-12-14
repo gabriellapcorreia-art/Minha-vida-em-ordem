@@ -20,3 +20,5 @@ Beleza aceita consulta para hoje, ontem, amanhã ou data ISO. A troca de uma ún
 Atividade Física compara frequência, carga, séries, repetições, peso, medidas e bioimpedância com base nas datas efetivamente registradas. Faltam metas físicas vinculadas, cobertura integrada de fotografia privada e aceitação móvel de Família antes do cenário mensal.
 
 O cenário descartável foi ampliado para a correção aprovada de utilização pela Aurora e para criação e conclusão de atividade extracurricular recorrente no formulário móvel, com conferência em outra sessão. As demais modalidades foram incluídas na verificação das opções do formulário e ainda precisam de exercícios completos por modalidade.
+
+Adiamentos individuais aprovados registram uma exceção para a data anterior e impedem sobreposição com outra ocorrência da série. Replanejamento a partir de uma data de vigência e atualização de etapas vinculadas à Agenda continuam em aberto.

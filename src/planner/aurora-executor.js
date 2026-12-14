@@ -27,6 +27,8 @@ export function parseOperation(text) {
   if (house) return house;
   const careEdit = text.match(/^ajustar etapa capilar\s*:\s*([^|]+)\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(\S+)$/iu);
   if (careEdit) return {type:'care-edit',name:careEdit[1].trim(),day:careEdit[2],stage:normalize(careEdit[3])};
+  const careDelay = text.match(/^adiar etapa capilar\s*:\s*([^|]+)\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(\d{4}-\d{2}-\d{2})$/iu);
+  if (careDelay) return {type:'care-edit',name:careDelay[1].trim(),day:careDelay[2],destination:careDelay[3]};
   const fitness = fitnessQuery(text);
   if (fitness) return fitness;
   const query = normalize(text).replace(/[.!?]$/,'');
@@ -106,7 +108,8 @@ export async function prepareBatch(ctx, input) {
       }
       case 'care-edit': {
         moduleEnabled(ctx,'beleza');
-        if (!validDate(action.day) || action.day < ctx.today || !hairCare.has(action.stage)) {
+        if (!validDate(action.day) || action.day < ctx.today ||
+            (action.destination ? !validDate(action.destination) || action.destination <= action.day : !hairCare.has(action.stage))) {
           throw new UserError('Informe uma data futura ou de hoje e uma etapa capilar válida.');
         }
         const rows = await ctx.planner.list('cuidados');
@@ -116,12 +119,26 @@ export async function prepareBatch(ctx, input) {
           throw new UserError('Identifique uma única etapa capilar que ainda esteja prevista.');
         }
         if (row.scheduled) throw new UserError('Esta etapa tem um compromisso na Agenda. Use a edição do registro vinculado.');
-        const recurring = !row.origin && (row.intervalDays || row.recurring !== 'nenhuma');
+        const recurring = !row.origin && (row.intervalDays || row.recurring && row.recurring !== 'nenhuma');
         if (recurring && row.date === action.day) {
           throw new UserError('Use a edição da série para alterar a data que ancora este cronograma.');
         }
         const newFields = { type:action.stage, name:'Capilar · ' + action.stage };
-        if (recurring) {
+        if (action.destination) {
+          const origin = row.origin ?? (recurring ? row.id : '');
+          if (origin && routineToday(rows,action.destination).some(item => item.id === origin || item.origin === origin)) {
+            throw new UserError('Já há uma etapa desta série na data de destino.');
+          }
+          (plan.checks ??= []).push({kind:'cuidados',filter:{},rows});
+          const insert = async (date,status) => {
+            const fields = await lifeFields('cuidados',{...row,date,status,intervalDays:'',recurring:'nenhuma'});
+            plan.changes.push({...create('cuidados',{...fields,origin}),validate:(item,list) => validateLifeRecord('cuidados',item,list)});
+          };
+          if (recurring) await insert(action.day,'cancelado');
+          else if (origin) plan.changes.push(update('cuidados',row,{status:'cancelado'}));
+          if (origin) await insert(action.destination,'previsto');
+          else plan.changes.push(update('cuidados',row,{date:action.destination}));
+        } else if (recurring) {
           (plan.checks ??= []).push({kind:'cuidados',before:row});
           const fields = await lifeFields('cuidados',{...row,...newFields,date:action.day,intervalDays:'',recurring:'nenhuma',status:'previsto'});
           plan.changes.push({...create('cuidados',{...fields,origin:row.id}),validate:(item,list) => validateLifeRecord('cuidados',item,list)});
@@ -130,7 +147,8 @@ export async function prepareBatch(ctx, input) {
         }
         plan.changes.push(lifeCorrection('cuidados',row,ctx.today));
         plan.requiresConfirmation = true;
-        plan.steps.push(action.day + ' · substituir ' + row.name + ' por ' + newFields.name);
+        plan.steps.push(action.destination ? 'Adiar ' + row.name + ' de ' + action.day + ' para ' + action.destination :
+          action.day + ' · substituir ' + row.name + ' por ' + newFields.name);
         break;
       }
       case 'care-today': {

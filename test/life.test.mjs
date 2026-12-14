@@ -368,6 +368,14 @@ test('consulta capilar por data separa execução de previsão e audita ajustes 
   await executeBatch(planner,proposal,true);
   assert.match(await query('Qual a etapa capilar de 2027-01-05?'),/Capilar · nutricao \(previsto\)/);
   assert.match(await query('Qual a etapa capilar de 2027-01-07?'),/Lavagem fictícia \(previsto\)/);
+  await assert.rejects(prepareBatch(ctx,'Adiar etapa capilar: Lavagem fictícia | 2027-01-07 | 2027-01-09'),/data de destino/);
+  const delay = await prepareBatch(ctx,'Adiar etapa capilar: Lavagem fictícia | 2027-01-07 | 2027-01-08');
+  await assert.rejects(executeBatch(planner,delay),/Confirme/);
+  await executeBatch(planner,delay,true);
+  assert.match(await query('Qual a etapa capilar de 2027-01-07?'),/Dia sem lavagem/);
+  assert.match(await query('Qual a etapa capilar de 2027-01-08?'),/Lavagem fictícia \(previsto\)/);
+  assert.match(await query('Qual a etapa capilar de 2027-01-09?'),/Lavagem fictícia \(previsto\)/);
+
 
   await saveLife(ctx,'cuidados',{...routine,intervalDays:3},routine.id,{},routine);
   assert.match(await query('Qual a etapa capilar de amanhã?'),/Dia sem lavagem/);
