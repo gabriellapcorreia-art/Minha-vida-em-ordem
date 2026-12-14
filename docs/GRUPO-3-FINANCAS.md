@@ -12,3 +12,5 @@
 As decisões de cálculo desta etapa são reversíveis. A competência de uma fatura é o mês do vencimento. Quando o dia de vencimento cair até o fechamento, o vencimento é calculado no mês seguinte. Somente dados registrados entram na projeção. O saldo de fim do dia inclui os movimentos daquele dia segundo o valor informado.
 
 A fila de notificações, a homologação privada persistente e o iPhone permanecem em desenvolvimento. Nenhuma operação acessa bancos, movimenta dinheiro ou aciona IA paga.
+
+A [execução 49296935187](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/49296935187) validou o checkpoint `70227fb` com dados fictícios. Ela cobre transferência e edição autenticadas, crédito por competência e pausa, retomada e reajuste. Permanecem as lacunas registradas na matriz, incluindo conciliação de extratos, estorno repartido, encargos discriminados e alertas.

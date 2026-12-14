@@ -360,3 +360,5 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - Próxima retomada: revisar a matriz financeira com os resultados autenticados e iniciar os vínculos privados do Universo dos Filhos. O próximo arquivo de implementação é `src/life/catalog.js`, nas entidades `dependentes` e `familia`, seguido dos testes de isolamento de vínculos e documentos.
 
 - A integração confirmou o fluxo móvel de Finanças e revelou uma restrição indevida ao pausar assinatura antes do primeiro vencimento. A pausa antecipada foi corrigida e ganhou verificação direcionada e autenticada.
+
+- Checkpoint `70227fb` aprovado com 243 testes no GitHub Actions, incluindo Chromium autenticado, renovação de sessão, isolamento, cenário mensal e Supabase descartável. Transferências, crédito excedente e ajustes recorrentes estão validados em desenvolvimento. A próxima tarefa continua sendo revisar os vínculos de `dependentes` e `familia` com Saúde, Finanças, Agenda e Documentos, começando pela proteção em duas contas fictícias.
