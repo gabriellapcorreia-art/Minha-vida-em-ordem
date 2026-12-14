@@ -251,7 +251,7 @@ export async function prepareProductivity(ctx, action, plan) {
       const before = (await ctx.store.list('agenda')).find(event => event.id === task.id) ?? null;
       if (before || task.deadline) {
         if (!ctx.planner.canCommitMixed) throw new UserError('Use a prévia autenticada para gravar tarefa e Agenda no mesmo lote.');
-        plan.legacy.push({table:'agenda',id,before,fields:taskAgendaFields(task,project,ctx.zone)});
+        plan.legacy.push({table:'agenda',id,before,fields:taskAgendaFields(task,project,ctx.zone,task.agendaTime,before)});
         changes.agendaPending = false;
       }
     }

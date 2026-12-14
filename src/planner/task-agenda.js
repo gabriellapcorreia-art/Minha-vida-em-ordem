@@ -7,11 +7,14 @@ export function taskEventState(state) {
   return 'agendado';
 }
 
-export function taskAgendaFields(task, project, zone, time = task.agendaTime ?? '') {
+export function taskAgendaFields(task, project, zone, time = task.agendaTime ?? '', previous) {
   if (!task.deadline) return {status:'cancelado'};
+  const inicio = toInstant(task.deadline + 'T' + (time || '12:00'),zone);
+  const duration = previous?.fim ? Date.parse(previous.fim) - Date.parse(previous.inicio) : 0;
   return {
     titulo:task.name, descricao:'Tarefa do projeto ' + project.name, categoria:'Projetos',
-    inicio:toInstant(task.deadline + 'T' + (time || '12:00'),zone), dia_inteiro:!time,
+    inicio, dia_inteiro:!time,
+    ...(previous?.fim && {fim:time && duration > 0 ? new Date(Date.parse(inicio) + duration).toISOString() : null}),
     status:taskEventState(task.state),
   };
 }
@@ -23,7 +26,7 @@ export async function syncTaskEvent(store, task, project, zone, time = task.agen
     if (existing) return store.update('agenda', task.id, { status: 'cancelado' });
     return;
   }
-  const fields = taskAgendaFields(task,project,zone,time);
+  const fields = taskAgendaFields(task,project,zone,time,existing);
   if (existing) return store.update('agenda', task.id, fields);
   try {
     return await store.add('agenda', { ...fields, id: task.id });
@@ -41,7 +44,7 @@ export async function saveSyncedTask(ctx, project, fields, previous) {
       ...(fields.state === 'concluida' && previous?.state !== fields.state && {completedDay:ctx.today})};
     const event = enabled ? (await ctx.store.list('agenda')).find(row => row.id === id) ?? null : null;
     const legacy = enabled && (event || task.deadline) ? [{table:'agenda', id, before:event,
-      fields:taskAgendaFields(task,project,ctx.zone)}] : [];
+      fields:taskAgendaFields(task,project,ctx.zone,task.agendaTime,event)}] : [];
     await ctx.planner.commitAurora(crypto.randomUUID(), [{
       kind:'tasks',id,before:previous ?? null,fields:task,validate:(row,rows) => taskDependency(row,rows('tasks')),
     }],legacy,[{kind:'projects',before:project}]);

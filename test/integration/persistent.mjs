@@ -476,7 +476,7 @@ async function verifyMobile(config, account, otherDevice) {
     await careerEntry.getByText('Editar carreira',{exact:true}).click();
     await careerEntry.locator('select[name=state]').selectOption('arquivado');
     await careerEntry.getByRole('button',{name:'Salvar carreira',exact:true}).click();
-    await careerEntry.getByText(/Arquivado/).waitFor();
+    await careerEntry.locator(':scope > p').filter({hasText:'Arquivado'}).waitFor();
     await page.locator('nav a[href="#conquistas"]').click();
     await page.getByRole('button', { name: 'Filtrar conquistas', exact: true }).click();
     await page.getByRole('heading', { name: 'Conquistas arquivadas', exact: true }).waitFor({ timeout: 10000 });
