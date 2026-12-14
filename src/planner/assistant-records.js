@@ -2,7 +2,7 @@ import { materializeAgenda } from './agenda-rules.js';
 import { UserError } from '../errors.js';
 import { localDateTime, nextDay, normalize, toInstant } from '../domain.js';
 import { groups, templates } from '../life/catalog.js';
-import { lifeEventFields, lifeFields, validateLifeRecord } from '../life/operations.js';
+import { familyHabit, lifeEventFields, lifeFields, validateLifeRecord } from '../life/operations.js';
 
 const catalog = new Map(Object.entries(groups).flatMap(([route, group]) =>
   Object.entries(group.entities).map(([kind, [label]]) => [kind, { route, label }])));
@@ -147,6 +147,10 @@ export async function prepareRecordCommand(ctx, action, plan) {
     }
     const key = keys[0], definition = allowed[key];
     if (definition.type === 'number' && (!value || !Number.isFinite(Number(value.replace(',', '.'))))) throw new UserError('Informe um número válido.');
+    if (kids && key === 'habit') {
+      values.habit = await familyHabit(ctx,value);
+      continue;
+    }
     if (kids && definition.collections && value && !value.includes(':')) {
       const found = (await Promise.all(definition.collections.filter(kind => ctx.enabledModules.includes(catalog.get(kind)?.route))
         .map(async kind => (await ctx.planner.list(kind)).filter(row => normalize(row.name) === normalize(value))

@@ -371,3 +371,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - O Universo dos Filhos ganhou tipos de tarefas, acompanhamento de saúde, leitura, memórias, passeios e tradições, com referências privadas de Saúde, Documentos e fotos. A Aurora resolve nomes dentro dos módulos ativos. Reagendamento e arquivamento de registros familiares vinculados atualizam o compromisso existente na mesma transação no ambiente autenticado. A integração cobre duas sessões da mesma conta, uma conta sem dependentes e a rejeição de vínculo cruzado.
 - Próximo ponto exato: em `src/life/catalog.js` e `src/life/views.js`, completar vínculos com Hábitos e conferir a experiência mobile de família, incluindo o fluxo de fotografias e próximos passos de Saúde Intestinal.
+
+- Registros familiares podem referenciar um hábito ativo da mesma conta sem duplicá-lo. O campo é opcional e preservado quando o módulo está oculto. A importação de extratos aceita texto colado ou arquivo CSV local, com teste de upload fictício pela interface.
+- Próximo ponto exato: conferir o resultado autenticado de Finanças e Família, acrescentar histórico das revisões da família, testar a opção de guardar fotografias privadas e revisar a matriz de Saúde Intestinal antes de implementar o calendário.

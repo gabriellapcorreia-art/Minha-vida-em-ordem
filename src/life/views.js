@@ -1,3 +1,4 @@
+import { UserError } from '../errors.js';
 import { parseStatement, statementStatus, statementCandidates, statementLink, validateStatement } from './statements.js';
 import { cashProjection, availableCash, invoiceBreakdown, categoryBudget } from './finance.js';
 import { el, card, list, run } from '../ui.js';
@@ -38,8 +39,12 @@ export function lifeView(group) {
     }
     const datasets = Object.fromEntries(await Promise.all([...kinds].map(async kind => [kind, await ctx.planner.list(collection(kind))])));
     const canonical = new Map(Object.entries(datasets).flatMap(([kind, rows]) => rows.map(row => [kind + ':' + row.id, row])));
+    const familyHabits = group === 'filhos' && ctx.enabledModules.includes('habitos')
+      ? new Map((await ctx.store.list('habitos')).filter(row => row.ativo !== false).map(row => ['habitos:' + row.id,row.nome]))
+      : new Map();
     function markup(fields) {
       return line('Título', 'name', 'text', 'required maxlength="150"') + Object.entries(fields).map(([name, field]) => {
+        if (name === 'habit' && group === 'filhos') return familyHabits.size ? select(field.label,name,familyHabits,'Sem vínculo') : '';
         const refs = new Map((field.collections ?? []).flatMap(kind => datasets[kind].map(row => [kind + ':' + row.id, row.name])));
         return fieldMarkup(field, name, refs);
       }).join('');
@@ -60,7 +65,7 @@ export function lifeView(group) {
           for (const [key, field] of Object.entries(fields)) {
             const value = row[key];
             if (value === '' || value == null || field.type === 'file') continue;
-            const display = field.options?.[value] ?? (field.collections ? canonical.get(value)?.name : field.type === 'money' ? currency(cents(value)) : value);
+            const display = key === 'habit' && kind === 'familia' ? familyHabits.get(value) : field.options?.[value] ?? (field.collections ? canonical.get(value)?.name : field.type === 'money' ? currency(cents(value)) : value);
             if (display != null) node.append(el('p', field.label + ' · ' + display));
           }
           const photo = row.image || (row.photo && canonical.get(row.photo)?.image);
@@ -199,8 +204,9 @@ export function lifeView(group) {
       });
       result.push(card('Conciliação de extratos',el('p','Cole até 100 linhas de um CSV com cabeçalho data;descricao;valor;id. Valores negativos indicam saída.'),
         editor(select('Conta do extrato','bank',new Map(datasets.saldos.map(row => ['saldos:' + row.id,row.name]))) +
-          area('Conteúdo do CSV','csv'),'Importar e conferir',{},async data => {
-            const rows = parseStatement(data.csv,data.bank);
+          line('Arquivo CSV (opcional)','file','file','accept=".csv,text/csv"') + area('Conteúdo do CSV','csv'),'Importar e conferir',{},async data => {
+            if (data.file?.size > 32768) throw new UserError('CSV maior que o limite de importação.');
+            const rows = parseStatement(data.file?.size ? await data.file.text() : data.csv,data.bank);
             await ctx.planner.commitAurora(crypto.randomUUID(),rows.map(fields => ({
               kind:'extratos',id:crypto.randomUUID(),before:null,fields,validate:validateStatement,
             })));

@@ -374,12 +374,14 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   await p1.save('dependentes',{name:'Espaço fictício B'});
   const health = await p1.save('atendimentos',{name:'Consulta fictícia familiar',date:today});
   const familyDocument = await p1.save('documentos',{name:'Documento escolar fictício'});
-  const familyCtx = {planner:p1,store:core,today,zone:'America/Sao_Paulo',enabledModules:['filhos','agenda','saude','documentos']};
-  const aboard = await prepareBatch(familyCtx,'criar familia: Acompanhamento fictício | filho=Espaço fictício A | type=saude | data=hoje | frequência=nenhuma | situação=previsto | health=Consulta fictícia familiar | document=Documento escolar fictício');
+  const familyHabit = await core.add('habitos',{nome:'Leitura familiar fictícia'});
+  const familyCtx = {planner:p1,store:core,today,zone:'America/Sao_Paulo',enabledModules:['filhos','agenda','saude','documentos','habitos']};
+  const aboard = await prepareBatch(familyCtx,'criar familia: Acompanhamento fictício | filho=Espaço fictício A | type=saude | data=hoje | frequência=nenhuma | situação=previsto | health=Consulta fictícia familiar | document=Documento escolar fictício | habit=Leitura familiar fictícia');
   await executeBatch(p1,aboard,true);
   const family = (await p2.list('familia')).find(row => row.name === 'Acompanhamento fictício');
   assert.equal(family.health,'atendimentos:' + health.id);
   assert.equal(family.document,'documentos:' + familyDocument.id);
+  assert.equal(family.habit,'habitos:' + familyHabit.id);
   await syncLifeEvent(familyCtx,family,'Filhos');
   await p1.save('familia',{scheduled:true},family.id);
   await executeBatch(p1,await prepareBatch(familyCtx,'reagendar familia: Acompanhamento fictício | filho=Espaço fictício A | data=amanhã'),true);
@@ -545,6 +547,13 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await bankForm.getByRole('button',{name:'Adicionar registro',exact:true}).click();
     await bankCard.getByRole('heading',{name:'Conta móvel fictícia',exact:true}).waitFor();
     assert.equal((await otherDevice.list('saldos')).find(row => row.name === 'Conta móvel fictícia').value,120);
+    const statement = page.getByRole('heading',{name:'Conciliação de extratos',exact:true}).locator('..');
+    await statement.locator('select[name=bank]').selectOption({label:'Conta móvel fictícia'});
+    await statement.locator('input[name=file]').setInputFiles({name:'extrato-ficticio.csv',mimeType:'text/csv',
+      buffer:Buffer.from('data;descricao;valor;id\n2027-02-10;Linha móvel fictícia;-10,50;movel-001')});
+    await statement.getByRole('button',{name:'Importar e conferir',exact:true}).click();
+    await statement.getByText(/Sem lançamento correspondente/).first().waitFor();
+    assert.ok((await otherDevice.list('extratos')).some(row => row.externalId === 'movel-001'));
     const budgets = page.getByRole('heading',{name:'Orçamentos por categoria',exact:true}).locator('..');
     const budgetForm = budgets.locator(':scope > details');
     await budgetForm.getByText('Novo registro',{exact:true}).click();

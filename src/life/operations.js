@@ -81,8 +81,19 @@ export function obligationSettled(row, index, movements) {
     .reduce((total,item) => total + cents(item.value),0);
 }
 
+export async function familyHabit(ctx,value) {
+  if (!value) return '';
+  if (!ctx.enabledModules?.includes('habitos')) throw new UserError('Ative Hábitos para alterar o vínculo.');
+  const rows = await ctx.store.list('habitos');
+  const eligible = rows.filter(row => row.ativo !== false && (value.startsWith('habitos:')
+    ? 'habitos:' + row.id === value : normalize(row.nome) === normalize(value)));
+  if (eligible.length !== 1) throw new UserError('Informe um único hábito ativo desta conta.');
+  return 'habitos:' + eligible[0].id;
+}
+
 export async function saveLife(ctx, kind, input, id, identity = {}, before) {
   const values = await lifeFields(kind, input);
+  if (kind === 'familia') values.habit = input.habit === undefined || input.habit === before?.habit ? before?.habit ?? '' : await familyHabit(ctx,input.habit);
   if (kind === 'familia' && id && before?.scheduled && ctx.planner.canCommitMixed && ctx.enabledModules.includes('agenda')) {
     const rows = await ctx.store.list('agenda');
     const event = rows.find(item => item.id === id);
