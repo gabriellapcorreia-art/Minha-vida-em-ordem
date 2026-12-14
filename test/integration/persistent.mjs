@@ -388,6 +388,7 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   await executeBatch(p1,await prepareBatch(familyCtx,'arquivar familia: Acompanhamento fictício | filho=Espaço fictício A'),true);
   assert.equal((await otherStore.list('agenda')).find(row => row.id === family.id).status,'cancelado');
   assert.equal((await p2.list('familia')).find(row => row.id === family.id).status,'arquivado');
+  assert.ok((await p2.list('auroraHistory')).some(row => row.target === family.id && row.action === 'family_record_edit'));
   assert.equal((await pB.list('dependentes')).length,0);
   await assert.rejects(pB.save('familia',{...family,child:'dependentes:' + childA.id},undefined,
     (row,list) => validateLifeRecord('familia',row,list)),/Vínculo não disponível/);

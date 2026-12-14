@@ -197,7 +197,9 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await field('Título', family).fill('Encontro fictício');
   await family.getByLabel('Tipo de registro').selectOption('conexao');
   await family.getByLabel('Documento privado associado').selectOption({ label: 'Foto fictícia da evolução' });
+  await family.getByLabel('Foto privada associada').selectOption({ label: 'Foto fictícia da evolução' });
   await click('Adicionar registro', family);
+  await box('Encontro fictício').getByRole('img').waitFor();
   await click('Enviar para agenda', box('Encontro fictício'));
   await page.getByText('Compromisso sincronizado.', { exact: true }).waitFor();
 

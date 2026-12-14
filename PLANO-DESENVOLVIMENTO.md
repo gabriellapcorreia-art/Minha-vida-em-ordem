@@ -374,3 +374,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - Registros familiares podem referenciar um hábito ativo da mesma conta sem duplicá-lo. O campo é opcional e preservado quando o módulo está oculto. A importação de extratos aceita texto colado ou arquivo CSV local, com teste de upload fictício pela interface.
 - Próximo ponto exato: conferir o resultado autenticado de Finanças e Família, acrescentar histórico das revisões da família, testar a opção de guardar fotografias privadas e revisar a matriz de Saúde Intestinal antes de implementar o calendário.
+
+- Edições familiares registram situação, data e horário anteriores na trilha, sem copiar notas privadas. Há cobertura mobile de foto vinculada a documento privado, além de consulta da trilha pela segunda sessão.
+- Próximo ponto exato: confirmar a integração final de Família, exercer fluxos de vínculo e arquivo com múltiplos dependentes e então implementar os estados e as métricas do calendário privado de Saúde Intestinal conforme `docs/SAUDE-INTESTINAL.md`.

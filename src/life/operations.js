@@ -91,16 +91,26 @@ export async function familyHabit(ctx,value) {
   return 'habitos:' + eligible[0].id;
 }
 
+export function familyAudit(row, today) {
+  return {kind:'auroraHistory',id:crypto.randomUUID(),before:null,silent:true,fields:{
+    action:'family_record_edit',target:row.id,effective:today,date:new Date().toISOString(),
+    previousStatus:row.status ?? '',previousDay:row.date ?? '',previousTime:row.time ?? '',
+  }};
+}
+
 export async function saveLife(ctx, kind, input, id, identity = {}, before) {
   const values = await lifeFields(kind, input);
   if (kind === 'familia') values.habit = input.habit === undefined || input.habit === before?.habit ? before?.habit ?? '' : await familyHabit(ctx,input.habit);
-  if (kind === 'familia' && id && before?.scheduled && ctx.planner.canCommitMixed && ctx.enabledModules.includes('agenda')) {
-    const rows = await ctx.store.list('agenda');
-    const event = rows.find(item => item.id === id);
-    if (!event) throw new UserError('Compromisso vinculado indisponível.');
+  if (kind === 'familia' && id && before?.id === id) {
+    const legacy = [];
+    if (before.scheduled && ctx.planner.canCommitMixed) {
+      if (!ctx.enabledModules.includes('agenda')) throw new UserError('Ative a Agenda para alterar o compromisso vinculado.');
+      const event = (await ctx.store.list('agenda')).find(item => item.id === id);
+      if (!event) throw new UserError('Compromisso vinculado indisponível.');
+      legacy.push({table:'agenda',id,before:event,fields:lifeEventFields({...before,...values},'Filhos',ctx.zone)});
+    }
     await ctx.planner.commitAurora(crypto.randomUUID(),[{kind,id,before,fields:values,
-      validate:(row,list) => validateLifeRecord(kind,row,list)}],[{table:'agenda',id,before:event,
-      fields:lifeEventFields({...before,...values},'Filhos',ctx.zone)}]);
+      validate:(row,list) => validateLifeRecord(kind,row,list)},familyAudit(before,ctx.today)],legacy);
     return {...before,...values};
   }
   if (id && before?.id === id && ['transferencias','ajustescontas'].includes(kind)) {
