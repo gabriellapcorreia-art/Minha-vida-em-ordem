@@ -387,3 +387,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - Próximo ponto exato: ampliar em `src/life/bowel.js` a visualização da escala de Bristol e a cobertura de lembrete opt-in e correções retroativas em tela estreita. A integração de alimentação depende de uma fonte registrada. Em seguida, revisar a matriz de Saúde geral e continuar Atividade Física, Beleza e Casa.
 
 - Checkpoint `3cb50a2` aprovado na execução 49334097630 do GitHub Actions. A suíte incluiu Chromium, Supabase descartável, upload de CSV, cenário financeiro em duas sessões, vínculos familiares e backup intestinal com isolamento. Grupo 3 permanece em desenvolvimento. Próxima tarefa: visualização acessível de Bristol e verificação mobile do lembrete, seguida de revisão de Saúde geral, Atividade Física, Beleza e Casa.
+
+- Retomada de 1070101 com branch remota e código local idênticos. Família usa a mesma operação na interface e na Aurora para repetir eventos. O calendário preserva a âncora mensal, impede recriar a mesma ocorrência e permite concluir ou reagendar uma ocorrência específica sem alterar a origem.
+- Próxima etapa: complementar a escala de Bristol e ligar a fonte privada e opcional de alimentação a Saúde e Atividade Física.

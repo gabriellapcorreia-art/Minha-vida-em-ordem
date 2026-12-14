@@ -393,6 +393,17 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   await assert.rejects(pB.save('familia',{...family,child:'dependentes:' + childA.id},undefined,
     (row,list) => validateLifeRecord('familia',row,list)),/Vínculo não disponível/);
   await assert.rejects(prepareBatch({...familyCtx,enabledModules:[]},'consultar dependentes'),/desativado/);
+  const school = await p1.save('familia',{name:'Escola semanal fictícia',child:'dependentes:' + childA.id,
+    date:today,type:'escolar',recurring:'semanal',status:'previsto'});
+  await syncLifeEvent(familyCtx,school,'Filhos');
+  await p1.save('familia',{scheduled:true},school.id);
+  const repeat = await prepareBatch(familyCtx,'repetir familia: Escola semanal fictícia | filho=Espaço fictício A');
+  await executeBatch(p1,repeat,true);
+  const occurrence = (await p2.list('familia')).find(row => row.origin === school.id);
+  await executeBatch(p1,await prepareBatch(familyCtx,
+    'concluir familia: Escola semanal fictícia | filho=Espaço fictício A | ocorrencia=' + occurrence.date),true);
+  assert.equal((await otherStore.list('agenda')).find(row => row.id === occurrence.id).status,'concluido');
+  assert.equal((await p2.list('familia')).find(row => row.id === school.id).status,'previsto');
   console.log('Vínculos familiares verificados em duas sessões e uma conta sem dependentes.');
   const healthCtx = {...familyCtx,enabledModules:['saude']};
   const bowel = await prepareBatch(healthCtx,'Ontem consegui duas vezes, mas tive dificuldade.');

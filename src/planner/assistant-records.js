@@ -2,13 +2,13 @@ import { materializeAgenda } from './agenda-rules.js';
 import { UserError } from '../errors.js';
 import { localDateTime, nextDay, normalize, toInstant } from '../domain.js';
 import { groups, templates } from '../life/catalog.js';
-import { familyAudit, familyHabit, lifeEventFields, lifeFields, validateLifeRecord } from '../life/operations.js';
+import { familyAudit, familyHabit, familyOccurrencePlan, lifeEventFields, lifeFields, validateLifeRecord } from '../life/operations.js';
 
 const catalog = new Map(Object.entries(groups).flatMap(([route, group]) =>
   Object.entries(group.entities).filter(([kind]) => !['extratos','intestino'].includes(kind)).map(([kind, [label]]) => [kind, { route, label }])));
 
 export function parseRecordCommand(text) {
-  const match = text.match(/^(consultar|mostrar|criar|adicionar|editar|corrigir|concluir|finalizar|reagendar|adiar|cancelar|arquivar)\s+(?:em\s+)?(área\s+|area\s+)?([^:]+?)(?:\s*:\s*(.+))?$/iu);
+  const match = text.match(/^(consultar|mostrar|criar|adicionar|editar|corrigir|concluir|finalizar|reagendar|adiar|cancelar|arquivar|repetir)\s+(?:em\s+)?(área\s+|area\s+)?([^:]+?)(?:\s*:\s*(.+))?$/iu);
   if (!match) return null;
   const target = normalize(match[3]);
   const candidates = [...catalog].filter(([kind, meta]) => [normalize(kind), normalize(meta.label)].includes(target));
@@ -118,9 +118,20 @@ export async function prepareRecordCommand(ctx, action, plan) {
     return;
   }
   if (['tratamentos','documentos'].includes(kind)) throw new UserError('Use a tela do módulo para modificar tratamentos ou anexos.');
-  const old = action.verb === 'criar' ? null : unique(rows, name);
+  const occurrence = kids && fields.ocorrencia && dateValue(fields.ocorrencia,ctx.today);
+  if (occurrence) delete fields.ocorrencia;
+  const old = action.verb === 'criar' ? null : unique(occurrence ? rows.filter(row => row.date === occurrence) : rows,name);
+  if (kids && action.verb === 'repetir') {
+    const next = await familyOccurrencePlan(ctx,old);
+    plan.changes.push(...next.changes);
+    plan.legacy.push(...next.legacy);
+    plan.requiresConfirmation = true;
+    plan.steps.push('Repetir compromisso familiar · ' + next.date);
+    return;
+  }
+
   if (!name || name.length > 150) throw new UserError('Informe um título de até 150 caracteres.');
-  if ((old?.scheduled && !kids) || old?.origin || old?.source) throw new UserError('Altere o registro pela tela para manter os vínculos sincronizados.');
+  if ((old?.scheduled && !kids) || (!kids && old?.origin) || old?.source) throw new UserError('Altere o registro pela tela para manter os vínculos sincronizados.');
   const status = templates[kind]?.[1].status?.options;
   const values = old ? {} : { name };
   const dates = scope ? ['day'] : ['date','due','deadline'].filter(field => templates[kind]?.[1][field]);

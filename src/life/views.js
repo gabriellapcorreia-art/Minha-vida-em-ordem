@@ -6,7 +6,7 @@ import { el, card, list, run } from '../ui.js';
 import { area, line, entry, editor, editForm, select } from '../planner/fields.js';
 import { wishForecast, celebrateEntry, annualNext } from '../planner/wellbeing.js';
 import { groups } from './catalog.js';
-import { advanceMonth, cents, collection, executeLifeOperation, expensePlan, obligationSettled, periodDate, validateLifeRecord } from './operations.js';
+import { advanceMonth, cents, collection, executeLifeOperation, expensePlan, familyOccurrencePlan, obligationSettled, periodDate, validateLifeRecord } from './operations.js';
 
 const currency = centsValue => (centsValue / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -157,8 +157,14 @@ export function lifeView(group) {
             link.href = '#lembretes';
             node.append(link);
           }
-          if (row.date && row.recurring && row.recurring !== 'nenhuma' && ['familia', 'cuidados', 'tarefasdomesticas', 'espiritual'].includes(kind)) {
+          if (row.date && row.recurring && row.recurring !== 'nenhuma' && !['arquivado','cancelado'].includes(row.status) && ['familia', 'cuidados', 'tarefasdomesticas', 'espiritual'].includes(kind)) {
             node.append(editor('', 'Criar próxima ocorrência', {}, async () => {
+              if (kind === 'familia') {
+                const plan = await familyOccurrencePlan(ctx,row);
+                await ctx.planner.commitAurora(crypto.randomUUID(),plan.changes,plan.legacy);
+                await ctx.saved('Próxima ocorrência criada.');
+                return;
+              }
               const root = row.origin ?? row.id;
               const date = periodDate(row.date, row.recurring);
               await executeLifeOperation(ctx, { type: 'salvar_registro', kind, fields: { ...row, date, status: 'previsto' }, identity: { origin: root } });

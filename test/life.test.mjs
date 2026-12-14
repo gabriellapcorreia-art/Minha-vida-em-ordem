@@ -309,3 +309,18 @@ test('restauração cifrada preserva os registros intestinais no mesmo titular',
   assert.deepEqual(await restored.list('intestino'),await planner.list('intestino'));
   assert.equal((await restored.restoreBackup(plain)).added,0);
 });
+
+test('recorrência familiar mantém a âncora de fim de mês e impede repetir a mesma ocorrência', async () => {
+  const {familyOccurrencePlan} = await import('../src/life/operations.js');
+  const planner = store();
+  const ctx = {planner,today:'2027-01-31',zone:'UTC',enabledModules:['filhos']};
+  const first = await planner.save('familia',{name:'Escola fictícia',date:'2027-01-31',type:'escolar',
+    recurring:'mensal',status:'previsto'});
+  const feb = await familyOccurrencePlan(ctx,first);
+  await planner.commitAurora(crypto.randomUUID(),feb.changes);
+  await assert.rejects(planner.commitAurora(crypto.randomUUID(),feb.changes),/já está registrada|mudou/);
+  const febRow = (await planner.list('familia')).find(row => row.origin === first.id);
+  const march = await familyOccurrencePlan(ctx,febRow);
+  assert.equal(feb.date,'2027-02-28');
+  assert.equal(march.date,'2027-03-31');
+});

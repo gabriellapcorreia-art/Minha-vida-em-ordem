@@ -258,6 +258,30 @@ export async function syncLifeEvent(ctx, row, category) {
   }
 }
 
+export async function familyOccurrencePlan(ctx, row) {
+  if (!row.date || !row.recurring || row.recurring === 'nenhuma' || ['arquivado','cancelado'].includes(row.status)) {
+    throw new UserError('Escolha uma recorrência familiar ativa.');
+  }
+  const id = crypto.randomUUID();
+  const origin = row.origin ?? row.id;
+  const step = (row.occurrenceIndex ?? 0) + 1;
+  const anchor = row.occurrenceAnchor ?? row.date;
+  const offset = row.recurring === 'anual' ? step * 12 : step;
+  const date = ['mensal','anual'].includes(row.recurring) ? advanceMonth(anchor,offset) : periodDate(row.date,row.recurring);
+  const scheduled = !!row.scheduled && ctx.enabledModules.includes('agenda') && ctx.planner.canCommitMixed;
+  const fields = {...await lifeFields('familia',{...row,date,status:'previsto'}),origin,occurrenceIndex:step,
+    occurrenceAnchor:anchor,scheduled};
+  const changes = [{kind:'familia',id,before:null,fields,validate:(candidate,rows) => {
+    const prior = rows('familia').find(item => item.id === row.id);
+    if (!prior || JSON.stringify(prior) !== JSON.stringify(row)) throw new UserError('O registro de origem mudou.');
+    if (rows('familia').some(item => item.origin === origin && item.occurrenceIndex === step)) {
+      throw new UserError('A próxima ocorrência já está registrada.');
+    }
+    validateLifeRecord('familia',candidate,rows);
+  }}];
+  return {changes,legacy:scheduled ? [{table:'agenda',id,before:null,fields:lifeEventFields(fields,'Filhos',ctx.zone)}] : [],date};
+}
+
 export async function executeLifeOperation(ctx, action) {
   // A Aurora pode construir ações tipadas por regras locais. A interface usa o mesmo contrato.
   switch (action.type) {
