@@ -360,7 +360,7 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   assert.equal((await scheduledCycle(worker)).completed, 0, 'Monitor não repete a janela');
 
   console.log('Etapa descartável concluída: monitor no servidor.');
-  await verifyMobile(config, accounts[0], p2);
+  await verifyMobile(config, accounts[0], p2, otherStore);
   const another = client(config.base, config.key);
   unlock(await another.auth.signInWithPassword(accounts[1]));
   const pB2 = make(another, createStore(another, ownerB));
@@ -374,7 +374,7 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   console.log('Persistência, sessões, backup com foto, monitor sem app e prévia autenticada verificados.');
 }
 
-async function verifyMobile(config, account, otherDevice) {
+async function verifyMobile(config, account, otherDevice, otherStore) {
   const { MVO_TEST_SERVICE_KEY: ignored, ...previewEnv } = process.env;
   const child = spawn(process.execPath, [fileURLToPath(new URL('../preview.mjs', import.meta.url))], {
     env: { ...previewEnv, PORT: '0', MVO_PREVIEW_SUPABASE_ORIGIN: config.base, MVO_PREVIEW_PUBLIC_KEY: config.key, MVO_DISPOSABLE: 'yes' },
@@ -473,6 +473,23 @@ async function verifyMobile(config, account, otherDevice) {
     await careerEntry.getByLabel('Horário de carreira',{exact:true}).fill('15:00');
     await careerEntry.getByRole('button',{name:'Confirmar compromisso de carreira',exact:true}).click();
     await page.getByText('Compromisso de carreira salvo.',{exact:true}).waitFor();
+    const careerRecord = (await otherDevice.list('careerRecords')).find(row => row.name === interviewName);
+    const eventId = careerRecord.agendaId;
+    const initial = (await otherStore.list('agenda')).find(row => row.id === eventId);
+    await otherStore.update('agenda',eventId,{fim:new Date(Date.parse(initial.inicio) + 1800000).toISOString()});
+    await careerEntry.getByText('Agendar acompanhamento',{exact:true}).click();
+    await careerEntry.getByLabel('Horário de carreira',{exact:true}).fill('16:20');
+    await careerEntry.getByRole('button',{name:'Confirmar compromisso de carreira',exact:true}).click();
+    await careerEntry.getByText(/Agenda.*16:20/).waitFor();
+    const moved = (await otherStore.list('agenda')).find(row => row.id === eventId);
+    assert.equal(Date.parse(moved.inicio) - Date.parse(initial.inicio),4800000);
+    assert.equal(Date.parse(moved.fim) - Date.parse(moved.inicio),1800000);
+    await careerEntry.getByText('Cancelar acompanhamento',{exact:true}).click();
+    await careerEntry.getByRole('button',{name:'Confirmar cancelamento de carreira',exact:true}).click();
+    await careerEntry.getByText(/Agenda.*Cancelado/).waitFor();
+    assert.equal((await otherStore.list('agenda')).find(row => row.id === eventId).status,'cancelado');
+    assert.equal((await otherDevice.list('careerRecords')).find(row => row.id === careerRecord.id).agendaId,eventId);
+    assert.equal((await otherDevice.list('reminders')).find(row => row.source === 'career:' + careerRecord.id).archived,false);
     await careerEntry.getByText('Editar carreira',{exact:true}).click();
     await careerEntry.locator('select[name=state]').selectOption('arquivado');
     await careerEntry.getByRole('button',{name:'Salvar carreira',exact:true}).click();

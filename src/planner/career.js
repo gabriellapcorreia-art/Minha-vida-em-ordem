@@ -37,7 +37,16 @@ async function scheduleCareer(ctx, plan, before, day, time) {
   plan.requiresConfirmation = true;
   plan.steps.push(before.name + ' · ' + [before.appointmentDay, before.appointmentTime].filter(Boolean).join(' ') +
     (event ? ' → ' : ' · ') + day + ' às ' + time);
-  return { agendaId:id, appointmentDay:day, appointmentTime:time };
+  return { agendaId:id, appointmentDay:day, appointmentTime:time, appointmentStatus:'agendado' };
+}
+
+async function cancelCareerAppointment(ctx, plan, row) {
+  if (!ctx.enabledModules.includes('agenda') || !ctx.planner.canCommitMixed) throw new UserError('Ative a Agenda autenticada.');
+  const event = (await ctx.store.list('agenda')).find(item => item.id === row.agendaId);
+  if (!event || event.status !== 'agendado' || event.arquivado) throw new UserError('O compromisso vinculado não está ativo.');
+  plan.legacy.push({table:'agenda',id:event.id,before:event,fields:{status:'cancelado'}});
+  plan.requiresConfirmation = true;
+  return { appointmentStatus:'cancelado' };
 }
 
 async function careerReminder(ctx, plan, before, time) {
@@ -121,6 +130,8 @@ export async function prepareCareer(ctx, action, plan) {
     fields = { [field]:found[0].id };
   } else if (action.operation === 'agendar') {
     fields = await scheduleCareer(ctx, plan, before, second, third);
+  } else if (action.operation === 'cancelar compromisso de') {
+    fields = await cancelCareerAppointment(ctx,plan,before);
   } else if (action.operation === 'lembrar prazo de') {
     await careerReminder(ctx, plan, before, second);
     plan.steps.push('Lembrete de prazo · ' + before.name + ' · ' + before.deadline + ' às ' + second);
@@ -183,8 +194,8 @@ export async function careerView(ctx) {
       detail.append(el('p',[item.name,types[item.type],states[item.state],item.appointmentDay || item.date,item.appointmentTime].filter(Boolean).join(' · ')));
       return detail;
     }));
-    if (row.appointmentDay) node.append(el('p','Agenda · ' + row.appointmentDay + ' às ' + row.appointmentTime));
-    if (ctx.enabledModules.includes('agenda') && ctx.planner.canCommitMixed && row.state !== 'arquivado') {
+    if (row.appointmentDay) node.append(el('p','Agenda · ' + row.appointmentDay + ' às ' + row.appointmentTime + (row.appointmentStatus === 'cancelado' ? ' · Cancelado' : '')));
+    if (ctx.enabledModules.includes('agenda') && ctx.planner.canCommitMixed && row.state !== 'arquivado' && row.appointmentStatus !== 'cancelado') {
       node.append(editForm('Agendar acompanhamento', line('Data do compromisso','day','date','required') +
         line('Horário de carreira','time','time','required'), 'Confirmar compromisso de carreira',
       {day:row.appointmentDay ?? ctx.today,time:row.appointmentTime}, async data => {
@@ -193,6 +204,13 @@ export async function careerView(ctx) {
         await ctx.planner.commitAurora(crypto.randomUUID(),
           [{kind:'careerRecords',id:row.id,before:row,fields,validate:validateCareer}],plan.legacy);
         await ctx.saved('Compromisso de carreira salvo.');
+      }));
+      if (row.agendaId) node.append(editForm('Cancelar acompanhamento','','Confirmar cancelamento de carreira',{},async () => {
+        const plan = {legacy:[]};
+        const fields = await cancelCareerAppointment(ctx,plan,row);
+        await ctx.planner.commitAurora(crypto.randomUUID(),
+          [{kind:'careerRecords',id:row.id,before:row,fields,validate:validateCareer}],plan.legacy);
+        await ctx.saved('Compromisso de carreira cancelado.');
       }));
     }
     if (row.deadline && row.state !== 'arquivado' && ctx.enabledModules.includes('lembretes')) {
