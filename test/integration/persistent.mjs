@@ -1,3 +1,4 @@
+import { verifyLifeMonth } from './life-month.mjs';
 import { syncLifeEvent, validateLifeRecord } from '../../src/life/operations.js';
 import { goalCorrection } from '../../src/planner/goals.js';
 import { verifyProductivityMonth } from './productivity-month.mjs';
@@ -507,6 +508,7 @@ export async function verifyPersistent(config, accounts, env = process.env) {
 
 
 
+  await verifyLifeMonth(p1,p2,pB,core,otherStore);
   console.log('Persistência, sessões, backup com foto, monitor sem app e prévia autenticada verificados.');
 }
 
