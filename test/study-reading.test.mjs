@@ -330,6 +330,22 @@ test('balanços mistos usam a mesma janela anterior e distinguem correção, aus
     assert.equal(report.current.minutes,45);
     assert.equal(report.current.missed,period === 'dia' ? 0 : 1);
     assert.match(comparisonLines(report,['metas'])[0],/sem registros/);
+    const older = report.prior.end;
+    const withPrevious = evolutionComparison({
+      ...data, goals:[...data.goals,{id:'older-g',completedDay:older}],
+      projects:[...data.projects,{id:'older-p',completedDay:older}],
+      sessions:[...data.sessions,{day:older,minutes:20}],
+      wins:[...data.wins,{data_conquista:older}],
+      books:[...data.books,{kind:'livro',state:'concluido',finished:older}],
+      career:[...data.career,{date:older}],
+    },today,period);
+    assert.equal(withPrevious.previous.achieved,1);
+    assert.equal(withPrevious.previous.projects,1);
+    assert.equal(withPrevious.previous.minutes,20);
+    assert.equal(withPrevious.previous.books,1);
+    assert.equal(withPrevious.previous.wins,1);
+    assert.equal(withPrevious.previous.career,1);
+    assert.match(comparisonLines(withPrevious,['estudos']).join(' '),/20 min.*Carreira.*1 registro/);
   }
 });
 
