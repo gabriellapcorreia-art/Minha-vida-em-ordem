@@ -1,5 +1,5 @@
 import { UserError } from '../errors.js';
-import { nextDay, toInstant } from '../domain.js';
+import { nextDay, normalize, toInstant } from '../domain.js';
 import { number, safeLink } from '../planner/rules.js';
 import { templates } from './catalog.js';
 
@@ -132,6 +132,10 @@ export function validateLifeRecord(kind, row, rows) {
     }
   }
   const peers = rows(kind).filter(other => other.id !== row.id);
+  if (kind === 'orcamentos' && peers.some(other => other.month === row.month &&
+      (other.scope || 'pessoal') === (row.scope || 'pessoal') && normalize(other.category) === normalize(row.category))) {
+    throw new UserError('Já existe orçamento para essa categoria, esfera e competência.');
+  }
   if (kind === 'faturas' && row.card && peers.some(other => other.card === row.card && other.month === row.month)) {
     throw new UserError('Já existe uma fatura deste cartão nessa competência.');
   }

@@ -1,4 +1,4 @@
-import { cashProjection, availableCash, invoiceBreakdown } from './finance.js';
+import { cashProjection, availableCash, invoiceBreakdown, categoryBudget } from './finance.js';
 import { el, card, list, run } from '../ui.js';
 import { area, line, entry, editor, editForm, select } from '../planner/fields.js';
 import { wishForecast, celebrateEntry, annualNext } from '../planner/wellbeing.js';
@@ -75,6 +75,14 @@ export function lifeView(group) {
             link.rel = 'noopener noreferrer';
             link.target = '_blank';
             node.append(link);
+          }
+          if (kind === 'orcamentos') {
+            const budget = categoryBudget({movements:datasets.movimentacoes,bills:datasets.contas,obligations:datasets.obrigacoes,
+              invoices:datasets.faturas,cards:datasets.cartoes},row);
+            node.append(el('p','Realizado fora do cartão · ' + currency(budget.actual) + ' · Comprometido no cartão · ' +
+              currency(budget.committed) + ' · Previsto fora do cartão · ' + currency(budget.expected) +
+              ' · Estornos categorizados · ' + currency(budget.credits) + ' · Projeção da categoria · ' + currency(budget.projected) +
+              ' · ' + (budget.remaining < 0 ? 'Acima do limite · ' : 'Margem restante · ') + currency(Math.abs(budget.remaining))));
           }
           if (kind === 'faturas') {
             const amounts = invoiceBreakdown(row,datasets.movimentacoes,datasets.cartoes,datasets.faturas);

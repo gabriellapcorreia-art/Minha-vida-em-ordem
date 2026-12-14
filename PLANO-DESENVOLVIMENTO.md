@@ -334,3 +334,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - A conciliação de uma obrigação permite registrar recebimento ou pagamento efetivo total ou parcial, com data e conta. A projeção inclui apenas o restante da parcela, e o caixa inclui apenas o movimento efetivamente vinculado. O histórico da obrigação é preservado e o valor acima do saldo da parcela é rejeitado.
 - Próximo ponto exato: orçamentos por categoria e competência em Finanças, com comparação entre compromissos, realizado e projeção. Depois revisar assinaturas e renegociações e avançar para Universo dos Filhos, mantendo Saúde Intestinal na sequência.
+
+- Finanças oferece orçamento por categoria, esfera e competência, com edição e consulta autenticadas. O painel separa realizado, previsto, comprometido no cartão e estornos categorizados. O pagamento da fatura não é contado novamente como gasto da categoria. Estorno sem categoria permanece na fatura e não é redistribuído automaticamente.
+- Próximo ponto exato: em `src/life/finance.js`, revisar o horizonte de recorrências, saldos históricos após renegociação e encargos explícitos. Depois concluir a matriz de aceitação de Finanças antes de abrir Universo dos Filhos. Saúde Intestinal, homologação privada e as demais pendências transversais permanecem no planejamento.

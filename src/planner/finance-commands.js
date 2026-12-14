@@ -1,7 +1,7 @@
 import { normalize } from '../domain.js';
 import { UserError } from '../errors.js';
 import { advanceMonth, cents, lifeFields, validateLifeRecord } from '../life/operations.js';
-import { availableCash, cardCycle, cashProjection, financeCurrency, financeDay, financeOccurrences, financeScope, invoiceBreakdown, weekEnd } from '../life/finance.js';
+import { availableCash, cardCycle, categoryBudget, cashProjection, financeCurrency, financeDay, financeOccurrences, financeScope, invoiceBreakdown, weekEnd } from '../life/finance.js';
 
 const parseMoney = value => value?.replace(/^R\$\s*/i,'').replace(/\.(?=\d{3}(?:\D|$))/g,'').replace(',','.');
 
@@ -16,17 +16,19 @@ export function financeCommand(text) {
   };
   const scope = / empresarial$/.test(input) ? 'empresarial' : 'pessoal';
   const phrasing = input.replace(/ (pessoal|empresarial)$/,'');
+  const budget = /^como esta meu orcamento (?:de|da categoria) (.+)$/.exec(phrasing);
+  if (budget) return {type:'finance-local',query:'categoria',category:budget[1],scope};
   if (Object.hasOwn(queries,phrasing)) return {type:'finance-local',query:queries[phrasing],scope};
   const received = /^recebi\s+(?:r\$\s*)?(\d+(?:\.\d{3})*(?:,\d{1,2})?)\s*(?:reais?\s+)?(?:de|por)\s+(.+)$/iu.exec(text);
   if (received) return {type:'finance-local',verb:'receita efetiva',parts:[received[2],received[1]]};
-  const edit = /^(registrar pagamento da fatura|registrar estorno da fatura|corrigir valor de movimento|registrar compra no cart[ãa]o|registrar receita|conciliar obriga[çc][ãa]o)\s*:\s*(.+)$/iu.exec(text);
+  const edit = /^(registrar pagamento da fatura|registrar estorno da fatura|corrigir valor de movimento|registrar compra no cart[ãa]o|registrar receita|conciliar obriga[çc][ãa]o|definir or[çc]amento de categoria)\s*:\s*(.+)$/iu.exec(text);
   return edit ? {type:'finance-local',verb:normalize(edit[1]),parts:edit[2].split('|').map(value => value.trim())} : null;
 }
 
 export async function prepareFinance(ctx, action, plan) {
   if (!ctx.enabledModules.includes('financeiro')) throw new UserError('Ative Finanças para consultar seus registros.');
-  const [movements,bills,obligations,invoices,cards,banks] = await Promise.all(
-    ['movimentacoes','contas','obrigacoes','faturas','cartoes','saldos'].map(async kind => {
+  const [movements,bills,obligations,invoices,cards,banks,budgets] = await Promise.all(
+    ['movimentacoes','contas','obrigacoes','faturas','cartoes','saldos','orcamentos'].map(async kind => {
       const rows = new Map((await ctx.planner.list(kind)).map(row => [row.id,row]));
       for (const patch of plan.changes.filter(item => item.kind === kind && item.id)) {
         rows.set(patch.id,{...rows.get(patch.id),...patch.fields,id:patch.id});
@@ -64,13 +66,36 @@ export async function prepareFinance(ctx, action, plan) {
     if (limit) reply('Limite de crédito cadastrado · ' + money(limit));
     return;
   }
+  const describeBudget = row => {
+    const result = categoryBudget(data,row);
+    return row.category + ' · limite ' + money(result.limit) + ' · projetado ' + money(result.projected) +
+      ' · ' + (result.remaining < 0 ? 'acima do limite ' : 'margem ') + money(Math.abs(result.remaining));
+  };
+  if (action.query === 'categoria') {
+    const row = budgets.find(item => item.month === month && financeScope(item) === scope && normalize(item.category) === action.category);
+    reply(row ? describeBudget(row) : 'Sem orçamento registrado para essa categoria no mês.');
+    return;
+  }
   if (action.query === 'previsao') {
     for (let offset = 0; offset < 3; offset++) {
       const target = advanceMonth(month + '-01',offset).slice(0,7);
       const flow = cashProjection(data,target,scope);
       reply(target + ' · realizado ' + money(flow.actual) + ' · previsto ' + money(flow.expected) +
         ' · fluxo projetado ' + money(flow.total));
+      for (const budget of budgets.filter(row => financeScope(row) === scope && row.month === target)) reply(describeBudget(budget));
     }
+    return;
+  }
+  if (action.verb === 'definir orcamento de categoria') {
+    const [category,value,competency = month,scope = 'pessoal'] = action.parts;
+    const fields = await lifeFields('orcamentos',{name:category,category,value:parseMoney(value),month:competency,scope});
+    const before = budgets.find(row => row.month === fields.month && financeScope(row) === fields.scope &&
+      normalize(row.category) === normalize(fields.category));
+    plan.requiresConfirmation = true;
+    plan.changes.push({kind:'orcamentos',id:before?.id ?? crypto.randomUUID(),before:before ?? null,fields,
+      validate:(row,list) => validateLifeRecord('orcamentos',row,list)});
+    plan.steps.push(fields.category + ' · ' + fields.month + ' · ' + fields.scope + ' · ' +
+      (before ? money(cents(before.value)) + ' → ' : '') + money(cents(fields.value)));
     return;
   }
   if (action.verb === 'conciliar obrigacao') {
@@ -106,7 +131,7 @@ export async function prepareFinance(ctx, action, plan) {
     return;
   }
   if (action.verb === 'registrar compra no cartao') {
-    const [name,cardName,raw,day,parts] = action.parts;
+    const [name,cardName,raw,day,parts,category] = action.parts;
     if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(day)) ||
         new Date(day).toISOString().slice(0,10) !== day || day > ctx.today) throw new UserError('Informe a data efetiva da compra, até hoje.');
     const found = cards.filter(row => normalize(row.name) === normalize(cardName ?? ''));
@@ -123,7 +148,7 @@ export async function prepareFinance(ctx, action, plan) {
     },validate:(row,list) => validateLifeRecord('faturas',row,list)});
     const fields = await lifeFields('movimentacoes',{
       name,type:'despesa',value:parseMoney(raw),date:day,scope:financeScope(card),invoice:'faturas:' + id,
-      invoiceRole:'compra',installments:parts,status:'realizado',recurring:'nenhuma',
+      invoiceRole:'compra',installments:parts,category,status:'realizado',recurring:'nenhuma',
     });
     plan.requiresConfirmation = true;
     plan.changes.push({kind:'movimentacoes',id:crypto.randomUUID(),before:null,fields,

@@ -171,7 +171,7 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   const card = await first.save('cartoes',{name:'Cartão da simulação',scope:'pessoal',dueDay:20,limit:2000});
   const invoice = await first.save('faturas',{name:'Fatura de validação',scope:'pessoal',card:'cartoes:' + card.id,month:'2027-06',due:'2027-06-20',status:'previsto'});
   await first.save('movimentacoes',{name:'Compra da simulação',scope:'pessoal',date:'2027-06-01',type:'despesa',
-    invoice:'faturas:' + invoice.id,invoiceRole:'compra',installments:3,value:300,status:'realizado'});
+    invoice:'faturas:' + invoice.id,invoiceRole:'compra',installments:3,category:'Material',value:300,status:'realizado'});
   await first.save('obrigacoes',{name:'Recebível de validação',type:'receber',scope:'pessoal',due:'2027-06-18',value:70,status:'previsto'});
   await run(financeToday,'registrar estorno da fatura: Fatura de validação | 20 | 2027-06-09',true,second,otherStore);
   await run(financeToday,'registrar pagamento da fatura: Fatura de validação | 50 | 2027-06-10 | Conta da simulação',true,second,otherStore);
@@ -193,5 +193,8 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   assert.match((await run(financeToday,'Quanto preciso receber de outras pessoas neste mês?')).reads.join(' '),/40,00/);
   assert.match((await run(financeToday,'Quanto dinheiro realmente tenho disponível?')).reads.join(' '),/475,00/);
   await assert.rejects(run(financeToday,'conciliar obrigação: Recebível de validação | 1 | 41 | 2027-06-13 | Conta da simulação',true),/excede/);
+  await run(financeToday,'definir orçamento de categoria: Material | 80 | 2027-06 | pessoal',true,second,otherStore);
+  const budget = (await run(financeToday,'Como está meu orçamento de material?')).reads.join(' ');
+  assert.match(budget,/80,00.*100,00.*acima do limite.*20,00/);
 
 }

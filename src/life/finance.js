@@ -1,4 +1,4 @@
-import { nextDay } from '../domain.js';
+import { nextDay, normalize } from '../domain.js';
 import { advanceMonth, cents, expensePlan, obligationSettled, periodDate } from './operations.js';
 
 export const financeScope = row => row.scope || 'pessoal';
@@ -108,6 +108,36 @@ export function cashProjection(data, month, scope = 'pessoal') {
     else expected += row.amount;
   }
   return { actual,expected,total:actual + expected };
+}
+
+export function categoryBudget(data, budget) {
+  const scope = financeScope(budget);
+  const category = normalize(budget.category);
+  const month = budget.month;
+  const categoryOf = row => row.category || data.obligations.find(debt => row.obligation === 'obrigacoes:' + debt.id)?.category || '';
+  let actual = 0;
+  let expected = 0;
+  let committed = 0;
+  let credits = 0;
+  const events = financeOccurrences(data,month + '-01',financeDay(month,31),scope);
+  for (const item of events) {
+    if (item.amount >= 0 || item.row.invoiceRole === 'pagamento' || normalize(categoryOf(item.row)) !== category) continue;
+    if (item.status === 'realizado') actual -= item.amount;
+    else expected -= item.amount;
+  }
+  const index = Number(month.slice(0,4)) * 12 + Number(month.slice(5));
+  for (const row of data.movements) {
+    if (!row.invoice || row.invoiceRole === 'pagamento' || row.status === 'cancelado' ||
+        financeScope(row) !== scope || normalize(categoryOf(row)) !== category) continue;
+    const invoice = data.invoices.find(item => row.invoice === 'faturas:' + item.id);
+    if (!invoice || invoice.status === 'cancelado') continue;
+    const offset = index - Number(invoice.month.slice(0,4)) * 12 - Number(invoice.month.slice(5));
+    if (row.invoiceRole === 'estorno' && offset === 0 && row.status === 'realizado') credits += cents(row.value);
+    else if (row.type === 'despesa') committed += expensePlan(cents(row.value),row.installments || 1)[offset] ?? 0;
+  }
+  const limit = cents(budget.value);
+  const projected = actual + expected + committed - credits;
+  return {limit,actual,expected,committed,credits,projected,remaining:limit - projected};
 }
 
 export function availableCash(data, today, scope) {

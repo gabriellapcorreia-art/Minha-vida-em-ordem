@@ -118,3 +118,22 @@ test('conciliação parcial conta o depósito efetivo e apenas o saldo restante 
   await assert.rejects(run('conciliar obrigação: Recebível fictício | 1 | 61 | 2027-02-17 | Conta fictícia',true),/excede/);
   assert.equal((await planner.list('movimentacoes')).length,1);
 });
+
+test('orçamento por categoria separa compromisso do cartão e não soma o pagamento', async () => {
+  const {prepareBatch,executeBatch} = await import('../src/planner/aurora-executor.js');
+  const planner = store();
+  const ctx = {planner,today:'2027-02-18',enabledModules:['financeiro']};
+  await planner.save('cartoes',{id:'ignored',name:'Cartão fictício',scope:'pessoal',closing:7,dueDay:15});
+  const [card] = await planner.list('cartoes');
+  const invoice = await planner.save('faturas',{name:'Fatura fictícia',scope:'pessoal',card:'cartoes:' + card.id,month:'2027-02',due:'2027-02-15'});
+  await planner.save('movimentacoes',{name:'Compra A',type:'despesa',invoiceRole:'compra',invoice:'faturas:' + invoice.id,
+    category:'Alimentação',date:'2027-02-02',value:90,status:'realizado'});
+  await planner.save('movimentacoes',{name:'Pagamento A',type:'despesa',invoiceRole:'pagamento',invoice:'faturas:' + invoice.id,
+    category:'Alimentação',date:'2027-02-15',value:90,status:'realizado'});
+  const run = async (command,approved) => executeBatch(planner,await prepareBatch(ctx,command),approved);
+  await run('definir orçamento de categoria: Alimentação | 75 | 2027-02',true);
+  assert.match((await run('Como está meu orçamento de alimentação?')).reads[0],/75,00.*90,00.*acima do limite.*15,00/);
+  assert.match((await run('Como está meu orçamento de alimentação empresarial?')).reads[0],/Sem orçamento/);
+  await run('definir orçamento de categoria: Alimentação | 100 | 2027-02',true);
+  assert.equal((await planner.list('orcamentos')).length,1);
+});

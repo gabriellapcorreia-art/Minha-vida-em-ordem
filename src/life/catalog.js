@@ -91,6 +91,8 @@ export const groups = {
   financeiro: {
     title: 'Central financeira',
     entities: {
+      orcamentos: ['Orçamentos por categoria', { scope, category:input('Categoria do orçamento','text',true),
+        month:input('Competência do orçamento','month',true), value, ...notes }],
       saldos: ['Contas bancárias e posição de caixa', { scope, value, date:input('Data-base do saldo (fim do dia)','date',true),
         balanceType:{...choice('Natureza do saldo',{credor:'Positivo ou zero',devedor:'Negativo'}),default:'credor'}, ...notes }],
       cartoes: ['Cartões', { closing: input('Dia de fechamento', 'day'), dueDay: input('Dia de vencimento', 'day'), limit: input('Limite (R$)', 'money'), scope, ...notes }],
@@ -99,9 +101,9 @@ export const groups = {
         invoiceRole:{...choice('Papel na fatura',{compra:'Compra',pagamento:'Pagamento realizado ou previsto',estorno:'Estorno no cartão'}),default:'compra'},
         installments:input('Número de parcelas no cartão','parts'), obligation:reference('Obrigação ou recebível liquidado',['obrigacoes']),
         obligationPart:input('Parcela da obrigação','parts'), bank:reference('Conta bancária',['saldos']), scope, project: reference('Projeto vinculado', ['projetos']), recurring: routine, status, ...notes }],
-      obrigacoes: ['Dívidas e valores a receber', { type: choice('Tipo', { divida: 'Dívida', receber: 'A receber' }), value, due, parts: input('Quantidade de parcelas', 'parts'), status, scope, ...notes }],
-      contas: ['Contas fixas e assinaturas', { type: choice('Tipo', { fixa: 'Conta fixa', assinatura: 'Assinatura' }), value, due, recurring: routine, status, scope, ...notes }],
-      reservas: ['Reservas e metas financeiras', { type: choice('Tipo', { reserva: 'Reserva', meta: 'Meta' }), total: input('Valor-alvo (R$)', 'money'), current: input('Valor acumulado (R$)', 'money'), due, ...notes }],
+      obrigacoes: ['Dívidas e valores a receber', { type: choice('Tipo', { divida: 'Dívida', receber: 'A receber' }), category:input('Categoria'), value, due, parts: input('Quantidade de parcelas', 'parts'), status, scope, ...notes }],
+      contas: ['Contas fixas e assinaturas', { type: choice('Tipo', { fixa: 'Conta fixa', assinatura: 'Assinatura' }), category:input('Categoria'), value, due, recurring: routine, status, scope, ...notes }],
+      reservas: ['Reservas e metas financeiras', { type: choice('Tipo', { reserva: 'Reserva', meta: 'Meta' }), total: input('Valor-alvo (R$)', 'money'), current: input('Valor acumulado (R$)', 'money'), due, scope, ...notes }],
     },
   },
   filhos: {
