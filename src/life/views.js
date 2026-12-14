@@ -1,3 +1,4 @@
+import { tripSummary, tripSummaryLines } from './trip-summary.js';
 import { diaryArchive } from './private-diary.js';
 import { prepareCareReplan, completeCare } from './care-replan.js';
 import { fitnessMeasurements, fitnessReport, fitnessSummary } from './fitness-summary.js';
@@ -169,6 +170,10 @@ export function lifeView(group) {
               await celebrateEntry(ctx, row);
               await ctx.saved('Conquista registrada no Pote.');
             }));
+          }
+          if (kind === 'destinos') {
+            const summary = tripSummary(row,datasets.roteiros,ctx.enabledModules.includes('financeiro') ? datasets.movimentacoes : []);
+            for (const message of tripSummaryLines(summary)) node.append(el('p',message));
           }
           if (kind === 'social' && row.type === 'aniversario') {
             node.append(el('p', 'Próximo aniversário · ' + socialAgendaDate(row, ctx.today)));

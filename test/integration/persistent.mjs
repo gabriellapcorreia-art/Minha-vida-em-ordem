@@ -592,6 +592,20 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   await executeBatch(p1,await prepareBatch(socialCtx,'Reagendar social: Aniversário fictício de teste | data=2028-03-01'),true);
   assert.equal((await p2.list('social')).find(row => row.id === birthday.id).date,'2020-02-29');
   assert.ok((await otherStore.list('agenda')).find(row => row.id === birthday.id).inicio.startsWith('2028-03-01'));
+  const travelCtx = {...houseCtx,enabledModules:['viagens','agenda','financeiro']};
+  const trip = await p1.save('destinos',{name:'Viagem fictícia de integração',city:'Destino fictício',state:'reservado',budget:100});
+  const travelExpense = await p1.save('movimentacoes',{name:'Despesa fictícia de reserva',date:today,type:'despesa',status:'realizado',value:40});
+  const tripPlan = await p1.save('roteiros',{name:'Reserva fictícia de integração',trip:'destinos:' + trip.id,type:'reserva',
+    date:today,time:'12:30',status:'previsto',scheduled:true,finance:'movimentacoes:' + travelExpense.id});
+  await p1.save('roteiros',{name:'Roteiro fictício que cita a mesma reserva',trip:'destinos:' + trip.id,type:'roteiro',
+    date:today,status:'previsto',finance:'movimentacoes:' + travelExpense.id});
+  await syncLifeEvent(travelCtx,tripPlan,'Viagens e experiências');
+  await executeBatch(p1,await prepareBatch(travelCtx,'Reagendar roteiros: Reserva fictícia de integração | data=amanhã'),true);
+  assert.equal((await otherStore.list('agenda')).filter(row => row.id === tripPlan.id && row.inicio.startsWith(offset(1))).length,1);
+  const travelRead = await executeBatch(p2,await prepareBatch({...travelCtx,planner:p2},'Consultar destinos: Viagem fictícia de integração'));
+  assert.match(travelRead.reads.join(' '),/Despesas registradas.*40,00/);
+  assert.ok(!(await pB.list('destinos')).some(row => row.id === trip.id));
+
 
 
   console.log('Persistência, sessões, backup com foto, monitor sem app e prévia autenticada verificados.');

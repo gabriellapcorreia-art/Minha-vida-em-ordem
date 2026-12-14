@@ -1,3 +1,4 @@
+import { tripSummary, tripSummaryLines } from '../life/trip-summary.js';
 import { diaryArchive, diaryAudit } from '../life/private-diary.js';
 import { materializeAgenda } from './agenda-rules.js';
 import { UserError } from '../errors.js';
@@ -116,6 +117,13 @@ export async function prepareRecordCommand(ctx, action, plan) {
   if (action.verb === 'consultar') {
     if (Object.keys(fields).length) throw new UserError('A consulta aceita apenas título e escopo.');
     const selected = name ? [unique(rows, name)] : kind === 'diario' ? rows.filter(row => !row.archived) : rows;
+    if (kind === 'destinos' && name) {
+      const [trip] = selected;
+      const [entries,movements] = await Promise.all([ctx.planner.list('roteiros'),
+        ctx.enabledModules.includes('financeiro') ? ctx.planner.list('movimentacoes') : []]);
+      (plan.reads ??= []).push(trip.name,...tripSummaryLines(tripSummary(trip,entries,movements)));
+      return;
+    }
     if (kind === 'diario' && name) {
       const [entry] = selected;
       (plan.reads ??= []).push([entry.name,entry.date,entry.archived ? 'Arquivada' : '',entry.note].filter(Boolean).join(' · '));

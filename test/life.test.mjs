@@ -514,3 +514,14 @@ test('recorrência espiritual mensal conserva a âncora, a referência e o contr
   assert.equal(occurrence.source,'Referência fictícia');
   assert.equal((await spiritualOccurrence(ctx,occurrence)).date,'2027-03-31');
 });
+
+test('orçamento de viagem usa lançamento vinculado uma vez e distingue estimativas de despesas realizadas', async () => {
+  const {tripSummary} = await import('../src/life/trip-summary.js');
+  const trip = {id:'destino',budget:100};
+  const base = {trip:'destinos:destino'};
+  const entries = [{...base,status:'realizado',finance:'movimentacoes:hotel',value:90},
+    {...base,status:'previsto',finance:'movimentacoes:hotel',value:80},
+    {...base,status:'previsto',value:15},{...base,status:'cancelado',value:50},{...base,status:'previsto',value:''}];
+  const total = tripSummary(trip,entries,[{id:'hotel',type:'despesa',status:'realizado',value:50}]);
+  assert.deepEqual(total,{actual:5000,planned:1500,missing:1,entries:4,budget:10000});
+});
