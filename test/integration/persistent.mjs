@@ -992,6 +992,29 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await adjustment.getByRole('button',{name:'Adicionar registro',exact:true}).click();
     await page.getByRole('heading',{name:'Pausa móvel fictícia',exact:true}).waitFor();
     assert.ok((await otherDevice.list('ajustescontas')).some(row => row.name === 'Pausa móvel fictícia' && row.action === 'pausar'));
+    await page.locator('nav a[href="#aurora"]').click();
+    const offline = page.getByRole('heading',{name:'Fila de comandos offline',exact:true}).locator('..');
+    const unlockOffline = async password => {
+      await offline.getByLabel('Senha da fila neste aparelho').fill(password);
+      await offline.getByLabel('Este é meu dispositivo pessoal').check();
+      await offline.getByRole('button',{name:'Desbloquear fila',exact:true}).click();
+    };
+    const queuePassword = 'Senha fictícia local 2027';
+    await unlockOffline(queuePassword);
+    await offline.getByLabel('Comando para revisar depois').fill('ideia: Rascunho offline fictício');
+    await offline.getByRole('button',{name:'Guardar na fila criptografada',exact:true}).click();
+    await offline.getByText('ideia: Rascunho offline fictício',{exact:true}).waitFor();
+    assert.ok(!(await page.evaluate(() => Object.values(localStorage).join(' '))).includes('Rascunho offline fictício'));
+    await offline.getByRole('button',{name:'Bloquear fila neste aparelho',exact:true}).click();
+    await unlockOffline('Senha fictícia incorreta');
+    await page.getByText('A senha está incorreta ou a cópia foi alterada.',{exact:true}).waitFor();
+    assert.equal(await offline.getByText('ideia: Rascunho offline fictício',{exact:true}).count(),0);
+    await unlockOffline(queuePassword);
+    await offline.getByRole('button',{name:'Revisar para sincronizar',exact:true}).click();
+    await offline.getByRole('button',{name:'Confirmar envio',exact:true}).click();
+    await offline.getByText('1 alteração(ões) sincronizada(s).',{exact:true}).waitFor();
+    assert.equal((await otherDevice.list('personalInbox')).filter(row => row.name === 'Rascunho offline fictício').length,1);
+
     await page.locator('nav a[href="#inicio"]').click();
     await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
