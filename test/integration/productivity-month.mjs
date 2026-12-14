@@ -68,6 +68,12 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   await assert.rejects(executeBatch(first, weeklyDraft), /Confirme/);
   await run(month + '12', 'Hoje tenho apenas 40 minutos disponíveis.', true, second, otherStore);
   await assert.rejects(executeBatch(first, weeklyDraft, true), /mudou/);
+  const guarded = await prepareBatch(weeklyContext, 'Organize minhas aulas e revisões desta semana.');
+  await otherStore.add('agenda', { titulo:'Mudança concorrente fictícia', inicio:'2027-04-12T21:00:00Z',
+    fim:'2027-04-12T21:20:00Z', status:'agendado' });
+  // Call the transactional path directly so the browser-side freshness check cannot mask an RPC defect.
+  await assert.rejects(first.commitAurora(guarded.id, guarded.changes, guarded.legacy, guarded.checks, guarded.agendaVersion), /mudou/);
+  assert.equal((await second.list('topics')).find(row => row.name === 'Unidade fictícia').studyBlock, undefined);
   await executeBatch(first, await prepareBatch(weeklyContext, 'Organize minhas aulas e revisões desta semana.'), true);
   assert.ok((await second.list('topics')).find(row => row.name === 'Unidade fictícia').studyBlock);
   assert.match((await run(month + '12', 'Quais atividades da faculdade ainda estão pendentes?', false, second, otherStore)).reads.join(' '), /Unidade fictícia.*40 min/);

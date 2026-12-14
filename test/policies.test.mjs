@@ -45,6 +45,7 @@ async function database(t) {
   await db.exec(await readFile(new URL('../supabase/migrations/20261214160000_avaliacoes.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261214162000_conquistas_carreira.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261214170000_planejamento_estudos.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261214174000_agenda_planejamento_cas.sql', import.meta.url), 'utf8'));
   await db.query('insert into auth.users(id) values ($1), ($2)', [a, b]);
   // Concede SELECT para verificar a política em si, independentemente da configuração de grants do gateway.
   await db.exec('grant select on public.test_notes to anon');
@@ -301,4 +302,20 @@ test('fila privada entrega uma vez por lease e aplica retentativa e revogação'
   assert.notEqual(first.lease, second.lease);
   assert.equal(await finish(second.lease, 'revogada'), true);
   assert.equal((await asUser(db, a, 'select enabled from mvo_push_devices'))[0].enabled, false);
+});
+
+test('plano semanal rejeita snapshot obsoleto da Agenda e reverte a revisão privada', async t => {
+  const db = await database(t);
+  const sql = 'select mvo_commit_study_plan($1,$2,$3,$4,$5) as revision';
+  const records = JSON.stringify({ studyPlanning:[{name:'Disponibilidade fictícia'}] });
+  await assert.rejects(asUser(db,b,sql,[a,0,crypto.randomUUID(),records,'[]']),{code:'42501'});
+  const [event] = await asUser(db,a,"insert into agenda(titulo,inicio) values ('Trabalho fictício','2027-03-01T21:00Z') returning id");
+  await assert.rejects(asUser(db,a,sql,[a,0,crypto.randomUUID(),records,'[]']),{code:'40001'});
+  assert.deepEqual(await asUser(db,a,'select revision from mvo_workspaces'),[]);
+  const agenda = JSON.stringify([[event.id,'2027-03-01T21:00:00.000Z',null,false]]);
+  const retry = crypto.randomUUID();
+  assert.equal(Number((await asUser(db,a,sql,[a,0,retry,records,agenda]))[0].revision),1);
+  await asUser(db,a,"update agenda set inicio='2027-03-01T22:00Z' where id=$1",[event.id]);
+  assert.equal(Number((await asUser(db,a,sql,[a,0,retry,records,agenda]))[0].revision),1);
+  assert.deepEqual(await asUser(db,b,'select revision from mvo_workspaces'),[]);
 });

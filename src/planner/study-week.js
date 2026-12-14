@@ -58,8 +58,9 @@ function patch(plan, kind, before, fields, id = before?.id ?? crypto.randomUUID(
 }
 
 function eventSnapshot(rows) {
-  return JSON.stringify(rows.filter(row => !row.arquivado && row.status === 'agendado')
-    .map(row => [row.id,row.inicio,row.fim,row.dia_inteiro]).sort(([a],[b]) => a.localeCompare(b)));
+  const instant = value => value ? new Date(value).toISOString() : null;
+  return rows.filter(row => !row.arquivado && row.status === 'agendado')
+    .map(row => [row.id,instant(row.inicio),instant(row.fim),Boolean(row.dia_inteiro)]).sort(([a],[b]) => a.localeCompare(b));
 }
 
 export async function prepareStudyWeek(ctx, action, plan) {
@@ -208,7 +209,8 @@ export async function prepareStudyWeek(ctx, action, plan) {
   plan.requiresConfirmation = true;
   const snapshots = [settings, topics, subjects, courses, reminders, marks, exams, rules, sessions, history];
   (plan.checks ??= []).push(...names.map((kind,i) => ({kind,filter:{},rows:snapshots[i]})));
-  const calendarVersion = eventSnapshot(events);
+  plan.agendaVersion = eventSnapshot(events);
+  const calendarVersion = JSON.stringify(plan.agendaVersion);
   (plan.guards ??= []).push(async () => {
     if (plan.legacy.some(row => row.table === 'agenda')) {
       throw new UserError('Aplique primeiro as alterações da Agenda e gere novamente a proposta de Estudos.');
@@ -216,7 +218,7 @@ export async function prepareStudyWeek(ctx, action, plan) {
     if (plan.changes.some(({fields}) => fields.studyBlock && Date.parse(fields.studyBlock.start) < +(ctx.now?.() ?? new Date()))) {
       throw new UserError('Um horário da proposta já passou. Gere um novo planejamento.');
     }
-    if (eventSnapshot(await ctx.store.list('agenda')) !== calendarVersion) {
+    if (JSON.stringify(eventSnapshot(await ctx.store.list('agenda'))) !== calendarVersion) {
       throw new UserError('A Agenda mudou desde a proposta. Gere um novo planejamento.');
     }
   });
@@ -226,13 +228,17 @@ export async function studyWeekView(ctx, topics, reminders) {
   const blocks = [...topics,...reminders].filter(row => row.studyBlock && row.studyBlock.day >= ctx.today && !row.done && !row.archived);
   const review = el('div');
   review.setAttribute('aria-live','polite');
-  const run = action => prepareStudyWeek(ctx, action, { id:crypto.randomUUID(), changes:[], steps:[], legacy:[] });
+  const run = async action => {
+    const plan = { id:crypto.randomUUID(), changes:[], steps:[], legacy:[] };
+    await prepareStudyWeek(ctx,action,plan);
+    return plan;
+  };
   const propose = editor('', 'Planejar esta semana', {}, async () => {
     const plan = await run({verb:'plan'});
     review.replaceChildren(...[...plan.steps,...(plan.reads ?? [])].map(note => el('p',note)));
     if (plan.changes.length) review.append(editor('', 'Aprovar horários de estudo', {}, async () => {
       for (const guard of plan.guards ?? []) await guard();
-      await ctx.planner.commitAurora(plan.id,plan.changes,plan.legacy,plan.checks);
+      await ctx.planner.commitAurora(plan.id,plan.changes,plan.legacy,plan.checks,plan.agendaVersion);
       await ctx.saved('Planejamento de Estudos aprovado.');
     }));
   });

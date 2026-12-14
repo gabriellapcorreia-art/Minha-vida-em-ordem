@@ -32,6 +32,10 @@ export function supabaseRepository(db) {
       if (error) throw error;
       return data;
     },
+    commitStudyPlan(owner, expected, operation, records, agenda) {
+      return write('mvo_commit_study_plan', { owner_id:owner, expected_revision:expected,
+        operation_id:operation, new_records:records, expected_agenda:agenda });
+    },
     commitMixed(owner, expected, operation, records, actions) {
       return write('mvo_commit_mixed', { owner_id: owner, expected_revision: expected, operation_id: operation,
         new_records: records, legacy_actions: actions });

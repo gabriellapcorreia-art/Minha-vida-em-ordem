@@ -295,3 +295,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - Candidaturas e oportunidades têm linha do tempo de entrevistas e retornos independentes, consultável na interface e na Aurora. Cada entrevista mantém seu próprio vínculo com a Agenda. O arquivamento preserva o acompanhamento, e as regras impedem vínculos que formariam ciclos.
 - Próximo ponto exato: tornar a verificação de colisões entre o planejamento semanal de Estudos e a Agenda uma garantia do banco descartável no mesmo commit, incluindo inclusões concorrentes. Depois executar o cenário da matriz de aceitação com os itens de interface ainda abertos.
+
+- A aprovação autenticada de Estudos compara a versão da Agenda na mesma transação que grava o plano. As escritas da Agenda e a validação usam um bloqueio por conta. Uma nova ocorrência que muda a versão reverte o plano integralmente, mesmo quando a checagem do cliente é ignorada. Também foi corrigida a devolução do rascunho à interface após salvar a disponibilidade.
+- Próximo ponto exato: validar um ciclo completo de Carreira pela interface móvel autenticada e implementar edição de janelas múltiplas e limites de disponibilidade no formulário semanal. Em seguida, concluir a cobertura de Metas, Projetos, Biblioteca e Evolução listada na matriz do Grupo 2.

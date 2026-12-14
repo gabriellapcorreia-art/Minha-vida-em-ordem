@@ -99,8 +99,10 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
         }
       }, (owner, revision, operation, records) => repository.commitMixed(owner, revision, operation, records, actions));
     },
-    commitAurora(operation, changes, legacy = [], checks = []) {
+    commitAurora(operation, changes, legacy = [], checks = [], agendaVersion) {
       if (legacy.length && !repository?.commitMixed) throw new UserError('Use a prévia autenticada para executar este lote com a agenda ou registros antigos.');
+      if (agendaVersion && repository && !repository.commitStudyPlan) throw new UserError('Planejamento autenticado indisponível.');
+      if (agendaVersion && legacy.length) throw new UserError('Aplique as mudanças da Agenda antes de propor um estudo.');
       return change(data => {
         const operations = bucket(data, 'auroraOperations');
         if (operations.some(row => row.id === operation)) return { applied: 0, duplicate: true };
@@ -135,7 +137,8 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
         operations.push({ id: operation, date, count: applied, journal, ...(legacy.length && { mixed: true, legacyUndo: reversibleLegacy(legacy) }) });
         bucket(data, 'auroraHistory').push({ id: operation, action: 'lote', target: operation, date });
         return { applied, duplicate: false };
-      }, legacy.length ? (owner, revision, _retry, records) => repository.commitMixed(owner, revision, operation, records, legacy) : undefined);
+      }, agendaVersion && repository ? (owner, revision, _retry, records) => repository.commitStudyPlan(owner, revision, operation, records, agendaVersion) :
+        legacy.length ? (owner, revision, _retry, records) => repository.commitMixed(owner, revision, operation, records, legacy) : undefined);
     },
     async undoAurora(operation) {
       const account = await verifyOwner();
