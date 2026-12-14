@@ -673,6 +673,11 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await page.getByRole('button', { name: 'Atualizar dados' }).click();
     await page.getByText('Dados sincronizados.', { exact: true }).waitFor();
     await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
+    const navigation = await page.locator('nav').evaluate(node => ({height:node.clientHeight,viewport:innerHeight,
+      overflow:document.documentElement.scrollWidth > innerWidth}));
+    assert.ok(navigation.height <= navigation.viewport * .28);
+    assert.equal(navigation.overflow,false);
+
     await page.reload();
     await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
     const wishDay = dayInZone(new Date());

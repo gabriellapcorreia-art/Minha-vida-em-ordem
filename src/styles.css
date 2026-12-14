@@ -77,8 +77,16 @@ img { display: block; max-width: 100%; }
 @media (prefers-reduced-motion: reduce) { .celebrate { animation: none; } }
 @media (max-width: 760px) {
   .workspace, .login { grid-template-columns: minmax(0, 1fr); }
-  nav { display: flex; flex-wrap: wrap; gap: .15rem; }
-  nav a { padding: .55rem .65rem; }
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: .15rem;
+    max-block-size: min(27vh, 11rem);
+    overflow-y: auto;
+    padding-block: .2rem;
+  }
+  nav a { display: inline-flex; align-items: center; min-block-size: 44px; padding: .55rem .65rem; }
   .login-art { min-height: 96px; font-size: 2.75rem; }
 }
 

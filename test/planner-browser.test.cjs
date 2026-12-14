@@ -30,6 +30,11 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   const nav = async (route, ready) => {
     await page.locator('nav a[href="#' + route + '"]').click();
     await heading(ready).waitFor();
+    const layout = await page.locator('nav').evaluate(node => ({height:node.clientHeight, viewport:innerHeight,
+      wide:document.documentElement.scrollWidth > innerWidth}));
+    assert.ok(layout.height <= layout.viewport * .28);
+    assert.equal(layout.wide,false);
+
   };
   async function login(user) {
     await field('E-mail').fill(user + '@example.invalid');
