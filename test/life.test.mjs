@@ -447,3 +447,18 @@ test('editar tarefa doméstica protege o histórico da recorrência e exige flux
   await assert.rejects(saveLife(ctx,'tarefasdomesticas',{...task,date:'2027-01-03'},task.id,{},task),/preservar o histórico/);
   await assert.rejects(saveLife(ctx,'tarefasdomesticas',{...task,status:'realizado'},task.id,{},task),/vínculos em conjunto/);
 });
+
+test('balanço intestinal cruza registros efetivos e conserva a distinção entre dados e causalidade', async () => {
+  const planner = store();
+  const {prepareBatch,executeBatch} = await import('../src/planner/aurora-executor.js');
+  const ctx = {planner,today:'2027-01-10',enabledModules:['saude','fitness']};
+  await planner.save('hidratacao',{date:'2027-01-08',volume:250});
+  await planner.save('treinos',{date:'2027-01-08',status:'previsto'});
+  await planner.save('utilizacoes',{date:'2027-01-08',outcome:'omitido'});
+  await planner.save('utilizacoes',{date:'2027-01-09',outcome:'utilizado'});
+  await planner.save('sintomas',{date:'2027-01-08',type:'sintoma'});
+  await planner.save('refeicoes',{date:'2027-01-08',name:'Refeição fictícia'});
+  const result = await executeBatch(planner,await prepareBatch(ctx,'Como está meu intestino neste mês?'));
+  assert.match(result.reads[1],/250 ml.*1 utilização.*1 registro\(s\) de sintomas.*1 registro\(s\) de alimentação.*não estabelecem causa/);
+  assert.doesNotMatch(result.reads[1],/treino\(s\) realizado/);
+});

@@ -37,7 +37,10 @@ export async function verifyLifeMonth(first, second, stranger, core, otherStore)
   assert.equal((await otherStore.list('agenda')).find(row => row.id === visit.id).status,'cancelado');
 
   await run('11','Bebi 300 ml de água; Comi sopa fictícia às 12:30; Ontem consegui duas vezes, mas tive dificuldade.',true);
-  assert.equal((await second.list('intestino')).filter(row => row.date === month + '10' && row.state === 'dificuldade').length,2);
+  const bowelEntries = (await second.list('intestino')).filter(row => row.day === month + '10' && row.state === 'dificuldade');
+  assert.equal(bowelEntries.length,2);
+  await run('13','Corrigir intestino: ' + bowelEntries[0].id + ' | normal',true);
+  assert.equal((await second.list('intestino')).find(row => row.id === bowelEntries[0].id).state,'normal');
   assert.equal((await second.list('refeicoes')).filter(row => row.date === month + '11').length,1);
 
   const home = await add('12','tarefasdomesticas',{name:'Cenário mensal · trocar roupa de cama',type:'cama',

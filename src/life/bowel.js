@@ -100,11 +100,39 @@ export function bowelCommand(text) {
   return null;
 }
 
+async function concurrentRecords(ctx) {
+  const fitness = ctx.enabledModules.includes('fitness');
+  const [hydration, workouts, uses, symptoms, meals] = await Promise.all([
+    fitness ? ctx.planner.list('hidratacao') : [], fitness ? ctx.planner.list('treinos') : [],
+    ctx.planner.list('utilizacoes'),ctx.planner.list('sintomas'),ctx.planner.list('refeicoes'),
+  ]);
+  return {hydration,workouts,uses,symptoms,meals};
+}
+
+function concurrentSummary({hydration,workouts,uses,symptoms,meals},from,to) {
+  const inside = row => !row.archived && row.date >= from && row.date <= to;
+  const water = hydration.filter(inside).reduce((sum,row) => sum + (row.volume || 0),0);
+  const records = [
+    ...(water ? [water + ' ml de hidratação registrada'] : []),
+    [workouts.filter(row => inside(row) && row.status === 'realizado').length,'treino(s) realizado(s)'],
+    [uses.filter(row => inside(row) && row.outcome === 'utilizado').length,'utilização(ões) registrada(s) de medicamento ou suplemento'],
+    [symptoms.filter(row => inside(row) && row.type === 'sintoma').length,'registro(s) de sintomas'],
+    [meals.filter(inside).length,'registro(s) de alimentação'],
+  ].flatMap(value => Array.isArray(value) ? value[0] ? [value.join(' ')] : [] : [value]);
+  return (records.length ? 'No mesmo período: ' + records.join(' · ') : 'Sem outros registros no período') +
+    '. Os registros do mesmo período não estabelecem causa.';
+}
+
 export async function prepareBowel(ctx, action, plan) {
   if (!ctx.enabledModules.includes('saude')) throw new UserError('Ative Saúde para usar o registro privado.');
   const rows = await ctx.planner.list('intestino');
   const reply = value => (plan.reads ??= []).push(value);
-  if (action.verb === 'month') {reply(summaryText(bowelSummary(rows,periodStart(ctx.today,'mes'),ctx.today)));return;}
+  if (action.verb === 'month') {
+    const start = periodStart(ctx.today,'mes');
+    reply(summaryText(bowelSummary(rows,start,ctx.today)));
+    reply(concurrentSummary(await concurrentRecords(ctx),start,ctx.today));
+    return;
+  }
   if (action.verb === 'streak') {reply(consecutive(rows,ctx.today) + ' dia(s) consecutivo(s) confirmados até hoje. Dias sem registro interrompem a sequência.');return;}
   const day = action.relative === 'ontem' ? previous(ctx.today) : ctx.today;
   if (action.verb === 'lookup') {
@@ -136,10 +164,7 @@ const checks = [['effort','Esforço'],['pain','Dor'],['bloating','Distensão'],[
   .map(([key,label]) => '<label><input type="checkbox" name="' + key + '"> ' + label + '</label>').join('');
 
 export async function bowelView(ctx) {
-  const [rows, hydration, workouts, treatment, meals] = await Promise.all([
-    ctx.planner.list('intestino'),ctx.enabledModules.includes('fitness') ? ctx.planner.list('hidratacao') : [],
-    ctx.enabledModules.includes('fitness') ? ctx.planner.list('treinos') : [],ctx.planner.list('tratamentos'),ctx.planner.list('refeicoes'),
-  ]);
+  const [rows, related] = await Promise.all([ctx.planner.list('intestino'),concurrentRecords(ctx)]);
   const fields = line('Data do registro intestinal','day','date','required max="' + ctx.today + '"') +
     select('Estado intestinal','state',states) + line('Hora opcional','time','time') + select('Escala de Bristol','bristol',bristolOptions,'Não informar') +
     checks + area('Observação privada','note');
@@ -155,7 +180,6 @@ export async function bowelView(ctx) {
     if (!validDay(day) || day > ctx.today) throw new UserError('Escolha uma data até hoje.');
     const start = periodStart(day,period);
     const summary = bowelSummary(rows,start,day);
-    const inPeriod = row => row.date >= start && row.date <= day;
     calendar.replaceChildren(el('p',summaryText(summary)),el('p',consecutive(rows,day) + ' dia(s) consecutivo(s) com ausência confirmada'),
       list(summary.days,'',item => {
         const node = entry(item.day);
@@ -171,10 +195,7 @@ export async function bowelView(ctx) {
           }));
         return node;
       }),
-      el('p','No mesmo período: ' + hydration.filter(row => inPeriod(row) && !row.archived).reduce((sum,row) => sum + (row.volume || 0),0) + ' ml informados de hidratação, ' +
-        workouts.filter(inPeriod).length + ' registro(s) de atividade e ' + treatment.filter(row => inPeriod(row) &&
-          ['medicamento','suplemento'].includes(row.type)).length + ' registro(s) de medicamento ou suplemento. ' + meals.filter(inPeriod).length + ' registro(s) de alimentação.'),
-      el('p','Os registros do mesmo período não estabelecem causa.'));
+      el('p',concurrentSummary(related,start,day)));
   }
   draw(ctx.today,'mes');
   const [preferences] = await ctx.planner.list('experience');
