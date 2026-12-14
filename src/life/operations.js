@@ -148,7 +148,7 @@ export async function saveLife(ctx, kind, input, id, identity = {}, before) {
       return after;
     }
   }
-  if (kind === 'familia') values.habit = input.habit === undefined || input.habit === before?.habit ? before?.habit ?? '' : await familyHabit(ctx,input.habit);
+  if (['familia','cuidados'].includes(kind)) values.habit = input.habit === undefined || input.habit === before?.habit ? before?.habit ?? '' : await familyHabit(ctx,input.habit);
   if (id && before?.id === id && ['utilizacoes','cuidados'].includes(kind) &&
       Object.entries(values).some(([key,value]) => value !== (before[key] ?? ''))) {
     const legacy = kind === 'cuidados' && before.scheduled ? [await lifeAgendaPatch(ctx,before,values,'Beleza e autocuidado')] : [];

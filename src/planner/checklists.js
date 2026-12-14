@@ -1,3 +1,4 @@
+import { completeCare } from '../life/care-replan.js';
 import { materializeAgenda } from './agenda-rules.js';
 import { habitScheduled } from './habit-schedule.js';
 import { validateActiveChecklistItem } from './checklist-items.js';
@@ -14,6 +15,7 @@ export async function checklists(ctx) {
     planner.list('checklists'), planner.list('checklistItems'), planner.list('checklistMarks'),
     fromStore(ctx, 'habitos', 'habitos'), fromStore(ctx, 'habitos_registros', 'habitos'), fromStore(ctx, 'agenda', 'agenda'), planner.list('tasks'), planner.list('projects'),
   ]);
+  const care = ctx.enabledModules.includes('beleza') ? await planner.list('cuidados') : [];
   const localDay = value => dayInZone(new Date(value), zone);
   const events = agenda.filter(event => !event.arquivado && eventOnDay(event, date, localDay));
   const markHabit = habit => checkbox(habit.nome, records.some(row => row.habito_id === habit.id && row.data === date && row.status === 'concluido'), async done => {
@@ -24,6 +26,14 @@ export async function checklists(ctx) {
     const label = event.titulo + (event.dia_inteiro ? ' · Dia inteiro' : ' · ' + localDateTime(event.inicio, zone).slice(11));
     if (event.status === 'cancelado') return el('p', label + ' · Cancelado', 'muted');
     return checkbox(label, event.status === 'concluido', async done => {
+      if (care.some(row => row.id === event.id && row.scheduled)) {
+        if (!done) throw new UserError('Desfaça a conclusão pelo histórico de operações para reverter também os vínculos.');
+        const plan = {changes:[],legacy:[],steps:[]};
+        await completeCare({...ctx,today:date},{id:event.id},plan);
+        if (plan.changes.length) await planner.commitAurora(crypto.randomUUID(),plan.changes,plan.legacy,plan.checks);
+        await saved('Autocuidado e compromisso atualizados.');
+        return;
+      }
       const task = tasks.find(row => row.id === event.id);
       if (task) {
         const project = projects.find(row => row.id === task.project);

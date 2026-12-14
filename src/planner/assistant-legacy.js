@@ -1,3 +1,4 @@
+import { completeCare } from '../life/care-replan.js';
 import { materializeAgenda } from './agenda-rules.js';
 import { newHabitSchedule } from './habit-schedule.js';
 import { dayInZone } from '../domain.js';
@@ -44,6 +45,11 @@ export async function prepareLegacy(ctx, action, plan) {
     const { event, patch, task } = await prepareAgendaChange(ctx, action, { linked: ctx.enabledModules.includes('projetos') });
     const { name, ...before } = event;
     if (action.expected && JSON.stringify(before) !== JSON.stringify(action.expected)) throw new UserError('O compromisso mudou. Revise o lote.');
+    if (action.verb === 'concluir' && ctx.enabledModules.includes('beleza') &&
+        (await ctx.planner.list('cuidados')).some(row => row.id === event.id && row.scheduled)) {
+      await completeCare(ctx,{id:event.id},plan);
+      return;
+    }
     if (task) {
       const fields = { agendaPending: false };
       if (patch.titulo) fields.name = patch.titulo;

@@ -532,6 +532,20 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   assert.equal((await p2.list('cuidados')).find(row => row.id === procedure.id).product,'produtos:' + product.id);
   assert.ok((await otherStore.list('agenda')).find(row => row.id === procedure.id).inicio.includes('15:30'));
   assert.ok((await p2.list('auroraHistory')).some(row => row.target === procedure.id && row.previousTime === '11:30'));
+  const careHabit = await core.add('habitos',{nome:'Hábito fictício de autocuidado'});
+  const linkedCare = await p1.save('cuidados',{name:'Série capilar fictícia vinculada',type:'nutricao',
+    date:today,time:'13:00',status:'realizado',scheduled:true,recurring:'semanal',habit:'habitos:' + careHabit.id});
+  const linkedCtx = {...forecastCtx,enabledModules:['beleza','agenda','habitos']};
+  await syncLifeEvent(linkedCtx,linkedCare,'Beleza e autocuidado');
+  const linkedRevision = await prepareBatch(linkedCtx,'Replanejar etapa capilar: Série capilar fictícia vinculada | ' + offset(1) + ' | 3 dias');
+  await executeBatch(p1,linkedRevision,true);
+  const replacementCare = (await p2.list('cuidados')).find(row => row.seriesRoot === linkedCare.id);
+  assert.equal((await otherStore.list('agenda')).filter(row => row.id === replacementCare.id).length,1);
+  await executeBatch(p1,await prepareBatch({...linkedCtx,today:offset(1)},'Concluir autocuidado: Série capilar fictícia vinculada'));
+  assert.equal((await otherStore.list('agenda')).find(row => row.id === replacementCare.id).status,'concluido');
+  assert.ok((await otherStore.list('habitos_registros')).some(row => row.habito_id === careHabit.id && row.status === 'concluido'));
+  assert.equal((await p2.list('cuidados')).find(row => row.id === linkedCare.id).status,'realizado');
+
 
 
 

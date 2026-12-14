@@ -1,4 +1,4 @@
-import { careReplanCommand, prepareCareReplan } from '../life/care-replan.js';
+import { careReplanCommand, prepareCareReplan, completeCare } from '../life/care-replan.js';
 import { houseCommand, prepareHouse } from '../life/house.js';
 import { fitnessMeasurements, fitnessQuery, fitnessReport, fitnessSummary } from '../life/fitness-summary.js';
 import { hairCare, routineToday } from '../life/recurrence.js';
@@ -91,7 +91,7 @@ export async function prepareBatch(ctx, input) {
   if (new Set(parts.map(normalize)).size !== parts.length) throw new UserError('Há comandos repetidos na mesma mensagem.');
   const specs = parts.map(part => {
     const parsed = parseOperation(part);
-    if (['daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel','care-today','fitness-report','house-complete','care-edit','care-replan'].includes(parsed?.type)) return parsed;
+    if (['daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel','care-today','fitness-report','house-complete','care-edit','care-replan','finish-care'].includes(parsed?.type)) return parsed;
     const action = ctx.planner.canCommitMixed && legacyCommand(part, ctx.today);
     return action ? { type: 'legacy', action } : parsed;
   });
@@ -274,11 +274,7 @@ export async function prepareBatch(ctx, input) {
         break;
       case 'finish-care': {
         moduleEnabled(ctx, 'beleza');
-        const rows = (await ctx.planner.list('cuidados')).filter(row => row.status === 'previsto' && normalize(row.name) === normalize(action.name));
-        if (rows.length !== 1) throw new UserError('Identifique uma única rotina de autocuidado prevista.');
-        if (rows[0].scheduled) throw new UserError('Conclua a rotina vinculada pela tela de autocuidado para sincronizar a agenda.');
-        plan.steps.push('Concluir rotina de autocuidado');
-        plan.changes.push(update('cuidados', rows[0], { status: 'realizado' }));
+        await completeCare(ctx,action,plan);
         break;
       }
       case 'event':

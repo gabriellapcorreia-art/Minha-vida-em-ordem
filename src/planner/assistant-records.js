@@ -166,7 +166,7 @@ export async function prepareRecordCommand(ctx, action, plan) {
       values[key] = await houseReference(ctx,key,value);
       continue;
     }
-    if (kids && key === 'habit') {
+    if ((kids || kind === 'cuidados') && key === 'habit') {
       values.habit = await familyHabit(ctx,value);
       continue;
     }

@@ -1,6 +1,6 @@
 import { normalize } from '../domain.js';
 import { UserError } from '../errors.js';
-import { habitScheduled } from '../planner/habit-schedule.js';
+import { linkHabitCompletion } from './linked-habit.js';
 import { lifeEventFields, validateLifeRecord } from './operations.js';
 import { routineToday } from './recurrence.js';
 
@@ -25,19 +25,7 @@ export async function prepareHouse(ctx, action, plan) {
   if ((row.habit || row.restock || row.scheduled) && !ctx.planner.canCommitMixed) {
     throw new UserError('A sessão precisa permitir alterações conjuntas para concluir esta tarefa vinculada.');
   }
-  if (row.habit) {
-    if (!ctx.enabledModules.includes('habitos')) throw new UserError('Ative o módulo Hábitos para atualizar o vínculo.');
-    const habit = (await ctx.store.list('habitos')).find(item => 'habitos:' + item.id === row.habit);
-    if (!habit || habit.ativo === false || !habitScheduled(habit, ctx.today, ctx.zone)) {
-      throw new UserError('O hábito vinculado precisa estar ativo e programado para hoje.');
-    }
-    const mark = (await ctx.store.list('habitos_registros')).find(item => item.habito_id === habit.id && item.data === ctx.today);
-    if (mark?.status !== 'concluido') {
-      plan.legacy.push({ table: 'habitos', id: habit.id, before: habit, fields: { ativo: habit.ativo } });
-      plan.legacy.push({ table: 'habitos_registros', id: mark?.id ?? crypto.randomUUID(), before: mark ?? null,
-        fields: { habito_id: habit.id, data: ctx.today, status: 'concluido' } });
-    }
-  }
+  await linkHabitCompletion(ctx,row,plan);
   if (row.restock) {
     if (!ctx.enabledModules.includes('compras')) throw new UserError('Ative Compras para verificar a reposição.');
     const purchases = await ctx.store.list('compras');

@@ -1,4 +1,4 @@
-import { prepareCareReplan } from './care-replan.js';
+import { prepareCareReplan, completeCare } from './care-replan.js';
 import { fitnessMeasurements, fitnessReport, fitnessSummary } from './fitness-summary.js';
 import { prepareHouse } from './house.js';
 import { hairCare, nextRoutine, routineToday } from './recurrence.js';
@@ -45,7 +45,7 @@ export function lifeView(group) {
     const datasets = Object.fromEntries(await Promise.all([...kinds].map(async kind => [kind, await ctx.planner.list(collection(kind))])));
     const corrections = ['saude','beleza'].includes(group) ? await ctx.planner.list('auroraHistory') : [];
     const canonical = new Map(Object.entries(datasets).flatMap(([kind, rows]) => rows.map(row => [kind + ':' + row.id, row])));
-    const familyHabits = ['filhos','casa'].includes(group) && ctx.enabledModules.includes('habitos')
+    const familyHabits = ['filhos','casa','beleza'].includes(group) && ctx.enabledModules.includes('habitos')
       ? new Map((await ctx.store.list('habitos')).filter(row => row.ativo !== false).map(row => ['habitos:' + row.id,row.nome]))
       : new Map();
     const restockItems = group === 'casa' && ctx.enabledModules.includes('compras')
@@ -53,7 +53,7 @@ export function lifeView(group) {
       : new Map();
     function markup(fields, kind) {
       return line('Título', 'name', 'text', kind === 'refeicoes' ? 'maxlength="150"' : 'required maxlength="150"') + Object.entries(fields).map(([name, field]) => {
-        if (name === 'habit' && ['filhos','casa'].includes(group)) return familyHabits.size ? select(field.label,name,familyHabits,'Sem vínculo') : '';
+        if (name === 'habit' && ['filhos','casa','beleza'].includes(group)) return familyHabits.size ? select(field.label,name,familyHabits,'Sem vínculo') : '';
         if (name === 'restock') return restockItems.size ? select(field.label,name,restockItems,'Sem vínculo') : '';
         const refs = new Map((field.collections ?? []).flatMap(kind => datasets[kind].map(row => [kind + ':' + row.id, row.name])));
         return fieldMarkup(field, name, refs);
@@ -190,7 +190,15 @@ export function lifeView(group) {
             const next = nextRoutine(row,ctx.today);
             node.append(el('p','Última execução: ' + (last || 'sem registro') + ' · Próxima previsão: ' + (next || 'sem previsão')));
           }
-          if (kind === 'cuidados' && hairCare.has(row.type) && row.date && !row.origin && !row.until && !row.scheduled &&
+          if (kind === 'cuidados' && routineToday(rows,ctx.today).some(item => item.id === row.id && !(row.date === ctx.today && row.status === 'realizado'))) {
+            node.append(editor('', 'Concluir autocuidado de hoje', {}, async () => {
+              const plan = {changes:[],legacy:[],steps:[]};
+              await completeCare(ctx,{id:row.id},plan);
+              if (plan.changes.length) await ctx.planner.commitAurora(crypto.randomUUID(),plan.changes,plan.legacy,plan.checks);
+              await ctx.saved('Autocuidado concluído.');
+            }));
+          }
+          if (kind === 'cuidados' && hairCare.has(row.type) && row.date && !row.origin && !row.until &&
               (row.intervalDays || row.recurring && row.recurring !== 'nenhuma') && !['cancelado','arquivado'].includes(row.status)) {
             const review = el('div');
             review.setAttribute('aria-live','polite');
@@ -198,10 +206,10 @@ export function lifeView(group) {
               line('Vigência','date','date','required') + line('Intervalo em dias','interval','number','required min="1" max="365"'),
               'Propor mudança',{date:ctx.today,interval:row.intervalDays},async data => {
                 review.replaceChildren();
-                const plan = {changes:[],steps:[]};
+                const plan = {changes:[],steps:[],legacy:[]};
                 await prepareCareReplan(ctx,{name:row.name,date:data.date,interval:Number(data.interval)},plan);
                 review.append(el('p',plan.steps[0]),editor('', 'Aplicar replanejamento', {}, async () => {
-                  await ctx.planner.commitAurora(crypto.randomUUID(),plan.changes,[],plan.checks);
+                  await ctx.planner.commitAurora(crypto.randomUUID(),plan.changes,plan.legacy,plan.checks);
                   await ctx.saved('Cronograma replanejado.');
                 }));
               }),review);

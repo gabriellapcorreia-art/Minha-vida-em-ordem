@@ -41,12 +41,17 @@ export async function prepareChecklistBatch(ctx, plan, { list, items = [], marks
   if (open.some(row => row.habit || row.event) && !ctx.planner.canCommitMixed) {
     throw new UserError('Use a prévia autenticada para concluir itens vinculados no mesmo lote.');
   }
+  plan.excludedHabitIds = exclusions.flatMap(row => row.habit ? [row.habit.id] : []);
   for (const { item, habit, event, mark, record } of open) {
     if (list) {
       plan.checks ??= [];
       plan.checks.push({ kind: 'checklistItems', before: item });
     }
-    if (habit) await prepareLegacy(ctx, { type: 'habit', name: habit.nome, day, reference: habit.id, expected: habit, expectedRecord: record ?? null, guardHabit: true }, plan);
+    if (habit) {
+      if (plan.legacy.some(step => step.table === 'habitos_registros' && step.fields.habito_id === habit.id &&
+          step.fields.data === day && step.fields.status === 'concluido')) continue;
+      await prepareLegacy(ctx, { type: 'habit', name: habit.nome, day, reference: habit.id, expected: habit, expectedRecord: record ?? null, guardHabit: true }, plan);
+    }
     else if (event) await prepareLegacy(ctx, { type: 'event-change', verb: 'concluir', detail: event.titulo, reference: event.id, expected: event }, plan);
     else {
       const identity = { item: item.id, date: day };
