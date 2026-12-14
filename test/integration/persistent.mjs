@@ -548,6 +548,15 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   assert.equal((await otherStore.list('agenda')).find(row => row.id === replacementCare.id).status,'concluido');
   assert.ok((await otherStore.list('habitos_registros')).some(row => row.habito_id === careHabit.id && row.status === 'concluido'));
   assert.equal((await p2.list('cuidados')).find(row => row.id === linkedCare.id).status,'realizado');
+  const exception = await prepareBatch(linkedCtx,'Ajustar etapa capilar: Série capilar fictícia vinculada | ' + offset(4) + ' | lamelar');
+  await executeBatch(p1,exception,true);
+  const linkedException = (await p2.list('cuidados')).find(row => row.origin === linkedCare.id && row.type === 'lamelar');
+  const moveException = await prepareBatch(linkedCtx,'Adiar etapa capilar: Capilar · lamelar | ' + offset(4) + ' | ' + offset(5));
+  await executeBatch(p1,moveException,true);
+  const movedCare = (await otherStore.list('agenda')).filter(row => row.id === linkedException.id);
+  assert.equal(movedCare.length,1);
+  assert.ok(movedCare[0].inicio.startsWith(offset(5)));
+
 
 
 

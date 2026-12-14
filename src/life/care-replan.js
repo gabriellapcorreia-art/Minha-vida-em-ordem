@@ -1,7 +1,7 @@
 import { linkHabitCompletion } from './linked-habit.js';
 import { normalize } from '../domain.js';
 import { UserError } from '../errors.js';
-import { lifeCorrection, lifeEventFields, validDate, validateLifeRecord, lifeFields } from './operations.js';
+import { lifeCorrection, lifeAgendaPatch, lifeEventFields, validDate, validateLifeRecord, lifeFields } from './operations.js';
 import { hairCare, nextRoutine, routineOccurs, routineToday } from './recurrence.js';
 
 export function careReplanCommand(text) {
@@ -74,4 +74,50 @@ export async function completeCare(ctx, selector, plan) {
   if (occurrence) (plan.checks ??= []).push({kind:'cuidados',before:row,undo:true});
   plan.changes.push({kind:'cuidados',id,before:occurrence ? null : row,fields,validate:(item,list) => validateLifeRecord('cuidados',item,list)});
   plan.steps.push('Concluir autocuidado e atualizar os vínculos configurados');
+}
+
+export async function prepareCareException(ctx, action, plan) {
+  const {day,destination,stage} = action;
+  if (!validDate(day) || day < ctx.today || (destination ? !validDate(destination) || destination <= day : !hairCare.has(stage))) {
+    throw new UserError('Informe datas válidas e uma etapa capilar prevista.');
+  }
+  const rows = await ctx.planner.list('cuidados');
+  const matches = routineToday(rows,day).filter(row => normalize(row.name) === normalize(action.name) && hairCare.has(row.type));
+  const [row] = matches;
+  if (matches.length !== 1 || row.date === day && row.status === 'realizado') {
+    throw new UserError('Identifique uma única etapa capilar que ainda esteja prevista.');
+  }
+  const projected = row.date !== day;
+  const series = !row.origin && (row.intervalDays || row.recurring && row.recurring !== 'nenhuma');
+  const origin = row.origin ?? (series ? row.seriesRoot ?? row.id : '');
+  if (series && !projected) throw new UserError('Use a edição da série para alterar a data que ancora este cronograma.');
+  if (destination && origin && (rows.some(item => item.origin === origin && item.date === destination) ||
+      routineToday(rows,destination).some(item => (item.seriesRoot ?? item.id) === origin))) {
+    throw new UserError('Já há uma etapa desta série na data de destino.');
+  }
+  const changes = destination ? {date:destination} : {type:stage,name:'Capilar · ' + stage};
+  if (row.scheduled && (!ctx.planner.canCommitMixed || !ctx.enabledModules.includes('agenda'))) {
+    throw new UserError('Ative a Agenda autenticada para atualizar a etapa vinculada.');
+  }
+  const validate = (item,list) => validateLifeRecord('cuidados',item,list);
+  (plan.checks ??= []).push({kind:'cuidados',filter:{},rows});
+  const insert = async (fields,scheduled) => {
+    const id = crypto.randomUUID();
+    const values = {...await lifeFields('cuidados',{...row,recurring:'nenhuma',intervalDays:'',...fields}),origin,scheduled};
+    plan.changes.push({kind:'cuidados',id,before:null,fields:values,validate});
+    if (scheduled) plan.legacy.push({table:'agenda',id,before:null,
+      fields:{...lifeEventFields(values,'Beleza e autocuidado',ctx.zone),revisao_origem:0}});
+  };
+  if (destination && origin && projected) await insert({date:day,status:'cancelado'},false);
+  if (projected) {
+    await insert({date:day,status:'previsto',...changes},Boolean(row.scheduled));
+  } else {
+    if (row.scheduled) plan.legacy.push(await lifeAgendaPatch(ctx,row,changes,'Beleza e autocuidado'));
+    plan.changes.push({kind:'cuidados',id:row.id,before:row,fields:changes,validate});
+    if (destination && origin) await insert({date:day,status:'cancelado'},false);
+  }
+  plan.changes.push(lifeCorrection('cuidados',row,ctx.today));
+  plan.requiresConfirmation = true;
+  plan.steps.push(destination ? 'Adiar ' + row.name + ' de ' + day + ' para ' + destination :
+    day + ' · substituir ' + row.name + ' por ' + changes.name);
 }
