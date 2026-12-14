@@ -30,25 +30,25 @@ export function goalCorrection(goal, original, value, reason) {
 
 export async function goals(ctx) {
   const { planner, today, saved } = ctx;
-  const [goals, logs, projects, tasks, habits, records] = await Promise.all([
+  const [goals, logs, projects, tasks, habits, records, workouts] = await Promise.all([
     planner.list('goals'), planner.list('progress'), planner.list('projects'), planner.list('tasks'),
-    fromStore(ctx, 'habitos', 'habitos'), fromStore(ctx, 'habitos_registros', 'habitos'),
+    fromStore(ctx, 'habitos', 'habitos'), fromStore(ctx, 'habitos_registros', 'habitos'), ctx.enabledModules.includes('fitness') ? planner.list('treinos') : undefined,
   ]);
   const activeHabits = options(habits, 'nome');
   const modes = Object.fromEntries(Object.entries(goalModes).filter(([mode]) =>
     mode === 'projetos' ? ctx.enabledModules.includes('projetos') :
-      mode === 'habitos' ? ctx.enabledModules.includes('habitos') : true));
+      mode === 'habitos' ? ctx.enabledModules.includes('habitos') : mode === 'treinos' ? ctx.enabledModules.includes('fitness') : true));
   const horizons = { livre: 'Sem período fixo', mensal: 'Mensal', trimestral: 'Trimestral', anual: 'Anual' };
   const fields = (item = {}) => line('Nome da meta', 'name', 'text', 'required maxlength="150"') + area('Descrição', 'description') +
     line('Prazo', 'deadline', 'date') + select('Horizonte da meta', 'horizon', horizons) +
-    select('Meta maior', 'parentGoal', options(goals.filter(goal => goal.id !== item.id)), 'Sem meta maior') + select('Cálculo', 'mode', modes) +
+    select('Meta maior', 'parentGoal', options(goals.filter(goal => goal.id !== item.id)), 'Sem meta maior') + select('Cálculo', 'mode', item.mode === 'treinos' ? {...modes,treinos:goalModes.treinos} : modes) +
     line('Alvo numérico', 'target', 'number', 'min="0.01" step="any"') + line('Unidade', 'unit', 'text') +
     multiSelect('Projetos vinculados', 'projects', options(projects)) +
     select('Situação da meta', 'state', goalStates);
   async function save(data, row, node) {
     const linkedProjects = new FormData(node).getAll('projects');
     if (data.mode === 'projetos' && !linkedProjects.length) throw new UserError('Vincule um projeto para calcular por tarefas.');
-    const target = ['numerico', 'habitos'].includes(data.mode) ? number(data.target, { min: .01, integer: data.mode === 'habitos' }) : 100;
+    const target = ['numerico', 'habitos', 'treinos'].includes(data.mode) ? number(data.target, { min: data.mode === 'numerico' ? .01 : 1, integer: data.mode !== 'numerico' }) : 100;
     if (row?.mode && row.mode !== data.mode && logs.some(log => log.goal === row.id)) {
       throw new UserError('Crie outra meta para trocar o tipo de cálculo sem perder o histórico.');
     }
@@ -75,8 +75,8 @@ export async function goals(ctx) {
   }
   return [card('Minhas metas', list(goals, 'Nenhuma meta cadastrada.', row => {
     const node = entry(row.name);
-    const { value, target, unit } = goalProgress(row, { logs, tasks, records, habits, today });
-    node.append(el('p', goalStates[row.state] + ' · ' + (target ? value + ' de ' + target + ' ' + unit : 'Sem tarefas no projeto')),
+    const { value, target, unit } = goalProgress(row, { logs, tasks, records, habits, workouts, today });
+    node.append(el('p', goalStates[row.state] + ' · ' + (value === null ? 'Ative Fitness para acompanhar' : target ? value + ' de ' + target + ' ' + unit : 'Sem tarefas no projeto')),
       el('p', row.description));
     if (row.horizon && row.horizon !== 'livre') node.append(el('p', horizons[row.horizon]));
     const parent = goals.find(goal => goal.id === row.parentGoal);
@@ -87,7 +87,7 @@ export async function goals(ctx) {
     if (linked.length) node.append(el('p', 'Hábitos vinculados: ' + linked.join(', ')));
     const linkedProjects = projects.filter(item => (row.projects ?? [row.project]).includes(item.id));
     if (linkedProjects.length) node.append(el('p', 'Projetos vinculados: ' + linkedProjects.map(item => item.name).join(', ')));
-    if (target) {
+    if (target && value !== null) {
       const progress = el('progress');
       progress.max = target;
       progress.value = Math.min(value, target);

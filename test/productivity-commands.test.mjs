@@ -102,3 +102,14 @@ test('despesas efetivas não são somadas duas vezes ao custo previsto', async (
   assert.equal(proposeProjectReplan({ ...input, expenses: [{ value: 90 }] }).moves.length, 1);
   assert.equal(proposeProjectReplan({ ...input, expenses: [{ value: 101 }] }).moves.length, 0);
 });
+
+test('meta física usa dias com treino realizado e preserva ausência de dados do módulo oculto', async () => {
+  const ctx = {...fixture(),enabledModules:['metas','fitness']};
+  const run = async (command,scope = ctx) => executeBatch(ctx.planner,await prepareBatch(scope,command));
+  await run('criar meta: Frequência fictícia | cálculo=treinos | alvo=3');
+  for (const [status,date] of [['realizado',ctx.today],['realizado',ctx.today],['previsto',ctx.today],['cancelado',ctx.today],['realizado','2027-01-28']]) {
+    await ctx.planner.save('treinos',{name:'Registro fictício',status,date});
+  }
+  assert.match((await run('consultar meta: Frequência fictícia')).reads[0],/calculado · 1 de 3 dias de treino/);
+  assert.match((await run('consultar meta: Frequência fictícia',{...ctx,enabledModules:['metas']})).reads[0],/Ative Fitness/);
+});

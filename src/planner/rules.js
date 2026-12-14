@@ -6,7 +6,7 @@ export const taskStates = { aberta: 'A fazer', em_andamento: 'Em andamento', con
 export const priorities = { baixa: 'Baixa', normal: 'Normal', alta: 'Alta' };
 export const studyKinds = { novo: 'Conteúdo novo', revisao: 'Revisão', diagnostico: 'Diagnóstico', fixacao: 'Fixação', treinamento: 'Treinamento' };
 export const bookStates = { desejado: 'Desejado', leitura: 'Em leitura', pausado: 'Pausado', concluido: 'Concluído', abandonado: 'Abandonado' };
-export const goalModes = { manual: 'Manual (%)', numerico: 'Numérico', projetos: 'Automático por tarefas', habitos: 'Automático por hábitos' };
+export const goalModes = { manual: 'Manual (%)', numerico: 'Numérico', projetos: 'Automático por tarefas', habitos: 'Automático por hábitos', treinos: 'Automático por dias de treino' };
 export const goalStates = { ativa: 'Ativa', pausada: 'Pausada', concluida: 'Concluída', cancelada: 'Cancelada', arquivada: 'Arquivada' };
 
 export function number(value, { min = 0, max = Infinity, integer = false } = {}) {
@@ -27,7 +27,14 @@ export function safeLink(text) {
   throw new UserError('Use um endereço HTTP ou HTTPS válido.');
 }
 
-export function goalProgress(goal, { logs, tasks, records, habits, today }) {
+export function goalProgress(goal, { logs, tasks, records, habits, workouts, today }) {
+  if (goal.mode === 'treinos') {
+    const unit = 'dias de treino';
+    if (!workouts) return { value:null, target:goal.target, unit };
+    const value = new Set(workouts.filter(row => row.status === 'realizado' && row.date >= goal.createdDay &&
+      row.date <= (goal.deadline || today) && row.date <= today).map(row => row.date)).size;
+    return { value, target:goal.target, unit };
+  }
   if (goal.mode === 'projetos') {
     const active = tasks.filter(task => (goal.projects ?? [goal.project]).includes(task.project) && !['arquivada', 'cancelada'].includes(task.state));
     return { value: active.filter(task => task.state === 'concluida').length, target: active.length, unit: 'tarefas' };

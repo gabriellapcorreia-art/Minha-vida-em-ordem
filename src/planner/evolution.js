@@ -75,7 +75,8 @@ export function evolutionComparison(data, today, period) {
     const books = data.books.filter(row => row.kind === 'livro' && row.state === 'concluido' && within(row.finished));
     const wins = data.wins.filter(row => !row.arquivado && within(row.data_conquista));
     const career = data.career.filter(row => within(row.date));
-    return { ...productivity, minutes:sessions.reduce((sum,row) => sum + row.minutes,0), sessions:sessions.length,
+    const training = (data.workouts ?? []).filter(row => within(row.date));
+    return { ...productivity, training:training.length, trainingDays:new Set(training.filter(row => row.status === 'realizado').map(row => row.date)).size, minutes:sessions.reduce((sum,row) => sum + row.minutes,0), sessions:sessions.length,
       missed:missed.size, books:books.length, wins:wins.length, career:career.length };
   };
   return { range, prior, current:collect(range), previous:collect(prior) };
@@ -89,6 +90,7 @@ export function comparisonLines(report, enabled) {
     ['estudos','Estudos',previous.minutes + ' min, ' + previous.missed + ' dia(s) sem estudo informado(s)',previous.sessions + previous.missed],
     ['estudos','Carreira',previous.career + ' registro(s)',previous.career],
     ['biblioteca','Biblioteca',previous.books + ' livro(s) concluído(s)',previous.books],
+    ['fitness','Atividade Física',previous.trainingDays + ' dia(s) com treino realizado',previous.training],
     ['conquistas','Conquistas',previous.wins + ' conquista(s)',previous.wins],
   ].filter(([route]) => enabled.includes(route));
   return observed.map(([,label,summary,evidence]) => label + ' no período anterior: ' +
@@ -109,7 +111,7 @@ export async function evolution(ctx) {
   const { planner, today, zone } = ctx;
   const [habits, records, wins, goals, tasks, logs, sessions, workouts, hydration, diary, care, home, books, projects, history, career] = await Promise.all([
     fromStore(ctx, 'habitos', 'habitos'), fromStore(ctx, 'habitos_registros', 'habitos'), fromStore(ctx, 'conquistas', 'conquistas'),
-    planner.list('goals'), planner.list('tasks'), planner.list('progress'), planner.list('sessions'), planner.list('treinos'),
+    planner.list('goals'), planner.list('tasks'), planner.list('progress'), planner.list('sessions'), ctx.enabledModules.includes('fitness') ? planner.list('treinos') : undefined,
     planner.list('hidratacao'), planner.list('diario'), planner.list('cuidados'), planner.list('tarefasdomesticas'), ctx.enabledModules.includes('biblioteca') ? planner.list('books') : [],
     planner.list('projects'), planner.list('auroraHistory'), ctx.enabledModules.includes('estudos') ? planner.list('careerRecords') : [],
   ]);
@@ -128,7 +130,7 @@ export async function evolution(ctx) {
   function draw(period) {
     const start = periodStart(today, period);
     const within = day => day && day >= start && day <= today;
-    const report = evolutionComparison({ goals,logs,projects,tasks,history,sessions,books,wins,career },today,period);
+    const report = evolutionComparison({ goals,logs,projects,tasks,history,sessions,books,wins,career,workouts },today,period);
     const prior = report.prior;
     const comparison = (name, current, previous, unit) => {
       const max = Math.max(1, current, previous);
@@ -160,8 +162,8 @@ export async function evolution(ctx) {
     const grat = wins.filter(row => !row.arquivado && within(row.data_conquista));
     const goalList = list(goals.filter(row => row.state !== 'arquivada'), 'Sem metas cadastradas.', row => {
       const li = entry(row.name);
-      const { value, target, unit } = goalProgress(row, { logs, tasks, records, habits, today });
-      li.append(el('p', target ? value + ' de ' + target + ' ' + unit : 'Sem indicador registrado.'));
+      const { value, target, unit } = goalProgress(row, { logs, tasks, records, habits, workouts, today });
+      li.append(el('p', value === null ? 'Ative Fitness para acompanhar' : target ? value + ' de ' + target + ' ' + unit : 'Sem indicador registrado.'));
       return li;
     });
     const metric = (name, rows, count) => card(name, el('p', rows.length ? count(rows) : 'Sem registro no período.'));
@@ -187,7 +189,9 @@ export async function evolution(ctx) {
       ...(ctx.enabledModules.includes('projetos') ? [card('Projetos no período',
         el('p', productivity.projects + ' projeto(s) concluído(s) · ' + productivity.tasks + ' tarefa(s) concluída(s)'),
         ...(productivity.overdue ? [el('p', productivity.overdue + ' tarefa(s) hoje em atraso. Revise prioridades e dependências antes de reagendar.')] : []))] : []),
-      metric('Fitness', workouts.filter(row => within(row.date)), rows => rows.filter(row => row.status === 'realizado').length + ' realizado(s) de ' + rows.length + ' registro(s)'),
+      ...(workouts ? [metric('Atividade Física', workouts.filter(row => within(row.date)), rows =>
+        report.current.trainingDays + ' dia(s) com treino realizado · ' + rows.filter(row => row.status === 'previsto').length + ' planejado(s) · ' +
+        rows.filter(row => row.status === 'cancelado').length + ' cancelado(s)')] : []),
       metric('Hidratação', hydration.filter(row => !row.archived && within(row.date)), rows => rows.reduce((n, row) => n + row.volume, 0) + ' ml registrados'),
       metric('Desenvolvimento pessoal', diary.filter(row => within(row.date)), rows => rows.length + ' registro(s)'),
       metric('Autocuidado', care.filter(row => within(row.date)), rows => rows.filter(row => row.status === 'realizado').length + ' realizado(s) de ' + rows.length + ' registro(s)'),

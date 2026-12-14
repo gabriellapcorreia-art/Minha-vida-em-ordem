@@ -26,3 +26,5 @@ Adiamentos individuais aprovados registram uma exceção para a data anterior e 
 Check-ups e acompanhamentos ginecológicos são tipos de atendimento. Alterações autenticadas de atendimentos já vinculados são transacionais com a Agenda, preservam o identificador e a duração informada quando houver horário. A fila ignora lembretes de atendimentos cancelados ou realizados. A rotina de medicamentos continua baseada nas orientações registradas.
 
 O replanejamento com vigência mantém o segmento anterior da série e preserva as exceções históricas. A interface e a Aurora apresentam a proposta antes da gravação. Séries vinculadas à Agenda ainda exigem tratamento específico.
+
+A meta por dias com treino realizado é calculada nos registros existentes e pode ser configurada em Metas ou pela Aurora. Evolução compara janelas equivalentes. Validação de fotografia privada e outros indicadores como metas automáticas permanece aberta.

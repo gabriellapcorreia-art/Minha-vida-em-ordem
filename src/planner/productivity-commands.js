@@ -143,8 +143,10 @@ export async function prepareProductivity(ctx, action, plan) {
       const [habits, records] = ctx.enabledModules.includes('habitos')
         ? await Promise.all([ctx.store.list('habitos'), ctx.store.list('habitos_registros')]) : [[],[]];
       const logs = await projected(ctx.planner, plan, 'progress');
-      const progress = goalProgress(current, { logs, tasks, records, habits, today: ctx.today });
-      result.push((['manual','numerico'].includes(current.mode) ? 'Progresso informado' : 'Progresso calculado') +
+      const workouts = current.mode === 'treinos' && ctx.enabledModules.includes('fitness') ? await ctx.planner.list('treinos') : undefined;
+      const progress = goalProgress(current, { logs, tasks, records, habits, workouts, today: ctx.today });
+      if (progress.value === null) result.push('Ative Fitness para acompanhar a meta.');
+      else result.push((['manual','numerico'].includes(current.mode) ? 'Progresso informado' : 'Progresso calculado') +
         ' · ' + progress.value + ' de ' + progress.target + ' ' + (progress.unit ?? ''));
     } else if (target === 'projeto') {
       const tasks = (await projected(ctx.planner, plan, 'tasks')).filter(row => row.project === current.id);
@@ -224,6 +226,11 @@ export async function prepareProductivity(ctx, action, plan) {
     if (target === 'meta') {
       if (!current && fields.alvo && !fields.calculo) changes.mode = 'numerico';
       const candidate = { ...current, ...changes };
+      if (candidate.mode === 'treinos') {
+        if (!ctx.enabledModules.includes('fitness')) throw new UserError('Ative Fitness para usar esse indicador.');
+        changes.target = number(candidate.target, {min:1,integer:true});
+        changes.unit = 'dias de treino';
+      }
       if (candidate.mode === 'habitos') {
         if (!candidate.habits?.length) throw new UserError('Vincule pelo menos um hábito.');
         changes.target = number(candidate.target, { min: 1, integer: true });

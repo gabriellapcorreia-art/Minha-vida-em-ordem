@@ -95,8 +95,8 @@ export function evaluateAurora(input, prefs, today) {
   }
   if (targets.has('metas') && input.goals.some(goal => {
     if (goal.state !== 'ativa' || !due(goal.deadline)) return false;
-    const result = goalProgress(goal, { logs: input.progress, tasks: input.tasks, records: input.records, habits: input.habits, today });
-    return result.target > 0 && result.value < result.target;
+    const result = goalProgress(goal, { logs: input.progress, tasks: input.tasks, records: input.records, habits: input.habits, workouts:input.workouts, today });
+    return result.value !== null && result.target > 0 && result.value < result.target;
   })) add('metas', week, 'Há metas ativas com prazo próximo e progresso abaixo do alvo. Divida o trabalho restante em etapas ou revise o prazo conforme a agenda.');
   if (targets.has('agenda') && input.events.some(row => !row.arquivado && row.status === 'agendado' && due(dayInZone(new Date(row.inicio), input.zone)))) {
     add('agenda', today, 'Há compromissos agendados nos próximos dias.');
@@ -135,12 +135,13 @@ export async function runAuroraCheck(ctx, now = new Date()) {
     books: ['books','biblioteca'], readingGoals: ['readingGoals','biblioteca'], sessions: ['sessions','estudos'],
     topics: ['topics','estudos'], encounters: ['atendimentos','saude'], care: ['cuidados','beleza'],
     reminders: ['reminders','lembretes'], reminderMarks: ['reminderMarks','lembretes'], tasks: ['tasks','projetos'], projects: ['projects','projetos'],
-    goals: ['goals','metas'], progress: ['progress','metas'],
+    goals: ['goals','metas'], progress: ['progress','metas'], workouts:['treinos','fitness'],
   };
   const core = { habits: ['habitos','habitos'], records: ['habitos_registros','habitos'], events: ['agenda','agenda'] };
   const read = (entries, source) => Promise.all(Object.entries(entries).map(async ([key, [kind, route]]) =>
     [key, ctx.enabledModules.includes(route) ? await source.list(kind) : []]));
   const data = Object.fromEntries([...await read(types, planner), ...await read(core, store)]);
+  if (!ctx.enabledModules.includes('fitness')) delete data.workouts;
   const seen = new Set(previous.flatMap(row => row.keys));
   const candidates = evaluateAurora({ ...data, zone }, preferences, window.today).filter(row => !seen.has(row.key));
   const focusGroups = { financas: ['orcamento','saldo','vencimentos'], estudos: ['estudos-prazo','estudos-ritmo'], leitura: ['leitura','leitura-mes'] };

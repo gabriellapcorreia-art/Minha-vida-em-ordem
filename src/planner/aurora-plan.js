@@ -31,18 +31,18 @@ export async function applyPlan(ctx, action, confirmed = false) {
     const between = day => day >= start && day <= ctx.today;
     const core = (route, collection) => ctx.enabledModules.includes(route) ? ctx.store.list(collection) : [];
     const local = (route, collection) => ctx.enabledModules.includes(route) ? ctx.planner.list(collection) : [];
-    const [habits, definitions, wins, sessions, hydration, books, goals, logs, projects, tasks, history, career] = await Promise.all([
+    const [habits, definitions, wins, sessions, hydration, books, goals, logs, projects, tasks, history, career, workouts] = await Promise.all([
       core('habitos', 'habitos_registros'), core('habitos', 'habitos'), core('conquistas', 'conquistas'),
       local('estudos', 'sessions'), local('fitness', 'hidratacao'), local('biblioteca', 'books'),
       local('metas', 'goals'), local('metas', 'progress'), local('projetos', 'projects'), local('projetos', 'tasks'),
       ctx.enabledModules.some(route => ['metas','projetos','estudos'].includes(route)) ? ctx.planner.list('auroraHistory') : [],
-      local('estudos','careerRecords'),
+      local('estudos','careerRecords'), local('fitness','treinos'),
     ]);
     const observed = habits.filter(row => between(row.data));
     const done = observed.filter(row => row.status === 'concluido').length;
     const missed = observed.filter(row => row.status === 'nao_concluido').length;
     const schedule = habitSummary(definitions, observed, start, ctx.today, ctx.zone);
-    const report = evolutionComparison({ goals,logs,projects,tasks,history,sessions,books,wins,career }, ctx.today, period ?? 'dia');
+    const report = evolutionComparison({ goals,logs,projects,tasks,history,sessions,books,wins,career,workouts }, ctx.today, period ?? 'dia');
     const productivity = report.current;
     const minutes = productivity.minutes;
     const water = hydration.filter(row => !row.archived && between(row.date)).reduce((s, row) => s + row.volume, 0);
@@ -60,6 +60,7 @@ export async function applyPlan(ctx, action, confirmed = false) {
           ' · ' + productivity.overdue + ' tarefa(s) hoje em atraso. Revise prioridades e dependências antes de reagendar.' : '') : '') +
       (ctx.enabledModules.includes('estudos') ? ' · ' + productivity.career + ' registro(s) de carreira · ' +
         productivity.missed + ' dia(s) sem estudo informado(s)' : '') +
+      (ctx.enabledModules.includes('fitness') ? (productivity.training ? ' · ' + productivity.trainingDays + ' dia(s) com treino realizado' : ' · Atividade Física sem registro no período') : '') +
       comparisonLines(report,ctx.enabledModules).map(line => ' · ' + line).join('');
     if (style === 'acolhedor') return 'Veja como foi o período. ' + summary;
     if (style === 'detalhado') return start + ' a ' + ctx.today + ' — ' + summary;

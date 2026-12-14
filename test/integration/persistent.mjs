@@ -448,6 +448,11 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const training = await executeBatch(p2,await prepareBatch({...familyCtx,planner:p2,enabledModules:['fitness']},
     'Como foram meus treinos nesta semana?'));
   assert.match(training.reads[0],/1 realizado.*1 cancelado/);
+  const fitnessGoalCtx = {...familyCtx,enabledModules:['fitness','metas']};
+  await executeBatch(p1,await prepareBatch(fitnessGoalCtx,'criar meta: Meta física fictícia | cálculo=treinos | alvo=3'));
+  const goalRead = await executeBatch(p2,await prepareBatch({...fitnessGoalCtx,planner:p2},'consultar meta: Meta física fictícia'));
+  assert.match(goalRead.reads[0],/1 de 3 dias de treino/);
+
 
 
   const checkup = await p1.save('atendimentos',{name:'Check-up fictício integrado',type:'checkup',specialty:'Clínica',
