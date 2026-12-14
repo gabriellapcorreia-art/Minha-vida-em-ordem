@@ -83,6 +83,15 @@ export function obligationSettled(row, index, movements) {
 
 export async function saveLife(ctx, kind, input, id, identity = {}, before) {
   const values = await lifeFields(kind, input);
+  if (kind === 'familia' && id && before?.scheduled && ctx.planner.canCommitMixed && ctx.enabledModules.includes('agenda')) {
+    const rows = await ctx.store.list('agenda');
+    const event = rows.find(item => item.id === id);
+    if (!event) throw new UserError('Compromisso vinculado indisponível.');
+    await ctx.planner.commitAurora(crypto.randomUUID(),[{kind,id,before,fields:values,
+      validate:(row,list) => validateLifeRecord(kind,row,list)}],[{table:'agenda',id,before:event,
+      fields:lifeEventFields({...before,...values},'Filhos',ctx.zone)}]);
+    return {...before,...values};
+  }
   if (id && before?.id === id && ['transferencias','ajustescontas'].includes(kind)) {
     const previous = {previousDate:before.date ?? '',previousValue:before.value ?? null};
     if (kind === 'transferencias') Object.assign(previous,{previousOrigin:before.fromBank,previousDestination:before.toBank,previousStatus:before.status});
@@ -212,9 +221,13 @@ export function validateLifeRecord(kind, row, rows) {
   }
 }
 
+export function lifeEventFields(row, category, zone) {
+  return {titulo:row.name,categoria:category,inicio:toInstant(row.date + 'T' + (row.time || '12:00'),zone),
+    dia_inteiro:!row.time,status:{previsto:'agendado',realizado:'concluido',cancelado:'cancelado',arquivado:'cancelado'}[row.status]};
+}
+
 export async function syncLifeEvent(ctx, row, category) {
-  const fields = { titulo: row.name, categoria: category, inicio: toInstant(row.date + 'T' + (row.time || '12:00'), ctx.zone),
-    dia_inteiro: !row.time, status: { previsto: 'agendado', realizado: 'concluido', cancelado: 'cancelado' }[row.status] };
+  const fields = lifeEventFields(row,category,ctx.zone);
   const exists = async () => (await ctx.store.list('agenda')).some(item => item.id === row.id);
   if (await exists()) return ctx.store.update('agenda', row.id, fields);
   try { return await ctx.store.add('agenda', { ...fields, id: row.id }); }

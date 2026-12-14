@@ -368,3 +368,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - Estornos de compra passaram a manter o vínculo da origem e podem ser repartidos por parcela e fatura em um lote confirmado pela Aurora. A validação limita o total à compra e impede alterar a origem de estornos ativos. Encargos na fatura são separados do principal. Compras para terceiros aceitam recebível vinculado, com conciliação parcial no caixa.
 - Próxima retomada: verificar os cenários no Supabase descartável e cobrir isolamento dos vínculos do Universo dos Filhos antes de ampliar Saúde.
+
+- O Universo dos Filhos ganhou tipos de tarefas, acompanhamento de saúde, leitura, memórias, passeios e tradições, com referências privadas de Saúde, Documentos e fotos. A Aurora resolve nomes dentro dos módulos ativos. Reagendamento e arquivamento de registros familiares vinculados atualizam o compromisso existente na mesma transação no ambiente autenticado. A integração cobre duas sessões da mesma conta, uma conta sem dependentes e a rejeição de vínculo cruzado.
+- Próximo ponto exato: em `src/life/catalog.js` e `src/life/views.js`, completar vínculos com Hábitos e conferir a experiência mobile de família, incluindo o fluxo de fotografias e próximos passos de Saúde Intestinal.

@@ -46,7 +46,7 @@ export function lifeView(group) {
     }
     async function save(kind, data, row) {
       const record = await executeLifeOperation(ctx, { type: 'salvar_registro', kind, fields: data, id: row?.id, before:row });
-      if (row?.scheduled && ctx.enabledModules.includes('agenda')) {
+      if (row?.scheduled && ctx.enabledModules.includes('agenda') && !(kind === 'familia' && ctx.planner.canCommitMixed)) {
         try { await executeLifeOperation(ctx, { type: 'sincronizar_compromisso', record, category: groups[group].title }); }
         catch { return ctx.saved('Registro salvo. Sincronização pendente; use Enviar para agenda.'); }
       }
@@ -160,7 +160,7 @@ export function lifeView(group) {
             }));
           }
           if (row.date && ctx.enabledModules.includes('agenda') &&
-              (kind === 'familia' && ['compromisso', 'escolar', 'extra', 'conexao'].includes(row.type) || ['cuidados', 'tarefasdomesticas', 'atendimentos', 'social', 'roteiros'].includes(kind) || kind === 'espiritual' && row.type === 'compromisso')) {
+              (kind === 'familia' && ['compromisso','escolar','extra','conexao','passeio','tradicao','tarefa'].includes(row.type) && row.status !== 'arquivado' || ['cuidados', 'tarefasdomesticas', 'atendimentos', 'social', 'roteiros'].includes(kind) || kind === 'espiritual' && row.type === 'compromisso')) {
             node.append(editor('', 'Enviar para agenda', {}, async () => {
               await executeLifeOperation(ctx, { type: 'sincronizar_compromisso', record: row, category: groups[group].title });
               await ctx.planner.save(kind, { scheduled: true }, row.id);

@@ -116,12 +116,13 @@ export const groups = {
   filhos: {
     title: 'Filhos',
     entities: {
-      dependentes: ['Espaços individuais', { ...notes }],
+      dependentes: ['Espaços individuais', { relation:input('Vínculo familiar'), ...notes }],
       familia: ['Rotina, escola e desenvolvimento', {
         child: reference('Espaço individual', ['dependentes']),
-        type: choice('Tipo de registro', { escolar: 'Rotina escolar', extra: 'Atividade extracurricular', compromisso: 'Compromisso', vitamina: 'Vitamina registrada', despesa: 'Despesa', previdencia: 'Previdência', desenvolvimento: 'Desenvolvimento', conexao: 'Momento de conexão' }),
-        date, time: input('Hora (opcional)', 'time'), recurring: routine, status, finance: reference('Despesa ou reserva vinculada', ['movimentacoes', 'reservas']),
-        document: reference('Documento privado associado', ['documentos']), ...notes,
+        type: choice('Tipo de registro', { escolar: 'Rotina escolar', extra: 'Atividade extracurricular', compromisso: 'Compromisso', vitamina: 'Vitamina registrada', despesa: 'Despesa', previdencia: 'Previdência', desenvolvimento: 'Desenvolvimento', conexao: 'Momento de conexão', tarefa:'Tarefa', saude:'Acompanhamento de saúde', leitura:'Leitura', memoria:'Memória', passeio:'Passeio', tradicao:'Tradição' }),
+        date, time: input('Hora (opcional)', 'time'), recurring: routine, status:choice('Situação',{...status.options,arquivado:'Arquivado'}), finance: reference('Despesa ou reserva vinculada', ['movimentacoes', 'reservas']),
+        health:reference('Registro de saúde existente',['atendimentos','tratamentos','sintomas']),
+        document: reference('Documento privado associado', ['documentos']), photo:reference('Foto privada associada',['documentos']), ...notes,
       }],
     },
   },

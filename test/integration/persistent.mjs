@@ -1,3 +1,4 @@
+import { syncLifeEvent, validateLifeRecord } from '../../src/life/operations.js';
 import { goalCorrection } from '../../src/planner/goals.js';
 import { verifyProductivityMonth } from './productivity-month.mjs';
 import { materializeAgenda } from '../../src/planner/agenda-rules.js';
@@ -369,6 +370,27 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   await verifyProductivityMonth(pB, pB2, coreB, createStore(another, ownerB));
   assert.ok(!(await p1.list('projects')).some(row => row.name === 'Portfólio mensal'));
   console.log('Mês fictício de produtividade passou em duas sessões isoladas.');
+  const childA = await p1.save('dependentes',{name:'Espaço fictício A'});
+  await p1.save('dependentes',{name:'Espaço fictício B'});
+  const health = await p1.save('atendimentos',{name:'Consulta fictícia familiar',date:today});
+  const familyDocument = await p1.save('documentos',{name:'Documento escolar fictício'});
+  const familyCtx = {planner:p1,store:core,today,zone:'America/Sao_Paulo',enabledModules:['filhos','agenda','saude','documentos']};
+  const aboard = await prepareBatch(familyCtx,'criar familia: Acompanhamento fictício | filho=Espaço fictício A | type=saude | data=hoje | frequência=nenhuma | situação=previsto | health=Consulta fictícia familiar | document=Documento escolar fictício');
+  await executeBatch(p1,aboard,true);
+  const family = (await p2.list('familia')).find(row => row.name === 'Acompanhamento fictício');
+  assert.equal(family.health,'atendimentos:' + health.id);
+  assert.equal(family.document,'documentos:' + familyDocument.id);
+  await syncLifeEvent(familyCtx,family,'Filhos');
+  await p1.save('familia',{scheduled:true},family.id);
+  await executeBatch(p1,await prepareBatch(familyCtx,'reagendar familia: Acompanhamento fictício | filho=Espaço fictício A | data=amanhã'),true);
+  await executeBatch(p1,await prepareBatch(familyCtx,'arquivar familia: Acompanhamento fictício | filho=Espaço fictício A'),true);
+  assert.equal((await otherStore.list('agenda')).find(row => row.id === family.id).status,'cancelado');
+  assert.equal((await p2.list('familia')).find(row => row.id === family.id).status,'arquivado');
+  assert.equal((await pB.list('dependentes')).length,0);
+  await assert.rejects(pB.save('familia',{...family,child:'dependentes:' + childA.id},undefined,
+    (row,list) => validateLifeRecord('familia',row,list)),/Vínculo não disponível/);
+  await assert.rejects(prepareBatch({...familyCtx,enabledModules:[]},'consultar dependentes'),/desativado/);
+  console.log('Vínculos familiares verificados em duas sessões e uma conta sem dependentes.');
 
 
   console.log('Persistência, sessões, backup com foto, monitor sem app e prévia autenticada verificados.');
