@@ -570,6 +570,21 @@ export async function verifyPersistent(config, accounts, env = process.env) {
 
 
   await verifyLifeMonth(p1,p2,pB,core,otherStore);
+  const spiritualCtx = {...houseCtx,enabledModules:['espiritualidade','agenda']};
+  const spiritual = await p1.save('espiritual',{name:'Compromisso espiritual fictício',date:'2027-07-31',time:'10:30',
+    type:'compromisso',recurring:'mensal',status:'previsto',scheduled:true});
+  await syncLifeEvent(spiritualCtx,spiritual,'Espiritualidade');
+  await executeBatch(p1,await prepareBatch(spiritualCtx,'Repetir espiritual: Compromisso espiritual fictício'),true);
+  const spiritualCopy = (await p2.list('espiritual')).find(row => row.origin === spiritual.id);
+  assert.equal(spiritualCopy.date,'2027-08-31');
+  await executeBatch(p1,await prepareBatch(spiritualCtx,
+    'Reagendar espiritual: Compromisso espiritual fictício | ocorrencia=2027-08-31 | data=2027-09-02'),true);
+  await executeBatch(p1,await prepareBatch(spiritualCtx,
+    'Arquivar espiritual: Compromisso espiritual fictício | ocorrencia=2027-09-02'),true);
+  assert.equal((await p2.list('espiritual')).find(row => row.id === spiritualCopy.id).status,'arquivado');
+  assert.ok((await otherStore.list('agenda')).some(row => row.id === spiritualCopy.id && row.inicio.startsWith('2027-09-02') && row.status === 'cancelado'));
+  assert.ok(!(await pB.list('espiritual')).some(row => row.id === spiritualCopy.id));
+
   console.log('Persistência, sessões, backup com foto, monitor sem app e prévia autenticada verificados.');
 }
 

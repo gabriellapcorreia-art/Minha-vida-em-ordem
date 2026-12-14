@@ -499,3 +499,18 @@ test('Diário privado arquiva e reativa sem perder texto ou apresentar entradas 
   assert.equal(restored.note,'Observação corrigida fictícia');
   assert.ok((await planner.list('auroraHistory')).some(entry => entry.target === row.id && entry.previousText === 'Observação fictícia anterior'));
 });
+
+test('recorrência espiritual mensal conserva a âncora, a referência e o controle de duplicidade', async () => {
+  const planner = store();
+  const {spiritualOccurrence} = await import('../src/life/operations.js');
+  const ctx = {planner,today:'2027-01-31'};
+  const origin = await saveLife(ctx,'espiritual',{name:'Estudo fictício',date:ctx.today,type:'estudo',
+    recurring:'mensal',status:'previsto',source:'Referência fictícia'});
+  const february = await spiritualOccurrence(ctx,origin);
+  await planner.commitAurora(crypto.randomUUID(),february.changes);
+  await assert.rejects(planner.commitAurora(crypto.randomUUID(),february.changes),/mudou|registrada/);
+  assert.equal(february.date,'2027-02-28');
+  const [occurrence] = (await planner.list('espiritual')).filter(row => row.origin === origin.id);
+  assert.equal(occurrence.source,'Referência fictícia');
+  assert.equal((await spiritualOccurrence(ctx,occurrence)).date,'2027-03-31');
+});

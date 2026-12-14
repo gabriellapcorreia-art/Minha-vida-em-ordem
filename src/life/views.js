@@ -11,7 +11,7 @@ import { el, card, list, run } from '../ui.js';
 import { area, line, entry, editor, editForm, select } from '../planner/fields.js';
 import { wishForecast, celebrateEntry, annualNext } from '../planner/wellbeing.js';
 import { groups } from './catalog.js';
-import { advanceMonth, cents, collection, executeLifeOperation, expensePlan, familyOccurrencePlan, obligationSettled, periodDate, validateLifeRecord } from './operations.js';
+import { advanceMonth, cents, collection, executeLifeOperation, expensePlan, familyOccurrencePlan, spiritualOccurrence, obligationSettled, periodDate, validateLifeRecord } from './operations.js';
 
 const currency = centsValue => (centsValue / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -62,7 +62,7 @@ export function lifeView(group) {
     }
     async function save(kind, data, row) {
       const record = await executeLifeOperation(ctx, { type: 'salvar_registro', kind, fields: data, id: row?.id, before:row });
-      if (row?.scheduled && ctx.enabledModules.includes('agenda') && !(['familia','atendimentos','tarefasdomesticas','cuidados'].includes(kind) && ctx.planner.canCommitMixed)) {
+      if (row?.scheduled && ctx.enabledModules.includes('agenda') && !(['familia','atendimentos','tarefasdomesticas','cuidados','espiritual'].includes(kind) && ctx.planner.canCommitMixed)) {
         try { await executeLifeOperation(ctx, { type: 'sincronizar_compromisso', record, category: groups[group].title }); }
         catch { return ctx.saved('Registro salvo. Sincronização pendente; use Enviar para agenda.'); }
       }
@@ -228,6 +228,12 @@ export function lifeView(group) {
             node.append(editor('', 'Criar próxima ocorrência', {}, async () => {
               if (kind === 'familia') {
                 const plan = await familyOccurrencePlan(ctx,row);
+                await ctx.planner.commitAurora(crypto.randomUUID(),plan.changes,plan.legacy);
+                await ctx.saved('Próxima ocorrência criada.');
+                return;
+              }
+              if (kind === 'espiritual' && (ctx.planner.canCommitMixed || !row.scheduled)) {
+                const plan = await spiritualOccurrence(ctx,row);
                 await ctx.planner.commitAurora(crypto.randomUUID(),plan.changes,plan.legacy);
                 await ctx.saved('Próxima ocorrência criada.');
                 return;

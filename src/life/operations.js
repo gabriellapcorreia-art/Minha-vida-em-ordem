@@ -138,6 +138,11 @@ export function validateHouseEdit(row, before, rows) {
 
 export async function saveLife(ctx, kind, input, id, identity = {}, before) {
   const values = await lifeFields(kind, input);
+  if (kind === 'espiritual' && id && before?.id === id) {
+    const legacy = before.scheduled && ctx.planner.canCommitMixed ? [await lifeAgendaPatch(ctx,before,values,'Espiritualidade')] : [];
+    await ctx.planner.commitAurora(crypto.randomUUID(),[{kind,id,before,fields:values,validate:(item,list) => validateLifeRecord(kind,item,list)}],legacy);
+    return {...before,...values};
+  }
   if (kind === 'diario' && before?.id === id && id && Object.entries(values).some(([key,value]) => value !== (before[key] ?? ''))) {
     await ctx.planner.commitAurora(crypto.randomUUID(),[
       {kind,id,before,fields:values},diaryAudit(before,'edit',ctx.today),
@@ -344,31 +349,40 @@ export async function syncLifeEvent(ctx, row, category) {
   }
 }
 
-export async function familyOccurrencePlan(ctx, row) {
-  if (!row.date || !row.recurring || row.recurring === 'nenhuma' || ['arquivado','cancelado'].includes(row.status)) {
-    throw new UserError('Escolha uma recorrência familiar ativa.');
+export function familyOccurrencePlan(ctx,row) {
+  return recurringLifePlan(ctx,row,'familia','Filhos');
+}
+
+export function spiritualOccurrence(ctx,row) {
+  return recurringLifePlan(ctx,row,'espiritual','Espiritualidade');
+}
+
+async function recurringLifePlan(ctx,row,kind,category) {
+  if (!row.date || !row.recurring || row.recurring === 'nenhuma' || ['cancelado','arquivado'].includes(row.status)) {
+    throw new UserError('Escolha um registro recorrente ativo.');
   }
-  const id = crypto.randomUUID();
+  if (row.scheduled && ctx.planner.canCommitMixed && !ctx.enabledModules.includes('agenda')) {
+    throw new UserError('Ative a Agenda autenticada para repetir o registro vinculado.');
+  }
   const origin = row.origin ?? row.id;
   const step = (row.occurrenceIndex ?? 0) + 1;
   const anchor = row.occurrenceAnchor ?? row.date;
-  const offset = row.recurring === 'anual' ? step * 12 : step;
-  const date = ['mensal','anual'].includes(row.recurring) ? advanceMonth(anchor,offset) : periodDate(row.date,row.recurring);
-  if (row.scheduled && ctx.planner.canCommitMixed && !ctx.enabledModules.includes('agenda')) {
-    throw new UserError('Ative a Agenda autenticada para repetir o registro familiar vinculado.');
-  }
+  const date = ['mensal','anual'].includes(row.recurring) ? advanceMonth(anchor,step * (row.recurring === 'anual' ? 12 : 1)) :
+    periodDate(row.date,row.recurring);
   const scheduled = Boolean(row.scheduled && ctx.planner.canCommitMixed);
-  const fields = {...await lifeFields('familia',{...row,date,status:'previsto'}),origin,occurrenceIndex:step,
-    occurrenceAnchor:anchor,scheduled};
-  const changes = [{kind:'familia',id,before:null,fields,validate:(candidate,rows) => {
-    const prior = rows('familia').find(item => item.id === row.id);
-    if (!prior || JSON.stringify(prior) !== JSON.stringify(row)) throw new UserError('O registro de origem mudou.');
-    if (rows('familia').some(item => item.origin === origin && item.occurrenceIndex === step)) {
+  const id = crypto.randomUUID();
+  const fields = {...await lifeFields(kind,{...row,date,status:'previsto'}),origin,occurrenceIndex:step,occurrenceAnchor:anchor,scheduled};
+  const changes = [{kind,id,before:null,fields,validate:(item,list) => {
+    const siblings = list(kind);
+    if (JSON.stringify(siblings.find(previous => previous.id === row.id)) !== JSON.stringify(row)) {
+      throw new UserError('O registro de origem mudou.');
+    }
+    if (siblings.some(previous => previous.origin === origin && previous.occurrenceIndex === step)) {
       throw new UserError('A próxima ocorrência já está registrada.');
     }
-    validateLifeRecord('familia',candidate,rows);
+    validateLifeRecord(kind,item,list);
   }}];
-  return {changes,legacy:scheduled ? [{table:'agenda',id,before:null,fields:lifeEventFields(fields,'Filhos',ctx.zone)}] : [],date};
+  return {changes,legacy:scheduled ? [{table:'agenda',id,before:null,fields:lifeEventFields(fields,category,ctx.zone)}] : [],date};
 }
 
 export async function executeLifeOperation(ctx, action) {

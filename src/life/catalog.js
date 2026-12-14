@@ -54,7 +54,7 @@ export const groups = {
     entities: {
       espiritual: ['Orações, gratidão e estudos', {
         type: choice('Tipo', { oracao: 'Oração', gratidao: 'Gratidão', reflexao: 'Reflexão', estudo: 'Estudo', compromisso: 'Compromisso' }),
-        date, time: input('Hora', 'time'), status, recurring: routine, source: input('Referência de estudo'), ...notes,
+        date, time: input('Hora', 'time'), status:choice('Situação',{...status.options,arquivado:'Arquivado'}), recurring: routine, source: input('Referência de estudo'), ...notes,
       }],
     },
   },
