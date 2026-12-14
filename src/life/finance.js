@@ -20,7 +20,7 @@ export function cardCycle(card, purchaseDate) {
   return {month:dueMonth,due:financeDay(dueMonth,card.dueDay),closed:closeDate};
 }
 
-export function invoiceBreakdown(invoice, movements, cards = [], invoices = [invoice]) {
+function invoiceAmounts(invoice, movements, cards, invoices) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(invoice.month ?? '')) {
     return {purchases:0,credits:0,paid:0,plannedPayments:0,remaining:0,credit:0,due:invoice.due || ''};
   }
@@ -39,7 +39,7 @@ export function invoiceBreakdown(invoice, movements, cards = [], invoices = [inv
       continue;
     }
     const start = invoices.find(item => row.invoice === 'faturas:' + item.id);
-    if (!start?.month || start.card !== invoice.card) continue;
+    if (!start?.month || start.status === 'cancelado' || start.card !== invoice.card) continue;
     const offset = index - Number(start.month.slice(0,4)) * 12 - Number(start.month.slice(5));
     if (row.invoiceRole === 'estorno') {
       if (offset === 0 && row.status === 'realizado') credits += cents(row.value);
@@ -53,9 +53,48 @@ export function invoiceBreakdown(invoice, movements, cards = [], invoices = [inv
     due:invoice.due || (card?.dueDay && invoice.month ? financeDay(invoice.month,card.dueDay) : '') };
 }
 
+function statementMonths(invoices, movements, through) {
+  const statements = new Map(invoices.map(row => [row.card + '|' + row.month,row]));
+  const origins = new Map(invoices.map(row => ['faturas:' + row.id,row]));
+  for (const row of movements) {
+    const first = origins.get(row.invoice);
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(first?.month ?? '') || first.status === 'cancelado' ||
+        row.status === 'cancelado' || row.type !== 'despesa' || row.invoiceRole === 'pagamento') continue;
+    for (let index = 1; index < (row.installments || 1); index++) {
+      const month = advanceMonth(first.month + '-01',index).slice(0,7);
+      if (month > through) break;
+      const key = first.card + '|' + month;
+      if (!statements.has(key)) statements.set(key,{id:'prevista:' + key,card:first.card,month,scope:financeScope(first),name:'Fatura prevista'});
+    }
+  }
+  return [...statements.values()].filter(row => row.status !== 'cancelado' && row.month && row.month <= through)
+    .sort((a,b) => a.month.localeCompare(b.month));
+}
+
+function invoiceLedger(invoices,movements,cards,through) {
+  const credits = new Map();
+  return statementMonths(invoices,movements,through).map(row => {
+    const key = financeScope(row) + ':' + row.card;
+    const inherited = credits.get(key) ?? 0;
+    const totals = invoiceAmounts(row,movements,cards,invoices);
+    const applied = Math.min(totals.remaining,inherited);
+    totals.credit += inherited - applied;
+    totals.remaining -= applied;
+    if (applied) totals.appliedCredit = applied;
+    credits.set(key,totals.credit);
+    return {row,...totals};
+  });
+}
+
+export function invoiceBreakdown(invoice,movements,cards = [],invoices = [invoice]) {
+  const entry = invoiceLedger(invoices,movements,cards,invoice.month).find(item => item.row.id === invoice.id);
+  if (!entry) return invoiceAmounts(invoice,movements,cards,invoices);
+  const {row,...totals} = entry;
+  return totals;
+}
+
 export function financeOccurrences(data, start, end, scope = 'pessoal') {
   const allInvoices = data.invoices ?? [];
-  const invoices = allInvoices.filter(row => financeScope(row) === scope && row.status !== 'cancelado');
   const invoiceIds = new Set(allInvoices.map(row => 'faturas:' + row.id));
   const moves = data.movements.filter(row => financeScope(row) === scope && row.status !== 'cancelado');
   const out = [];
@@ -67,16 +106,8 @@ export function financeOccurrences(data, start, end, scope = 'pessoal') {
     if (invoiceIds.has(row.invoice) && row.invoiceRole === 'pagamento' && row.status !== 'realizado') continue;
     add(row,row.date,cents(row.value) * (row.type === 'receita' ? 1 : -1),row.status);
   }
-  const virtual = [];
-  for (let month = start.slice(0,7); month <= end.slice(0,7); month = advanceMonth(month + '-01',1).slice(0,7)) {
-    for (const card of data.cards ?? []) {
-      const ref = 'cartoes:' + card.id;
-      if (financeScope(card) !== scope || !card.dueDay || allInvoices.some(row => row.card === ref && row.month === month)) continue;
-      virtual.push({id:'prevista:' + ref + ':' + month,card:ref,month,scope,name:'Fatura prevista · ' + card.name});
-    }
-  }
-  for (const row of [...invoices,...virtual]) {
-    const { remaining,due } = invoiceBreakdown(row,moves,data.cards,invoices);
+  for (const {row,remaining,due} of invoiceLedger(allInvoices.filter(item => financeScope(item) === scope),
+      moves,data.cards ?? [],end.slice(0,7))) {
     if (remaining) add(row,due,-remaining,'previsto');
   }
   for (const row of data.bills) {

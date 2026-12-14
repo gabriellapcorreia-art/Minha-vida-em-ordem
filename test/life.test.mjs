@@ -178,3 +178,18 @@ test('transferência interna preserva o total, respeita a data-base de cada cont
   assert.equal(availableCash({...data,banks:[banks[0],{...banks[1],date:'2027-02-11',value:160}]},ctx.today,'pessoal').amount,60000);
   assert.deepEqual(cashProjection(data,'2027-02'),{actual:0,expected:0,total:0});
 });
+
+test('crédito excedente permanece no cartão e é consumido nas competências seguintes', async () => {
+  const {cashProjection,invoiceBreakdown} = await import('../src/life/finance.js');
+  const first = {id:'i',card:'cartoes:c',month:'2027-02',due:'2027-02-15'};
+  const last = {id:'j',card:first.card,month:'2027-04',due:'2027-04-15'};
+  const movements = [
+    {invoice:'faturas:i',type:'despesa',invoiceRole:'compra',value:300,installments:3,date:'2027-02-01',status:'realizado'},
+    {invoice:'faturas:i',type:'despesa',invoiceRole:'pagamento',value:240,date:'2027-02-15',status:'realizado'},
+  ];
+  const data = {movements,invoices:[first,last],cards:[{id:'c',dueDay:15}],bills:[],obligations:[]};
+  assert.equal(cashProjection(data,'2027-02').actual,-24000);
+  assert.equal(cashProjection(data,'2027-03').expected,0);
+  assert.equal(cashProjection(data,'2027-04').expected,-6000);
+  assert.equal(invoiceBreakdown(last,movements,data.cards,data.invoices).appliedCredit,4000);
+});

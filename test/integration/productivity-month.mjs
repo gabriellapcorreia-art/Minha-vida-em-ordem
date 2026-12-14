@@ -210,4 +210,8 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   assert.equal(registered.toBank,'saldos:' + secondBank.id);
   assert.match((await run(financeToday,'Quanto dinheiro realmente tenho disponível?',false,second,otherStore)).reads.join(' '),/575,00/);
 
+  await run(financeToday,'registrar pagamento da fatura: Fatura de validação | 50 | 2027-06-14 | Conta da simulação',true);
+  const projection = (await run(financeToday,'Como ficará meu orçamento nos próximos meses?',false,second,otherStore)).reads.join(' ');
+  assert.match(projection,/2027-07.*75,00.*2027-08.*100,00/);
+
 }
