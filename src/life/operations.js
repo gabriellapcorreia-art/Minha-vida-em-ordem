@@ -106,16 +106,45 @@ export function familyAudit(row, today) {
   }};
 }
 
+export async function houseReference(ctx, field, value) {
+  if (!value) return '';
+  const table = field === 'habit' ? 'habitos' : 'compras';
+  if (!ctx.enabledModules.includes(table)) throw new UserError('Ative ' + table + ' para alterar o vínculo.');
+  const options = (await ctx.store.list(table)).filter(row => row.ativo !== false &&
+    (value.includes(':') ? table + ':' + row.id === value : normalize(row.nome) === normalize(value)));
+  if (options.length !== 1) throw new UserError('Selecione um único vínculo disponível nesta conta.');
+  return table + ':' + options[0].id;
+}
+
+export function validateHouseEdit(row, before, rows) {
+  if (!before) return;
+  if (!before.origin && before.date !== row.date && rows.some(item => item.origin === before.id)) {
+    throw new UserError('Reagende uma ocorrência individual para preservar o histórico da série.');
+  }
+  if (row.status === 'realizado' && before.status !== row.status && (row.scheduled || row.habit || row.restock)) {
+    throw new UserError('Use a conclusão de tarefa doméstica para atualizar os vínculos em conjunto.');
+  }
+  if (before.status === 'realizado' && before.status !== row.status && (before.scheduled || before.habit || before.restock)) {
+    throw new UserError('A correção desta execução precisa preservar os registros vinculados. Revise o histórico do lote.');
+  }
+}
+
 export async function saveLife(ctx, kind, input, id, identity = {}, before) {
   const values = await lifeFields(kind, input);
   if (kind === 'tarefasdomesticas') {
-    for (const [field, table] of [['habit','habitos'], ['restock','compras']]) {
+    for (const field of ['habit','restock']) {
       if (input[field] === undefined) values[field] = before?.[field] ?? '';
-      if (values[field] && values[field] !== before?.[field]) {
-        if (!ctx.enabledModules.includes(table) || !(await ctx.store.list(table)).some(row => table + ':' + row.id === values[field] && row.ativo !== false)) {
-          throw new UserError('Selecione um vínculo disponível nesta conta.');
-        }
-      }
+      if (values[field] !== (before?.[field] ?? '')) values[field] = await houseReference(ctx,field,values[field]);
+    }
+    const after = {...before,...values};
+    const validate = (row,list) => {
+      validateHouseEdit(row,before,list(kind));
+      validateLifeRecord(kind,row,list);
+    };
+    if (id && before?.id === id) {
+      const legacy = before.scheduled ? [await lifeAgendaPatch(ctx,before,after,'Organização da casa')] : [];
+      await ctx.planner.commitAurora(crypto.randomUUID(),[{kind,id,before,fields:values,validate}],legacy);
+      return after;
     }
   }
   if (kind === 'familia') values.habit = input.habit === undefined || input.habit === before?.habit ? before?.habit ?? '' : await familyHabit(ctx,input.habit);
@@ -128,7 +157,7 @@ export async function saveLife(ctx, kind, input, id, identity = {}, before) {
     return {...before,...values};
   }
   if (kind === 'atendimentos' && id && before?.id === id && before.scheduled && ctx.planner.canCommitMixed) {
-    const legacy = await healthAgendaPatch(ctx,before,values);
+    const legacy = await lifeAgendaPatch(ctx,before,values,'Saúde');
     await ctx.planner.commitAurora(crypto.randomUUID(), [
       {kind,id,before,fields:values,validate:(row,list) => validateLifeRecord(kind,row,list)},
     ],[legacy]);
@@ -290,13 +319,13 @@ export function lifeEventFields(row, category, zone) {
     dia_inteiro:!row.time,status:{previsto:'agendado',realizado:'concluido',cancelado:'cancelado',arquivado:'cancelado'}[row.status]};
 }
 
-export async function healthAgendaPatch(ctx, before, values) {
+export async function lifeAgendaPatch(ctx, before, values, category) {
   if (!ctx.enabledModules.includes('agenda') || !ctx.planner.canCommitMixed) {
-    throw new UserError('Ative a Agenda autenticada para atualizar o atendimento vinculado.');
+    throw new UserError('Ative a Agenda autenticada para atualizar o registro vinculado.');
   }
   const event = (await ctx.store.list('agenda')).find(row => row.id === before.id);
   if (!event) throw new UserError('Compromisso vinculado indisponível.');
-  const fields = lifeEventFields({...before,...values},'Saúde',ctx.zone);
+  const fields = lifeEventFields({...before,...values},category,ctx.zone);
   if (event.fim && !fields.dia_inteiro) fields.fim = new Date(Date.parse(fields.inicio) + Date.parse(event.fim) - Date.parse(event.inicio)).toISOString();
   else if (fields.dia_inteiro) fields.fim = null;
   return {table:'agenda',id:event.id,before:event,fields};

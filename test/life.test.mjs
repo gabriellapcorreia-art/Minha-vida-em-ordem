@@ -435,3 +435,15 @@ test('replanejamento capilar com vigência mantém previsão histórica e exceç
   assert.match(await query('2027-01-09'),/Dia sem lavagem/);
   assert.match(await query('2027-01-10'),/Lavagem de teste \(previsto\)/);
 });
+
+test('editar tarefa doméstica protege o histórico da recorrência e exige fluxo próprio de conclusão', async () => {
+  const planner = store();
+  const ctx = {planner,today:'2027-01-02',enabledModules:['casa','compras'],
+    store:{list:async () => [{id:'produto-ficticio',nome:'Pano fictício'}]}};
+  const task = await saveLife(ctx,'tarefasdomesticas',{name:'Limpeza fictícia',type:'limpeza',
+    date:'2027-01-01',recurring:'diaria',status:'previsto',restock:'Pano fictício'});
+  assert.equal(task.restock,'compras:produto-ficticio');
+  await planner.save('tarefasdomesticas',{...task,date:'2027-01-02',origin:task.id,status:'realizado'});
+  await assert.rejects(saveLife(ctx,'tarefasdomesticas',{...task,date:'2027-01-03'},task.id,{},task),/preservar o histórico/);
+  await assert.rejects(saveLife(ctx,'tarefasdomesticas',{...task,status:'realizado'},task.id,{},task),/vínculos em conjunto/);
+});

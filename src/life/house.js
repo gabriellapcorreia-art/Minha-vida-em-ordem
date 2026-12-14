@@ -52,7 +52,7 @@ export async function prepareHouse(ctx, action, plan) {
     const event = (await ctx.store.list('agenda')).find(item => item.id === id);
     if (!isOccurrence && !event) throw new UserError('O compromisso vinculado está indisponível.');
     plan.legacy.push({ table: 'agenda', id, before: event ?? null,
-      fields: lifeEventFields({ ...row, ...fields }, 'Organização da casa', ctx.zone) });
+      fields: event ? {status:'concluido'} : lifeEventFields({ ...row, ...fields }, 'Organização da casa', ctx.zone) });
   }
   if (isOccurrence) (plan.checks ??= []).push({ kind: 'tarefasdomesticas', before: row });
   plan.changes.push({ kind: 'tarefasdomesticas', id, before: isOccurrence ? null : row, fields,

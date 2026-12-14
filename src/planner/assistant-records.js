@@ -2,7 +2,7 @@ import { materializeAgenda } from './agenda-rules.js';
 import { UserError } from '../errors.js';
 import { localDateTime, nextDay, normalize, toInstant } from '../domain.js';
 import { groups, templates } from '../life/catalog.js';
-import { familyAudit, familyHabit, familyOccurrencePlan, healthAgendaPatch, lifeEventFields, lifeFields, lifeCorrection, validateLifeRecord } from '../life/operations.js';
+import { familyAudit, familyHabit, familyOccurrencePlan, houseReference, lifeAgendaPatch, lifeEventFields, lifeFields, lifeCorrection, validateHouseEdit, validateLifeRecord } from '../life/operations.js';
 
 const catalog = new Map(Object.entries(groups).flatMap(([route, group]) =>
   Object.entries(group.entities).filter(([kind]) => !['extratos','intestino'].includes(kind)).map(([kind, [label]]) => [kind, { route, label }])));
@@ -121,7 +121,8 @@ export async function prepareRecordCommand(ctx, action, plan) {
     return;
   }
   if (['tratamentos','documentos'].includes(kind)) throw new UserError('Use a tela do módulo para modificar tratamentos ou anexos.');
-  const occurrence = kids && fields.ocorrencia && dateValue(fields.ocorrencia,ctx.today);
+  const house = kind === 'tarefasdomesticas';
+  const occurrence = (kids || house) && fields.ocorrencia && dateValue(fields.ocorrencia,ctx.today);
   if (occurrence) delete fields.ocorrencia;
   const old = action.verb === 'criar' ? null : unique(occurrence ? rows.filter(row => row.date === occurrence) : rows,name);
   if (kids && action.verb === 'repetir') {
@@ -134,7 +135,7 @@ export async function prepareRecordCommand(ctx, action, plan) {
   }
 
   if (!name || name.length > 150) throw new UserError('Informe um título de até 150 caracteres.');
-  if ((old?.scheduled && !kids && kind !== 'atendimentos') || (!kids && old?.origin) || old?.source) throw new UserError('Altere o registro pela tela para manter os vínculos sincronizados.');
+  if ((old?.scheduled && !kids && !house && kind !== 'atendimentos') || (!kids && !house && old?.origin) || old?.source) throw new UserError('Altere o registro pela tela para manter os vínculos sincronizados.');
   const status = templates[kind]?.[1].status?.options;
   const values = old ? {} : { name };
   const dates = scope ? ['day'] : ['date','due','deadline'].filter(field => templates[kind]?.[1][field]);
@@ -161,6 +162,10 @@ export async function prepareRecordCommand(ctx, action, plan) {
     }
     const key = keys[0], definition = allowed[key];
     if (definition.type === 'number' && (!value || !Number.isFinite(Number(value.replace(',', '.'))))) throw new UserError('Informe um número válido.');
+    if (house && ['habit','restock'].includes(key)) {
+      values[key] = await houseReference(ctx,key,value);
+      continue;
+    }
     if (kids && key === 'habit') {
       values.habit = await familyHabit(ctx,value);
       continue;
@@ -181,7 +186,9 @@ export async function prepareRecordCommand(ctx, action, plan) {
   if (child) values.child = 'dependentes:' + child.id;
   const validated = scope ? { ...values, ...(!old && { area: scope.id, kind: 'registro', done: false }) }
     : await lifeFields(kind, { ...old, ...values });
-  if (kind === 'atendimentos' && old?.scheduled) plan.legacy.push(await healthAgendaPatch(ctx,old,validated));
+  if ((house || kind === 'atendimentos') && old?.scheduled) {
+    plan.legacy.push(await lifeAgendaPatch(ctx,old,validated,house ? 'Organização da casa' : 'Saúde'));
+  }
   if (kids && old?.scheduled) {
     if (!ctx.enabledModules.includes('agenda') || !ctx.planner.canCommitMixed) throw new UserError('Ative a Agenda autenticada para atualizar o compromisso vinculado.');
     const event = (await ctx.store.list('agenda')).find(row => row.id === old.id);
@@ -195,6 +202,7 @@ export async function prepareRecordCommand(ctx, action, plan) {
   plan.changes.push({ kind, id: old?.id ?? crypto.randomUUID(), before: old, fields: validated, validate: (row, list) => {
     if (scope && !list('customAreas').some(area => area.id === scope.id)) throw new UserError('Área indisponível.');
     if (child && !list('dependentes').some(profile => profile.id === child.id)) throw new UserError('Espaço indisponível.');
+    if (house) validateHouseEdit(row,old,list(kind));
     if (!scope) validateLifeRecord(kind, row, list);
     if (!old && list(kind).some(other => other.area === row.area && other.child === row.child && normalize(other.name) === normalize(row.name) &&
       Object.entries(validated).every(([key, value]) => key === 'name' || Object.is(other[key], value)))) {

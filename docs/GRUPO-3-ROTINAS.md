@@ -28,3 +28,5 @@ Check-ups e acompanhamentos ginecológicos são tipos de atendimento. Alteraçõ
 O replanejamento com vigência mantém o segmento anterior da série e preserva as exceções históricas. A interface e a Aurora apresentam a proposta antes da gravação. Séries vinculadas à Agenda ainda exigem tratamento específico.
 
 A meta por dias com treino realizado é calculada nos registros existentes e pode ser configurada em Metas ou pela Aurora. Evolução compara janelas equivalentes. Validação de fotografia privada e outros indicadores como metas automáticas permanece aberta.
+
+Casa preserva o identificador do compromisso ao reagendar um registro vinculado pela interface ou pela Aurora. A conclusão de tarefas vinculadas usa o lote dedicado. A reversão integral com reposição e a validação de todos os tipos de tarefa continuam abertas.

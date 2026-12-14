@@ -44,6 +44,12 @@ export async function verifyLifeMonth(first, second, stranger, core, otherStore)
     status:'previsto',recurring:'semanal'});
   await run('19','Concluir tarefa de casa: Cenário mensal · trocar roupa de cama');
   assert.equal((await second.list('tarefasdomesticas')).filter(row => row.origin === home.id && row.status === 'realizado').length,1);
+  const maintenance = await add('24','tarefasdomesticas',{name:'Cenário mensal · manutenção',type:'manutencao',status:'previsto',recurring:'nenhuma'});
+  await syncLifeEvent(context('22'),maintenance,'Organização da casa');
+  await first.save('tarefasdomesticas',{scheduled:true},maintenance.id);
+  await run('22','reagendar tarefasdomesticas: Cenário mensal · manutenção | data=' + month + '25',true);
+  assert.equal((await second.list('tarefasdomesticas')).find(row => row.id === maintenance.id).date,month + '25');
+  assert.equal((await otherStore.list('agenda')).filter(row => row.id === maintenance.id && row.inicio.startsWith(month + '25')).length,1);
   const care = await add('14','cuidados',{name:'Cenário mensal · nutrição',type:'nutricao',status:'realizado',recurring:'semanal'});
   await run('15','Adiar etapa capilar: Cenário mensal · nutrição | ' + month + '21 | ' + month + '22',true);
   assert.equal((await second.list('cuidados')).filter(row => row.origin === care.id && row.status === 'previsto').length,1);
