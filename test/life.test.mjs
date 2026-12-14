@@ -256,3 +256,17 @@ test('estorno repartido e encargos preservam a compra original e o caixa após p
   assert.deepEqual([a.purchases,a.fees,a.remaining,b.remaining],[5000,300,2300,500]);
   assert.match((await run('consultar encargos da fatura: Fatura A')).reads[0],/juros.*3,00/);
 });
+
+test('tarifa bancária efetiva fica discriminada no saldo da esfera da conta', async () => {
+  const {prepareBatch,executeBatch} = await import('../src/planner/aurora-executor.js');
+  const planner = store();
+  await planner.save('saldos',{name:'Conta da empresa',scope:'empresarial',value:100,date:'2027-02-01'});
+  const ctx = {planner,today:'2027-02-20',enabledModules:['financeiro']};
+  const plan = await prepareBatch(ctx,'registrar encargo bancário: Pacote fictício | Conta da empresa | tarifa | 8 | 2027-02-19');
+  await assert.rejects(executeBatch(planner,plan),/Confirme/);
+  await executeBatch(planner,plan,true);
+  const [row] = await planner.list('movimentacoes');
+  assert.deepEqual([row.scope,row.type,row.chargeType],['empresarial','despesa','tarifa']);
+  const balance = await executeBatch(planner,await prepareBatch(ctx,'Quanto dinheiro realmente tenho disponível empresarial?'));
+  assert.match(balance.reads[0],/92,00/);
+});

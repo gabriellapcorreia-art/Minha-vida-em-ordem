@@ -377,3 +377,5 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - Edições familiares registram situação, data e horário anteriores na trilha, sem copiar notas privadas. Há cobertura mobile de foto vinculada a documento privado, além de consulta da trilha pela segunda sessão.
 - Próximo ponto exato: confirmar a integração final de Família, exercer fluxos de vínculo e arquivo com múltiplos dependentes e então implementar os estados e as métricas do calendário privado de Saúde Intestinal conforme `docs/SAUDE-INTESTINAL.md`.
+
+- O fluxo de encargos também registra tarifas, juros, multas e outros encargos efetivos na conta bancária pela Aurora. A esfera vem da conta selecionada e o saldo da outra esfera permanece separado.

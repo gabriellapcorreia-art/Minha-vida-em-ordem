@@ -14,3 +14,7 @@ As decisões de cálculo desta etapa são reversíveis. A competência de uma fa
 A fila de notificações, a homologação privada persistente e o iPhone permanecem em desenvolvimento. Nenhuma operação acessa bancos, movimenta dinheiro ou aciona IA paga.
 
 A [execução 49296935187](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/49296935187) validou o checkpoint `70227fb` com dados fictícios. Ela cobre transferência e edição autenticadas, crédito por competência e pausa, retomada e reajuste. Permanecem as lacunas registradas na matriz, incluindo conciliação de extratos, estorno repartido, encargos discriminados e alertas.
+
+Extratos fictícios podem ser importados por arquivo ou texto CSV com cabeçalho `data;descricao;valor;id`. A conciliação é explícita e usa lançamentos efetivos da mesma conta, com data e valor compatíveis. A Aurora consulta, vincula e desvincula linhas. Não há conexão com bancos.
+
+Estornos vinculados preservam compra original, parcela informada e fatura de destino. A repartição usa um lote confirmado, e a soma é validada contra a compra e a parcela. Encargos bancários e de fatura ficam discriminados como juros, multa, tarifa ou outro encargo. Recebíveis de terceiros referenciam a compra e podem ser conciliados parcialmente. Estornos legados sem origem continuam identificados como registros avulsos.

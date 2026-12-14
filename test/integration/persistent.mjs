@@ -553,7 +553,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await statement.locator('input[name=file]').setInputFiles({name:'extrato-ficticio.csv',mimeType:'text/csv',
       buffer:Buffer.from('data;descricao;valor;id\n2027-02-10;Linha móvel fictícia;-10,50;movel-001')});
     await statement.getByRole('button',{name:'Importar e conferir',exact:true}).click();
-    await statement.getByText(/Sem lançamento correspondente/).first().waitFor();
+    await statement.getByRole('heading',{name:'Linha móvel fictícia',exact:true}).waitFor();
     assert.ok((await otherDevice.list('extratos')).some(row => row.externalId === 'movel-001'));
     const budgets = page.getByRole('heading',{name:'Orçamentos por categoria',exact:true}).locator('..');
     const budgetForm = budgets.locator(':scope > details');

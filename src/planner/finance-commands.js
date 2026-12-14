@@ -23,7 +23,7 @@ export function financeCommand(text) {
   if (Object.hasOwn(queries,phrasing)) return {type:'finance-local',query:queries[phrasing],scope};
   const received = /^recebi\s+(?:r\$\s*)?(\d+(?:\.\d{3})*(?:,\d{1,2})?)\s*(?:reais?\s+)?(?:de|por)\s+(.+)$/iu.exec(text);
   if (received) return {type:'finance-local',verb:'receita efetiva',parts:[received[2],received[1]]};
-  const edit = /^(registrar pagamento da fatura|registrar estorno da fatura|corrigir valor de movimento|registrar compra no cart[ãa]o|registrar receita|conciliar obriga[çc][ãa]o|definir or[çc]amento de categoria|renegociar d[ií]vida|registrar transfer[êe]ncia|pausar conta recorrente|retomar conta recorrente|reajustar conta recorrente|conciliar linha do extrato|desvincular linha do extrato|estornar compra|registrar encargo|registrar devolu[çc][ãa]o a receber|consultar estornos da compra|consultar encargos da fatura)\s*:\s*(.+)$/iu.exec(text);
+  const edit = /^(registrar pagamento da fatura|registrar estorno da fatura|corrigir valor de movimento|registrar compra no cart[ãa]o|registrar receita|conciliar obriga[çc][ãa]o|definir or[çc]amento de categoria|renegociar d[ií]vida|registrar transfer[êe]ncia|pausar conta recorrente|retomar conta recorrente|reajustar conta recorrente|conciliar linha do extrato|desvincular linha do extrato|estornar compra|registrar encargo|registrar devolu[çc][ãa]o a receber|consultar estornos da compra|consultar encargos da fatura|registrar encargo banc[áa]rio)\s*:\s*(.+)$/iu.exec(text);
   return edit ? {type:'finance-local',verb:normalize(edit[1]),parts:edit[2].split('|').map(value => value.trim())} : null;
 }
 
@@ -68,6 +68,22 @@ export async function prepareFinance(ctx, action, plan) {
     reply(due.length ? due.map(item => item.date + ' · ' + item.row.name + ' · ' + money(Math.abs(item.amount))).join('\n') +
       '\nTotal pendente · ' + money(due.reduce((sum,item) => sum + Math.abs(item.amount),0)) :
       'Nenhum valor pendente registrado para esse período na esfera ' + scope + '.');
+    return;
+  }
+  if (action.verb === 'registrar encargo bancario') {
+    const [title,account,nature,raw,date] = action.parts;
+    const found = banks.filter(row => !row.archived && normalize(row.name) === normalize(account ?? ''));
+    const chargeType = normalize(nature ?? '');
+    if (found.length !== 1 || !date || date > ctx.today || !['juros','multa','tarifa','outro'].includes(chargeType)) {
+      throw new UserError('Informe título, conta, natureza do encargo, valor e data efetiva.');
+    }
+    const [bank] = found;
+    const fields = await lifeFields('movimentacoes',{name:title,type:'despesa',value:parseMoney(raw),date,chargeType,
+      bank:'saldos:' + bank.id,scope:financeScope(bank),status:'realizado',recurring:'nenhuma'});
+    plan.requiresConfirmation = true;
+    plan.changes.push({kind:'movimentacoes',id:crypto.randomUUID(),before:null,fields,
+      validate:(row,list) => validateLifeRecord('movimentacoes',row,list)});
+    plan.steps.push('Registrar ' + chargeType + ' bancário · ' + title + ' · ' + money(cents(fields.value)));
     return;
   }
   if (['estornar compra','registrar encargo','registrar devolucao a receber','consultar estornos da compra','consultar encargos da fatura'].includes(action.verb)) {
