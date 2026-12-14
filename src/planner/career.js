@@ -4,7 +4,7 @@ import { card, el, list, entry, editor, editForm, line, area, select, options, r
 
 const types = { formacao: 'Formação', curso: 'Curso', certificado: 'Certificado', experiencia: 'Experiência profissional',
   competencia: 'Competência', qualificacao: 'Qualificação', curriculo: 'Currículo', objetivo: 'Objetivo de carreira',
-  candidatura: 'Candidatura', entrevista: 'Entrevista', oportunidade: 'Oportunidade' };
+  candidatura: 'Candidatura', entrevista: 'Entrevista', retorno: 'Retorno profissional', oportunidade: 'Oportunidade' };
 const states = { rascunho: 'Rascunho', andamento: 'Em andamento', enviado: 'Envio registrado', retorno: 'Aguardando retorno',
   concluido: 'Concluído', recusado: 'Encerrado sem avanço', arquivado: 'Arquivado' };
 const links = {
@@ -12,6 +12,11 @@ const links = {
   meta: ['goals','metas','Meta','goal'],
   estudo: ['topics','estudos','Assunto de Estudos','topic'],
 };
+const processes = new Set(['candidatura','oportunidade']);
+const followUps = new Set(['entrevista','retorno']);
+const timeline = (rows, id) => rows.filter(row => row.parentCareerId === id).sort((a,b) =>
+  (a.appointmentDay || a.date || '').localeCompare(b.appointmentDay || b.date || '') || a.name.localeCompare(b.name));
+
 const validDay = value => /^\d{4}-\d{2}-\d{2}$/.test(value ?? '') && Number.isFinite(Date.parse(value)) &&
   new Date(value).toISOString().slice(0,10) === value;
 const validTime = value => /^([01]\d|2[0-3]):[0-5]\d$/.test(value ?? '');
@@ -69,6 +74,14 @@ export function validateCareer(item, list) {
   for (const [kind,,label,field] of Object.values(links)) {
     if (item[field] && !list(kind).some(row => row.id === item[field])) throw new UserError(label + ' indisponível.');
   }
+  const records = list('careerRecords');
+  if (item.parentCareerId && (!followUps.has(item.type) || !records.some(row => row.id !== item.id &&
+      row.id === item.parentCareerId && processes.has(row.type)))) {
+    throw new UserError('Associe uma entrevista ou retorno a uma candidatura ou oportunidade.');
+  }
+  if (!processes.has(item.type) && records.some(row => row.parentCareerId === item.id)) {
+    throw new UserError('O processo tem acompanhamentos. Preserve a categoria de candidatura ou oportunidade.');
+  }
   if (list('careerRecords').some(row => row.id !== item.id && row.type === item.type && normalize(row.name) === normalize(item.name))) {
     throw new UserError('Já existe um registro nessa categoria com esse título.');
   }
@@ -84,6 +97,9 @@ export async function prepareCareer(ctx, action, plan) {
   if (action.operation === 'consultar') {
     (plan.reads ??= []).push([before.name, types[before.type], states[before.state], before.deadline && 'prazo ' + before.deadline,
       before.organization, before.appointmentDay && 'Agenda ' + before.appointmentDay + ' ' + before.appointmentTime].filter(Boolean).join(' · '));
+    for (const item of timeline(rows,before.id)) {
+      plan.reads.push([item.name,types[item.type],states[item.state],item.appointmentDay || item.date,item.appointmentTime].filter(Boolean).join(' · '));
+    }
     return;
   }
   let fields;
@@ -93,6 +109,10 @@ export async function prepareCareer(ctx, action, plan) {
     plan.requiresConfirmation = true;
   } else if (action.operation === 'corrigir') {
     fields = { name: second };
+  } else if (action.operation === 'vincular' && third && normalize(second ?? '') === 'processo') {
+    const parents = rows.filter(row => processes.has(row.type) && row.state !== 'arquivado' && normalize(row.name) === normalize(third));
+    if (parents.length !== 1) throw new UserError('Informe uma única candidatura ou oportunidade ativa.');
+    fields = { parentCareerId:parents[0].id };
   } else if (action.operation === 'vincular') {
     const [kind,route,label,field] = links[third ? normalize(second ?? '') : 'documento'] ?? [];
     if (!kind || !ctx.enabledModules.includes(route)) throw new UserError('Ative a área do vínculo e informe documento, meta ou estudo.');
@@ -121,6 +141,13 @@ export async function careerView(ctx) {
   const sources = await Promise.all(Object.values(links).map(async ([kind,route,label,field]) =>
     [label,field,options(ctx.enabledModules.includes(route) ? await ctx.planner.list(kind) : [])]));
   const rows = await ctx.planner.list('careerRecords');
+  const processOptions = options(rows.filter(row => processes.has(row.type) && row.state !== 'arquivado'));
+  const parentField = row => {
+    const choices = new Map(processOptions);
+    if (row?.parentCareerId && !choices.has(row.parentCareerId)) choices.set(row.parentCareerId,'Processo arquivado');
+    if (row) choices.delete(row.id);
+    return choices.size ? select('Candidatura ou oportunidade vinculada','parentCareerId',choices,'Sem processo vinculado') : '';
+  };
   const form = line('Título de carreira', 'name', 'text', 'required maxlength="150"') +
     select('Categoria de carreira', 'type', types) + select('Situação de carreira', 'state', states) +
     line('Organização', 'organization', 'text', 'maxlength="150"') + line('Data do registro', 'date', 'date') +
@@ -138,7 +165,7 @@ export async function careerView(ctx) {
   return card('Formação e carreira', list(rows, 'Nenhum registro de carreira.', row => {
     const node = entry(row.name);
     node.append(el('p', [types[row.type], states[row.state], row.organization, row.deadline].filter(Boolean).join(' · ')),
-      el('p', row.note), editForm('Editar carreira', form, 'Salvar carreira', row, data => save(data, row)));
+      el('p', row.note), editForm('Editar carreira', form + parentField(row), 'Salvar carreira', row, data => save(data, row)));
     for (const [label,field,choices] of sources) {
       const linked = choices.get(row[field]);
       if (linked) node.append(el('p', label + ' · ' + linked));
@@ -148,6 +175,14 @@ export async function careerView(ctx) {
           await ctx.saved('Vínculo salvo.');
         }));
     }
+    const parent = rows.find(item => item.id === row.parentCareerId);
+    if (parent) node.append(el('p','Processo · ' + parent.name));
+    const followUp = timeline(rows,row.id);
+    if (followUp.length) node.append(el('h4','Linha do tempo de carreira'),list(followUp,'',item => {
+      const detail = entry();
+      detail.append(el('p',[item.name,types[item.type],states[item.state],item.appointmentDay || item.date,item.appointmentTime].filter(Boolean).join(' · ')));
+      return detail;
+    }));
     if (row.appointmentDay) node.append(el('p','Agenda · ' + row.appointmentDay + ' às ' + row.appointmentTime));
     if (ctx.enabledModules.includes('agenda') && ctx.planner.canCommitMixed && row.state !== 'arquivado') {
       node.append(editForm('Agendar acompanhamento', line('Data do compromisso','day','date','required') +
@@ -170,5 +205,5 @@ export async function careerView(ctx) {
         }));
     }
     return node;
-  }), editor(form, 'Cadastrar registro de carreira', { date: ctx.today }, data => save(data)));
+  }), editor(form + parentField(), 'Cadastrar registro de carreira', { date: ctx.today }, data => save(data)));
 }

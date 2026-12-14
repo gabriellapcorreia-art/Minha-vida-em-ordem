@@ -108,7 +108,10 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   const [memory] = (await otherStore.list('conquistas')).filter(row => row.id === monthRows[0].id);
   assert.equal(memory.vinculo_tipo, 'careerRecords');
   assert.match((await run(month + '30', 'consultar conquista: 2027-04')).reads[0], /Formação \(1\)/);
-  await run(month + '28','cadastrar carreira: Entrevista | Entrevista fictícia | Organização fictícia');
+  await run(month + '28','cadastrar carreira: Candidatura | Processo de abril; cadastrar carreira: Entrevista | Entrevista fictícia | Organização fictícia');
+  await run(month + '28','vincular carreira: Entrevista fictícia | Processo | Processo de abril');
+  await run(month + '28','cadastrar carreira: Retorno | Retorno de abril');
+  await run(month + '28','vincular carreira: Retorno de abril | Processo | Processo de abril');
   await run(month + '28','vincular carreira: Entrevista fictícia | Meta | Meta profissional');
   await run(month + '28','vincular carreira: Entrevista fictícia | Estudo | Temas de avaliação');
   await run(month + '28','definir prazo de carreira: Entrevista fictícia | 2027-04-30',true);
@@ -126,5 +129,7 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   assert.equal((await second.list('reminders')).find(row => row.source === 'career:' + interview.id).date,'2027-05-03');
   await run(month + '30','arquivar carreira: Entrevista fictícia',true);
   assert.ok((await second.list('reminders')).find(row => row.source === 'career:' + interview.id).archived);
+  const timeline = await run(month + '30','consultar carreira: Processo de abril',false,second,otherStore);
+  assert.match(timeline.reads.join(' '),/Retorno de abril.*Entrevista fictícia.*Arquivado/);
   assert.equal((await otherStore.list('agenda')).filter(row => row.id === original.id).length, 1);
 }

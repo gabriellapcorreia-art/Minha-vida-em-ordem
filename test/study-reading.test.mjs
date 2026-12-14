@@ -250,3 +250,17 @@ test('Biblioteca recebe metadados, resenha e citações privadas em comandos de 
   assert.match((await run('consultar citações do livro: Livro fictício')).reads[0],/Frase fictícia · pág. 4/);
   assert.equal((await ctx.planner.list('books'))[0].review,'Segunda resenha');
 });
+
+test('candidatura agrega entrevistas e retornos sem fundir históricos', async () => {
+  const { ctx, run } = example();
+  await run('cadastrar carreira: Candidatura | Processo fictício');
+  await run('cadastrar carreira: Entrevista | Primeira etapa; cadastrar carreira: Retorno | Retorno fictício');
+  await run('vincular carreira: Primeira etapa | Processo | Processo fictício');
+  await run('vincular carreira: Retorno fictício | Processo | Processo fictício');
+  const process = (await ctx.planner.list('careerRecords')).find(row => row.name === 'Processo fictício');
+  assert.equal((await ctx.planner.list('careerRecords')).filter(row => row.parentCareerId === process.id).length,2);
+  await run('arquivar carreira: Retorno fictício',true);
+  const { reads } = await run('consultar carreira: Processo fictício');
+  assert.match(reads.join(' '),/Primeira etapa.*Entrevista.*Retorno fictício.*Arquivado/);
+  await assert.rejects(run('vincular carreira: Processo fictício | Processo | Processo fictício'),/Associe/);
+});

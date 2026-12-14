@@ -292,3 +292,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - A Aurora edita autor, gênero e formato, registra resenhas e consulta ou guarda citações privadas da Biblioteca. A substituição de metadados existentes ou de uma resenha exige confirmação. O cenário mensal exercita o registro em lote e leitura em outra sessão.
 - Próximo ponto exato: ampliar em `src/planner/career.js` a linha do tempo de candidaturas e oportunidades com entrevistas e retornos independentes. Na sequência, fechar a proteção transacional do plano semanal e repetir a cobertura da matriz antes de seguir ao Grupo 3.
+
+- Candidaturas e oportunidades têm linha do tempo de entrevistas e retornos independentes, consultável na interface e na Aurora. Cada entrevista mantém seu próprio vínculo com a Agenda. O arquivamento preserva o acompanhamento, e as regras impedem vínculos que formariam ciclos.
+- Próximo ponto exato: tornar a verificação de colisões entre o planejamento semanal de Estudos e a Agenda uma garantia do banco descartável no mesmo commit, incluindo inclusões concorrentes. Depois executar o cenário da matriz de aceitação com os itens de interface ainda abertos.
