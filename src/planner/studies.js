@@ -80,9 +80,9 @@ export async function studies(ctx) {
         li.append(list(topics.filter(topic => topic.subject === subject.id), 'Sem assuntos.', topic => {
           const item = entry(topic.name);
           const parent = topics.find(row => row.id === topic.parentTopic);
-          if (parent) item.append(el('p', (topic.studyItem === 'aula' ? 'Aula' : 'Conteúdo') + ' de ' + parent.name));
+          if (parent) item.append(el('p', ({aula:'Aula',atividade:'Atividade',conteudo:'Conteúdo'}[topic.studyItem] ?? 'Conteúdo') + ' de ' + parent.name));
           else item.append(editForm('Adicionar aula ou conteúdo', fields('Título da aula ou conteúdo',
-            select('Tipo de item', 'kind', { aula: 'Aula', conteudo: 'Conteúdo' })), 'Adicionar item', {}, async data => {
+            select('Tipo de item', 'kind', { aula: 'Aula', conteudo: 'Conteúdo', atividade:'Atividade' })), 'Adicionar item', {}, async data => {
               await planner.save('topics', { name: required(data.name), parentTopic: topic.id, subject: topic.subject,
                 studyItem: data.kind, done: false, deadline: '' }, undefined, (created, rows) => {
                 if (!rows('topics').some(row => row.id === topic.id) || rows('topics').some(row => row.parentTopic === topic.id && row.name === created.name)) {

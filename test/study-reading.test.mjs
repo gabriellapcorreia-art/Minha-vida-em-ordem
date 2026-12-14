@@ -217,3 +217,22 @@ test('Carreira mantém uma meta, um assunto e um lembrete por prazo', async () =
   await run('arquivar carreira: Seleção fictícia',true);
   assert.equal((await ctx.planner.list('reminders'))[0].archived,true);
 });
+
+test('planejamento mantém a data mínima da revisão espaçada e resolve prova referida unicamente', async () => {
+  const { ctx, run } = example();
+  ctx.enabledModules.push('agenda');
+  ctx.today = '2027-03-01';
+  ctx.now = () => new Date('2027-03-01T12:00:00Z');
+  ctx.store = { list: async () => [] };
+  await run('criar curso: Curso; criar disciplina: Curso | Área; criar assunto: Área | Tema; criar atividade: Tema | Prática');
+  await run('Estudei uma hora de Tema hoje.');
+  await run('programar revisões: Tema | 1',true);
+  await run('criar avaliação: Prova única | Tema | 2027-03-09');
+  await run('disponibilidade de estudo: seg,qua | 18:00 | 20:00',true);
+  await run('detalhar estudo: Revisar Tema | 40',true);
+  const draft = await prepareBatch(ctx,'Tenho uma prova na próxima semana. Priorize essa matéria.');
+  assert.match(draft.steps.join(' '),/Revisar Tema.*40 min.*2027-03-03 às 18:00/);
+  await executeBatch(ctx.planner,draft,true);
+  const [review] = await ctx.planner.list('reminders');
+  assert.deepEqual([review.studyReviewDay,review.date,review.time],['2027-03-02','2027-03-03','18:00']);
+});

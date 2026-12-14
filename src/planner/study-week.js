@@ -107,11 +107,15 @@ export async function prepareStudyWeek(ctx, action, plan) {
   if (!config?.windows || !Object.keys(config.windows).length) {
     throw new UserError('Informe em quais dias e horários pode estudar. Um limite de minutos sozinho não indica horários livres.');
   }
-  const focus = action.focus && topics.find(row => matches(row.name, action.focus));
-  if (action.focus && !focus) throw new UserError('Informe o assunto da prova pelo título exato e registre a avaliação em Estudos.');
-  if (focus && !exams.some(row => row.topic === focus.id && row.state === 'prevista' &&
-      row.day >= next(periodStart(ctx.today,'semana'),7) && row.day <= next(periodStart(ctx.today,'semana'),13))) {
-    throw new UserError('Registre a data da avaliação da próxima semana em Estudos antes de priorizá-la.');
+  const followingMonday = next(periodStart(ctx.today,'semana'),7);
+  const nextExams = exams.filter(row => row.state === 'prevista' && row.day >= followingMonday && row.day <= next(followingMonday,6));
+  const referential = ['essa materia','esta materia','essa disciplina','esta disciplina'].includes(action.focus);
+  const examTopics = new Set(nextExams.map(row => row.topic));
+  const focus = action.focus && topics.find(row => examTopics.has(row.id) &&
+    (referential ? examTopics.size === 1 : matches(row.name, action.focus)));
+  if (action.focus && !focus) {
+    throw new UserError(nextExams.length ? 'Identifique o assunto da prova pelo título exato.' :
+      'Registre a avaliação da próxima semana e sua data em Estudos.');
   }
   const through = next(periodStart(ctx.today, 'semana'), 6);
   const events = await ctx.store.list('agenda');
@@ -142,7 +146,8 @@ export async function prepareStudyWeek(ctx, action, plan) {
     const difficulty = topic.studyState === 'dificuldade' || exams.some(a => a.topic === topic.id && a.maximum > 0 && a.score != null && a.score < a.maximum / 2);
     const priority = [focus && [topic.id, topic.parentTopic].includes(focus.id) ? 0 : 1,
       { alta:0, normal:1, baixa:2 }[row.studyPriority] ?? 1, difficulty ? 0 : 1];
-    const earliest = kind === 'reminders' && row.date > ctx.today ? row.date : ctx.today;
+    const originalReviewDay = row.studyReviewDay || row.date;
+    const earliest = kind === 'reminders' && originalReviewDay > ctx.today ? originalReviewDay : ctx.today;
     return { ...item, deadline, priority, earliest };
   }).sort((a,b) => (a.deadline || '9999').localeCompare(b.deadline || '9999') ||
     a.priority[0]-b.priority[0] || a.priority[1]-b.priority[1] || a.priority[2]-b.priority[2] || a.label.localeCompare(b.label));
@@ -187,7 +192,11 @@ export async function prepareStudyWeek(ctx, action, plan) {
     plan.steps.push(label + ' · ' + row.studyMinutes + ' min · ' + (deadline ? 'prazo ' + deadline : 'prazo não informado') +
       ' · ' + (previous ? dateTime(localDateTime(new Date(previous.start),ctx.zone)) + ' → ' : '') +
       dateTime(localDateTime(new Date(slot.start),ctx.zone)) + '–' + localDateTime(new Date(slot.end),ctx.zone).slice(-5));
-    if (JSON.stringify(previous) !== JSON.stringify(slot)) patch(plan, item.kind, row, { studyBlock:slot });
+    if (JSON.stringify(previous) !== JSON.stringify(slot)) {
+      const review = item.kind === 'reminders' ? { studyReviewDay:row.studyReviewDay || row.date, date:slot.day,
+        time:localDateTime(new Date(slot.start),ctx.zone).slice(-5) } : {};
+      patch(plan, item.kind, row, { studyBlock:slot,...review });
+    }
   }
   if (action.redistribute && !history.some(row => row.action === 'study_day_missed' && row.effective === missed)) {
     patch(plan,'auroraHistory',null,{ action:'study_day_missed', effective:missed, date:now.toISOString() });
@@ -201,6 +210,12 @@ export async function prepareStudyWeek(ctx, action, plan) {
   (plan.checks ??= []).push(...names.map((kind,i) => ({kind,filter:{},rows:snapshots[i]})));
   const calendarVersion = eventSnapshot(events);
   (plan.guards ??= []).push(async () => {
+    if (plan.legacy.some(row => row.table === 'agenda')) {
+      throw new UserError('Aplique primeiro as alterações da Agenda e gere novamente a proposta de Estudos.');
+    }
+    if (plan.changes.some(({fields}) => fields.studyBlock && Date.parse(fields.studyBlock.start) < +(ctx.now?.() ?? new Date()))) {
+      throw new UserError('Um horário da proposta já passou. Gere um novo planejamento.');
+    }
     if (eventSnapshot(await ctx.store.list('agenda')) !== calendarVersion) {
       throw new UserError('A Agenda mudou desde a proposta. Gere um novo planejamento.');
     }

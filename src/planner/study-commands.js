@@ -37,7 +37,7 @@ export function studyCommand(text) {
   if (update) return { type: 'study', verb: normalize(update[1]), parts: update[2].split('|').map(value => value.trim()) };
   const career = /^(cadastrar|consultar|corrigir|arquivar|vincular|atualizar|agendar|definir prazo de|lembrar prazo de)\s+carreira\s*:\s*(.+)$/iu.exec(input);
   if (career) return { type: 'study', verb: 'career', operation: normalize(career[1]), parts: career[2].split('|').map(value => value.trim()) };
-  const hierarchy = /^criar\s+(curso|disciplina|assunto|aula|conte[úu]do)\s*:\s*(.+)$/iu.exec(input);
+  const hierarchy = /^criar\s+(curso|disciplina|assunto|aula|atividade|conte[úu]do)\s*:\s*(.+)$/iu.exec(input);
   if (hierarchy) return { type: 'study', verb: normalize(hierarchy[1]), parts: hierarchy[2].split('|').map(value => value.trim()) };
   return null;
 }
@@ -107,10 +107,10 @@ export async function prepareStudy(ctx, action, plan) {
     plan.steps.push('Atualizar assunto · ' + topic.name);
     return;
   }
-  if (['curso','disciplina','assunto','aula','conteudo'].includes(action.verb)) {
+  if (['curso','disciplina','assunto','aula','atividade','conteudo'].includes(action.verb)) {
     const [kind, parentKind, key, parents] = {
       curso: ['courses'], disciplina: ['subjects','courses','course',courses], assunto: ['topics','subjects','subject',subjects],
-      aula: ['topics','topics','parentTopic',topics], conteudo: ['topics','topics','parentTopic',topics],
+      aula: ['topics','topics','parentTopic',topics], atividade: ['topics','topics','parentTopic',topics], conteudo: ['topics','topics','parentTopic',topics],
     }[action.verb];
     const parent = key ? find(parents, action.parts[0]) : null;
     const name = action.parts[key ? 1 : 0];

@@ -126,6 +126,14 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await field('Erros').fill('2');
   await click('Registrar sessão');
   await page.getByText(/30 min · 10 questões · 8 acertos · 2 erros/).waitFor();
+  const studyWeek = box('Plano semanal de estudos');
+  await field('Dias disponíveis (seg,ter,qua,qui,sex,sab,dom)', studyWeek).fill('seg,qua');
+  await field('Início da disponibilidade', studyWeek).fill('18:00');
+  await field('Fim da disponibilidade', studyWeek).fill('20:00');
+  await click('Salvar disponibilidade', studyWeek);
+  await page.getByText('Disponibilidade salva.', { exact:true }).waitFor();
+  await click('Planejar esta semana', studyWeek);
+  await studyWeek.getByText(/Frações · informe a duração/).waitFor();
 
   await field('Título da avaliação').fill('Prova fictícia');
   await click('Cadastrar avaliação');

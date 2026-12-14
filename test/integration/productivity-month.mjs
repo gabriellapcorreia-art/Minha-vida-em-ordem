@@ -70,6 +70,7 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   await assert.rejects(executeBatch(first, weeklyDraft, true), /mudou/);
   await executeBatch(first, await prepareBatch(weeklyContext, 'Organize minhas aulas e revisões desta semana.'), true);
   assert.ok((await second.list('topics')).find(row => row.name === 'Unidade fictícia').studyBlock);
+  assert.match((await run(month + '12', 'Quais atividades da faculdade ainda estão pendentes?', false, second, otherStore)).reads.join(' '), /Unidade fictícia.*40 min/);
   const scopedBook = await prepareBatch(context(month + '20'), 'selecionar livro: Livro do mês');
   await executeBatch(first, scopedBook);
   await executeBatch(first, await prepareBatch({ ...context(month + '20'), currentBook: scopedBook.bookContext },
