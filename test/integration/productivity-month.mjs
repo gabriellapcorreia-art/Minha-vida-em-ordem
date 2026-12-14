@@ -219,5 +219,6 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   await run(financeToday,'pausar conta recorrente: Assinatura da simulação | 2027-06-25; retomar conta recorrente: Assinatura da simulação | 2027-07-01; reajustar conta recorrente: Assinatura da simulação | 2027-07-15 | 25',true,second,otherStore);
   const adjusted = (await run(financeToday,'Como ficará meu orçamento nos próximos meses?')).reads.join(' ');
   assert.match(adjusted,/2027-07.*132,50.*2027-08.*157,50/);
+  assert.ok((await first.list('ajustescontas')).some(row => row.action === 'pausar' && row.date === '2027-06-25'));
 
 }

@@ -206,4 +206,7 @@ test('pausa, retomada e reajuste alteram projeções de assinatura sem reescreve
   assert.equal(cashProjection(data,'2027-01').actual,-2500);
   assert.equal(cashProjection(data,'2027-02').expected,0);
   assert.equal(cashProjection(data,'2027-03').expected,-3000);
+  await planner.save('contas',{name:'Assinatura futura',type:'assinatura',value:30,due:'2027-04-10',status:'previsto',recurring:'mensal'});
+  await run('pausar conta recorrente: Assinatura futura | 2027-04-01',true);
+  assert.equal((await planner.list('ajustescontas')).length,4);
 });

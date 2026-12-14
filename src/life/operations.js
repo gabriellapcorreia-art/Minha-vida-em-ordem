@@ -155,7 +155,7 @@ export function validateLifeRecord(kind, row, rows) {
   }
   if (kind === 'ajustescontas') {
     const bill = rows('contas').find(item => 'contas:' + item.id === row.bill);
-    if (!bill?.recurring || bill.recurring === 'nenhuma' || !bill.due || row.date < bill.due ||
+    if (!bill?.recurring || bill.recurring === 'nenhuma' || !bill.due ||
         (row.action === 'reajustar' && !Number.isFinite(row.value))) {
       throw new UserError('Informe uma conta recorrente, data válida e valor para reajuste.');
     }

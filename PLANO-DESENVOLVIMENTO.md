@@ -358,3 +358,5 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - As edições de transferências e ajustes recorrentes na interface conferem a versão aberta e registram os valores anteriores na trilha. A validação autenticada cobre registro e correção de transferência e cadastro de pausa, com leitura em outra sessão. A verificação de isolamento do Supabase inclui as coleções adicionadas.
 - Próxima retomada: revisar a matriz financeira com os resultados autenticados e iniciar os vínculos privados do Universo dos Filhos. O próximo arquivo de implementação é `src/life/catalog.js`, nas entidades `dependentes` e `familia`, seguido dos testes de isolamento de vínculos e documentos.
+
+- A integração confirmou o fluxo móvel de Finanças e revelou uma restrição indevida ao pausar assinatura antes do primeiro vencimento. A pausa antecipada foi corrigida e ganhou verificação direcionada e autenticada.
