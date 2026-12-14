@@ -28,7 +28,8 @@ export async function home(ctx) {
     link.href = '#' + route;
     grid.append(card(label, el('p', detail), link));
   }
-  if (ctx.planner && ctx.enabledModules.includes('saude') && (await ctx.planner.list('experience'))[0]?.bowelShortcut) {
+  if (ctx.planner && ctx.enabledModules.includes('saude') &&
+      (ctx.profile?.preferencias?.bowelShortcut ?? (await ctx.planner.list('experience'))[0]?.bowelShortcut)) {
     const link = el('a','Abrir registro pessoal');
     link.href = '#saude';
     grid.append(card('Registro pessoal',link));

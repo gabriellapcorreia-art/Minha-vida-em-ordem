@@ -404,6 +404,7 @@ export async function verifyPersistent(config, accounts, env = process.env) {
     'concluir familia: Escola semanal fictícia | filho=Espaço fictício A | ocorrencia=' + schoolOccurrence.date),true);
   assert.equal((await otherStore.list('agenda')).find(row => row.id === schoolOccurrence.id).status,'concluido');
   assert.equal((await p2.list('familia')).find(row => row.id === school.id).status,'previsto');
+  assert.equal((await otherStore.list('agenda')).filter(row => row.id === schoolOccurrence.id).length,1);
   console.log('Vínculos familiares verificados em duas sessões e uma conta sem dependentes.');
   const healthCtx = {...familyCtx,enabledModules:['saude']};
   const bowel = await prepareBatch(healthCtx,'Ontem consegui duas vezes, mas tive dificuldade.');

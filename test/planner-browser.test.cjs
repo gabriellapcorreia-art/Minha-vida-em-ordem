@@ -196,12 +196,21 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   const family = await openNew('filhos', 'Rotina, escola e desenvolvimento');
   await field('Título', family).fill('Encontro fictício');
   await family.getByLabel('Tipo de registro').selectOption('conexao');
+  await family.getByLabel('Frequência').selectOption('semanal');
   await family.getByLabel('Documento privado associado').selectOption({ label: 'Foto fictícia da evolução' });
   await family.getByLabel('Foto privada associada').selectOption({ label: 'Foto fictícia da evolução' });
   await click('Adicionar registro', family);
   await box('Encontro fictício').getByRole('img').waitFor();
   await click('Enviar para agenda', box('Encontro fictício'));
   await page.getByText('Compromisso sincronizado.', { exact: true }).waitFor();
+  const meeting = box('Encontro fictício');
+  await meeting.getByText('Editar registro',{exact:true}).click();
+  await field('Título',meeting).fill('Encontro corrigido');
+  await click('Salvar registro',meeting);
+  await heading('Encontro corrigido').waitFor();
+  await click('Criar próxima ocorrência',box('Encontro corrigido'));
+  await page.getByText('Próxima ocorrência criada.',{exact:true}).waitFor();
+  assert.equal(await heading('Encontro corrigido').count(),2);
 
   const fitness = await openNew('fitness', 'Medidas e bioimpedância');
   await field('Título', fitness).fill('Medida fictícia');
@@ -252,6 +261,14 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await click('Adicionar registro',meals);
   await heading('Refeição fictícia').waitFor();
   await bowel.getByText(/1 registro\(s\) de alimentação/).waitFor();
+  await bowel.getByText('Lembrete opcional',{exact:true}).click();
+  await bowel.locator('select[name=frequency]').selectOption('diaria');
+  await field('Hora do lembrete privado',bowel).fill('09:00');
+  await click('Salvar lembrete privado',bowel);
+  await page.getByText('Lembrete privado atualizado.',{exact:true}).waitFor();
+  await bowel.getByLabel('Mostrar atalho discreto no início',{exact:true}).check();
+  await click('Salvar preferência do atalho',bowel);
+  await page.getByText('Perfil salvo.',{exact:true}).waitFor();
   await health.getByText('Novo registro',{exact:true}).click();
   await field('Título', health).fill('Orientação fictícia');
   await field('Horário informado', health).fill('08:00');
@@ -260,9 +277,10 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await click('Adicionar registro', health);
   await heading('Orientação fictícia').waitFor();
   await nav('lembretes', 'Novo lembrete');
-  await field('Título do lembrete').fill('Rotina privada fictícia');
-  await page.getByLabel('Registro de origem').selectOption({ label: 'Orientação fictícia' });
-  await click('Criar lembrete');
+  const newReminder = box('Novo lembrete');
+  await field('Título do lembrete',newReminder).fill('Rotina privada fictícia');
+  await newReminder.getByLabel('Registro de origem').selectOption({ label: 'Orientação fictícia' });
+  await click('Criar lembrete',newReminder);
   const reminder = box('Rotina privada fictícia');
   await reminder.getByText(/08:00 · Diário/).waitFor();
   const receipt = page.waitForEvent('download');
@@ -319,6 +337,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await heading('Estudos por semana').waitFor();
   await heading('Projetos no período').waitFor();
   await nav('inicio', 'Ritual matinal');
+  await page.getByRole('link',{name:'Abrir registro pessoal',exact:true}).waitFor();
   await field('Intenção da manhã').fill('Intenção fictícia');
   await click('Salvar intenção da manhã');
   await page.getByText('Registro do dia salvo.', { exact: true }).waitFor();

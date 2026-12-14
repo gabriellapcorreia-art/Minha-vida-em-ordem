@@ -178,11 +178,12 @@ export async function bowelView(ctx) {
   }
   draw(ctx.today,'mes');
   const [preferences] = await ctx.planner.list('experience');
-  const shortcut = preferences ? [editor('<label><input type="checkbox" name="shortcut"> Mostrar atalho discreto no início</label>',
-    'Salvar preferência do atalho',{shortcut:preferences.bowelShortcut},async data => {
-      await ctx.planner.save('experience',{bowelShortcut:Boolean(data.shortcut)},preferences.id);
-      await ctx.saved('Preferência do atalho salva.');
-    })] : [];
+  const shortcut = [editor('<label><input type="checkbox" name="shortcut"> Mostrar atalho discreto no início</label>',
+    'Salvar preferência do atalho',{shortcut:ctx.profile?.preferencias?.bowelShortcut ?? preferences?.bowelShortcut},async data => {
+      const [profile] = await ctx.store.list('perfil');
+      const updated = await ctx.store.profile({preferencias:{...profile?.preferencias,bowelShortcut:Boolean(data.shortcut)}});
+      await ctx.profileSaved(updated);
+    })];
   const reminders = ctx.enabledModules.includes('lembretes') ? await ctx.planner.list('reminders') : [];
   const source = 'personal:bowel-checkin';
   const old = reminders.find(row => row.source === source);

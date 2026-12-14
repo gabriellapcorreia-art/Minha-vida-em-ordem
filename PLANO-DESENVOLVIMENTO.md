@@ -402,3 +402,5 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - Atividade Física usa o mesmo balanço comparável de semana e mês na tela e na Aurora. São separados planejados, realizados, cancelados e dias sem registro. A ausência de base histórica aparece como informação indisponível.
 - Próximo ponto exato: ampliar as metas e o histórico de cargas em Atividade Física e os vínculos de Casa com Agenda, Hábitos e Compras. Revisar os cenários mobile de Família e Saúde Intestinal pendentes na matriz antes do cenário mensal completo do Grupo 3.
+
+- A prova de tela estreita confirma edição e recorrência familiar, guia de Bristol, alimentação, cadastro de lembrete opcional e atalho discreto. A preferência do atalho também pode ser ativada por perfis anteriores à configuração personalizada. Notificações físicas e ditado continuam pendentes.
