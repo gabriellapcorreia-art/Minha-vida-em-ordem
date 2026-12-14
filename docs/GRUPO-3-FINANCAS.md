@@ -18,3 +18,5 @@ A [execução 49296935187](https://github.com/gabriellapcorreia-art/Minha-vida-e
 Extratos fictícios podem ser importados por arquivo ou texto CSV com cabeçalho `data;descricao;valor;id`. A conciliação é explícita e usa lançamentos efetivos da mesma conta, com data e valor compatíveis. A Aurora consulta, vincula e desvincula linhas. Não há conexão com bancos.
 
 Estornos vinculados preservam compra original, parcela informada e fatura de destino. A repartição usa um lote confirmado, e a soma é validada contra a compra e a parcela. Encargos bancários e de fatura ficam discriminados como juros, multa, tarifa ou outro encargo. Recebíveis de terceiros referenciam a compra e podem ser conciliados parcialmente. Estornos legados sem origem continuam identificados como registros avulsos.
+
+Os três fluxos financeiros desta retomada passaram no [GitHub Actions](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/49334097630), incluindo upload de CSV no Chromium autenticado, vinculação de extrato, encargos, estorno repartido e conciliação parcial de devolução. O cenário usa dados fictícios. Bancos e provedores externos não foram conectados.

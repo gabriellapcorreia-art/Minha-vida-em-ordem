@@ -385,3 +385,5 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - O atalho de registro pessoal na tela inicial é opcional por perfil. A proteção da Aurora rejeita comandos intestinais antes de chamar um provedor e mantém Saúde, Família e extratos fora das ferramentas externas. O backup cifrado do registro intestinal foi ensaiado localmente, com deduplicação e rejeição do titular errado no cenário autenticado.
 - Próximo ponto exato: ampliar em `src/life/bowel.js` a visualização da escala de Bristol e a cobertura de lembrete opt-in e correções retroativas em tela estreita. A integração de alimentação depende de uma fonte registrada. Em seguida, revisar a matriz de Saúde geral e continuar Atividade Física, Beleza e Casa.
+
+- Checkpoint `3cb50a2` aprovado na execução 49334097630 do GitHub Actions. A suíte incluiu Chromium, Supabase descartável, upload de CSV, cenário financeiro em duas sessões, vínculos familiares e backup intestinal com isolamento. Grupo 3 permanece em desenvolvimento. Próxima tarefa: visualização acessível de Bristol e verificação mobile do lembrete, seguida de revisão de Saúde geral, Atividade Física, Beleza e Casa.

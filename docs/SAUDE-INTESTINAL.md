@@ -32,3 +32,5 @@ Validar as quatro situações do calendário e a acessibilidade dos ícones, mú
 A tela de Saúde oferece formulário rápido, estados acessíveis, calendário até a data nos períodos diário, semanal e mensal, contagem de dias e ocorrências, edição e arquivo com histórico. A Aurora local interpreta registros e consultas, mostra identificadores para correções ambíguas e exige confirmação. O lembrete opt-in usa texto genérico. Os cruzamentos apresentam hidratação, atividade e registros de medicamentos e suplementos no mesmo período. A fonte de alimentação ainda não está integrada.
 
 O atalho discreto é opt-in. Ainda faltam os dados de alimentação, ilustrações próprias para Bristol e o teste físico de ditado e notificações. A suíte autenticada verifica registros individuais e exportação no workspace com isolamento de conta.
+
+O checkpoint `3cb50a2` passou no [GitHub Actions](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/49334097630), incluindo Chromium, registros independentes, correção e restauração cifrada com isolamento. O teste físico e a liberação de uso real seguem pendentes.
