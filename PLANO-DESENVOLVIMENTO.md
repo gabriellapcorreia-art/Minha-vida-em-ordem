@@ -317,3 +317,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - O checkpoint de código `81db903` passou com 233 testes no GitHub Actions, com prévia mobile autenticada, backup com foto e cenários de uma semana e um mês em duas sessões. A validação confirmou duração e versão da tarefa vinculada no Supabase descartável.
 - Próxima retomada em `src/planner/evolution.js` e no cenário mensal: comparar períodos mistos de registros de Metas, Projetos, Estudos, Carreira, Biblioteca e Conquistas, com ajustes de plano avaliados a partir de dados efetivos. Depois fechar os pontos de interface da matriz e só então começar Finanças no Grupo 3.
+
+- Grupo 2: a Aurora e Evolução compartilham comparações dos cinco períodos. Carreira pode cancelar e reagendar pelo mesmo vínculo da Agenda, e Estudos indica explicitamente quando as janelas registradas não comportam as pendências. A cobertura autenticada e a matriz continuam sendo os critérios de fechamento.
+- A política provisória de anexos foi preservada. As alternativas para aprovação estão em [Retenção de anexos](docs/RETENCAO-DE-ANEXOS.md).

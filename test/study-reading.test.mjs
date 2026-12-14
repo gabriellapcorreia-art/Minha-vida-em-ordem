@@ -332,3 +332,30 @@ test('balanços mistos usam a mesma janela anterior e distinguem correção, aus
     assert.match(comparisonLines(report,['metas'])[0],/sem registros/);
   }
 });
+
+test('trabalho alternado, compromisso imprevisto e limite de hoje deixam pendências explícitas', async () => {
+  const { ctx, run } = example();
+  const { agendaRule } = await import('../src/planner/agenda-rules.js');
+  ctx.enabledModules.push('agenda');
+  ctx.today = '2027-03-01';
+  ctx.now = () => new Date('2027-03-01T10:00:00Z');
+  const agenda = [
+    {id:'imprevisto',inicio:'2027-03-02T21:00:00Z',fim:'2027-03-02T22:00:00Z',status:'agendado'},
+    {id:'sabado',inicio:'2027-03-06T15:00:00Z',dia_inteiro:true,status:'agendado'},
+  ];
+  ctx.store = {list:async () => agenda};
+  await ctx.planner.save('agendaRules', agendaRule({titulo:'Turno alternado',inicio:'2027-03-01T21:00:00Z',
+    fim:'2027-03-01T23:00:00Z'},ctx.zone,{frequency:'diaria',interval:2}));
+  await run('criar curso: Curso; criar disciplina: Curso | Área; criar assunto: Área | Tema; criar aula: Tema | Aula nova');
+  await run('Estudei uma hora de Tema hoje.');
+  await run('programar revisões: Tema | 1',true);
+  await run('disponibilidade de estudo: seg,ter,qua,sab | 18:00 | 20:00',true);
+  await run('Hoje tenho apenas 40 minutos disponíveis.',true);
+  await run('detalhar estudo: Aula nova | 70 | 2027-03-02; detalhar estudo: Revisar Tema | 50 | 2027-03-06',true);
+  const plan = await prepareBatch(ctx,'Organize minhas aulas e revisões desta semana.');
+  assert.match(plan.steps.join(' '),/Revisar Tema.*2027-03-02 às 19:00/);
+  assert.match(plan.reads.join(' '),/Aula nova.*sem horário compatível/);
+  assert.match(plan.reads.join(' '),/Disponibilidade insuficiente/);
+  assert.equal(plan.changes.some(change => change.fields.studyDeadline),false);
+  assert.equal(plan.changes.some(change => change.kind === 'sessions'),false);
+});

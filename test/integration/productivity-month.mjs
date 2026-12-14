@@ -78,7 +78,10 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   await run(month + '19', 'disponibilidade de estudo: seg | 07:00 | 08:00', true);
   await run(month + '19', 'detalhar estudo: Unidade fictícia | 40 | 2027-04-20 | alta', true);
   const weeklyContext = { ...context(month + '12'), now: () => new Date('2027-04-12T15:00:00Z') };
+  await run(month + '12','criar atividade: Temas de avaliação | Atividade longa fictícia');
+  await run(month + '12','detalhar estudo: Atividade longa fictícia | 300 | 2027-04-12 | alta',true);
   const weeklyDraft = await prepareBatch(weeklyContext, 'Organize minhas aulas e revisões desta semana.');
+  assert.match(weeklyDraft.reads.join(' '), /Atividade longa fictícia.*sem horário compatível.*Disponibilidade insuficiente/);
   await assert.rejects(executeBatch(first, weeklyDraft), /Confirme/);
   await run(month + '12', 'Hoje tenho apenas 40 minutos disponíveis.', true, second, otherStore);
   await assert.rejects(executeBatch(first, weeklyDraft, true), /mudou/);

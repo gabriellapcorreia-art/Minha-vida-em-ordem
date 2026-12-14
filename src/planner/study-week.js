@@ -185,6 +185,7 @@ export async function prepareStudyWeek(ctx, action, plan) {
   const retained = new Map(active.filter(({row}) => row.studyBlock).map(({row}) => [row.id,row.studyBlock]));
   const booked = [];
   const pending = [];
+  let overflow = 0;
   for (const item of queue) {
     const { row, deadline, label, earliest } = item;
     if (!Number.isInteger(row.studyMinutes) || row.studyMinutes <= 0) {
@@ -214,6 +215,7 @@ export async function prepareStudyWeek(ctx, action, plan) {
       break;
     }
     if (!slot) {
+      overflow++;
       pending.push(label + (deadline && deadline < ctx.today ? ' · prazo vencido ' + deadline :
         ' · sem horário compatível' + (deadline ? ' até ' + deadline : '')));
       continue;
@@ -234,6 +236,7 @@ export async function prepareStudyWeek(ctx, action, plan) {
     plan.steps.push('Registrar ausência informada · ' + missed);
   }
   if (pending.length) (plan.reads ??= []).push(...pending);
+  if (overflow) plan.reads.push('Disponibilidade insuficiente para ' + overflow + ' item(ns). Informe outra janela realmente livre ou divida conteúdos longos. Para prazos vencidos, confirme uma nova data antes de replanejar.');
   if (!plan.changes.length && !plan.steps.length && !pending.length) (plan.reads ??= []).push('Nenhuma atividade pendente para planejar.');
   if (!plan.changes.length) return;
   plan.requiresConfirmation = true;
