@@ -62,6 +62,7 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   await run(month + '16', 'progresso meta: Meta pessoal | valor=5; concluir tarefa: Portfólio mensal | Escrever rascunho');
   await run(month + '20', 'definir meta de leitura: 2027-04 | 2');
   await run(month + '19', 'disponibilidade de estudo: seg,ter | 18:00 | 21:00', true);
+  await run(month + '19', 'disponibilidade de estudo: seg | 07:00 | 08:00', true);
   await run(month + '19', 'detalhar estudo: Unidade fictícia | 40 | 2027-04-20 | alta', true);
   const weeklyContext = { ...context(month + '12'), now: () => new Date('2027-04-12T15:00:00Z') };
   const weeklyDraft = await prepareBatch(weeklyContext, 'Organize minhas aulas e revisões desta semana.');

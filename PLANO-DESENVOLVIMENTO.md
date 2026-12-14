@@ -298,3 +298,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - A aprovação autenticada de Estudos compara a versão da Agenda na mesma transação que grava o plano. As escritas da Agenda e a validação usam um bloqueio por conta. Uma nova ocorrência que muda a versão reverte o plano integralmente, mesmo quando a checagem do cliente é ignorada. Também foi corrigida a devolução do rascunho à interface após salvar a disponibilidade.
 - Próximo ponto exato: validar um ciclo completo de Carreira pela interface móvel autenticada e implementar edição de janelas múltiplas e limites de disponibilidade no formulário semanal. Em seguida, concluir a cobertura de Metas, Projetos, Biblioteca e Evolução listada na matriz do Grupo 2.
+
+- A disponibilidade de Estudos aceita janelas independentes no mesmo dia, editáveis ou removíveis sem alterar as demais. O limite diário é compartilhado entre essas janelas, e o limite de hoje prevalece quando informado. O backup valida especificamente janelas e blocos de estudo, preservando a rejeição de objetos arbitrários.
+- Próximo ponto exato: exercitar as janelas de Estudos e o ciclo de acompanhamento de Carreira pela interface móvel autenticada. Em seguida, revisar correções de citações e os vínculos de Metas e Projetos no cenário mensal da matriz de aceitação do Grupo 2.

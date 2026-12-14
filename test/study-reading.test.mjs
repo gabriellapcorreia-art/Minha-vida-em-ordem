@@ -264,3 +264,40 @@ test('candidatura agrega entrevistas e retornos sem fundir históricos', async (
   assert.match(reads.join(' '),/Primeira etapa.*Entrevista.*Retorno fictício.*Arquivado/);
   await assert.rejects(run('vincular carreira: Processo fictício | Processo | Processo fictício'),/Associe/);
 });
+
+test('o limite do dia vale para todas as janelas, com edição e remoção independentes', async () => {
+  const { ctx, run } = example();
+  ctx.enabledModules.push('agenda');
+  ctx.today = '2027-03-01';
+  ctx.now = () => new Date('2027-03-01T10:00:00Z');
+  ctx.store = { list:async () => [] };
+  await run('criar curso: Curso; criar disciplina: Curso | Área; criar assunto: Área | Tema; criar aula: Tema | Aula A; criar aula: Tema | Aula B');
+  await run('disponibilidade de estudo: seg | 08:00 | 10:00',true);
+  await run('disponibilidade de estudo: seg | 18:00 | 20:00',true);
+  await assert.rejects(run('disponibilidade de estudo: seg | 09:00 | 10:40',true),/sobrepõe/);
+  await run('detalhar estudo: Aula A | 40 | 2027-03-01; detalhar estudo: Aula B | 40 | 2027-03-01',true);
+  await run('Hoje tenho apenas 40 minutos disponíveis.',true);
+  const plan = await prepareBatch(ctx,'Organize minhas aulas e revisões desta semana.');
+  assert.equal(plan.changes.length,1);
+  assert.match(plan.steps[0],/08:00/);
+  assert.match(plan.reads.join(' '),/Aula B.*sem horário compatível/);
+  await run('remover disponibilidade de estudo: seg | 08:00',true);
+  const next = await prepareBatch(ctx,'Organize minhas aulas e revisões desta semana.');
+  assert.match(next.steps[0],/18:00/);
+});
+
+test('backup valida disponibilidade e blocos sem permitir objetos arbitrários', async () => {
+  const { ctx, run } = example();
+  ctx.enabledModules.push('agenda');
+  ctx.today = '2027-03-01';
+  ctx.now = () => new Date('2027-03-01T10:00:00Z');
+  ctx.store = { list:async () => [] };
+  await run('criar curso: Curso; criar disciplina: Curso | Área; criar assunto: Área | Tema');
+  await run('disponibilidade de estudo: seg | 18:00 | 20:00',true);
+  await run('detalhar estudo: Tema | 40',true);
+  await run('Organize minhas aulas e revisões desta semana.',true);
+  const backup = await ctx.planner.exportBackup();
+  assert.ok(await ctx.planner.inspectBackup(JSON.stringify(backup)));
+  backup.records.studyPlanning[0].windows.seg[0].extra = { content:'inválido' };
+  await assert.rejects(ctx.planner.inspectBackup(JSON.stringify(backup)),/Formato interno/);
+});

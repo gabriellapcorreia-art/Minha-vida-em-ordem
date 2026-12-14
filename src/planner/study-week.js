@@ -12,11 +12,14 @@ const timeValid = value => /^([01]\d|2[0-3]):[0-5]\d$/.test(value ?? '');
 const dayValid = value => /^\d{4}-\d{2}-\d{2}$/.test(value ?? '') && Number.isFinite(Date.parse(value)) && next(value, 0) === value;
 const dateTime = value => value.replace('T', ' às ');
 const weekdays = ['dom','seg','ter','qua','qui','sex','sab'];
+const windowsFor = value => Array.isArray(value) ? value : value ? [value] : [];
 
 export function studyWeekCommand(text) {
   const input = normalize(text);
   const window = /^disponibilidade de estudo\s*:\s*([a-z, ]+)\|\s*(\d{2}:\d{2})\s*\|\s*(\d{2}:\d{2})$/.exec(input);
   if (window) return { verb: 'window', days: window[1].trim().split(/\s*,\s*/), start: window[2], end: window[3] };
+  const remove = /^remover disponibilidade de estudo\s*:\s*([a-z]{3})(?:\s*\|\s*(\d{2}:\d{2}))?$/.exec(input);
+  if (remove) return { verb:'remove-window', day:remove[1], start:remove[2] };
   const limit = /^(?:hoje tenho apenas|tenho)\s+(\d+|uma|duas|tres|quatro)\s+(horas?|minutos?)\s+(livres por dia para estudar|disponiveis)$/.exec(input);
   if (limit) return { verb: 'limit', minutes: ({ uma: 1, duas: 2, tres: 3, quatro: 4 }[limit[1]] ?? Number(limit[1])) *
     (limit[2].startsWith('hora') ? 60 : 1), todayOnly: limit[3] === 'disponiveis' };
@@ -69,20 +72,45 @@ export async function prepareStudyWeek(ctx, action, plan) {
     await Promise.all(names.map(name => ctx.planner.list(name)));
   const config = settings.find(row => row.id === availabilityId);
   const active = candidates(topics, subjects, courses, reminders, marks);
-  if (action.verb === 'window' || action.verb === 'limit') {
-    const dayKeys = [...new Set(action.days)];
-    if (action.verb === 'window' && (!dayKeys.length || dayKeys.some(day => !weekdays.includes(day)) ||
-        !timeValid(action.start) || !timeValid(action.end) || action.end <= action.start)) {
-      throw new UserError('Informe dias (seg,ter,qua,qui,sex,sab,dom), início e fim válidos.');
+  if (['window','remove-window','limit'].includes(action.verb)) {
+    let fields;
+    let label;
+    if (action.verb === 'window') {
+      const dayKeys = [...new Set(action.days)];
+      if (!dayKeys.length || dayKeys.some(day => !weekdays.includes(day)) ||
+          !timeValid(action.start) || !timeValid(action.end) || action.end <= action.start) {
+        throw new UserError('Informe dias (seg,ter,qua,qui,sex,sab,dom), início e fim válidos.');
+      }
+      const windows = { ...config?.windows };
+      for (const day of dayKeys) {
+        const others = windowsFor(windows[day]).filter(row => row.start !== action.start);
+        if (others.length >= 24) throw new UserError('Use até 24 janelas por dia.');
+        if (others.some(row => action.start < row.end && action.end > row.start)) {
+          throw new UserError('A disponibilidade se sobrepõe a outro horário de ' + day + '.');
+        }
+        windows[day] = [...others,{start:action.start,end:action.end}].sort((a,b) => a.start.localeCompare(b.start));
+      }
+      fields = { windows };
+      label = dayKeys.join(', ') + ' · ' + action.start + '–' + action.end;
+    } else if (action.verb === 'remove-window') {
+      const windows = { ...config?.windows };
+      const existing = windowsFor(windows[action.day]);
+      if (!existing.length || action.start && !existing.some(item => item.start === action.start)) {
+        throw new UserError('Horário de disponibilidade indisponível.');
+      }
+      const remaining = action.start ? existing.filter(item => item.start !== action.start) : [];
+      if (remaining.length) windows[action.day] = remaining;
+      else delete windows[action.day];
+      fields = { windows };
+      label = 'Remover disponibilidade · ' + action.day + (action.start ? ' às ' + action.start : '');
+    } else {
+      const minutes = number(action.minutes,{min:1,max:1440,integer:true});
+      fields = action.todayOnly ? {limitDay:ctx.today,todayMinutes:minutes} : {dailyMinutes:minutes};
+      label = minutes + (action.todayOnly ? ' min somente hoje' : ' min por dia');
     }
-    const fields = action.verb === 'window' ? { windows: { ...config?.windows,
-      ...Object.fromEntries(dayKeys.map(day => [day, { start: action.start, end: action.end }])) } } :
-      { ...(action.todayOnly ? { limitDay: ctx.today, todayMinutes: number(action.minutes,{min:1,max:1440,integer:true}) } :
-        { dailyMinutes: number(action.minutes,{min:1,max:1440,integer:true}) }) };
     plan.requiresConfirmation = true;
     patch(plan, 'studyPlanning', config, fields, availabilityId);
-    plan.steps.push(action.verb === 'window' ? dayKeys.join(', ') + ' · ' + action.start + '–' + action.end :
-      fields.todayMinutes ? fields.todayMinutes + ' min somente hoje' : fields.dailyMinutes + ' min por dia');
+    plan.steps.push(label);
     return;
   }
   if (action.verb === 'detail') {
@@ -127,15 +155,16 @@ export async function prepareStudyWeek(ctx, action, plan) {
   const now = ctx.now?.() ?? new Date();
   const days = [];
   for (let day = ctx.today; day <= through; day = next(day)) {
-    const window = config.windows[weekdays[new Date(day).getUTCDay()]];
-    if (!window) continue;
-    try {
-      days.push({ day, start: Math.max(Date.parse(toInstant(day + 'T' + window.start, ctx.zone)), +now),
-        end: Date.parse(toInstant(day + 'T' + window.end, ctx.zone)), used: 0 });
-    } catch (error) {
-      if (!(error instanceof UserError)) throw error;
+    for (const window of windowsFor(config.windows[weekdays[new Date(day).getUTCDay()]])) {
+      try {
+        days.push({ day, start: Math.max(Date.parse(toInstant(day + 'T' + window.start, ctx.zone)), +now),
+          end: Date.parse(toInstant(day + 'T' + window.end, ctx.zone)) });
+      } catch (error) {
+        if (!(error instanceof UserError)) throw error;
+      }
     }
   }
+  const minutesByDay = new Map();
 
   const past = new Set(active.filter(({row}) => row.studyBlock && Date.parse(row.studyBlock.start) < +now &&
     !(action.redistribute && row.studyBlock.day === missed)).map(({row}) => row.id));
@@ -166,7 +195,8 @@ export async function prepareStudyWeek(ctx, action, plan) {
     const length = row.studyMinutes * 60000;
     for (const day of days) {
       const cap = config.limitDay === day.day ? config.todayMinutes : config.dailyMinutes ?? Infinity;
-      if (day.day < earliest || deadline && day.day > deadline || day.used + row.studyMinutes > cap ||
+      const used = minutesByDay.get(day.day) ?? 0;
+      if (day.day < earliest || deadline && day.day > deadline || used + row.studyMinutes > cap ||
           scheduled.some(event => event.dia_inteiro && eventOnDay(event, day.day, value => dayInZone(new Date(value),ctx.zone)))) continue;
       let start = Math.ceil(day.start / 60000) * 60000;
       const occupied = [...scheduled.filter(event => !event.dia_inteiro).map(event =>
@@ -178,7 +208,7 @@ export async function prepareStudyWeek(ctx, action, plan) {
         if (start <= from || start < to) start = Math.max(start, from === to ? to + 60000 : to);
       }
       if (start + length > day.end) continue;
-      day.used += row.studyMinutes;
+      minutesByDay.set(day.day,used + row.studyMinutes);
       booked.push([start, start + length]);
       slot = { day:day.day, start:new Date(start).toISOString(), end:new Date(start + length).toISOString() };
       break;
@@ -251,6 +281,25 @@ export async function studyWeekView(ctx, topics, reminders) {
     await ctx.planner.commitAurora(plan.id,plan.changes);
     await ctx.saved('Disponibilidade salva.');
   });
+  const [current] = (await ctx.planner.list('studyPlanning')).filter(row => row.id === availabilityId);
+  const existing = Object.entries(current?.windows ?? {}).flatMap(([day,windows]) =>
+    windowsFor(windows).map(item => ({day,...item})));
+  const windows = list(existing, 'Nenhum horário informado.', row => {
+    const item = entry(row.day + ' · ' + row.start + '–' + row.end);
+    item.append(editor('', 'Remover ' + row.day + ' às ' + row.start, {}, async () => {
+      const plan = await run({verb:'remove-window',day:row.day,start:row.start});
+      await ctx.planner.commitAurora(plan.id,plan.changes);
+      await ctx.saved('Horário removido.');
+    }));
+    return item;
+  });
+  const limit = editor(line('Limite de estudo (min)','minutes','number','required min="1" max="1440"') +
+    select('Limite para','when',{daily:'Todos os dias',today:'Somente hoje'}), 'Salvar limite de estudo',
+    {minutes:current?.dailyMinutes},async data => {
+      const plan = await run({verb:'limit',minutes:data.minutes,todayOnly:data.when === 'today'});
+      await ctx.planner.commitAurora(plan.id,plan.changes);
+      await ctx.saved('Limite de Estudos salvo.');
+    });
   const choices = options([...topics.filter(row => !row.done), ...reminders.filter(row => row.studyTopic && !row.archived)]);
   const details = editor(select('Conteúdo ou revisão','source',choices) + line('Duração estimada (min)','duration','number','required min="1" max="1440"') +
     line('Prazo informado','deadline','date') + select('Prioridade acadêmica','priority',{normal:'Normal',alta:'Alta',baixa:'Baixa'}),
@@ -259,7 +308,7 @@ export async function studyWeekView(ctx, topics, reminders) {
     await ctx.planner.commitAurora(plan.id,plan.changes);
     await ctx.saved('Dados do conteúdo salvos.');
   });
-  return card('Plano semanal de estudos', availability, ...(choices.size ? [details] : []), propose, review,
+  return card('Plano semanal de estudos', availability, windows, limit, ...(choices.size ? [details] : []), propose, review,
     list(blocks.sort((a,b) => a.studyBlock.start.localeCompare(b.studyBlock.start)), 'Nenhum horário aprovado.', row => {
       const li = entry(row.name);
       li.append(el('p',dateTime(localDateTime(new Date(row.studyBlock.start),ctx.zone)) + ' · ' + row.studyMinutes + ' min'));

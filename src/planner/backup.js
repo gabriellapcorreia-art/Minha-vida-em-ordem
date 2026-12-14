@@ -19,6 +19,24 @@ function naturalKey(kind, row) {
   return row.origin && row.date ? row.origin + ':' + row.date : '';
 }
 
+function studyObject(kind, field, value) {
+  const plain = item => item && Object.getPrototypeOf(item) === Object.prototype;
+  const time = text => /^([01]\d|2[0-3]):[0-5]\d$/.test(text);
+  const window = item => plain(item) && Object.keys(item).length === 2 && Object.hasOwn(item, 'start') &&
+    Object.hasOwn(item, 'end') && time(item.start) && time(item.end) && item.start < item.end;
+  if (kind === 'studyPlanning' && field === 'windows' && plain(value)) {
+    return Object.entries(value).every(([day, ranges]) => ['dom','seg','ter','qua','qui','sex','sab'].includes(day) &&
+      (Array.isArray(ranges) ? ranges.length <= 24 && ranges.every(window) : window(ranges)));
+  }
+  if (['topics','reminders'].includes(kind) && field === 'studyBlock' && plain(value)) {
+    const instant = input => typeof input === 'string' && Number.isFinite(Date.parse(input)) &&
+      new Date(input).toISOString() === input;
+    return Object.keys(value).length === 3 && /^\d{4}-\d{2}-\d{2}$/.test(value.day) &&
+      instant(value.start) && instant(value.end) && value.start < value.end;
+  }
+  return false;
+}
+
 function sanitize(kind, row) {
   if (!row || Object.getPrototypeOf(row) !== Object.prototype) throw new UserError('Registro de backup inválido.');
   if (!['checklistMarks', 'reminderMarks'].includes(kind) && !idPattern.test(row.id ?? '')) {
@@ -27,7 +45,8 @@ function sanitize(kind, row) {
   if (['checklistMarks', 'reminderMarks'].includes(kind) && !naturalKey(kind, row)) throw new UserError('Marcação inválida no backup.');
   for (const [key, value] of Object.entries(row)) {
     if (['__proto__', 'prototype', 'constructor'].includes(key) ||
-        value && typeof value === 'object' && (!Array.isArray(value) || value.some(item => item != null && typeof item === 'object'))) {
+        value && typeof value === 'object' && (!Array.isArray(value) || value.some(item => item != null && typeof item === 'object')) &&
+        !studyObject(kind,key,value)) {
       throw new UserError('Formato interno do backup inválido.');
     }
     if (value && (templates[kind]?.[1]?.[key]?.type === 'url' || kind === 'books' && key === 'link')) safeLink(value);
