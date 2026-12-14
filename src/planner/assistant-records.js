@@ -2,7 +2,7 @@ import { materializeAgenda } from './agenda-rules.js';
 import { UserError } from '../errors.js';
 import { localDateTime, nextDay, normalize, toInstant } from '../domain.js';
 import { groups, templates } from '../life/catalog.js';
-import { familyAudit, familyHabit, familyOccurrencePlan, lifeEventFields, lifeFields, validateLifeRecord } from '../life/operations.js';
+import { familyAudit, familyHabit, familyOccurrencePlan, lifeEventFields, lifeFields, lifeCorrection, validateLifeRecord } from '../life/operations.js';
 
 const catalog = new Map(Object.entries(groups).flatMap(([route, group]) =>
   Object.entries(group.entities).filter(([kind]) => !['extratos','intestino'].includes(kind)).map(([kind, [label]]) => [kind, { route, label }])));
@@ -190,6 +190,7 @@ export async function prepareRecordCommand(ctx, action, plan) {
   plan.requiresConfirmation = true;
   plan.steps.push(action.verb + ' ' + name + (scope ? ' · ' + scope.name : ''));
   if (kids && old) plan.changes.push(familyAudit(old,ctx.today));
+  if (old && ['cuidados','utilizacoes'].includes(kind)) plan.changes.push(lifeCorrection(kind,old,ctx.today));
   plan.changes.push({ kind, id: old?.id ?? crypto.randomUUID(), before: old, fields: validated, validate: (row, list) => {
     if (scope && !list('customAreas').some(area => area.id === scope.id)) throw new UserError('Área indisponível.');
     if (child && !list('dependentes').some(profile => profile.id === child.id)) throw new UserError('Espaço indisponível.');

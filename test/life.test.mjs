@@ -328,7 +328,7 @@ test('recorrência familiar mantém a âncora de fim de mês e impede repetir a 
 test('utilização é vinculada ao tratamento existente e não modifica a orientação registrada', async () => {
   const planner = store();
   const ctx = {planner,today:'2027-02-20'};
-  const medicine = await planner.save('tratamentos',{name:'Suplemento fictício',type:'suplemento',date:'2027-02-10',instruction:'Orientação fictícia'});
+  const medicine = await planner.save('tratamentos',{name:'Suplemento fictício',type:'suplemento',date:'2027-02-10',recurring:'nenhuma',instruction:'Orientação fictícia'});
   const data = {name:'Uso fictício',treatment:'tratamentos:' + medicine.id,date:'2027-02-20',time:'08:00',outcome:'utilizado'};
   await saveLife(ctx,'utilizacoes',data);
   await assert.rejects(saveLife(ctx,'utilizacoes',data),/Já existe/);
@@ -351,4 +351,37 @@ test('comparação de treino distingue falta de dados de cancelamento', async ()
   const summary = fitnessSummary(rows,'2027-02-03','semana');
   assert.deepEqual(summary.current,{planned:1,done:1,cancelled:1,missing:1,count:3});
   assert.match(fitnessReport(summary)[1],/sem registros para comparação/);
+});
+
+test('consulta capilar por data separa execução de previsão e audita ajustes de cronograma', async () => {
+  const {prepareBatch,executeBatch} = await import('../src/planner/aurora-executor.js');
+  const planner = store();
+  const ctx = { planner, enabledModules:['beleza'], today:'2027-01-02' };
+  const routine = await saveLife(ctx,'cuidados',{name:'Lavagem fictícia',type:'lavagem',date:'2027-01-01',status:'realizado',recurring:'nenhuma',intervalDays:'2'});
+  const query = async command => (await executeBatch(planner,await prepareBatch(ctx,command))).reads.join(' ');
+  assert.match(await query('Qual a etapa capilar de ontem?'),/Lavagem fictícia \(realizado\)/);
+  assert.match(await query('Qual a etapa capilar de amanhã?'),/Lavagem fictícia \(previsto\)/);
+  assert.match(await query('Qual a etapa capilar de 2027-01-02?'),/Dia sem lavagem/);
+  await assert.rejects(prepareBatch(ctx,'Qual a etapa capilar de 2027-02-30?'),/data válida/);
+  const proposal = await prepareBatch(ctx,'Ajustar etapa capilar: Lavagem fictícia | 2027-01-05 | nutrição');
+  await assert.rejects(executeBatch(planner,proposal),/Confirme/);
+  await executeBatch(planner,proposal,true);
+  assert.match(await query('Qual a etapa capilar de 2027-01-05?'),/Capilar · nutricao \(previsto\)/);
+  assert.match(await query('Qual a etapa capilar de 2027-01-07?'),/Lavagem fictícia \(previsto\)/);
+
+  await saveLife(ctx,'cuidados',{...routine,intervalDays:3},routine.id,{},routine);
+  assert.match(await query('Qual a etapa capilar de amanhã?'),/Dia sem lavagem/);
+  assert.deepEqual((await planner.list('auroraHistory')).find(row => row.target === routine.id).previous,
+    {type:'lavagem',date:'2027-01-01',status:'realizado',recurring:'nenhuma',intervalDays:2});
+});
+
+test('corrigir omissão preserva orientação registrada e histórico privado', async () => {
+  const planner = store();
+  const ctx = {planner,today:'2027-01-03'};
+  const original = await saveLife(ctx,'tratamentos',{name:'Suplemento fictício',type:'suplemento',date:'2027-01-01',recurring:'nenhuma',instruction:'Orientação fictícia'});
+  const entry = await saveLife(ctx,'utilizacoes',{name:'Registro fictício',treatment:'tratamentos:' + original.id,date:'2027-01-02',outcome:'omitido'});
+  await saveLife(ctx,'utilizacoes',{...entry,outcome:'utilizado'},entry.id,{},entry);
+  assert.equal((await planner.list('utilizacoes'))[0].outcome,'utilizado');
+  assert.equal((await planner.list('tratamentos'))[0].instruction,'Orientação fictícia');
+  assert.equal((await planner.list('auroraHistory')).find(row => row.target === entry.id).previous.outcome,'omitido');
 });

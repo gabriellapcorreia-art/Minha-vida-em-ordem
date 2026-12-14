@@ -663,6 +663,11 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     assert.equal((await executeBatch(p1,await prepareBatch(houseCtx,'Concluir tarefa de casa: Arrumar cômodo fictício'))).applied,0);
     assert.equal((await pB.list('tarefasdomesticas')).length,0);
     console.log('Etapa descartável concluída: tarefa doméstica com Agenda, Hábitos e reposição em lote.');
+    const careCtx = {...houseCtx,enabledModules:['beleza']};
+    await p1.save('cuidados',{name:'Lavagem para previsão fictícia',date:today,recurring:'diaria',type:'lavagem',status:'realizado'});
+    const forecast = await executeBatch(p2,await prepareBatch({...careCtx,planner:p2},'Qual a etapa capilar de amanhã?'));
+    assert.ok(forecast.reads.some(line => line.includes('Lavagem para previsão fictícia (previsto)')));
+
     await page.locator('nav a[href="#inicio"]').click();
     await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));

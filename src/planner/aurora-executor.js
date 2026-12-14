@@ -14,7 +14,7 @@ import { approvedContext } from './context-memory.js';
 import { UserError } from '../errors.js';
 import { normalize, nextDay } from '../domain.js';
 import { parseRecordCommand, prepareRecordCommand } from './assistant-records.js';
-import { lifeFields } from '../life/operations.js';
+import { lifeCorrection, lifeFields, validDate, validateLifeRecord } from '../life/operations.js';
 
 const uuid = () => crypto.randomUUID();
 const create = (kind, fields) => ({ kind, id: uuid(), before: null, fields });
@@ -25,10 +25,13 @@ const frequencies = { diariamente: 'diaria', semanalmente: 'semanal', mensalment
 export function parseOperation(text) {
   const house = houseCommand(text);
   if (house) return house;
+  const careEdit = text.match(/^ajustar etapa capilar\s*:\s*([^|]+)\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(\S+)$/iu);
+  if (careEdit) return {type:'care-edit',name:careEdit[1].trim(),day:careEdit[2],stage:normalize(careEdit[3])};
   const fitness = fitnessQuery(text);
   if (fitness) return fitness;
   const query = normalize(text).replace(/[.!?]$/,'');
-  if (['qual e meu autocuidado de hoje','qual a etapa capilar de hoje'].includes(query)) return {type:'care-today'};
+  const care = query.match(/^(?:qual e meu autocuidado de|qual a etapa capilar de|qual o tratamento capilar (?:de|para)) (hoje|amanha|ontem|\d{4}-\d{2}-\d{2})$/);
+  if (care) return {type:'care-today', day:care[1]};
   const bowel = bowelCommand(text);
   if (bowel) return bowel;
   const finance = financeCommand(text);
@@ -83,7 +86,7 @@ export async function prepareBatch(ctx, input) {
   if (new Set(parts.map(normalize)).size !== parts.length) throw new UserError('Há comandos repetidos na mesma mensagem.');
   const specs = parts.map(part => {
     const parsed = parseOperation(part);
-    if (['daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel','care-today','fitness-report','house-complete'].includes(parsed?.type)) return parsed;
+    if (['daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel','care-today','fitness-report','house-complete','care-edit'].includes(parsed?.type)) return parsed;
     const action = ctx.planner.canCommitMixed && legacyCommand(part, ctx.today);
     return action ? { type: 'legacy', action } : parsed;
   });
@@ -99,14 +102,47 @@ export async function prepareBatch(ctx, input) {
         (plan.reads ??= []).push(...fitnessReport(fitnessSummary(await ctx.planner.list('treinos'),ctx.today,action.period)));
         break;
       }
+      case 'care-edit': {
+        moduleEnabled(ctx,'beleza');
+        if (!validDate(action.day) || action.day < ctx.today || !hairCare.has(action.stage)) {
+          throw new UserError('Informe uma data futura ou de hoje e uma etapa capilar válida.');
+        }
+        const rows = await ctx.planner.list('cuidados');
+        const matching = routineToday(rows,action.day).filter(row => normalize(row.name) === normalize(action.name) && hairCare.has(row.type));
+        const [row] = matching;
+        if (matching.length !== 1 || row.date === action.day && row.status === 'realizado') {
+          throw new UserError('Identifique uma única etapa capilar que ainda esteja prevista.');
+        }
+        if (row.scheduled) throw new UserError('Esta etapa tem um compromisso na Agenda. Use a edição do registro vinculado.');
+        const recurring = !row.origin && (row.intervalDays || row.recurring !== 'nenhuma');
+        if (recurring && row.date === action.day) {
+          throw new UserError('Use a edição da série para alterar a data que ancora este cronograma.');
+        }
+        const newFields = { type:action.stage, name:'Capilar · ' + action.stage };
+        if (recurring) {
+          (plan.checks ??= []).push({kind:'cuidados',before:row});
+          const fields = await lifeFields('cuidados',{...row,...newFields,date:action.day,intervalDays:'',recurring:'nenhuma',status:'previsto'});
+          plan.changes.push({...create('cuidados',{...fields,origin:row.id}),validate:(item,list) => validateLifeRecord('cuidados',item,list)});
+        } else {
+          plan.changes.push(update('cuidados',row,newFields));
+        }
+        plan.changes.push(lifeCorrection('cuidados',row,ctx.today));
+        plan.requiresConfirmation = true;
+        plan.steps.push(action.day + ' · substituir ' + row.name + ' por ' + newFields.name);
+        break;
+      }
       case 'care-today': {
         moduleEnabled(ctx,'beleza');
+        const date = action.day === 'amanha' ? nextDay(ctx.today) : action.day === 'hoje' ? ctx.today
+          : action.day === 'ontem' ? new Date(Date.parse(ctx.today) - 86400000).toISOString().slice(0,10) : action.day;
+        if (!validDate(date)) throw new UserError('Informe uma data válida.');
         const care = await ctx.planner.list('cuidados');
-        const today = routineToday(care,ctx.today);
+        const planned = routineToday(care,date);
         const hasPlan = care.some(row => hairCare.has(row.type) && !['cancelado','arquivado'].includes(row.status) &&
-          row.date <= ctx.today && (row.intervalDays || row.recurring && row.recurring !== 'nenhuma'));
-        (plan.reads ??= []).push(today.map(row => row.name).join(' · ') || 'Nenhuma etapa prevista para hoje.');
-        if (hasPlan && !today.some(row => hairCare.has(row.type))) plan.reads.push('Dia sem lavagem prevista no cronograma registrado.');
+          row.date <= date && (row.intervalDays || row.recurring && row.recurring !== 'nenhuma'));
+        (plan.reads ??= []).push(planned.map(row => row.name + (row.date === date && row.status === 'realizado' ? ' (realizado)' : ' (previsto)')).join(' · ') ||
+          'Nenhuma etapa prevista em ' + date + '.');
+        if (hasPlan && !planned.some(row => hairCare.has(row.type))) plan.reads.push('Dia sem lavagem prevista no cronograma registrado.');
         break;
       }
       case 'bowel':

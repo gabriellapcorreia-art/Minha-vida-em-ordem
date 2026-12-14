@@ -42,6 +42,7 @@ export function lifeView(group) {
       for (const field of Object.values(fields)) for (const related of field.collections ?? []) kinds.add(related);
     }
     const datasets = Object.fromEntries(await Promise.all([...kinds].map(async kind => [kind, await ctx.planner.list(collection(kind))])));
+    const corrections = ['saude','beleza'].includes(group) ? await ctx.planner.list('auroraHistory') : [];
     const canonical = new Map(Object.entries(datasets).flatMap(([kind, rows]) => rows.map(row => [kind + ':' + row.id, row])));
     const familyHabits = ['filhos','casa'].includes(group) && ctx.enabledModules.includes('habitos')
       ? new Map((await ctx.store.list('habitos')).filter(row => row.ativo !== false).map(row => ['habitos:' + row.id,row.nome]))
@@ -134,6 +135,16 @@ export function lifeView(group) {
           }
           if (kind === 'produtos' && row.quantity !== '' && row.minimum !== '' && row.quantity <= row.minimum) {
             node.append(el('p', 'Reposição necessária.'));
+          }
+          if (['cuidados','utilizacoes'].includes(kind)) {
+            const updates = corrections.filter(entry => entry.target === row.id && entry.action === kind + '_correction');
+            for (const entry of updates.slice(-5).reverse()) {
+              const previous = entry.previous;
+              const previousLabel = kind === 'utilizacoes' ? fields.outcome.options[previous.outcome] :
+                [fields.type.options[previous.type], previous.intervalDays ? 'a cada ' + previous.intervalDays + ' dia(s)' :
+                  fields.recurring.options[previous.recurring]].filter(Boolean).join(' · ');
+              node.append(el('p','Alteração em ' + entry.effective + ' · Antes: ' + [previousLabel,previous.date].filter(Boolean).join(' · ')));
+            }
           }
           node.append(editForm('Editar registro', markup(fields, kind), 'Salvar registro', row, data => save(kind, data, row)));
           if (kind === 'hidratacao') {

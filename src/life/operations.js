@@ -26,10 +26,18 @@ export function periodDate(day, frequency) {
   return nextDay(day);
 }
 
-function validDate(value) {
+export function validDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(value + 'T00:00:00Z');
   return !isNaN(date) && date.toISOString().slice(0, 10) === value;
+}
+
+export function lifeCorrection(kind, row, today) {
+  const keys = kind === 'utilizacoes' ? ['treatment','outcome','date','time'] : ['type','date','status','recurring','intervalDays'];
+  return { kind:'auroraHistory', id:crypto.randomUUID(), before:null, silent:true, fields:{
+    action:kind + '_correction', target:row.id, effective:today, date:new Date().toISOString(),
+    previous:Object.fromEntries(keys.map(key => [key,row[key] ?? ''])),
+  }};
 }
 
 async function fakePhoto(file) {
@@ -111,6 +119,14 @@ export async function saveLife(ctx, kind, input, id, identity = {}, before) {
     }
   }
   if (kind === 'familia') values.habit = input.habit === undefined || input.habit === before?.habit ? before?.habit ?? '' : await familyHabit(ctx,input.habit);
+  if (id && before?.id === id && ['utilizacoes','cuidados'].includes(kind) &&
+      Object.entries(values).some(([key,value]) => value !== (before[key] ?? ''))) {
+    await ctx.planner.commitAurora(crypto.randomUUID(), [
+      { kind, id, before, fields:values, validate:(row,list) => validateLifeRecord(kind,row,list) },
+      lifeCorrection(kind,before,ctx.today),
+    ]);
+    return {...before,...values};
+  }
   if (kind === 'familia' && id && before?.id === id) {
     const legacy = [];
     if (before.scheduled && ctx.planner.canCommitMixed) {
