@@ -34,6 +34,8 @@ export async function verifyHealthCycle(ctx,second,stranger) {
   assert.equal((await read()).size,0);
   assert.equal((await second.list('atendimentos')).find(row => row.id === consult.id).expense,'movimentacoes:' + expense.id);
   assert.equal((await second.list('atendimentos')).find(row => row.id === exam.id).document,'documentos:' + document.id);
-  assert.equal((await second.list('sintomas')).find(row => row.name === 'Ciclo fictício observado').end,'2027-07-09');
+  const cycle = (await second.list('sintomas')).find(row => row.name === 'Ciclo fictício observado');
+  assert.equal(cycle.end,'2027-07-09');
+  assert.ok((await second.list('auroraHistory')).some(row => row.target === cycle.id && row.previous?.end === '2027-07-08'));
   assert.ok(!(await stranger.list('sintomas')).some(row => row.name === 'Ciclo fictício observado'));
 }

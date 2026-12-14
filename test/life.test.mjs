@@ -462,3 +462,21 @@ test('balanço intestinal cruza registros efetivos e conserva a distinção entr
   assert.match(result.reads[1],/250 ml.*1 utilização.*1 registro\(s\) de sintomas.*1 registro\(s\) de alimentação.*não estabelecem causa/);
   assert.doesNotMatch(result.reads[1],/treino\(s\) realizado/);
 });
+
+test('correção menstrual conserva a observação anterior em backup privado sem criar previsões', async () => {
+  const planner = store();
+  const ctx = {planner,today:'2027-04-10'};
+  const cycle = await saveLife(ctx,'sintomas',{name:'Ciclo observado fictício',type:'ciclo',
+    date:'2027-04-01',end:'2027-04-05',intensity:2,note:'Observação original fictícia'});
+  await saveLife(ctx,'sintomas',{...cycle,end:'2027-04-06'},cycle.id,{},cycle);
+  const backup = await planner.exportBackup();
+  const reopened = store();
+  await reopened.restoreBackup(JSON.stringify(backup));
+  const [updated] = await reopened.list('sintomas');
+  assert.equal(updated.end,'2027-04-06');
+  assert.equal(updated.note,'Observação original fictícia');
+  const correction = (await reopened.list('auroraHistory')).find(row => row.target === cycle.id);
+  assert.equal(correction.previous.end,'2027-04-05');
+  assert.equal(correction.previous.intensity,2);
+  assert.equal((await reopened.list('reminders')).length,0);
+});

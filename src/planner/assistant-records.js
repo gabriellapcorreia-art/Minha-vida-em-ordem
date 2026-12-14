@@ -193,7 +193,7 @@ export async function prepareRecordCommand(ctx, action, plan) {
   plan.requiresConfirmation = true;
   plan.steps.push(action.verb + ' ' + name + (scope ? ' · ' + scope.name : ''));
   if (kids && old) plan.changes.push(familyAudit(old,ctx.today));
-  if (old && ['cuidados','utilizacoes'].includes(kind)) plan.changes.push(lifeCorrection(kind,old,ctx.today));
+  if (old && ['cuidados','utilizacoes','atendimentos','sintomas'].includes(kind)) plan.changes.push(lifeCorrection(kind,old,ctx.today));
   plan.changes.push({ kind, id: old?.id ?? crypto.randomUUID(), before: old, fields: validated, validate: (row, list) => {
     if (scope && !list('customAreas').some(area => area.id === scope.id)) throw new UserError('Área indisponível.');
     if (child && !list('dependentes').some(profile => profile.id === child.id)) throw new UserError('Espaço indisponível.');

@@ -137,13 +137,13 @@ export function lifeView(group) {
           if (kind === 'produtos' && row.quantity !== '' && row.minimum !== '' && row.quantity <= row.minimum) {
             node.append(el('p', 'Reposição necessária.'));
           }
-          if (['cuidados','utilizacoes'].includes(kind)) {
+          if (['cuidados','utilizacoes','atendimentos','sintomas'].includes(kind)) {
             const updates = corrections.filter(entry => entry.target === row.id && entry.action === kind + '_correction');
             for (const entry of updates.slice(-5).reverse()) {
               const previous = entry.previous;
               const previousLabel = kind === 'utilizacoes' ? fields.outcome.options[previous.outcome] :
                 [fields.type.options[previous.type], previous.intervalDays ? 'a cada ' + previous.intervalDays + ' dia(s)' :
-                  fields.recurring.options[previous.recurring]].filter(Boolean).join(' · ');
+                  fields.recurring?.options[previous.recurring]].filter(Boolean).join(' · ');
               node.append(el('p','Alteração em ' + entry.effective + ' · Antes: ' + [previousLabel,previous.date].filter(Boolean).join(' · ')));
             }
           }

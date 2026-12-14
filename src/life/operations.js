@@ -33,7 +33,12 @@ export function validDate(value) {
 }
 
 export function lifeCorrection(kind, row, today) {
-  const keys = kind === 'utilizacoes' ? ['treatment','outcome','date','time'] : ['type','date','status','recurring','intervalDays'];
+  const keys = {
+    utilizacoes:['treatment','outcome','date','time'],
+    sintomas:['type','date','end','intensity','note'],
+    atendimentos:['type','date','time','status','result','document','expense'],
+    cuidados:['type','date','status','recurring','intervalDays'],
+  }[kind];
   return { kind:'auroraHistory', id:crypto.randomUUID(), before:null, silent:true, fields:{
     action:kind + '_correction', target:row.id, effective:today, date:new Date().toISOString(),
     previous:Object.fromEntries(keys.map(key => [key,row[key] ?? ''])),
@@ -149,20 +154,14 @@ export async function saveLife(ctx, kind, input, id, identity = {}, before) {
     }
   }
   if (['familia','cuidados'].includes(kind)) values.habit = input.habit === undefined || input.habit === before?.habit ? before?.habit ?? '' : await familyHabit(ctx,input.habit);
-  if (id && before?.id === id && ['utilizacoes','cuidados'].includes(kind) &&
+  if (id && before?.id === id && ['utilizacoes','cuidados','atendimentos','sintomas'].includes(kind) &&
       Object.entries(values).some(([key,value]) => value !== (before[key] ?? ''))) {
-    const legacy = kind === 'cuidados' && before.scheduled ? [await lifeAgendaPatch(ctx,before,values,'Beleza e autocuidado')] : [];
+    const category = kind === 'cuidados' ? 'Beleza e autocuidado' : 'Saúde';
+    const legacy = ['cuidados','atendimentos'].includes(kind) && before.scheduled ? [await lifeAgendaPatch(ctx,before,values,category)] : [];
     await ctx.planner.commitAurora(crypto.randomUUID(), [
       { kind, id, before, fields:values, validate:(row,list) => validateLifeRecord(kind,row,list) },
       lifeCorrection(kind,before,ctx.today),
     ],legacy);
-    return {...before,...values};
-  }
-  if (kind === 'atendimentos' && id && before?.id === id && before.scheduled && ctx.planner.canCommitMixed) {
-    const legacy = await lifeAgendaPatch(ctx,before,values,'Saúde');
-    await ctx.planner.commitAurora(crypto.randomUUID(), [
-      {kind,id,before,fields:values,validate:(row,list) => validateLifeRecord(kind,row,list)},
-    ],[legacy]);
     return {...before,...values};
   }
   if (kind === 'familia' && id && before?.id === id) {

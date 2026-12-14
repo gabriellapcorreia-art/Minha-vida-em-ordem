@@ -41,10 +41,12 @@ function lifeAuditSnapshot(kind, row, key, value) {
   if (kind !== 'auroraHistory' || key !== 'previous' || !value || Object.getPrototypeOf(value) !== Object.prototype) return false;
   const fields = {
     utilizacoes_correction: ['treatment','outcome','date','time'],
+    sintomas_correction:['type','date','end','intensity','note'],
+    atendimentos_correction:['type','date','time','status','result','document','expense'],
     cuidados_correction: ['type','date','status','recurring','intervalDays'],
   }[row.action];
   return Array.isArray(fields) && Object.keys(value).length === fields.length && fields.every(name =>
-    Object.hasOwn(value,name) && (typeof value[name] === 'string' || name === 'intervalDays' && Number.isInteger(value[name])));
+    Object.hasOwn(value,name) && (typeof value[name] === 'string' || ['intervalDays','intensity'].includes(name) && Number.isInteger(value[name])));
 }
 
 function sanitize(kind, row) {
