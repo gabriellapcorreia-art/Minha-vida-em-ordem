@@ -120,7 +120,7 @@ export function aurora(ctx, { quick = false } = {}) {
         confirm.textContent = 'Confirmar e executar lote';
         confirm.hidden = false;
         discard.hidden = false;
-        reply.textContent = 'Revise o lote antes de executar\n' + batch.steps.map(step => '• ' + step).join('\n');
+        reply.textContent = 'Revise o lote antes de executar\n' + [...batch.steps, ...(batch.reads ?? [])].map(step => '• ' + step).join('\n');
       } else {
         const result = await executeBatch(ctx.planner, batch);
         if (!result.duplicate) continuity.remember(batch);

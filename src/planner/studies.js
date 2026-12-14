@@ -1,3 +1,4 @@
+import { studyWeekView } from './study-week.js';
 import { assessmentView } from './study-assessments.js';
 import { careerView } from './career.js';
 import { UserError } from '../errors.js';
@@ -59,7 +60,7 @@ export async function studies(ctx) {
       });
       await saved('Estrutura de estudos atualizada.');
     });
-  const careers = await careerView(ctx);
+  const [careers, week] = await Promise.all([careerView(ctx), studyWeekView(ctx, topics, reviews)]);
   const [assessments, audit] = await Promise.all([planner.list('studyAssessments'), planner.list('auroraHistory')]);
   const studyDays = new Set(sessions.map(row => row.day));
   const declaredMisses = [...new Set(audit.filter(row => row.action === 'study_day_missed' && row.effective <= today &&
@@ -113,7 +114,7 @@ export async function studies(ctx) {
       'Criar disciplina', {}, data => addTo('subjects', data, 'Disciplina criada.')))] : []),
     ...(subjects.length ? [card('Novo assunto', editor(fields('Nome do assunto', select('Disciplina', 'subject', subjectOptions) +
       line('Prazo do assunto', 'deadline', 'date')), 'Criar assunto', {}, data => addTo('topics', data, 'Assunto criado.')))] : []),
-    assessmentView(ctx, topics, assessments, audit), careers,
+    week, assessmentView(ctx, topics, assessments, audit), careers,
     ...(declaredMisses.length ? [card('Dias informados sem estudo',
       list(declaredMisses, '', day => entry(day)))] : []),
     ...(topics.length ? [card('Nova sessão', editor(sessionFields, 'Registrar sessão', { day: today }, data => saveSession(data))),

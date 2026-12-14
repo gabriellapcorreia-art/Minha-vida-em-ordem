@@ -1,3 +1,4 @@
+import { studyWeekCommand, prepareStudyWeek } from './study-week.js';
 import { assessmentCommand, prepareAssessment } from './study-assessments.js';
 import { dayInZone } from '../domain.js';
 import { eventOnDay } from './rules.js';
@@ -15,6 +16,8 @@ const dateFor = (word, today) => word === 'ontem' ? yesterday(today) : today;
 export function studyCommand(text) {
   const input = text.trim().replace(/[.!?]$/, '');
   const fixed = normalize(input);
+  const week = studyWeekCommand(input);
+  if (week) return { type:'study', verb:'week', week };
   const assessment = assessmentCommand(input);
   if (assessment) return { type: 'study', verb: 'assessment', assessment };
   const study = /^estudei\s+(\d+|uma|duas|tres|quatro|cinco)\s+(horas?|minutos?)\s+de\s+(.+?)\s+(hoje|ontem)$/u.exec(fixed);
@@ -51,6 +54,7 @@ function future(day, duration) {
 
 export async function prepareStudy(ctx, action, plan) {
   if (!ctx.enabledModules.includes('estudos')) throw new UserError('Ative Estudos para usar este comando.');
+  if (action.verb === 'week') return prepareStudyWeek(ctx, action.week, plan);
   if (action.verb === 'assessment') return prepareAssessment(ctx, action.assessment, plan);
   if (action.verb === 'career') return prepareCareer(ctx, action, plan);
   const [courses, subjects, topics, sessions, reminders, marks] = await Promise.all(

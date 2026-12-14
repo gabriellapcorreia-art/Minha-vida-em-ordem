@@ -3,7 +3,7 @@ import { templates } from '../life/catalog.js';
 import { mergeBackup, readBackup } from './backup.js';
 import { UserError } from '../errors.js';
 
-export const collections = new Set(['checklists', 'checklistItems', 'checklistMarks', 'goals', 'progress', 'projects', 'tasks', 'courses', 'subjects', 'topics', 'sessions', 'books', 'quotes', 'readingGoals', 'rituais', 'reminders', 'reminderMarks', 'auroraHistory', 'auroraOperations', 'auroraPreferences', 'auroraMemory', 'auroraAlerts', 'experience', 'moduleLabels', 'customAreas', 'customFields', 'customEntries', 'personalInbox', 'agendaRules', 'careerRecords', 'studyAssessments', ...Object.keys(templates)]);
+export const collections = new Set(['checklists', 'checklistItems', 'checklistMarks', 'goals', 'progress', 'projects', 'tasks', 'courses', 'subjects', 'topics', 'sessions', 'books', 'quotes', 'readingGoals', 'rituais', 'reminders', 'reminderMarks', 'auroraHistory', 'auroraOperations', 'auroraPreferences', 'auroraMemory', 'auroraAlerts', 'experience', 'moduleLabels', 'customAreas', 'customFields', 'customEntries', 'personalInbox', 'agendaRules', 'careerRecords', 'studyAssessments', 'studyPlanning', ...Object.keys(templates)]);
 
 function reversibleLegacy(rows) {
   const inverses = [];

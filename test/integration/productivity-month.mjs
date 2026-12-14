@@ -61,6 +61,15 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   assert.equal(improved.id, original.id);
   await run(month + '16', 'progresso meta: Meta pessoal | valor=5; concluir tarefa: Portfólio mensal | Escrever rascunho');
   await run(month + '20', 'definir meta de leitura: 2027-04 | 2');
+  await run(month + '19', 'disponibilidade de estudo: seg,ter | 18:00 | 21:00', true);
+  await run(month + '19', 'detalhar estudo: Unidade fictícia | 40 | 2027-04-20 | alta', true);
+  const weeklyContext = { ...context(month + '12'), now: () => new Date('2027-04-12T15:00:00Z') };
+  const weeklyDraft = await prepareBatch(weeklyContext, 'Organize minhas aulas e revisões desta semana.');
+  await assert.rejects(executeBatch(first, weeklyDraft), /Confirme/);
+  await run(month + '12', 'Hoje tenho apenas 40 minutos disponíveis.', true, second, otherStore);
+  await assert.rejects(executeBatch(first, weeklyDraft, true), /mudou/);
+  await executeBatch(first, await prepareBatch(weeklyContext, 'Organize minhas aulas e revisões desta semana.'), true);
+  assert.ok((await second.list('topics')).find(row => row.name === 'Unidade fictícia').studyBlock);
   const scopedBook = await prepareBatch(context(month + '20'), 'selecionar livro: Livro do mês');
   await executeBatch(first, scopedBook);
   await executeBatch(first, await prepareBatch({ ...context(month + '20'), currentBook: scopedBook.bookContext },

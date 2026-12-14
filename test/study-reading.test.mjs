@@ -172,3 +172,28 @@ test('vínculo de leitura referencia um hábito ativo e não cria marcação por
   const repeat = await run('vincular hábito de leitura: Livro vinculado | Leitura diária');
   assert.match(repeat.reads[0], /já está salvo/);
 });
+
+test('planejamento de estudos exige duração e aprovação, respeita Agenda e detecta conflito', async () => {
+  const { ctx, run } = example();
+  ctx.enabledModules.push('agenda');
+  ctx.today = '2027-03-01';
+  ctx.now = () => new Date('2027-03-01T12:00:00Z');
+  const events = [{ id:'trabalho', inicio:'2027-03-01T21:00:00Z', fim:'2027-03-01T22:00:00Z', status:'agendado' }];
+  ctx.store = { list: async () => events };
+  await run('criar curso: Curso; criar disciplina: Curso | Área; criar assunto: Área | Tema; criar aula: Tema | Aula pendente');
+  await run('Tenho duas horas livres por dia para estudar.', true);
+  await assert.rejects(run('Organize minhas aulas e revisões desta semana.'), /horários/);
+  await run('disponibilidade de estudo: seg,ter | 18:00 | 21:00', true);
+  await run('detalhar estudo: Aula pendente | 40 | 2027-03-02 | alta', true);
+  await run('Hoje tenho apenas 40 minutos disponíveis.', true);
+  const draft = await prepareBatch(ctx, 'Organize minhas aulas e revisões desta semana.');
+  assert.match(draft.steps[0], /Aula pendente.*40 min.*2027-03-02.*19:00/);
+  assert.match(draft.reads[0], /Tema.*informe a duração/);
+  await assert.rejects(executeBatch(ctx.planner, draft), /Confirme/);
+  events.push({ id:'compromisso', inicio:'2027-03-01T22:00:00Z', fim:'2027-03-01T23:00:00Z', status:'agendado' });
+  await assert.rejects(executeBatch(ctx.planner, draft, true), /Agenda mudou/);
+  await run('Organize minhas aulas e revisões desta semana.', true);
+  const [lesson] = (await ctx.planner.list('topics')).filter(row => row.name === 'Aula pendente');
+  assert.equal(lesson.studyBlock.start,'2027-03-01T23:00:00.000Z');
+  assert.equal((await ctx.planner.list('sessions')).length,0);
+});

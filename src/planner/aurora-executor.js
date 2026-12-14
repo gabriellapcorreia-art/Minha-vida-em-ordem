@@ -185,6 +185,7 @@ export async function prepareBatch(ctx, input) {
 
 export async function executeBatch(planner, plan, approved = false) {
   if (plan.requiresConfirmation && !approved) throw new UserError('Confirme o plano antes de executar.');
+  for (const guard of plan.guards ?? []) await guard();
   const result = (plan.changes.length || plan.legacy?.length) ? await planner.commitAurora(plan.id, plan.changes, plan.legacy, plan.checks) : { applied: 0 };
   return plan.reads ? { ...result, reads: plan.reads } : result;
 }

@@ -1,0 +1,247 @@
+import { UserError } from '../errors.js';
+import { dayInZone, localDateTime, normalize, toInstant } from '../domain.js';
+import { projectedAgenda } from './agenda-rules.js';
+import { periodStart } from './evolution.js';
+import { eventOnDay, number } from './rules.js';
+import { card, editor, el, line, list, entry, options, select } from './fields.js';
+
+const availabilityId = 'bcb31811-2565-4c08-8ebb-5fc73952840b';
+const dayMs = 86400000;
+const next = (day, count = 1) => new Date(Date.parse(day) + count * dayMs).toISOString().slice(0, 10);
+const timeValid = value => /^([01]\d|2[0-3]):[0-5]\d$/.test(value ?? '');
+const dayValid = value => /^\d{4}-\d{2}-\d{2}$/.test(value ?? '') && Number.isFinite(Date.parse(value)) && next(value, 0) === value;
+const dateTime = value => value.replace('T', ' às ');
+const weekdays = ['dom','seg','ter','qua','qui','sex','sab'];
+
+export function studyWeekCommand(text) {
+  const input = normalize(text);
+  const window = /^disponibilidade de estudo\s*:\s*([a-z, ]+)\|\s*(\d{2}:\d{2})\s*\|\s*(\d{2}:\d{2})$/.exec(input);
+  if (window) return { verb: 'window', days: window[1].trim().split(/\s*,\s*/), start: window[2], end: window[3] };
+  const limit = /^(?:hoje tenho apenas|tenho)\s+(\d+|uma|duas|tres|quatro)\s+(horas?|minutos?)\s+(livres por dia para estudar|disponiveis)$/.exec(input);
+  if (limit) return { verb: 'limit', minutes: ({ uma: 1, duas: 2, tres: 3, quatro: 4 }[limit[1]] ?? Number(limit[1])) *
+    (limit[2].startsWith('hora') ? 60 : 1), todayOnly: limit[3] === 'disponiveis' };
+  const detail = /^detalhar estudo\s*:\s*(.+)$/iu.exec(text);
+  if (detail) {
+    const [name, duration, deadline, priority] = detail[1].split('|').map(part => part.trim());
+    return { verb: 'detail', name, duration, deadline, priority };
+  }
+  if (input === 'organize minhas aulas e revisoes desta semana') return { verb: 'plan' };
+  if (input === 'nao consegui estudar ontem. redistribua o conteudo') return { verb: 'plan', redistribute: true };
+  const focus = /^tenho uma prova na proxima semana\. priorize\s+(.+)$/.exec(input);
+  if (focus) return { verb: 'plan', focus: focus[1] };
+  if (/^quais atividades (?:da faculdade )?ainda estao pendentes$/.test(input)) return { verb: 'pending' };
+  return null;
+}
+
+const matches = (a, b) => normalize(a ?? '') === normalize(b ?? '');
+
+function candidates(topics, subjects, courses, reviews, marks) {
+  const subjectMap = new Map(subjects.map(row => [row.id, row]));
+  const courseMap = new Map(courses.map(row => [row.id, row]));
+  const topicMap = new Map(topics.map(row => [row.id, row]));
+  function source(row, topic, kind) {
+    const subject = subjectMap.get(topic?.subject);
+    const course = courseMap.get(subject?.course);
+    if (!topic || topic.archived || subject?.archived || course?.archived) return null;
+    return { row, topic, kind, label: [course?.name, subject?.name, row.name].filter(Boolean).join(' / ') };
+  }
+  return [
+    ...topics.filter(row => !row.done && row.studyState !== 'concluido').map(row => source(row, row, 'topics')),
+    ...reviews.filter(row => row.studyTopic && !row.archived &&
+      !marks.some(mark => mark.reminder === row.id && mark.date === row.date && (mark.done || mark.skipped)))
+      .map(row => source(row, topicMap.get(row.studyTopic), 'reminders')),
+  ].filter(Boolean);
+}
+
+function patch(plan, kind, before, fields, id = before?.id ?? crypto.randomUUID()) {
+  plan.changes.push({ kind, before: before ?? null, id, fields });
+}
+
+function eventSnapshot(rows) {
+  return JSON.stringify(rows.filter(row => !row.arquivado && row.status === 'agendado')
+    .map(row => [row.id,row.inicio,row.fim,row.dia_inteiro]).sort(([a],[b]) => a.localeCompare(b)));
+}
+
+export async function prepareStudyWeek(ctx, action, plan) {
+  const names = ['studyPlanning','topics','subjects','courses','reminders','reminderMarks','studyAssessments','agendaRules','sessions','auroraHistory'];
+  const [settings, topics, subjects, courses, reminders, marks, exams, rules, sessions, history] =
+    await Promise.all(names.map(name => ctx.planner.list(name)));
+  const config = settings.find(row => row.id === availabilityId);
+  const active = candidates(topics, subjects, courses, reminders, marks);
+  if (action.verb === 'window' || action.verb === 'limit') {
+    const dayKeys = [...new Set(action.days)];
+    if (action.verb === 'window' && (!dayKeys.length || dayKeys.some(day => !weekdays.includes(day)) ||
+        !timeValid(action.start) || !timeValid(action.end) || action.end <= action.start)) {
+      throw new UserError('Informe dias (seg,ter,qua,qui,sex,sab,dom), início e fim válidos.');
+    }
+    const fields = action.verb === 'window' ? { windows: { ...config?.windows,
+      ...Object.fromEntries(dayKeys.map(day => [day, { start: action.start, end: action.end }])) } } :
+      { ...(action.todayOnly ? { limitDay: ctx.today, todayMinutes: number(action.minutes,{min:1,max:1440,integer:true}) } :
+        { dailyMinutes: number(action.minutes,{min:1,max:1440,integer:true}) }) };
+    plan.requiresConfirmation = true;
+    patch(plan, 'studyPlanning', config, fields, availabilityId);
+    plan.steps.push(action.verb === 'window' ? dayKeys.join(', ') + ' · ' + action.start + '–' + action.end :
+      fields.todayMinutes ? fields.todayMinutes + ' min somente hoje' : fields.dailyMinutes + ' min por dia');
+    return;
+  }
+  if (action.verb === 'detail') {
+    const selected = active.filter(item => action.source ? item.row.id === action.source : matches(item.row.name, action.name));
+    if (selected.length !== 1) throw new UserError('Informe o título exato de um único conteúdo ou revisão pendente.');
+    const { row, kind } = selected[0];
+    if (!['alta','normal','baixa'].includes(action.priority ?? 'normal') || action.deadline && !dayValid(action.deadline)) {
+      throw new UserError('Confira o prazo e a prioridade (alta, normal ou baixa).');
+    }
+    patch(plan, kind, row, { studyMinutes: number(action.duration ?? '', { min:1,max:1440,integer:true }),
+      ...(action.deadline !== undefined && { studyDeadline: action.deadline }), studyPriority: action.priority ?? 'normal' });
+    plan.requiresConfirmation = true;
+    plan.steps.push('Detalhar · ' + row.name + ' · ' + action.duration + ' min');
+    return;
+  }
+  if (action.verb === 'pending') {
+    (plan.reads ??= []).push(...(active.length ? active.map(item =>
+      item.label + ' · ' + (item.row.studyDeadline || item.row.deadline || 'prazo não informado') + ' · ' +
+      (item.row.studyMinutes ? item.row.studyMinutes + ' min' : 'duração não informada')) : ['Nenhuma atividade pendente.']));
+    return;
+  }
+  if (!ctx.enabledModules.includes('agenda')) throw new UserError('Ative a Agenda para considerar trabalho e compromissos.');
+  if (!config?.windows || !Object.keys(config.windows).length) {
+    throw new UserError('Informe em quais dias e horários pode estudar. Um limite de minutos sozinho não indica horários livres.');
+  }
+  const focus = action.focus && topics.find(row => matches(row.name, action.focus));
+  if (action.focus && !focus) throw new UserError('Informe o assunto da prova pelo título exato e registre a avaliação em Estudos.');
+  if (focus && !exams.some(row => row.topic === focus.id && row.state === 'prevista' &&
+      row.day >= next(periodStart(ctx.today,'semana'),7) && row.day <= next(periodStart(ctx.today,'semana'),13))) {
+    throw new UserError('Registre a data da avaliação da próxima semana em Estudos antes de priorizá-la.');
+  }
+  const through = next(periodStart(ctx.today, 'semana'), 6);
+  const events = await ctx.store.list('agenda');
+  const agenda = await projectedAgenda(rules, events, ctx.today, through);
+  const scheduled = agenda.filter(row => !row.arquivado && row.status === 'agendado');
+  const missed = next(ctx.today, -1);
+  if (action.redistribute && sessions.some(row => row.day === missed)) throw new UserError('Há uma sessão registrada ontem. Revise esse registro antes de declarar o dia sem estudo.');
+  const now = ctx.now?.() ?? new Date();
+  const days = [];
+  for (let day = ctx.today; day <= through; day = next(day)) {
+    const window = config.windows[weekdays[new Date(day).getUTCDay()]];
+    if (!window) continue;
+    try {
+      days.push({ day, start: Math.max(Date.parse(toInstant(day + 'T' + window.start, ctx.zone)), +now),
+        end: Date.parse(toInstant(day + 'T' + window.end, ctx.zone)), used: 0 });
+    } catch (error) {
+      if (!(error instanceof UserError)) throw error;
+    }
+  }
+
+  const past = new Set(active.filter(({row}) => row.studyBlock && Date.parse(row.studyBlock.start) < +now &&
+    !(action.redistribute && row.studyBlock.day === missed)).map(({row}) => row.id));
+  const queue = active.filter(({row}) => !past.has(row.id)).map(item => {
+    const { row, topic, kind } = item;
+    const exam = exams.filter(a => a.state === 'prevista' && a.day >= ctx.today &&
+      [topic.id, topic.parentTopic].includes(a.topic)).sort((a,b) => a.day.localeCompare(b.day))[0];
+    const deadline = [row.studyDeadline || row.deadline, exam && next(exam.day,-1)].filter(Boolean).sort()[0] ?? '';
+    const difficulty = topic.studyState === 'dificuldade' || exams.some(a => a.topic === topic.id && a.maximum > 0 && a.score != null && a.score < a.maximum / 2);
+    const priority = [focus && [topic.id, topic.parentTopic].includes(focus.id) ? 0 : 1,
+      { alta:0, normal:1, baixa:2 }[row.studyPriority] ?? 1, difficulty ? 0 : 1];
+    const earliest = kind === 'reminders' && row.date > ctx.today ? row.date : ctx.today;
+    return { ...item, deadline, priority, earliest };
+  }).sort((a,b) => (a.deadline || '9999').localeCompare(b.deadline || '9999') ||
+    a.priority[0]-b.priority[0] || a.priority[1]-b.priority[1] || a.priority[2]-b.priority[2] || a.label.localeCompare(b.label));
+
+  const retained = new Map(active.filter(({row}) => row.studyBlock).map(({row}) => [row.id,row.studyBlock]));
+  const booked = [];
+  const pending = [];
+  for (const item of queue) {
+    const { row, deadline, label, earliest } = item;
+    if (!Number.isInteger(row.studyMinutes) || row.studyMinutes <= 0) {
+      pending.push(label + ' · informe a duração' + (deadline ? ' · prazo ' + deadline : ''));
+      continue;
+    }
+    let slot;
+    const length = row.studyMinutes * 60000;
+    for (const day of days) {
+      const cap = config.limitDay === day.day ? config.todayMinutes : config.dailyMinutes ?? Infinity;
+      if (day.day < earliest || deadline && day.day > deadline || day.used + row.studyMinutes > cap ||
+          scheduled.some(event => event.dia_inteiro && eventOnDay(event, day.day, value => dayInZone(new Date(value),ctx.zone)))) continue;
+      let start = Math.ceil(day.start / 60000) * 60000;
+      const occupied = [...scheduled.filter(event => !event.dia_inteiro).map(event =>
+        [Date.parse(event.inicio), Date.parse(event.fim || event.inicio)]), ...booked,
+        ...[...retained].filter(([id]) => id !== row.id).map(([,block]) => [Date.parse(block.start),Date.parse(block.end)])]
+        .sort(([a],[b]) => a-b);
+      for (const [from,to] of occupied) {
+        if (start + length <= from) break;
+        if (start <= from || start < to) start = Math.max(start, from === to ? to + 60000 : to);
+      }
+      if (start + length > day.end) continue;
+      day.used += row.studyMinutes;
+      booked.push([start, start + length]);
+      slot = { day:day.day, start:new Date(start).toISOString(), end:new Date(start + length).toISOString() };
+      break;
+    }
+    if (!slot) {
+      pending.push(label + (deadline && deadline < ctx.today ? ' · prazo vencido ' + deadline :
+        ' · sem horário compatível' + (deadline ? ' até ' + deadline : '')));
+      continue;
+    }
+    retained.delete(row.id);
+    const previous = row.studyBlock;
+    plan.steps.push(label + ' · ' + row.studyMinutes + ' min · ' + (deadline ? 'prazo ' + deadline : 'prazo não informado') +
+      ' · ' + (previous ? dateTime(localDateTime(new Date(previous.start),ctx.zone)) + ' → ' : '') +
+      dateTime(localDateTime(new Date(slot.start),ctx.zone)) + '–' + localDateTime(new Date(slot.end),ctx.zone).slice(-5));
+    if (JSON.stringify(previous) !== JSON.stringify(slot)) patch(plan, item.kind, row, { studyBlock:slot });
+  }
+  if (action.redistribute && !history.some(row => row.action === 'study_day_missed' && row.effective === missed)) {
+    patch(plan,'auroraHistory',null,{ action:'study_day_missed', effective:missed, date:now.toISOString() });
+    plan.steps.push('Registrar ausência informada · ' + missed);
+  }
+  if (pending.length) (plan.reads ??= []).push(...pending);
+  if (!plan.changes.length && !plan.steps.length && !pending.length) (plan.reads ??= []).push('Nenhuma atividade pendente para planejar.');
+  if (!plan.changes.length) return;
+  plan.requiresConfirmation = true;
+  const snapshots = [settings, topics, subjects, courses, reminders, marks, exams, rules, sessions, history];
+  (plan.checks ??= []).push(...names.map((kind,i) => ({kind,filter:{},rows:snapshots[i]})));
+  const calendarVersion = eventSnapshot(events);
+  (plan.guards ??= []).push(async () => {
+    if (eventSnapshot(await ctx.store.list('agenda')) !== calendarVersion) {
+      throw new UserError('A Agenda mudou desde a proposta. Gere um novo planejamento.');
+    }
+  });
+}
+
+export async function studyWeekView(ctx, topics, reminders) {
+  const blocks = [...topics,...reminders].filter(row => row.studyBlock && row.studyBlock.day >= ctx.today && !row.done && !row.archived);
+  const review = el('div');
+  review.setAttribute('aria-live','polite');
+  const run = action => prepareStudyWeek(ctx, action, { id:crypto.randomUUID(), changes:[], steps:[], legacy:[] });
+  const propose = editor('', 'Planejar esta semana', {}, async () => {
+    const plan = await run({verb:'plan'});
+    review.replaceChildren(...[...plan.steps,...(plan.reads ?? [])].map(note => el('p',note)));
+    if (plan.changes.length) review.append(editor('', 'Aprovar horários de estudo', {}, async () => {
+      for (const guard of plan.guards ?? []) await guard();
+      await ctx.planner.commitAurora(plan.id,plan.changes,plan.legacy,plan.checks);
+      await ctx.saved('Planejamento de Estudos aprovado.');
+    }));
+  });
+  const availability = editor(line('Dias disponíveis (seg,ter,qua,qui,sex,sab,dom)','days','text','required') +
+    line('Início da disponibilidade','start','time','required') + line('Fim da disponibilidade','end','time','required'),
+  'Salvar disponibilidade', {}, async data => {
+    const action = studyWeekCommand('disponibilidade de estudo: ' + data.days + ' | ' + data.start + ' | ' + data.end);
+    if (!action) throw new UserError('Confira os dias e horários.');
+    const plan = await run(action);
+    await ctx.planner.commitAurora(plan.id,plan.changes);
+    await ctx.saved('Disponibilidade salva.');
+  });
+  const choices = options([...topics.filter(row => !row.done), ...reminders.filter(row => row.studyTopic && !row.archived)]);
+  const details = editor(select('Conteúdo ou revisão','source',choices) + line('Duração estimada (min)','duration','number','required min="1" max="1440"') +
+    line('Prazo informado','deadline','date') + select('Prioridade acadêmica','priority',{normal:'Normal',alta:'Alta',baixa:'Baixa'}),
+  'Salvar dados de planejamento', {}, async data => {
+    const plan = await run({verb:'detail',name:choices.get(data.source),...data});
+    await ctx.planner.commitAurora(plan.id,plan.changes);
+    await ctx.saved('Dados do conteúdo salvos.');
+  });
+  return card('Plano semanal de estudos', availability, ...(choices.size ? [details] : []), propose, review,
+    list(blocks.sort((a,b) => a.studyBlock.start.localeCompare(b.studyBlock.start)), 'Nenhum horário aprovado.', row => {
+      const li = entry(row.name);
+      li.append(el('p',dateTime(localDateTime(new Date(row.studyBlock.start),ctx.zone)) + ' · ' + row.studyMinutes + ' min'));
+      return li;
+    }));
+}

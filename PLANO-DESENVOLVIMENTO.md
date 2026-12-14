@@ -276,3 +276,8 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - Estudos passou a distinguir o dia explicitamente informado como sem estudo de lacunas no histórico. O registro original permanece auditável quando uma sessão retroativa corrige o balanço. A proposta de revisão rejeita uma marcação ou revisão conflitante inserida antes da aprovação.
 - Próximo ponto exato: completar o planejamento semanal de aulas e atividades por disponibilidade em `src/planner/study-commands.js` e na interface de Estudos. A proposta deve mostrar origem, prazo e novos horários antes da aprovação. Exercitar o fluxo em duas sessões e revisar cobertura de fotos no Pote e operações de carreira antes de fechar o Grupo 2.
+
+### Grupo 2 · Planejamento semanal e fechamento
+
+- Estudos propõe blocos da semana pela disponibilidade informada, desconta eventos, trabalho e ocorrências recorrentes da Agenda, respeita limites diários e prazos e apresenta itens com dados faltantes. Dificuldades, avaliações e prioridades registradas orientam a ordenação. A aprovação grava blocos nas origens sem criar sessões realizadas ou duplicar compromissos. O plano compara a Agenda imediatamente antes da gravação e verifica as versões do planejador na transação. Alterações concorrentes do calendário exatamente entre a leitura e a gravação permanecem uma janela de concorrência.
+- Próximo ponto exato: consolidar os fluxos de Carreira e o ciclo das fotos do Pote, aplicando a privacidade existente e ampliando o cenário mensal descartável.
