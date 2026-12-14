@@ -79,7 +79,7 @@ export function lifeView(group) {
           if (kind === 'orcamentos') {
             const budget = categoryBudget({movements:datasets.movimentacoes,bills:datasets.contas,obligations:datasets.obrigacoes,
               invoices:datasets.faturas,cards:datasets.cartoes},row);
-            node.append(el('p','Realizado fora do cartão · ' + currency(budget.actual) + ' · Comprometido no cartão · ' +
+            if (budget) node.append(el('p','Realizado fora do cartão · ' + currency(budget.actual) + ' · Comprometido no cartão · ' +
               currency(budget.committed) + ' · Previsto fora do cartão · ' + currency(budget.expected) +
               ' · Estornos categorizados · ' + currency(budget.credits) + ' · Projeção da categoria · ' + currency(budget.projected) +
               ' · ' + (budget.remaining < 0 ? 'Acima do limite · ' : 'Margem restante · ') + currency(Math.abs(budget.remaining))));

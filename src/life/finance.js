@@ -21,6 +21,9 @@ export function cardCycle(card, purchaseDate) {
 }
 
 export function invoiceBreakdown(invoice, movements, cards = [], invoices = [invoice]) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(invoice.month ?? '')) {
+    return {purchases:0,credits:0,paid:0,plannedPayments:0,remaining:0,credit:0,due:invoice.due || ''};
+  }
   const applies = row => row.invoice === 'faturas:' + invoice.id && row.status !== 'cancelado';
   const index = Number(invoice.month.slice(0,4)) * 12 + Number(invoice.month.slice(5));
   let purchases = 0;
@@ -36,7 +39,7 @@ export function invoiceBreakdown(invoice, movements, cards = [], invoices = [inv
       continue;
     }
     const start = invoices.find(item => row.invoice === 'faturas:' + item.id);
-    if (!start || start.card !== invoice.card) continue;
+    if (!start?.month || start.card !== invoice.card) continue;
     const offset = index - Number(start.month.slice(0,4)) * 12 - Number(start.month.slice(5));
     if (row.invoiceRole === 'estorno') {
       if (offset === 0 && row.status === 'realizado') credits += cents(row.value);
@@ -112,6 +115,7 @@ export function cashProjection(data, month, scope = 'pessoal') {
 }
 
 export function categoryBudget(data, budget) {
+  if (!budget.category || !/^\d{4}-(0[1-9]|1[0-2])$/.test(budget.month ?? '') || !Number.isFinite(budget.value)) return null;
   const scope = financeScope(budget);
   const category = normalize(budget.category);
   const month = budget.month;
@@ -131,7 +135,7 @@ export function categoryBudget(data, budget) {
     if (!row.invoice || row.invoiceRole === 'pagamento' || row.status === 'cancelado' ||
         financeScope(row) !== scope || normalize(categoryOf(row)) !== category) continue;
     const invoice = data.invoices.find(item => row.invoice === 'faturas:' + item.id);
-    if (!invoice || invoice.status === 'cancelado') continue;
+    if (!invoice?.month || invoice.status === 'cancelado') continue;
     const offset = index - Number(invoice.month.slice(0,4)) * 12 - Number(invoice.month.slice(5));
     if (row.invoiceRole === 'estorno' && offset === 0 && row.status === 'realizado') credits += cents(row.value);
     else if (row.type === 'despesa') committed += expensePlan(cents(row.value),row.installments || 1)[offset] ?? 0;
@@ -142,7 +146,7 @@ export function categoryBudget(data, budget) {
 }
 
 export function availableCash(data, today, scope) {
-  const scoped = data.banks.filter(row => financeScope(row) === scope && !row.archived && row.date <= today);
+  const scoped = data.banks.filter(row => financeScope(row) === scope && !row.archived && row.date <= today && Number.isFinite(row.value));
   const accounts = new Map(scoped.map(row => ['saldos:' + row.id,row]));
   const linked = new Set(data.invoices.map(row => 'faturas:' + row.id));
   const realized = data.movements.filter(row => financeScope(row) === scope && row.status === 'realizado' &&

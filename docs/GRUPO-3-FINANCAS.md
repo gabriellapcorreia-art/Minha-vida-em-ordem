@@ -1,0 +1,14 @@
+# Grupo 3 · Primeira etapa de Finanças
+
+| Fluxo | Comportamento de desenvolvimento | Próxima verificação ou entrega |
+| --- | --- | --- |
+| Caixa | Saldo informado ao fim do dia, ajustado por movimentos efetivos posteriores ligados à conta. Limites de cartão e receitas previstas aparecem separadamente | Cobrir transferência entre contas e conciliação de extratos. O saldo informado não é consultado em bancos |
+| Cartões e faturas | Competência calculada por fechamento e vencimento. Compra parcelada, pagamento e estorno têm papéis distintos. A projeção de parcelas futuras não cria faturas novas | Cobrir crédito excedente e estorno repartido por várias competências. Decidir como representar adiantamento de parcelas |
+| Recebíveis e dívidas | Conciliação total ou parcial, com data efetiva e conta. A previsão mantém só a parcela restante. A renegociação guarda o acordo anterior e os pagamentos | Estender correções de acordos já renegociados e registrar encargos discriminados a partir de valores fornecidos |
+| Orçamento | Limite por categoria, competência e esfera. Compromissos no cartão são distintos do caixa. Pagamento da fatura não duplica as compras e só estornos categorizados alteram o orçamento daquela categoria | Desdobrar alertas configuráveis, transferências, investimentos e patrimônio |
+| Recorrência | Contas fixas e assinaturas mantêm as frequências existentes no planejamento. A projeção é derivada, sem lançamentos extras | Cobrir exceções, pausas e reajustes recorrentes com histórico |
+| Aurora | Consultas locais de saldo, fatura, recebíveis, vencimentos e próximos meses. Registros e correções financeiras foram adicionados como operações internas confirmadas | Adicionar variações de comandos e acompanhar desempenho em uso real na futura homologação |
+
+As decisões de cálculo desta etapa são reversíveis. A competência de uma fatura é o mês do vencimento. Quando o dia de vencimento cair até o fechamento, o vencimento é calculado no mês seguinte. Somente dados registrados entram na projeção. O saldo de fim do dia inclui os movimentos daquele dia segundo o valor informado.
+
+A fila de notificações, a homologação privada persistente e o iPhone permanecem em desenvolvimento. Nenhuma operação acessa bancos, movimenta dinheiro ou aciona IA paga.

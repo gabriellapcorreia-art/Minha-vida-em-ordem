@@ -340,3 +340,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - Renegociação de dívida na Aurora exige valor acordado, vencimento, parcelas e motivo. Preserva os pagamentos efetivos e transfere só a previsão pendente para um novo acordo vinculado. O histórico não é apagado. A regressão da criação de ocorrência recorrente pela interface foi corrigida.
 - Próximo ponto exato: homologar pela interface móvel o ciclo de Finanças com cadastros fictícios e conferir recibos, juros informados e recorrências com renegociação. Em seguida, avançar para o Universo dos Filhos, mantendo Saúde Intestinal no planejamento.
+
+- A matriz inicial de [Finanças](docs/GRUPO-3-FINANCAS.md) separa o que foi implementado das próximas verificações. O teste móvel inclui cadastro de conta, saldo e orçamento e consulta da mesma gravação por outra sessão autenticada. Dados antigos incompletos continuam editáveis sem invalidar o painel.
+- Próxima retomada: em `src/life/finance.js`, completar crédito excedente, exceções de recorrência e transferência entre contas. Em seguida, revisar o isolamento de dados de menores ao abrir Universo dos Filhos. Não alterar a política provisória de anexos.

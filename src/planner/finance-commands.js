@@ -68,11 +68,12 @@ export async function prepareFinance(ctx, action, plan) {
   }
   const describeBudget = row => {
     const result = categoryBudget(data,row);
+    if (!result) return 'Orçamento incompleto. Preencha categoria, competência e limite.';
     return row.category + ' · limite ' + money(result.limit) + ' · projetado ' + money(result.projected) +
       ' · ' + (result.remaining < 0 ? 'acima do limite ' : 'margem ') + money(Math.abs(result.remaining));
   };
   if (action.query === 'categoria') {
-    const row = budgets.find(item => item.month === month && financeScope(item) === scope && normalize(item.category) === action.category);
+    const row = budgets.find(item => item.month === month && financeScope(item) === scope && normalize(item.category ?? '') === action.category);
     reply(row ? describeBudget(row) : 'Sem orçamento registrado para essa categoria no mês.');
     return;
   }
@@ -90,7 +91,7 @@ export async function prepareFinance(ctx, action, plan) {
     const [category,value,competency = month,scope = 'pessoal'] = action.parts;
     const fields = await lifeFields('orcamentos',{name:category,category,value:parseMoney(value),month:competency,scope});
     const before = budgets.find(row => row.month === fields.month && financeScope(row) === fields.scope &&
-      normalize(row.category) === normalize(fields.category));
+      normalize(row.category ?? '') === normalize(fields.category));
     plan.requiresConfirmation = true;
     plan.changes.push({kind:'orcamentos',id:before?.id ?? crypto.randomUUID(),before:before ?? null,fields,
       validate:(row,list) => validateLifeRecord('orcamentos',row,list)});
