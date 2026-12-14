@@ -493,6 +493,13 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   await executeBatch(p1,delay,true);
   assert.deepEqual((await p2.list('cuidados')).filter(row => row.origin === anchor.id).map(row => [row.date,row.status]),
     [[offset(7),'cancelado'],[offset(8),'previsto']]);
+  const revision = await prepareBatch(forecastCtx,'Replanejar etapa capilar: Lavagem para adiamento fictício | ' + offset(7) + ' | 3 dias');
+  await assert.rejects(executeBatch(p1,revision),/Confirme/);
+  await executeBatch(p1,revision,true);
+  const adjusted = await p2.list('cuidados');
+  assert.equal(adjusted.find(row => row.id === anchor.id).until,offset(7));
+  assert.ok(adjusted.some(row => row.seriesRoot === anchor.id && row.date === offset(7) && row.intervalDays === 3));
+
 
 
   console.log('Persistência, sessões, backup com foto, monitor sem app e prévia autenticada verificados.');

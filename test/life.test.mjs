@@ -417,3 +417,21 @@ test('comparação física lê somente exercícios realizados e mantém ausênci
   assert.match(lines,/Peso: 60 kg · anterior: sem registro/);
   assert.doesNotMatch(lines,/99 kg|Cintura:/);
 });
+
+test('replanejamento capilar com vigência mantém previsão histórica e exceções realizadas', async () => {
+  const planner = store();
+  const {prepareBatch,executeBatch} = await import('../src/planner/aurora-executor.js');
+  const ctx = {planner,today:'2027-01-05',enabledModules:['beleza']};
+  const root = await planner.save('cuidados',{name:'Lavagem de teste',date:'2027-01-01',type:'lavagem',status:'realizado',intervalDays:2});
+  await planner.save('cuidados',{name:'Nutrição realizada',date:'2027-01-07',type:'nutricao',status:'realizado',origin:root.id});
+  const replan = await prepareBatch(ctx,'Replanejar etapa capilar: Lavagem de teste | 2027-01-07 | 3 dias');
+  await assert.rejects(executeBatch(planner,replan),/Confirme/);
+  await executeBatch(planner,replan,true);
+  const query = async date => (await executeBatch(planner,await prepareBatch(ctx,'Qual a etapa capilar de ' + date + '?'))).reads.join(' ');
+  assert.match(await query('2027-01-01'),/Lavagem de teste \(realizado\)/);
+  assert.match(await query('2027-01-05'),/Lavagem de teste \(previsto\)/);
+  assert.match(await query('2027-01-07'),/Nutrição realizada \(realizado\)/);
+  assert.doesNotMatch(await query('2027-01-07'),/Lavagem de teste/);
+  assert.match(await query('2027-01-09'),/Dia sem lavagem/);
+  assert.match(await query('2027-01-10'),/Lavagem de teste \(previsto\)/);
+});

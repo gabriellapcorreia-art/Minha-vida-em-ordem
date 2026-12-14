@@ -24,3 +24,5 @@ O cenário descartável foi ampliado para a correção aprovada de utilização 
 Adiamentos individuais aprovados registram uma exceção para a data anterior e impedem sobreposição com outra ocorrência da série. Replanejamento a partir de uma data de vigência e atualização de etapas vinculadas à Agenda continuam em aberto.
 
 Check-ups e acompanhamentos ginecológicos são tipos de atendimento. Alterações autenticadas de atendimentos já vinculados são transacionais com a Agenda, preservam o identificador e a duração informada quando houver horário. A fila ignora lembretes de atendimentos cancelados ou realizados. A rotina de medicamentos continua baseada nas orientações registradas.
+
+O replanejamento com vigência mantém o segmento anterior da série e preserva as exceções históricas. A interface e a Aurora apresentam a proposta antes da gravação. Séries vinculadas à Agenda ainda exigem tratamento específico.

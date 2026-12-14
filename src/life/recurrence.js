@@ -4,7 +4,7 @@ const distance = (from,to) => Math.round((Date.parse(to) - Date.parse(from)) / 8
 export const hairCare = new Set(['hidratacao','nutricao','reconstrucao','acidificacao','lamelar','lavagem']);
 
 export function routineOccurs(row, day) {
-  if (!row.date || day < row.date || row.status === 'cancelado' || row.status === 'arquivado') return false;
+  if (!row.date || row.until && day >= row.until || day < row.date || row.status === 'cancelado' || row.status === 'arquivado') return false;
   if (day === row.date) return true;
   if (row.origin) return false;
   const elapsed = distance(row.date,day);
@@ -17,6 +17,11 @@ export function routineOccurs(row, day) {
 }
 
 export function nextRoutine(row, day) {
+  const date = forecast(row,day);
+  return row.until && date >= row.until ? '' : date;
+}
+
+function forecast(row, day) {
   if (!row.date || row.status === 'cancelado' || row.status === 'arquivado') return '';
   if (row.date > day) return row.date;
   const elapsed = distance(row.date,day);
@@ -36,6 +41,6 @@ export function nextRoutine(row, day) {
 export function routineToday(rows,day) {
   const children = rows.filter(row => row.origin && row.date === day);
   const replaced = new Set(children.map(row => row.origin));
-  return [...rows.filter(row => !row.origin && !replaced.has(row.id) && routineOccurs(row,day)),
+  return [...rows.filter(row => !row.origin && !replaced.has(row.seriesRoot ?? row.id) && routineOccurs(row,day)),
     ...children.filter(row => !['cancelado','arquivado'].includes(row.status))];
 }

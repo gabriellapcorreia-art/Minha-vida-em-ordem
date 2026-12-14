@@ -1,3 +1,4 @@
+import { prepareCareReplan } from './care-replan.js';
 import { fitnessMeasurements, fitnessReport, fitnessSummary } from './fitness-summary.js';
 import { prepareHouse } from './house.js';
 import { hairCare, nextRoutine, routineToday } from './recurrence.js';
@@ -189,7 +190,23 @@ export function lifeView(group) {
             const next = nextRoutine(row,ctx.today);
             node.append(el('p','Última execução: ' + (last || 'sem registro') + ' · Próxima previsão: ' + (next || 'sem previsão')));
           }
-          if (row.date && (row.intervalDays || row.recurring && row.recurring !== 'nenhuma') && !['arquivado','cancelado'].includes(row.status) && ['familia', 'cuidados', 'tarefasdomesticas', 'espiritual'].includes(kind)) {
+          if (kind === 'cuidados' && hairCare.has(row.type) && row.date && !row.origin && !row.until && !row.scheduled &&
+              (row.intervalDays || row.recurring && row.recurring !== 'nenhuma') && !['cancelado','arquivado'].includes(row.status)) {
+            const review = el('div');
+            review.setAttribute('aria-live','polite');
+            node.append(editForm('Replanejar próximas etapas',
+              line('Vigência','date','date','required') + line('Intervalo em dias','interval','number','required min="1" max="365"'),
+              'Propor mudança',{date:ctx.today,interval:row.intervalDays},async data => {
+                review.replaceChildren();
+                const plan = {changes:[],steps:[]};
+                await prepareCareReplan(ctx,{name:row.name,date:data.date,interval:Number(data.interval)},plan);
+                review.append(el('p',plan.steps[0]),editor('', 'Aplicar replanejamento', {}, async () => {
+                  await ctx.planner.commitAurora(crypto.randomUUID(),plan.changes,[],plan.checks);
+                  await ctx.saved('Cronograma replanejado.');
+                }));
+              }),review);
+          }
+          if (row.date && !row.until && (row.intervalDays || row.recurring && row.recurring !== 'nenhuma') && !['arquivado','cancelado'].includes(row.status) && ['familia', 'cuidados', 'tarefasdomesticas', 'espiritual'].includes(kind)) {
             node.append(editor('', 'Criar próxima ocorrência', {}, async () => {
               if (kind === 'familia') {
                 const plan = await familyOccurrencePlan(ctx,row);

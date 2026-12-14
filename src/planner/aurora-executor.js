@@ -1,3 +1,4 @@
+import { careReplanCommand, prepareCareReplan } from '../life/care-replan.js';
 import { houseCommand, prepareHouse } from '../life/house.js';
 import { fitnessMeasurements, fitnessQuery, fitnessReport, fitnessSummary } from '../life/fitness-summary.js';
 import { hairCare, routineToday } from '../life/recurrence.js';
@@ -23,6 +24,8 @@ const days = { hoje: 0, amanha: 1 };
 const frequencies = { diariamente: 'diaria', semanalmente: 'semanal', mensalmente: 'mensal' };
 
 export function parseOperation(text) {
+  const replan = careReplanCommand(text);
+  if (replan) return replan;
   const house = houseCommand(text);
   if (house) return house;
   const careEdit = text.match(/^ajustar etapa capilar\s*:\s*([^|]+)\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(\S+)$/iu);
@@ -88,7 +91,7 @@ export async function prepareBatch(ctx, input) {
   if (new Set(parts.map(normalize)).size !== parts.length) throw new UserError('Há comandos repetidos na mesma mensagem.');
   const specs = parts.map(part => {
     const parsed = parseOperation(part);
-    if (['daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel','care-today','fitness-report','house-complete','care-edit'].includes(parsed?.type)) return parsed;
+    if (['daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel','care-today','fitness-report','house-complete','care-edit','care-replan'].includes(parsed?.type)) return parsed;
     const action = ctx.planner.canCommitMixed && legacyCommand(part, ctx.today);
     return action ? { type: 'legacy', action } : parsed;
   });
@@ -106,6 +109,10 @@ export async function prepareBatch(ctx, input) {
           ...fitnessMeasurements(workouts,exercises,measurements,ctx.today,action.period));
         break;
       }
+      case 'care-replan':
+        moduleEnabled(ctx,'beleza');
+        await prepareCareReplan(ctx,action,plan);
+        break;
       case 'care-edit': {
         moduleEnabled(ctx,'beleza');
         if (!validDate(action.day) || action.day < ctx.today ||
@@ -125,8 +132,8 @@ export async function prepareBatch(ctx, input) {
         }
         const newFields = { type:action.stage, name:'Capilar · ' + action.stage };
         if (action.destination) {
-          const origin = row.origin ?? (recurring ? row.id : '');
-          if (origin && routineToday(rows,action.destination).some(item => item.id === origin || item.origin === origin)) {
+          const origin = row.origin ?? (recurring ? row.seriesRoot ?? row.id : '');
+          if (origin && routineToday(rows,action.destination).some(item => (item.seriesRoot ?? item.id) === origin || item.origin === origin)) {
             throw new UserError('Já há uma etapa desta série na data de destino.');
           }
           (plan.checks ??= []).push({kind:'cuidados',filter:{},rows});
@@ -141,7 +148,7 @@ export async function prepareBatch(ctx, input) {
         } else if (recurring) {
           (plan.checks ??= []).push({kind:'cuidados',before:row});
           const fields = await lifeFields('cuidados',{...row,...newFields,date:action.day,intervalDays:'',recurring:'nenhuma',status:'previsto'});
-          plan.changes.push({...create('cuidados',{...fields,origin:row.id}),validate:(item,list) => validateLifeRecord('cuidados',item,list)});
+          plan.changes.push({...create('cuidados',{...fields,origin:row.seriesRoot ?? row.id}),validate:(item,list) => validateLifeRecord('cuidados',item,list)});
         } else {
           plan.changes.push(update('cuidados',row,newFields));
         }
