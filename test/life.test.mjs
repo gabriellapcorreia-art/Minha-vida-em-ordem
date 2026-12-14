@@ -480,3 +480,22 @@ test('correção menstrual conserva a observação anterior em backup privado se
   assert.equal(correction.previous.intensity,2);
   assert.equal((await reopened.list('reminders')).length,0);
 });
+
+test('Diário privado arquiva e reativa sem perder texto ou apresentar entradas arquivadas na lista da Aurora', async () => {
+  const planner = store();
+  const {prepareBatch,executeBatch} = await import('../src/planner/aurora-executor.js');
+  const ctx = {planner,today:'2027-07-01',enabledModules:['pessoal']};
+  const row = await saveLife(ctx,'diario',{name:'Reflexão fictícia privada',date:ctx.today,type:'reflexao',
+    mood:'bom',note:'Observação fictícia anterior'});
+  const run = async (command,confirmed) => executeBatch(planner,await prepareBatch(ctx,command),confirmed);
+  await run('editar diario: Reflexão fictícia privada | note=Observação corrigida fictícia',true);
+  await assert.rejects(run('arquivar diario: Reflexão fictícia privada'),/Confirme/);
+  await run('arquivar diario: Reflexão fictícia privada',true);
+  assert.match((await run('consultar diario')).reads[0],/0 registro/);
+  assert.match((await run('consultar diario: Reflexão fictícia privada')).reads[0],/Arquivada.*Observação corrigida fictícia/);
+  await run('reativar diario: Reflexão fictícia privada',true);
+  const restored = (await planner.list('diario')).find(entry => entry.id === row.id);
+  assert.equal(restored.archived,false);
+  assert.equal(restored.note,'Observação corrigida fictícia');
+  assert.ok((await planner.list('auroraHistory')).some(entry => entry.target === row.id && entry.previousText === 'Observação fictícia anterior'));
+});

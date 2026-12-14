@@ -365,6 +365,7 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   await verifyMobile(config, accounts[0], p2, otherStore);
   assert.ok(!(await pB.list('documentos')).some(row => row.name.startsWith('Foto física fictícia')));
   assert.ok(!(await pB.list('medidas')).some(row => row.name === 'Medida corporal móvel fictícia'));
+  assert.ok(!(await pB.list('diario')).some(row => row.name === 'Diário móvel fictício'));
 
   const another = client(config.base, config.key);
   unlock(await another.auth.signInWithPassword(accounts[1]));
@@ -597,7 +598,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await page.getByRole('heading', { name: 'Olá, Perfil fictício' }).waitFor({ timeout: 10000 });
     await page.waitForFunction(() => navigator.serviceWorker.getRegistration().then(Boolean));
     const [settings] = await otherDevice.list('experience');
-    await otherDevice.save('experience', { nickname: 'Perfil sincronizado', enabled:[...new Set([...settings.enabled,'filhos','fitness','documentos'])] }, settings.id);
+    await otherDevice.save('experience', { nickname: 'Perfil sincronizado', enabled:[...new Set([...settings.enabled,'filhos','fitness','documentos','pessoal'])] }, settings.id);
     await page.getByRole('button', { name: 'Atualizar dados' }).click();
     await page.getByText('Dados sincronizados.', { exact: true }).waitFor();
     await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
@@ -669,6 +670,19 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     assert.ok(schoolRows.every(row => row.document === 'documentos:' + schoolDoc.id));
     console.log('Interface móvel registrou modalidades familiares em espaços distintos e preservou as referências.');
 
+
+    const privateEntry = await otherDevice.save('diario',{name:'Diário móvel fictício',date:todayMobile,type:'diario',
+      mood:'bom',note:'Texto fictício de teste'});
+    await page.locator('nav a[href="#pessoal"]').click();
+    const diaryEntry = page.getByRole('heading',{name:privateEntry.name,exact:true}).locator('..');
+    await diaryEntry.getByText('Arquivar entrada',{exact:true}).click();
+    await diaryEntry.getByRole('button',{name:'Confirmar arquivo',exact:true}).click();
+    await diaryEntry.getByText('Entrada arquivada',{exact:true}).waitFor();
+    assert.equal((await otherDevice.list('diario')).find(row => row.id === privateEntry.id).archived,true);
+    await diaryEntry.getByText('Reativar entrada',{exact:true}).click();
+    await diaryEntry.getByRole('button',{name:'Confirmar reativação',exact:true}).click();
+    await diaryEntry.getByText('Entrada arquivada',{exact:true}).waitFor({state:'detached'});
+    assert.equal((await otherDevice.list('diario')).find(row => row.id === privateEntry.id).note,'Texto fictício de teste');
 
     await page.locator('nav a[href="#documentos"]').click();
     const photoNames = ['Foto física fictícia inicial','Foto física fictícia substituta'];

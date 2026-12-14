@@ -1,3 +1,4 @@
+import { diaryAudit } from './private-diary.js';
 import { UserError } from '../errors.js';
 import { nextDay, normalize, toInstant } from '../domain.js';
 import { number, safeLink } from '../planner/rules.js';
@@ -137,6 +138,12 @@ export function validateHouseEdit(row, before, rows) {
 
 export async function saveLife(ctx, kind, input, id, identity = {}, before) {
   const values = await lifeFields(kind, input);
+  if (kind === 'diario' && before?.id === id && id && Object.entries(values).some(([key,value]) => value !== (before[key] ?? ''))) {
+    await ctx.planner.commitAurora(crypto.randomUUID(),[
+      {kind,id,before,fields:values},diaryAudit(before,'edit',ctx.today),
+    ]);
+    return {...before,...values};
+  }
   if (kind === 'tarefasdomesticas') {
     for (const field of ['habit','restock']) {
       if (input[field] === undefined) values[field] = before?.[field] ?? '';

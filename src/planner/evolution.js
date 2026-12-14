@@ -193,7 +193,7 @@ export async function evolution(ctx) {
         report.current.trainingDays + ' dia(s) com treino realizado · ' + rows.filter(row => row.status === 'previsto').length + ' planejado(s) · ' +
         rows.filter(row => row.status === 'cancelado').length + ' cancelado(s)')] : []),
       metric('Hidratação', hydration.filter(row => !row.archived && within(row.date)), rows => rows.reduce((n, row) => n + row.volume, 0) + ' ml registrados'),
-      metric('Desenvolvimento pessoal', diary.filter(row => within(row.date)), rows => rows.length + ' registro(s)'),
+      metric('Desenvolvimento pessoal', diary.filter(row => !row.archived && within(row.date)), rows => rows.length + ' registro(s)'),
       metric('Autocuidado', care.filter(row => within(row.date)), rows => rows.filter(row => row.status === 'realizado').length + ' realizado(s) de ' + rows.length + ' registro(s)'),
       metric('Casa', home.filter(row => within(row.date)), rows => rows.filter(row => row.status === 'realizado').length + ' realizado(s) de ' + rows.length + ' registro(s)'),
       ...bundles.map(([name, rows]) => metric(name, rows.filter(row => within(row.date || row.due)), values => values.length + ' registro(s)')),

@@ -1,3 +1,4 @@
+import { diaryArchive } from './private-diary.js';
 import { prepareCareReplan, completeCare } from './care-replan.js';
 import { fitnessMeasurements, fitnessReport, fitnessSummary } from './fitness-summary.js';
 import { prepareHouse } from './house.js';
@@ -155,7 +156,15 @@ export function lifeView(group) {
               await ctx.saved('Registro de hidratação atualizado.');
             }));
           }
-          if (kind === 'diario' && ctx.enabledModules.includes('conquistas')) {
+          if (kind === 'diario') {
+            if (row.archived) node.append(el('p','Entrada arquivada'));
+            node.append(editForm(row.archived ? 'Reativar entrada' : 'Arquivar entrada','',
+              row.archived ? 'Confirmar reativação' : 'Confirmar arquivo',{},async () => {
+                await ctx.planner.commitAurora(crypto.randomUUID(),diaryArchive(row,!row.archived,ctx.today));
+                await ctx.saved(row.archived ? 'Entrada reativada.' : 'Entrada arquivada.');
+              }));
+          }
+          if (kind === 'diario' && !row.archived && ctx.enabledModules.includes('conquistas')) {
             node.append(editor('', 'Celebrar no Pote', {}, async () => {
               await celebrateEntry(ctx, row);
               await ctx.saved('Conquista registrada no Pote.');

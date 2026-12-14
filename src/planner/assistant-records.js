@@ -1,3 +1,4 @@
+import { diaryArchive, diaryAudit } from '../life/private-diary.js';
 import { materializeAgenda } from './agenda-rules.js';
 import { UserError } from '../errors.js';
 import { localDateTime, nextDay, normalize, toInstant } from '../domain.js';
@@ -11,7 +12,7 @@ export function parseRecordCommand(text) {
   const meal = /^(?:regist(?:re|rar) (?:uma )?refei[çc][ãa]o|comi)\s*:?\s+([^|]+?)(?:\s+às\s+(\d{2}:\d{2}))?$/iu.exec(text.trim());
   if (meal) return {type:'records',verb:'criar',kinds:['refeicoes'],
     detail:'Refeição | data=hoje | food=' + meal[1].trim() + (meal[2] ? ' | time=' + meal[2] : '')};
-  const match = text.match(/^(consultar|mostrar|criar|adicionar|editar|corrigir|concluir|finalizar|reagendar|adiar|cancelar|arquivar|repetir)\s+(?:em\s+)?(área\s+|area\s+)?([^:]+?)(?:\s*:\s*(.+))?$/iu);
+  const match = text.match(/^(consultar|mostrar|criar|adicionar|editar|corrigir|concluir|finalizar|reagendar|adiar|cancelar|arquivar|reativar|repetir)\s+(?:em\s+)?(área\s+|area\s+)?([^:]+?)(?:\s*:\s*(.+))?$/iu);
   if (!match) return null;
   const target = normalize(match[3]);
   const candidates = [...catalog].filter(([kind, meta]) => [normalize(kind), normalize(meta.label)].includes(target));
@@ -114,7 +115,12 @@ export async function prepareRecordCommand(ctx, action, plan) {
   const rows = (await ctx.planner.list(kind)).filter(row => (!scope || row.area === scope.id) && (!child || row.child === 'dependentes:' + child.id));
   if (action.verb === 'consultar') {
     if (Object.keys(fields).length) throw new UserError('A consulta aceita apenas título e escopo.');
-    const selected = name ? [unique(rows, name)] : rows;
+    const selected = name ? [unique(rows, name)] : kind === 'diario' ? rows.filter(row => !row.archived) : rows;
+    if (kind === 'diario' && name) {
+      const [entry] = selected;
+      (plan.reads ??= []).push([entry.name,entry.date,entry.archived ? 'Arquivada' : '',entry.note].filter(Boolean).join(' · '));
+      return;
+    }
     plan.reads ??= [];
     plan.reads.push((scope?.name ?? meta.label) + ' · ' + selected.length + ' registro(s)' +
       (selected.length ? ' · ' + selected.slice(0, 5).map(row => row.name).join(', ') : ''));
@@ -125,6 +131,13 @@ export async function prepareRecordCommand(ctx, action, plan) {
   const occurrence = (kids || house || kind === 'cuidados') && fields.ocorrencia && dateValue(fields.ocorrencia,ctx.today);
   if (occurrence) delete fields.ocorrencia;
   const old = action.verb === 'criar' ? null : unique(occurrence ? rows.filter(row => row.date === occurrence) : rows,name);
+  if (kind === 'diario' && ['arquivar','reativar'].includes(action.verb)) {
+    if (Object.keys(fields).length) throw new UserError('Informe apenas o título da entrada.');
+    plan.changes.push(...diaryArchive(old,action.verb === 'arquivar',ctx.today));
+    plan.requiresConfirmation = true;
+    plan.steps.push(action.verb + ' entrada privada · ' + old.name);
+    return;
+  }
   if (kids && action.verb === 'repetir') {
     const next = await familyOccurrencePlan(ctx,old);
     plan.changes.push(...next.changes);
@@ -192,6 +205,7 @@ export async function prepareRecordCommand(ctx, action, plan) {
   if (kids && old?.scheduled) plan.legacy.push(await lifeAgendaPatch(ctx,old,validated,'Filhos'));
   plan.requiresConfirmation = true;
   plan.steps.push(action.verb + ' ' + name + (scope ? ' · ' + scope.name : ''));
+  if (kind === 'diario' && old) plan.changes.push(diaryAudit(old,'edit',ctx.today));
   if (kids && old) plan.changes.push(familyAudit(old,ctx.today));
   if (old && ['cuidados','utilizacoes','atendimentos','sintomas'].includes(kind)) plan.changes.push(lifeCorrection(kind,old,ctx.today));
   plan.changes.push({ kind, id: old?.id ?? crypto.randomUUID(), before: old, fields: validated, validate: (row, list) => {
