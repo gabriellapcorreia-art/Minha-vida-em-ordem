@@ -73,3 +73,23 @@ test('aulas pertencem ao assunto e a seleção explícita desambigua uma leitura
   await executeBatch(ctx.planner, progress);
   assert.equal((await ctx.planner.list('books')).find(row => row.name === 'Segundo').current, 10);
 });
+
+test('avaliação separa nota de estudo e conserva a nota original após revisão confirmada', async () => {
+  const { ctx, run } = example();
+  await run('criar curso: Formação; criar disciplina: Formação | Área; criar assunto: Área | Fundamentos');
+  await assert.rejects(run('criar avaliação: Inválida | Fundamentos | 2027-02-30'), /data/);
+  await run('criar avaliação: Prova | Fundamentos | 2027-03-03');
+  assert.match((await run('consultar avaliação: Prova')).reads[0], /Sem nota registrada/);
+  await assert.rejects(run('registrar nota avaliação: Prova | 7 | 10'), /ainda não ocorreu/);
+  ctx.today = '2027-03-03';
+  await assert.rejects(run('registrar nota avaliação: Prova | 11 | 10'), /valor numérico/);
+  await run('registrar nota avaliação: Prova | 7,5 | 10');
+  await assert.rejects(run('revisar nota avaliação: Prova | 8 | 10 | Conferência'), /Confirme/);
+  assert.equal((await ctx.planner.list('studyAssessments'))[0].score, 7.5);
+  await run('revisar nota avaliação: Prova | 8 | 10 | Conferência', true);
+  const [assessment] = await ctx.planner.list('studyAssessments');
+  assert.deepEqual([assessment.score, assessment.state], [8, 'revisada']);
+  const revisions = (await ctx.planner.list('auroraHistory')).filter(row => row.action === 'assessment_score');
+  assert.deepEqual(revisions.map(row => [row.priorScore, row.score, row.reason]), [[null,7.5,''],[7.5,8,'Conferência']]);
+  assert.equal((await ctx.planner.list('sessions')).length, 0);
+});

@@ -42,6 +42,7 @@ async function database(t) {
   await db.exec(await readFile(new URL('../supabase/migrations/20261213180000_agenda_rules.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261213190000_conquistas_historico.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261213193000_carreira.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261214160000_avaliacoes.sql', import.meta.url), 'utf8'));
   await db.query('insert into auth.users(id) values ($1), ($2)', [a, b]);
   // Concede SELECT para verificar a política em si, independentemente da configuração de grants do gateway.
   await db.exec('grant select on public.test_notes to anon');
@@ -241,7 +242,7 @@ test('personalização isola áreas configuráveis e espaços de filhos', async 
 test('espaço persistente faz CAS e confirma novamente o mesmo ID sem duplicar', async t => {
   const db = await database(t);
   const id = 'ae000000-0000-4000-8000-000000000013';
-  const registry = JSON.stringify({ experience: [{ name: 'Fictício' }], tasks: [{ name: 'Fictício' }] });
+  const registry = JSON.stringify({ experience: [{ name: 'Fictício' }], tasks: [{ name: 'Fictício' }], studyAssessments: [{ name: 'Avaliação fictícia', score: 8 }] });
   const run = (owner, target, revision, key, payload = registry) => asUser(db, owner,
     'select mvo_commit_workspace($1,$2,$3,$4) as result', [target, revision, key, payload]);
   await assert.rejects(run(b, a, 0, id), { code: '42501' });

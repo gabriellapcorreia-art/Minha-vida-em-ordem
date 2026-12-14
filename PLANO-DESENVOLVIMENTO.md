@@ -254,3 +254,7 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 ### Retomada após interrupção
 
 - O remoto continha oito commits após o checkpoint de 210 testes. A cópia local também continha aulas, conteúdos e contexto de leitura ainda sem commit. A CI mais recente parara no texto do estado vazio do Pote, antes da integração. A mensagem inicial voltou a ser exibida quando nenhum filtro foi aplicado.
+
+- O checkpoint de recuperação `0ee2669` passou no GitHub Actions, incluindo Chromium e Supabase descartável. O cenário mensal foi verificado com duas sessões fictícias.
+- Estudos ganhou avaliações privadas independentes das sessões, com situação, nota, escala, comparação mensal e histórico de correções. A Aurora exige confirmação para revisar uma nota ou cancelar uma avaliação. O vínculo referencia o mesmo compromisso de Estudos na Agenda, sem criar outro. A migração inclui avaliações no workspace privado e no backup existente.
+- Próximo ponto exato: ampliar a retrospectiva por categoria e permitir vínculos com registros de carreira no Pote. Em seguida, completar gráficos e fluxos restantes de Estudos e Biblioteca e repetir a validação integrada antes de encerrar o Grupo 2.

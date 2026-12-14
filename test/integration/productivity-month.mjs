@@ -17,6 +17,8 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   assert.ok((await second.list('topics')).some(row => row.name === 'Unidade fictícia' && row.parentTopic));
 
   await run(month + '07', 'agendar prova: Temas de avaliação | 2027-04-20 | 14:00');
+  await run(month + '07', 'criar avaliação: Avaliação mensal | Temas de avaliação | 2027-04-20');
+  await run(month + '07', 'vincular agenda avaliação: Avaliação mensal | Prova · Temas de avaliação');
   await assert.rejects(run(month + '09', 'Não consegui estudar ontem. Reorganize meu planejamento.'), /Confirme/);
   await run(month + '09', 'Não consegui estudar ontem. Reorganize meu planejamento.', true);
   await run(month + '11', 'cadastrar livro: Livro do mês; retomar livro: Livro do mês; Li dez páginas hoje');
@@ -44,6 +46,15 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   await executeBatch(first, scopedBook);
   await executeBatch(first, await prepareBatch({ ...context(month + '20'), currentBook: scopedBook.bookContext },
     'Terminei esse livro e dou cinco estrelas.'));
+
+  await run(month + '20', 'registrar nota avaliação: Avaliação mensal | 7 | 10', false, second, otherStore);
+  const correction = 'revisar nota avaliação: Avaliação mensal | 8 | 10 | Conferência da nota';
+  await assert.rejects(run(month + '21', correction), /Confirme/);
+  assert.equal((await second.list('studyAssessments')).find(row => row.name === 'Avaliação mensal').score, 7);
+  await run(month + '21', correction, true);
+  const assessment = (await second.list('studyAssessments')).find(row => row.name === 'Avaliação mensal');
+  assert.equal(assessment.score, 8);
+  assert.ok((await otherStore.list('agenda')).some(row => row.id === assessment.agendaId));
 
   await run(month + '23', 'registrar conquista: Certame fictício | 2027-04-20 | Prova revisada');
   await run(month + '24', 'corrigir conquista: Certame fictício | Prova revisada', false, second, otherStore);

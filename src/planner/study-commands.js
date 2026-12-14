@@ -1,3 +1,4 @@
+import { assessmentCommand, prepareAssessment } from './study-assessments.js';
 import { dayInZone } from '../domain.js';
 import { eventOnDay } from './rules.js';
 import { prepareCareer } from './career.js';
@@ -14,6 +15,8 @@ const dateFor = (word, today) => word === 'ontem' ? yesterday(today) : today;
 export function studyCommand(text) {
   const input = text.trim().replace(/[.!?]$/, '');
   const fixed = normalize(input);
+  const assessment = assessmentCommand(input);
+  if (assessment) return { type: 'study', verb: 'assessment', assessment };
   const study = /^estudei\s+(\d+|uma|duas|tres|quatro|cinco)\s+(horas?|minutos?)\s+de\s+(.+?)\s+(hoje|ontem)$/u.exec(fixed);
   if (study) return { type: 'study', verb: 'record', minutes: quantity(study[1]) * (study[2].startsWith('hora') ? 60 : 1), title: study[3], day: study[4] };
   const questions = /^fiz\s+(\d+)\s+questoes\s+e\s+acertei\s+(\d+)(?:\s+em\s+(.+))?$/u.exec(fixed);
@@ -46,6 +49,7 @@ function future(day, duration) {
 
 export async function prepareStudy(ctx, action, plan) {
   if (!ctx.enabledModules.includes('estudos')) throw new UserError('Ative Estudos para usar este comando.');
+  if (action.verb === 'assessment') return prepareAssessment(ctx, action.assessment, plan);
   if (action.verb === 'career') return prepareCareer(ctx, action, plan);
   const [courses, subjects, topics, sessions, reminders, marks] = await Promise.all(
     ['courses','subjects','topics','sessions','reminders','reminderMarks'].map(async kind => {

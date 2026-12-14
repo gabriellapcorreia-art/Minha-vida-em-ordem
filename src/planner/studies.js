@@ -1,3 +1,4 @@
+import { assessmentView } from './study-assessments.js';
 import { careerView } from './career.js';
 import { UserError } from '../errors.js';
 import { number, studyKinds } from './rules.js';
@@ -59,6 +60,7 @@ export async function studies(ctx) {
       await saved('Estrutura de estudos atualizada.');
     });
   const careers = await careerView(ctx);
+  const [assessments, audit] = await Promise.all([planner.list('studyAssessments'), planner.list('auroraHistory')]);
   return [card('Organização de estudos', list(courses, 'Cadastre um curso para começar.', course => {
     const node = entry(course.name);
     if (course.archived) node.append(el('p', 'Curso arquivado · histórico preservado.'));
@@ -108,7 +110,7 @@ export async function studies(ctx) {
       'Criar disciplina', {}, data => addTo('subjects', data, 'Disciplina criada.')))] : []),
     ...(subjects.length ? [card('Novo assunto', editor(fields('Nome do assunto', select('Disciplina', 'subject', subjectOptions) +
       line('Prazo do assunto', 'deadline', 'date')), 'Criar assunto', {}, data => addTo('topics', data, 'Assunto criado.')))] : []),
-    careers,
+    assessmentView(ctx, topics, assessments, audit), careers,
     ...(topics.length ? [card('Nova sessão', editor(sessionFields, 'Registrar sessão', { day: today }, data => saveSession(data))),
       card('Histórico de estudos', list([...sessions].sort((a, b) => (b.day ?? '').localeCompare(a.day ?? '')), 'Nenhuma sessão registrada.', row => {
         const node = entry(topicOptions.get(row.topic) ?? 'Sessão de estudo');
