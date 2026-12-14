@@ -480,7 +480,8 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   await p2.save('tarefasdomesticas',{note:'Alteração em outra sessão'},house.id);
   await assert.rejects(executeBatch(p1,housePlan),/mudou/);
   assert.equal((await core.list('agenda')).find(row => row.id === house.id).status,'agendado');
-  await executeBatch(p1,await prepareBatch(houseCtx,'Fiz a tarefa da casa Arrumar cômodo fictício.'));
+  const completion = await prepareBatch(houseCtx,'Fiz a tarefa da casa Arrumar cômodo fictício.');
+  await executeBatch(p1,completion);
   const houseSecond = createStore(second,owner);
   assert.equal((await p2.list('tarefasdomesticas')).find(row => row.id === house.id).status,'realizado');
   assert.equal((await houseSecond.list('agenda')).find(row => row.id === house.id).status,'concluido');
@@ -488,7 +489,24 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   assert.equal((await houseSecond.list('compras')).filter(row => row.nome === 'Reposição fictícia' && !row.comprado).length,1);
   assert.equal((await executeBatch(p1,await prepareBatch(houseCtx,'Concluir tarefa de casa: Arrumar cômodo fictício'))).applied,0);
   assert.equal((await pB.list('tarefasdomesticas')).length,0);
-  console.log('Etapa descartável concluída: tarefa doméstica com Agenda, Hábitos e reposição em lote.');
+  const housePending = (await houseSecond.list('compras')).find(row => row.nome === 'Reposição fictícia' && !row.comprado);
+  await p2.undoAurora(completion.id);
+  assert.equal((await p2.list('tarefasdomesticas')).find(row => row.id === house.id).status,'previsto');
+  assert.equal((await houseSecond.list('agenda')).find(row => row.id === house.id).status,'agendado');
+  assert.equal((await houseSecond.list('habitos_registros')).find(row => row.habito_id === houseHabit.id).status,'nao_registrado');
+  assert.equal((await houseSecond.list('compras')).find(row => row.id === housePending.id).arquivado,true);
+  assert.equal((await houseSecond.list('compras')).find(row => row.id === housePurchase.id).comprado,true);
+  const redo = await prepareBatch(houseCtx,'Concluir tarefa de casa: Arrumar cômodo fictício');
+  await executeBatch(p1,redo);
+  const newPending = (await houseSecond.list('compras')).find(row => row.nome === 'Reposição fictícia' && !row.comprado && !row.arquivado);
+  await houseSecond.update('compras',newPending.id,{observacao:'Alterado por outra sessão'});
+  await assert.rejects(p1.undoAurora(redo.id),/alterações posteriores/i);
+  await houseSecond.update('compras',newPending.id,{comprado:true});
+  await assert.rejects(p1.undoAurora(redo.id),/atendida/);
+  assert.equal((await p2.list('tarefasdomesticas')).find(row => row.id === house.id).status,'realizado');
+  assert.equal((await houseSecond.list('agenda')).find(row => row.id === house.id).status,'concluido');
+  console.log('Etapa descartável concluída: reversão doméstica preservou a compra original e abortou em conflito.');
+
   const forecastCtx = {...houseCtx,enabledModules:['beleza']};
   await p1.save('cuidados',{name:'Lavagem para previsão fictícia',date:today,recurring:'diaria',type:'lavagem',status:'realizado'});
   const forecast = await executeBatch(p2,await prepareBatch({...forecastCtx,planner:p2},'Qual a etapa capilar de amanhã?'));

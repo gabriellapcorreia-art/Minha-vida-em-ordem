@@ -43,8 +43,8 @@ export async function prepareHouse(ctx, action, plan) {
     const purchases = await ctx.store.list('compras');
     const source = purchases.find(item => 'compras:' + item.id === row.restock);
     if (!source) throw new UserError('O item vinculado para reposição está indisponível.');
-    if (source.comprado && !purchases.some(item => !item.comprado && normalize(item.nome) === normalize(source.nome))) {
-      plan.legacy.push({ table: 'compras', id: crypto.randomUUID(), before: null, fields: { nome: source.nome } });
+    if (source.comprado && !purchases.some(item => !item.comprado && !item.arquivado && normalize(item.nome) === normalize(source.nome))) {
+      plan.legacy.push({ table: 'compras', id: crypto.randomUUID(), before: null, fields: { nome: source.nome, revisao_origem:0 } });
     }
   }
   if (row.scheduled) {
@@ -52,9 +52,9 @@ export async function prepareHouse(ctx, action, plan) {
     const event = (await ctx.store.list('agenda')).find(item => item.id === id);
     if (!isOccurrence && !event) throw new UserError('O compromisso vinculado está indisponível.');
     plan.legacy.push({ table: 'agenda', id, before: event ?? null,
-      fields: event ? {status:'concluido'} : lifeEventFields({ ...row, ...fields }, 'Organização da casa', ctx.zone) });
+      fields: event ? {status:'concluido'} : {...lifeEventFields({ ...row, ...fields }, 'Organização da casa', ctx.zone),revisao_origem:0} });
   }
-  if (isOccurrence) (plan.checks ??= []).push({ kind: 'tarefasdomesticas', before: row });
+  if (isOccurrence) (plan.checks ??= []).push({ kind: 'tarefasdomesticas', before: row, undo:true });
   plan.changes.push({ kind: 'tarefasdomesticas', id, before: isOccurrence ? null : row, fields,
     validate: (updated, list) => validateLifeRecord('tarefasdomesticas', updated, list) });
   plan.steps.push('Concluir a tarefa doméstica de hoje e atualizar os vínculos configurados');

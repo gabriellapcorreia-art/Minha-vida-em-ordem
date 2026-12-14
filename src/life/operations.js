@@ -111,7 +111,7 @@ export async function houseReference(ctx, field, value) {
   if (!value) return '';
   const table = field === 'habit' ? 'habitos' : 'compras';
   if (!ctx.enabledModules.includes(table)) throw new UserError('Ative ' + table + ' para alterar o vínculo.');
-  const options = (await ctx.store.list(table)).filter(row => row.ativo !== false &&
+  const options = (await ctx.store.list(table)).filter(row => row.ativo !== false && !row.arquivado &&
     (value.includes(':') ? table + ':' + row.id === value : normalize(row.nome) === normalize(value)));
   if (options.length !== 1) throw new UserError('Selecione um único vínculo disponível nesta conta.');
   return table + ':' + options[0].id;

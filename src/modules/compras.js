@@ -17,7 +17,7 @@ export async function shopping(ctx) {
     else await db.add('compras', payload);
     await saved('Item salvo.');
   }), row ?? { quantidade: 1, unidade: 'unidade', categoria: 'Outros' });
-  const items = list(sorted(rows, 'nome').sort((a, b) => Number(a.comprado) - Number(b.comprado)), 'Nenhum item na lista.', row => {
+  const items = list(sorted(rows.filter(row => !row.arquivado), 'nome').sort((a, b) => Number(a.comprado) - Number(b.comprado)), 'Nenhum item na lista.', row => {
     const node = entry();
     node.append(checkbox(row.nome, row.comprado, async checked => {
       await db.update('compras', row.id, { comprado: checked, data_compra: checked ? new Date().toISOString() : null });

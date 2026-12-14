@@ -12,6 +12,10 @@ function reversibleLegacy(rows) {
     if (row.table === 'habitos' && row.before && keys.every(key => Object.is(row.before[key], row.fields[key]))) continue;
     if (row.table === 'habitos_registros' && keys.every(key => ['habito_id','data','status'].includes(key))) {
       inverses.push({ ...row, restore: { status: row.before?.status ?? 'nao_registrado' } });
+    } else if (!row.before && row.fields.revisao_origem === 0 && row.table === 'compras') {
+      inverses.push({ ...row, restore: { arquivado:true } });
+    } else if (!row.before && row.fields.revisao_origem === 0 && row.table === 'agenda') {
+      inverses.push({ ...row, restore: { status:'cancelado', arquivado:true } });
     } else if (row.table === 'agenda' && row.before && keys.every(key => ['status','serie_excecao'].includes(key))) {
       inverses.push({ ...row, restore: Object.fromEntries(keys.map(key => [key, row.before[key]])) });
     } else return null;
@@ -134,7 +138,7 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
         }
         const date = new Date().toISOString();
         const applied = changes.filter(patch => !patch.silent).length + legacy.length;
-        operations.push({ id: operation, date, count: applied, journal, ...(legacy.length && { mixed: true, legacyUndo: reversibleLegacy(legacy) }) });
+        operations.push({ id: operation, date, count: applied, journal, undoChecks:checks.filter(check => check.undo).map(({kind,before}) => ({kind,before})), ...(legacy.length && { mixed: true, legacyUndo: reversibleLegacy(legacy) }) });
         bucket(data, 'auroraHistory').push({ id: operation, action: 'lote', target: operation, date });
         return { applied, duplicate: false };
       }, agendaVersion && repository ? (owner, revision, _retry, records) => repository.commitStudyPlan(owner, revision, operation, records, agendaVersion) :
@@ -148,6 +152,11 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
       for (const step of snapshot.legacyUndo ?? []) {
         const original = await repository.readLegacy(account, step.table, step.id);
         const expected = { ...step.before, ...step.fields };
+        if (!step.before && step.table === 'habitos_registros' && original?.revisao_origem != null) expected.revisao_origem = 0;
+        if (step.before?.revisao_origem != null) expected.revisao_origem = step.before.revisao_origem + 1;
+        if (!step.before && step.table === 'compras' && (original?.comprado || original?.arquivado)) {
+          throw new UserError('A reposição já foi atendida ou arquivada. Nenhum registro foi desfeito.');
+        }
         if (!original || Object.keys(expected).some(key => JSON.stringify(expected[key]) !== JSON.stringify(original[key]))) {
           throw new UserError('Há alterações posteriores. Nenhum registro foi desfeito.');
         }
@@ -159,6 +168,11 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
         if (owner !== account) throw new UserError('Sessão inválida.');
         const audit = bucket(data, 'auroraOperations').find(row => row.id === operation);
         if (!audit || audit.undone || JSON.stringify(audit) !== JSON.stringify(snapshot)) throw new UserError('Operação indisponível para desfazer.');
+        for (const check of audit.undoChecks ?? []) {
+          if (JSON.stringify(bucket(data,check.kind).find(row => row.id === check.before.id)) !== JSON.stringify(check.before)) {
+            throw new UserError('A origem mudou depois da conclusão. Nenhum registro foi desfeito.');
+          }
+        }
         for (const patch of [...audit.journal].reverse()) {
           const rows = bucket(data, patch.kind);
           const index = rows.findIndex(row => patch.identity ? Object.entries(patch.identity).every(([key, value]) => row[key] === value) : row.id === patch.id);

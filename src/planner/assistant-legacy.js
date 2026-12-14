@@ -31,7 +31,7 @@ export async function prepareLegacy(ctx, action, plan) {
   if (!ctx.enabledModules.includes(route)) throw new UserError('Este módulo está desativado.');
   const [table, key] = kinds[route];
   if (route === 'agenda' && action.verb === 'consultar') await materializeAgenda(ctx);
-  const rows = await ctx.store.list(table);
+  const rows = (await ctx.store.list(table)).filter(row => route !== 'compras' || !row.arquivado);
   const add = (source, fields, target = table) => {
     const entry = { table: target, id: source?.id ?? crypto.randomUUID(), before: source ?? null, fields };
     if (plan.legacy.some(row => row.table === target && (row.id === entry.id ||
@@ -86,7 +86,7 @@ export async function prepareLegacy(ctx, action, plan) {
     add(current, { habito_id: habit.id, data: day, status }, 'habitos_registros');
   } else if (action.type === 'purchase' || action.verb === 'criar' && route !== 'agenda') {
     if (!action.name || action.name.length > (route === 'notas' ? 1000 : 150)) throw new UserError('Confira o tamanho do registro.');
-    if (rows.some(row => normalize(row[key]) === normalize(action.name) && !row.comprado && row.ativo !== false)) throw new UserError('Já existe um registro com esse título.');
+    if (rows.some(row => normalize(row[key]) === normalize(action.name) && !row.comprado && !row.arquivado && row.ativo !== false)) throw new UserError('Já existe um registro com esse título.');
     add(null, { [key]: action.name });
   } else if (action.verb === 'consultar') {
     const selected = action.name ? [find()] : rows;

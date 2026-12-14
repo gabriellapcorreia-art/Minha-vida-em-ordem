@@ -49,7 +49,7 @@ export function lifeView(group) {
       ? new Map((await ctx.store.list('habitos')).filter(row => row.ativo !== false).map(row => ['habitos:' + row.id,row.nome]))
       : new Map();
     const restockItems = group === 'casa' && ctx.enabledModules.includes('compras')
-      ? new Map((await ctx.store.list('compras')).map(row => ['compras:' + row.id,row.nome]))
+      ? new Map((await ctx.store.list('compras')).filter(row => !row.arquivado).map(row => ['compras:' + row.id,row.nome]))
       : new Map();
     function markup(fields, kind) {
       return line('Título', 'name', 'text', kind === 'refeicoes' ? 'maxlength="150"' : 'required maxlength="150"') + Object.entries(fields).map(([name, field]) => {

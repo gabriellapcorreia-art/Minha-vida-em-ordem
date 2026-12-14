@@ -27,7 +27,7 @@ export function supabaseRepository(db) {
       return write('mvo_commit_workspace', { owner_id: owner, expected_revision: expected, operation_id: writeId, new_records: records });
     },
     async readLegacy(owner, name, id) {
-      if (!['habitos_registros','agenda'].includes(name)) throw new UserError('Origem indisponível.');
+      if (!['habitos_registros','agenda','compras'].includes(name)) throw new UserError('Origem indisponível.');
       const { data, error } = await db.from(name).select('*').eq('user_id', owner).eq('id', id).maybeSingle();
       if (error) throw error;
       return data;
@@ -43,7 +43,9 @@ export function supabaseRepository(db) {
     restore(owner, expected, writeId, records, legacy) {
       const compatible = { ...legacy,
         conquistas: (legacy.conquistas ?? []).map(row => ({ arquivado: false, ...row })),
-        agenda: (legacy.agenda ?? []).map(row => ({ arquivado: false, serie_excecao: false, ...row })),
+        agenda: (legacy.agenda ?? []).map(row => ({ arquivado: false, serie_excecao: false, revisao_origem:0, ...row })),
+        compras: (legacy.compras ?? []).map(row => ({ arquivado:false, revisao_origem:0, ...row })),
+        habitos_registros: (legacy.habitos_registros ?? []).map(row => ({ revisao_origem:0, ...row })),
         habitos: (legacy.habitos ?? []).map(row => ({ programacao: [], ...row })),
       };
       return write('mvo_restore_backup', { owner_id: owner, expected_revision: expected, operation_id: writeId, new_records: records, legacy: compatible });
