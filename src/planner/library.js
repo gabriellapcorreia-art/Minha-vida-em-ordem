@@ -1,4 +1,4 @@
-import { readingJournal } from './reading-commands.js';
+import { completedBooks, readingJournal, validateReadingTarget } from './reading-commands.js';
 import { UserError } from '../errors.js';
 import { bookProgress, bookStates, number, safeLink } from './rules.js';
 import { card, list, el, line, area, select, editor, editForm, entry, required, text } from './fields.js';
@@ -39,7 +39,7 @@ export async function library(ctx) {
   const targetsView = targets.filter(row => row.year).sort((a, b) => b.year - a.year);
   const metadata = card('Metas anuais de leitura', list(targetsView, 'Nenhuma meta anual cadastrada.', row => {
     const li = entry(String(row.year));
-    const count = items.filter(item => item.kind === 'livro' && item.state === 'concluido' && item.finished.startsWith(String(row.year) + '-')).length;
+    const count = completedBooks(items, String(row.year), today);
     const progress = el('progress');
     progress.max = row.target;
     progress.value = Math.min(count, row.target);
@@ -51,17 +51,13 @@ export async function library(ctx) {
   { year: today.slice(0, 4) }, async data => {
     const year = number(data.year, { min: 1900, max: 9999, integer: true });
     await planner.save('readingGoals', { year, target: number(data.target, { min: 1, integer: true }) },
-      targets.find(row => row.year === year)?.id, (row, rows) => {
-        if (rows('readingGoals').some(item => item.id !== row.id && item.year === row.year)) {
-          throw new UserError('Já existe uma meta para esse ano. Atualize a página e tente novamente.');
-        }
-      });
+      targets.find(row => row.year === year)?.id, validateReadingTarget);
     await saved('Meta anual salva.');
   }));
   const monthly = card('Metas mensais de leitura', list(targets.filter(row => row.month).sort((a,b) => b.month.localeCompare(a.month)),
     'Nenhuma meta mensal cadastrada.', row => {
       const node = entry(row.month);
-      const done = items.filter(item => item.kind === 'livro' && item.state === 'concluido' && item.finished?.startsWith(row.month + '-')).length;
+      const done = completedBooks(items, row.month, today);
       node.append(el('p', done + ' de ' + row.target + ' livros concluídos'));
       return node;
     }), editor(line('Mês da meta de leitura', 'month', 'month', 'required') +
@@ -69,9 +65,7 @@ export async function library(ctx) {
     { month: today.slice(0, 7) }, async data => {
       if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(data.month)) throw new UserError('Informe um mês válido.');
       await planner.save('readingGoals', { month: data.month, target: number(data.target, { min: 1, integer: true }) },
-        targets.find(row => row.month === data.month)?.id, (row, rows) => {
-          if (rows('readingGoals').some(other => other.id !== row.id && other.month === row.month)) throw new UserError('Já existe uma meta para o mês.');
-        });
+        targets.find(row => row.month === data.month)?.id, validateReadingTarget);
       await saved('Meta mensal salva.');
     }));
   return [card('Nova referência', editor(fields, 'Adicionar referência', {}, data => save(data))), metadata, monthly,

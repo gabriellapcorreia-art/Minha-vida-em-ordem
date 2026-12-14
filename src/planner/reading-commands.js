@@ -7,7 +7,10 @@ const count = value => words[value] ?? Number(value);
 
 export function readingCommand(text) {
   const input = normalize(text).replace(/[.!?]$/, '');
-  if (input === 'quantos livros ja li este ano') return { type: 'reading-local', verb: 'count' };
+  const total = /^quantos livros (?:ja )?li (este ano|este mes|neste mes)$/.exec(input);
+  if (total) return { type: 'reading-local', verb: 'count', monthly: total[1] !== 'este ano' };
+  const target = /^(definir|consultar) meta de leitura\s*:\s*(\d{4}(?:-(?:0[1-9]|1[0-2]))?)(?:\s*\|\s*(\d+))?$/.exec(input);
+  if (target) return { type: 'reading-local', verb: target[1] + ' meta', period: target[2], target: target[3] };
   const session = /^li por\s+(\d+)\s+minutos?(?:\s+de\s+(.+?))?\s+hoje$/u.exec(input);
   if (session) return { type: 'reading-local', verb: 'session', minutes: Number(session[1]), title: session[2] };
   const pages = /^li\s+(\d+|uma|duas|tres|quatro|cinco|dez|vinte)\s+paginas?(?:\s+de\s+(.+?))?\s+hoje$/u.exec(input);
@@ -22,6 +25,18 @@ export function readingCommand(text) {
     return { type: 'reading-local', verb: normalize(existing[1]), title, value };
   }
   return null;
+}
+
+export function completedBooks(books, period, today) {
+  return new Set(books.filter(row => row.kind === 'livro' && row.state === 'concluido' &&
+    row.finished?.startsWith(period + '-') && row.finished <= today).map(row => row.id)).size;
+}
+
+export function validateReadingTarget(row, collection) {
+  if (collection('readingGoals').some(item => item.id !== row.id &&
+      (row.month ? item.month === row.month : item.year === row.year))) {
+    throw new UserError('Já existe uma meta para esse período. Atualize a página e tente novamente.');
+  }
 }
 
 export function readingJournal(id, fields, today) {
@@ -43,10 +58,32 @@ export async function prepareReading(ctx, action, plan) {
     { ...data.get(patch.id), ...patch.fields, id: patch.id });
   const books = [...data.values()].filter(row => row.kind === 'livro');
   const result = value => (plan.reads ??= []).push(value);
-  if (action.verb === 'count') {
-    const year = ctx.today.slice(0, 4);
-    result(books.filter(row => row.state === 'concluido' && row.finished?.startsWith(year + '-') && row.finished <= ctx.today).length +
-      ' livro(s) concluído(s) em ' + year + '.');
+  if (action.verb === 'count' || action.verb === 'consultar meta') {
+    const period = action.period ?? ctx.today.slice(0, action.monthly ? 7 : 4);
+    const complete = completedBooks(books, period, ctx.today);
+    if (action.verb === 'count') result(complete + ' livro(s) concluído(s) em ' + period + '.');
+    else {
+      const targets = await ctx.planner.list('readingGoals');
+      const target = targets.find(row => row.month === period || String(row.year) === period);
+      result(target ? complete + ' de ' + target.target + ' livros concluídos em ' + period + '.' :
+        complete + ' livro(s) concluído(s) em ' + period + ' · Sem meta cadastrada.');
+    }
+    return;
+  }
+  if (action.verb === 'definir meta') {
+    const year = number(action.period.slice(0,4), { min: 1900, max: 9999, integer: true });
+    const fields = { ...(action.period.length === 4 ? { year } : { month: action.period }),
+      target: number(action.target ?? '', { min: 1, integer: true }) };
+    const targets = await ctx.planner.list('readingGoals');
+    const before = targets.find(row => row.month === action.period || String(row.year) === action.period) ?? null;
+    if (before?.target === fields.target) {
+      result('A meta de leitura em ' + action.period + ' já está definida.');
+      return;
+    }
+    plan.requiresConfirmation ||= Boolean(before);
+    plan.changes.push({ kind: 'readingGoals', id: before?.id ?? crypto.randomUUID(), before, fields,
+      validate: validateReadingTarget });
+    plan.steps.push('Meta de leitura em ' + action.period + ' · ' + (before ? before.target + ' → ' : '') + fields.target + ' livro(s)');
     return;
   }
   const named = action.title && books.filter(row => normalize(row.name) === normalize(action.title));

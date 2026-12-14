@@ -51,10 +51,12 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   assert.ok(improved.deadline > month + '14');
   assert.equal(improved.id, original.id);
   await run(month + '16', 'progresso meta: Meta pessoal | valor=5; concluir tarefa: Portfólio mensal | Escrever rascunho');
+  await run(month + '20', 'definir meta de leitura: 2027-04 | 2');
   const scopedBook = await prepareBatch(context(month + '20'), 'selecionar livro: Livro do mês');
   await executeBatch(first, scopedBook);
   await executeBatch(first, await prepareBatch({ ...context(month + '20'), currentBook: scopedBook.bookContext },
     'Terminei esse livro e dou cinco estrelas.'));
+  assert.match((await run(month + '20', 'consultar meta de leitura: 2027-04', false, second, otherStore)).reads[0], /1 de 2/);
 
   await run(month + '20', 'registrar nota avaliação: Avaliação mensal | 7 | 10', false, second, otherStore);
   const correction = 'revisar nota avaliação: Avaliação mensal | 8 | 10 | Conferência da nota';

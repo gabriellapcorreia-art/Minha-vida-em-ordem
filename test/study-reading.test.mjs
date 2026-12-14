@@ -138,3 +138,18 @@ test('Aurora corrige e reagenda uma avaliação prevista e encerra com confirma�
   assert.deepEqual([assessment.name, assessment.day, assessment.state, assessment.score],
     ['Prova revisada', '2027-03-09', 'cancelada', null]);
 });
+
+test('metas mensais e anuais de leitura usam apenas conclusões únicas e datadas', async () => {
+  const { ctx, run } = example();
+  await run('definir meta de leitura: 2027-03 | 2; definir meta de leitura: 2027 | 12');
+  await run('cadastrar livro: Primeiro; retomar livro: Primeiro; Li dez páginas hoje; Terminei esse livro e dou cinco estrelas');
+  await ctx.planner.save('books', { name: 'Futuro', kind: 'livro', state: 'concluido', finished: '2027-03-21' });
+  await ctx.planner.save('books', { name: 'Legado', kind: 'livro', state: 'concluido' });
+  assert.match((await run('Quantos livros já li este mês?')).reads[0], /1 livro.*2027-03/);
+  assert.match((await run('consultar meta de leitura: 2027-03')).reads[0], /1 de 2/);
+  assert.match((await run('consultar meta de leitura: 2027')).reads[0], /1 de 12/);
+  await assert.rejects(run('definir meta de leitura: 2027-03 | 3'), /Confirme/);
+  await run('definir meta de leitura: 2027-03 | 3', true);
+  assert.match((await run('consultar meta de leitura: 2027-03')).reads[0], /1 de 3/);
+  assert.equal((await ctx.planner.list('readingGoals')).length, 2);
+});
