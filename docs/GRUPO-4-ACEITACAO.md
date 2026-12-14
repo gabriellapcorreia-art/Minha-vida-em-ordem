@@ -11,3 +11,5 @@
 | Áreas personalizadas | Arquivo reversível de itens, com trilha e escopo por área. | Simular a configuração de áreas distintas, lembretes e indicadores em duas contas |
 
 O Grupo 4 permanece em desenvolvimento. Homologação privada persistente, funcionamento offline integral, restauração de anexos maiores, notificações reais, ditado no iPhone e integração oficial com ChatGPT pertencem à validação transversal.
+
+Checkpoint `a89d662` aprovado na [execução 49409866008](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/49409866008) com 265 testes, Chromium e Supabase descartável. O mês integrado de regressão do Grupo 3 também passou. As validações seguintes na matriz ainda não bloqueiam o encerramento do Grupo 3, já registrado separadamente.
