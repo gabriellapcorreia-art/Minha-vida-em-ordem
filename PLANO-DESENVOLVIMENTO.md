@@ -320,3 +320,5 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - Grupo 2: a Aurora e Evolução compartilham comparações dos cinco períodos. Carreira pode cancelar e reagendar pelo mesmo vínculo da Agenda, e Estudos indica explicitamente quando as janelas registradas não comportam as pendências. A cobertura autenticada e a matriz continuam sendo os critérios de fechamento.
 - A política provisória de anexos foi preservada. As alternativas para aprovação estão em [Retenção de anexos](docs/RETENCAO-DE-ANEXOS.md).
+
+- As três pendências da retomada do Grupo 2 foram concluídas no escopo de desenvolvimento e passaram no GitHub Actions. As evoluções adicionais da matriz, a homologação e o iPhone continuam no planejamento. Próximo bloco iniciado: Finanças, separando compras, pagamentos e estornos e conciliando projeções com os saldos informados.
