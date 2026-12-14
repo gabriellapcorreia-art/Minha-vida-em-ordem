@@ -394,6 +394,17 @@ export async function verifyPersistent(config, accounts, env = process.env) {
     (row,list) => validateLifeRecord('familia',row,list)),/Vínculo não disponível/);
   await assert.rejects(prepareBatch({...familyCtx,enabledModules:[]},'consultar dependentes'),/desativado/);
   console.log('Vínculos familiares verificados em duas sessões e uma conta sem dependentes.');
+  const healthCtx = {...familyCtx,enabledModules:['saude']};
+  const bowel = await prepareBatch(healthCtx,'Ontem consegui duas vezes, mas tive dificuldade.');
+  await executeBatch(p1,bowel,true);
+  const bowelRows = (await p2.list('intestino')).filter(row => row.state === 'dificuldade');
+  assert.equal(bowelRows.length,2);
+  assert.notEqual(bowelRows[0].id,bowelRows[1].id);
+  assert.equal((await pB.list('intestino')).length,0);
+  await executeBatch(p1,await prepareBatch(healthCtx,'Hoje não consegui evacuar.'),true);
+  const healthBackup = await p1.exportBackup();
+  assert.equal(healthBackup.records.intestino.filter(row => row.state === 'ausencia').length,1);
+  console.log('Saúde Intestinal preservou ocorrências separadas, backup e isolamento de contas.');
 
 
   console.log('Persistência, sessões, backup com foto, monitor sem app e prévia autenticada verificados.');

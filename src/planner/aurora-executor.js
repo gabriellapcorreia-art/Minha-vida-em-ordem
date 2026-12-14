@@ -1,3 +1,4 @@
+import { bowelCommand, prepareBowel } from '../life/bowel.js';
 import { financeCommand, prepareFinance } from './finance-commands.js';
 import { achievementCommand, prepareAchievement } from './achievement-commands.js';
 import { readingCommand, prepareReading, readingJournal } from './reading-commands.js';
@@ -19,6 +20,8 @@ const days = { hoje: 0, amanha: 1 };
 const frequencies = { diariamente: 'diaria', semanalmente: 'semanal', mensalmente: 'mensal' };
 
 export function parseOperation(text) {
+  const bowel = bowelCommand(text);
+  if (bowel) return bowel;
   const finance = financeCommand(text);
   if (finance) return finance;
   const achievement = achievementCommand(text);
@@ -71,7 +74,7 @@ export async function prepareBatch(ctx, input) {
   if (new Set(parts.map(normalize)).size !== parts.length) throw new UserError('Há comandos repetidos na mesma mensagem.');
   const specs = parts.map(part => {
     const parsed = parseOperation(part);
-    if (['daily','agenda-series','productivity','study','reading-local','achievement','finance-local'].includes(parsed?.type)) return parsed;
+    if (['daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel'].includes(parsed?.type)) return parsed;
     const action = ctx.planner.canCommitMixed && legacyCommand(part, ctx.today);
     return action ? { type: 'legacy', action } : parsed;
   });
@@ -79,6 +82,9 @@ export async function prepareBatch(ctx, input) {
   const plan = { id: uuid(), requiresConfirmation: false, steps: [], changes: [], legacy: [] };
   for (const action of specs) {
     switch (action.type) {
+      case 'bowel':
+        await prepareBowel(ctx,action,plan);
+        break;
       case 'finance-local':
         await prepareFinance(ctx,action,plan);
         break;

@@ -379,3 +379,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - Próximo ponto exato: confirmar a integração final de Família, exercer fluxos de vínculo e arquivo com múltiplos dependentes e então implementar os estados e as métricas do calendário privado de Saúde Intestinal conforme `docs/SAUDE-INTESTINAL.md`.
 
 - O fluxo de encargos também registra tarifas, juros, multas e outros encargos efetivos na conta bancária pela Aurora. A esfera vem da conta selecionada e o saldo da outra esfera permanece separado.
+
+- Saúde Intestinal ganhou ocorrência individual, distinção entre ausência confirmada e lacuna, calendário diário/semanal/mensal, correções com trilha, sintomas opcionais, escala de Bristol descrita, cruzamentos informativos e comandos locais com confirmação. O lembrete opcional usa descrição genérica. O módulo permanece privado.
+- Próximo ponto exato: confirmar o cenário autenticado de Família, Finanças e Saúde Intestinal. Depois completar atalho opcional da tela inicial, cruzamento com alimentação quando houver fonte e ensaiar restauração cifrada específica da coleção. As lacunas e o teste físico permanecem registrados em `docs/SAUDE-INTESTINAL.md`.

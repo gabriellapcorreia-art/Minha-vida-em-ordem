@@ -5,7 +5,7 @@ import { groups, templates } from '../life/catalog.js';
 import { familyAudit, familyHabit, lifeEventFields, lifeFields, validateLifeRecord } from '../life/operations.js';
 
 const catalog = new Map(Object.entries(groups).flatMap(([route, group]) =>
-  Object.entries(group.entities).map(([kind, [label]]) => [kind, { route, label }])));
+  Object.entries(group.entities).filter(([kind]) => !['extratos','intestino'].includes(kind)).map(([kind, [label]]) => [kind, { route, label }])));
 
 export function parseRecordCommand(text) {
   const match = text.match(/^(consultar|mostrar|criar|adicionar|editar|corrigir|concluir|finalizar|reagendar|adiar|cancelar|arquivar)\s+(?:em\s+)?(área\s+|area\s+)?([^:]+?)(?:\s*:\s*(.+))?$/iu);

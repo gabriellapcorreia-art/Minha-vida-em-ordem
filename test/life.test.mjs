@@ -270,3 +270,26 @@ test('tarifa bancária efetiva fica discriminada no saldo da esfera da conta', a
   const balance = await executeBatch(planner,await prepareBatch(ctx,'Quanto dinheiro realmente tenho disponível empresarial?'));
   assert.match(balance.reads[0],/92,00/);
 });
+
+test('Saúde Intestinal diferencia ausência, lacuna, múltiplas ocorrências e correções retroativas', async () => {
+  const {prepareBatch,executeBatch} = await import('../src/planner/aurora-executor.js');
+  const {bowelSummary} = await import('../src/life/bowel.js');
+  const planner = store();
+  const ctx = {planner,today:'2027-02-20',enabledModules:['saude']};
+  const run = async (command,approved) => executeBatch(planner,await prepareBatch(ctx,command),approved);
+  await run('Ontem consegui duas vezes, mas tive dificuldade.',true);
+  await run('Hoje não consegui evacuar.',true);
+  await assert.rejects(run('Aurora, fiz cocô hoje!',true),/incompatível/);
+  await assert.rejects(run('Ontem consegui duas vezes, mas tive dificuldade.',true),/correspondente/);
+  const rows = await planner.list('intestino');
+  assert.deepEqual(bowelSummary(rows,'2027-02-18','2027-02-20').days.map(row => [row.state,row.count]),
+    [['neutro',0],['dificuldade',2],['ausencia',0]]);
+  const read = await run('Corrige o registro de ontem.');
+  assert.match(read.reads[0],new RegExp(rows[0].id));
+  assert.match(read.reads[0],new RegExp(rows[1].id));
+  await assert.rejects(run('corrigir intestino: ' + rows[0].id + ' | normal'),/Confirme/);
+  await run('corrigir intestino: ' + rows[0].id + ' | normal',true);
+  assert.match((await run('Como está meu intestino neste mês?')).reads[0],/2 ocorrência/);
+  assert.match((await run('Quantos dias estou sem evacuar?')).reads[0],/^1 dia/);
+  await assert.rejects(prepareBatch({...ctx,enabledModules:[]},'Aurora, fiz cocô hoje!'),/Ative Saúde/);
+});

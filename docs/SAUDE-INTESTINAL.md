@@ -26,3 +26,9 @@ Os dados são de saúde, associados à conta e protegidos por autenticação e i
 ## Critérios de aceitação
 
 Validar as quatro situações do calendário e a acessibilidade dos ícones, múltiplas ocorrências no mesmo dia, correção retroativa, duplicidade, cálculo de sequência com lacunas, isolamento e exclusão do contexto externo, restauração cifrada e ausência de conteúdo sensível em notificações. Verificar o registro rápido em tela estreita e o ditado em aparelho autorizado.
+
+## Implementação em desenvolvimento
+
+A tela de Saúde oferece formulário rápido, estados acessíveis, calendário até a data nos períodos diário, semanal e mensal, contagem de dias e ocorrências, edição e arquivo com histórico. A Aurora local interpreta registros e consultas, mostra identificadores para correções ambíguas e exige confirmação. O lembrete opt-in usa texto genérico. Os cruzamentos apresentam hidratação, atividade e registros de medicamentos e suplementos no mesmo período. A fonte de alimentação ainda não está integrada.
+
+Ainda faltam o atalho opcional na tela inicial, os dados de alimentação, ilustrações próprias para Bristol e o teste físico de ditado e notificações. A suíte autenticada verifica registros individuais e exportação no workspace com isolamento de conta.

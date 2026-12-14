@@ -237,6 +237,12 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
   const health = await openNew('saude', 'Prescrições, medicamentos e suplementos');
+  const bowel = box('Saúde Intestinal');
+  await bowel.locator('select[name=state]').selectOption('dificuldade');
+  await click('Guardar registro intestinal',bowel);
+  await page.getByText('Registro intestinal salvo.',{exact:true}).waitFor();
+  await bowel.getByText(/Evacuação com dificuldade · 1/).waitFor();
+  await health.getByText('Novo registro',{exact:true}).click();
   await field('Título', health).fill('Orientação fictícia');
   await field('Horário informado', health).fill('08:00');
   await health.getByLabel('Frequência').selectOption('diaria');

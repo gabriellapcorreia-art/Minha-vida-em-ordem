@@ -1,3 +1,4 @@
+import { bowelView } from './bowel.js';
 import { UserError } from '../errors.js';
 import { parseStatement, statementStatus, statementCandidates, statementLink, validateStatement } from './statements.js';
 import { cashProjection, availableCash, invoiceBreakdown, categoryBudget } from './finance.js';
@@ -215,6 +216,7 @@ export function lifeView(group) {
     }
 
     if (group === 'saude') {
+      result.push(await bowelView(ctx));
       result.push(card('Registros pessoais', el('p', 'Registre apenas orientações recebidas. A agenda e os lembretes não geram prescrições nem alteram tratamentos.')));
       for (const type of ['atendimentos', 'tratamentos']) {
         datasets[type].sort((a, b) => (a.specialty || '').localeCompare(b.specialty || '', 'pt-BR') || b.date.localeCompare(a.date));
@@ -273,6 +275,6 @@ export function lifeView(group) {
       };
       return [card('Acervo da conta', label, exportButton), documents];
     }
-    return [...result, ...Object.entries(definitions).filter(([kind]) => kind !== 'extratos').map(([kind, [label, fields]]) => section(kind, label, fields))];
+    return [...result, ...Object.entries(definitions).filter(([kind]) => !['extratos','intestino'].includes(kind)).map(([kind, [label, fields]]) => section(kind, label, fields))];
   };
 }

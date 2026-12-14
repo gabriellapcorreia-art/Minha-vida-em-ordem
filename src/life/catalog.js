@@ -14,6 +14,7 @@ export const groups = {
   saude: {
     title: 'Saúde',
     entities: {
+      intestino: ['Saúde Intestinal', {}],
       atendimentos: ['Consultas, exames e retornos', {
         type: choice('Tipo', { consulta: 'Consulta', exame: 'Exame', retorno: 'Retorno', vacina: 'Vacina' }),
         specialty: input('Especialidade', 'text', true), date, time: input('Hora', 'time'), status,
