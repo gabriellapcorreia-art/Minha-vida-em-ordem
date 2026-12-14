@@ -545,7 +545,12 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const replacementCare = (await p2.list('cuidados')).find(row => row.seriesRoot === linkedCare.id);
   assert.equal((await otherStore.list('agenda')).filter(row => row.id === replacementCare.id).length,1);
   assert.equal(replacementCare.product,'produtos:' + product.id);
-  await executeBatch(p1,await prepareBatch({...linkedCtx,today:offset(1)},'Concluir autocuidado: Série capilar fictícia vinculada'));
+  const careChecklist = await p1.save('checklists',{name:'Checklist fictício de autocuidado'});
+  await p1.save('checklistItems',{list:careChecklist.id,kind:'event',reference:replacementCare.id});
+  await p1.save('checklistItems',{list:careChecklist.id,kind:'habit',reference:careHabit.id});
+  const careBatch = await prepareBatch({...linkedCtx,today:offset(1),enabledModules:[...linkedCtx.enabledModules,'checklists']},
+    'Concluir checklist: Checklist fictício de autocuidado');
+  await executeBatch(p1,careBatch);
   assert.equal((await otherStore.list('agenda')).find(row => row.id === replacementCare.id).status,'concluido');
   assert.ok((await otherStore.list('habitos_registros')).some(row => row.habito_id === careHabit.id && row.status === 'concluido'));
   assert.equal((await p2.list('cuidados')).find(row => row.id === linkedCare.id).status,'realizado');

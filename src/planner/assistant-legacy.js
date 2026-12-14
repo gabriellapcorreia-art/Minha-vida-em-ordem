@@ -42,11 +42,12 @@ export async function prepareLegacy(ctx, action, plan) {
     plan.legacy.push(entry);
   };
   if (action.type === 'event-change') {
-    const { event, patch, task } = await prepareAgendaChange(ctx, action, { linked: ctx.enabledModules.includes('projetos') });
+    const care = action.verb === 'concluir' && ctx.enabledModules.includes('beleza')
+      ? (await ctx.planner.list('cuidados')).filter(row => row.scheduled) : [];
+    const { event, patch, task } = await prepareAgendaChange(ctx, action, { linked: ctx.enabledModules.includes('projetos'),care });
     const { name, ...before } = event;
     if (action.expected && JSON.stringify(before) !== JSON.stringify(action.expected)) throw new UserError('O compromisso mudou. Revise o lote.');
-    if (action.verb === 'concluir' && ctx.enabledModules.includes('beleza') &&
-        (await ctx.planner.list('cuidados')).some(row => row.id === event.id && row.scheduled)) {
+    if (care.some(row => row.id === event.id)) {
       await completeCare(ctx,{id:event.id},plan);
       return;
     }

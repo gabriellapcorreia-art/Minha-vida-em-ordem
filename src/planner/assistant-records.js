@@ -55,7 +55,7 @@ export function parseAgendaChange(text) {
   return match && { verb: normalize(match[1]), detail: match[2] };
 }
 
-export async function prepareAgendaChange(ctx, action, { linked = false } = {}) {
+export async function prepareAgendaChange(ctx, action, { linked = false, care = [] } = {}) {
   if (!ctx.enabledModules.includes('agenda')) throw new UserError('A Agenda está desativada.');
   const { name, fields } = inputs(action.detail);
   const occurrence = fields.ocorrencia && dateValue(fields.ocorrencia, ctx.today);
@@ -66,7 +66,7 @@ export async function prepareAgendaChange(ctx, action, { linked = false } = {}) 
   const event = unique(agenda.filter(row => (!action.reference || row.id === action.reference) &&
     (!occurrence || row.serie_ocorrencia === occurrence || !row.serie_id && localDateTime(row.inicio, ctx.zone).slice(0, 10) === occurrence)).map(row => ({ ...row, name: row.titulo })), name);
   const task = tasks.find(row => row.id === event.id);
-  if (task && !linked || life.flat().some(row => row.id === event.id && row.scheduled)) {
+  if (task && !linked || life.flat().some(row => row.id === event.id && row.scheduled) && !care.some(row => row.id === event.id)) {
     throw new UserError('Altere o compromisso no módulo de origem para preservar o vínculo.');
   }
   let patch = null;
