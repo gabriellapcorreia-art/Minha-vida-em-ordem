@@ -605,6 +605,16 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const travelRead = await executeBatch(p2,await prepareBatch({...travelCtx,planner:p2},'Consultar destinos: Viagem fictícia de integração'));
   assert.match(travelRead.reads.join(' '),/Despesas registradas.*40,00/);
   assert.ok(!(await pB.list('destinos')).some(row => row.id === trip.id));
+  const wishCtx = {...houseCtx,enabledModules:['desejos','financeiro']};
+  const wish = await p1.save('desejos',{name:'Desejo fictício de integração',state:'planejado',due:today,value:15});
+  const command = 'Planejar compra de desejo: Desejo fictício de integração';
+  const staleWish = await prepareBatch({...wishCtx,planner:p2},command);
+  await executeBatch(p1,await prepareBatch(wishCtx,command),true);
+  await assert.rejects(executeBatch(p2,staleWish,true),/mudou/);
+  const forecasts = (await p2.list('movimentacoes')).filter(row => row.origin === wish.id);
+  assert.equal(forecasts.length,1);
+  assert.equal(forecasts[0].status,'previsto');
+
 
 
 
