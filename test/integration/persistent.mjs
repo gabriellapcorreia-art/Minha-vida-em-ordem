@@ -644,6 +644,25 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await adjustment.getByRole('button',{name:'Adicionar registro',exact:true}).click();
     await page.getByRole('heading',{name:'Pausa móvel fictícia',exact:true}).waitFor();
     assert.ok((await otherDevice.list('ajustescontas')).some(row => row.name === 'Pausa móvel fictícia' && row.action === 'pausar'));
+    const houseHabit = await core.add('habitos',{nome:'Rotina doméstica fictícia',ativo:true});
+    const housePurchase = await core.add('compras',{nome:'Reposição fictícia',comprado:true});
+    const house = await p1.save('tarefasdomesticas',{name:'Arrumar cômodo fictício',date:today,status:'previsto',recurring:'diaria',
+      habit:'habitos:' + houseHabit.id,restock:'compras:' + housePurchase.id,scheduled:true});
+    const houseCtx = { planner:p1,store:core,today,zone:'America/Sao_Paulo',enabledModules:['casa','habitos','agenda','compras'] };
+    await syncLifeEvent(houseCtx,house,'Organização da casa');
+    const housePlan = await prepareBatch(houseCtx,'Concluir tarefa de casa: Arrumar cômodo fictício');
+    await p2.save('tarefasdomesticas',{note:'Alteração em outra sessão'},house.id);
+    await assert.rejects(executeBatch(p1,housePlan),/mudou/);
+    assert.equal((await core.list('agenda')).find(row => row.id === house.id).status,'agendado');
+    await executeBatch(p1,await prepareBatch(houseCtx,'Fiz a tarefa da casa Arrumar cômodo fictício.'));
+    const houseSecond = createStore(second,owner);
+    assert.equal((await p2.list('tarefasdomesticas')).find(row => row.id === house.id).status,'realizado');
+    assert.equal((await houseSecond.list('agenda')).find(row => row.id === house.id).status,'concluido');
+    assert.equal((await houseSecond.list('habitos_registros')).find(row => row.habito_id === houseHabit.id).status,'concluido');
+    assert.equal((await houseSecond.list('compras')).filter(row => row.nome === 'Reposição fictícia' && !row.comprado).length,1);
+    assert.equal((await executeBatch(p1,await prepareBatch(houseCtx,'Concluir tarefa de casa: Arrumar cômodo fictício'))).applied,0);
+    assert.equal((await pB.list('tarefasdomesticas')).length,0);
+    console.log('Etapa descartável concluída: tarefa doméstica com Agenda, Hábitos e reposição em lote.');
     await page.locator('nav a[href="#inicio"]').click();
     await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));

@@ -12,3 +12,5 @@
 Cenário mensal integrado, homologação persistente, ditado e avisos físicos permanecem separados da validação descartável.
 
 Checkpoint de código `973785a` aprovado na [execução 49338228312](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/49338228312). A suíte inclui edição familiar em tela estreita, atalho e lembrete intestinal, alimentação, utilização de tratamento registrado e comparações de treino. A aprovação é de desenvolvimento em pilha descartável. Os cenários existentes de semana e mês não substituem o mês integrado de aceitação do Grupo 3.
+
+Casa ganhou conclusão pela interface e pelo comando `Concluir tarefa de casa: <título>`. Usa a ocorrência do dia e mantém a regra recorrente. A reposição vinculada aproveita um item ainda pendente e, se já comprado, abre uma nova pendência somente se nenhuma equivalente estiver aberta. Configurar esse vínculo autoriza a reposição junto à conclusão. Falta fechar correções e reagendamentos integrados de Casa no cenário mensal.

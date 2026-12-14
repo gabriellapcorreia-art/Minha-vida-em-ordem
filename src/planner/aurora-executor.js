@@ -1,3 +1,4 @@
+import { houseCommand, prepareHouse } from '../life/house.js';
 import { fitnessQuery, fitnessReport, fitnessSummary } from '../life/fitness-summary.js';
 import { hairCare, routineToday } from '../life/recurrence.js';
 import { bowelCommand, prepareBowel } from '../life/bowel.js';
@@ -22,6 +23,8 @@ const days = { hoje: 0, amanha: 1 };
 const frequencies = { diariamente: 'diaria', semanalmente: 'semanal', mensalmente: 'mensal' };
 
 export function parseOperation(text) {
+  const house = houseCommand(text);
+  if (house) return house;
   const fitness = fitnessQuery(text);
   if (fitness) return fitness;
   const query = normalize(text).replace(/[.!?]$/,'');
@@ -80,7 +83,7 @@ export async function prepareBatch(ctx, input) {
   if (new Set(parts.map(normalize)).size !== parts.length) throw new UserError('Há comandos repetidos na mesma mensagem.');
   const specs = parts.map(part => {
     const parsed = parseOperation(part);
-    if (['daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel','care-today','fitness-report'].includes(parsed?.type)) return parsed;
+    if (['daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel','care-today','fitness-report','house-complete'].includes(parsed?.type)) return parsed;
     const action = ctx.planner.canCommitMixed && legacyCommand(part, ctx.today);
     return action ? { type: 'legacy', action } : parsed;
   });
@@ -88,6 +91,9 @@ export async function prepareBatch(ctx, input) {
   const plan = { id: uuid(), requiresConfirmation: false, steps: [], changes: [], legacy: [] };
   for (const action of specs) {
     switch (action.type) {
+      case 'house-complete':
+        await prepareHouse(ctx,action,plan);
+        break;
       case 'fitness-report': {
         moduleEnabled(ctx,'fitness');
         (plan.reads ??= []).push(...fitnessReport(fitnessSummary(await ctx.planner.list('treinos'),ctx.today,action.period)));

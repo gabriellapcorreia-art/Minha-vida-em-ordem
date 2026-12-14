@@ -158,7 +158,8 @@ export const groups = {
     entities: {
       ambientes: ['Ambientes', { ...notes }],
       tarefasdomesticas: ['Limpeza, organização e manutenção', { room: reference('Ambiente', ['ambientes']),
-        type: choice('Tipo', { limpeza: 'Limpeza', organizacao: 'Organização', manutencao: 'Manutenção', armarios:'Organização de armários', roupas:'Lavagem de roupas', cama:'Troca de roupa de cama', reposicao:'Reposição' }), date, recurring: routine, intervalDays:input('Intervalo em dias (opcional)','positive'), status, ...notes }],
+        type: choice('Tipo', { limpeza: 'Limpeza', organizacao: 'Organização', manutencao: 'Manutenção', armarios:'Organização de armários', roupas:'Lavagem de roupas', cama:'Troca de roupa de cama', reposicao:'Reposição' }), date, recurring: routine, intervalDays:input('Intervalo em dias (opcional)','positive'), status,
+        habit:input('Hábito vinculado'), restock:input('Item a repor ao concluir'), ...notes }],
     },
   },
   documentos: {

@@ -100,6 +100,16 @@ export function familyAudit(row, today) {
 
 export async function saveLife(ctx, kind, input, id, identity = {}, before) {
   const values = await lifeFields(kind, input);
+  if (kind === 'tarefasdomesticas') {
+    for (const [field, table] of [['habit','habitos'], ['restock','compras']]) {
+      if (input[field] === undefined) values[field] = before?.[field] ?? '';
+      if (values[field] && values[field] !== before?.[field]) {
+        if (!ctx.enabledModules.includes(table) || !(await ctx.store.list(table)).some(row => table + ':' + row.id === values[field] && row.ativo !== false)) {
+          throw new UserError('Selecione um vínculo disponível nesta conta.');
+        }
+      }
+    }
+  }
   if (kind === 'familia') values.habit = input.habit === undefined || input.habit === before?.habit ? before?.habit ?? '' : await familyHabit(ctx,input.habit);
   if (kind === 'familia' && id && before?.id === id) {
     const legacy = [];

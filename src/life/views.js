@@ -1,4 +1,5 @@
 import { fitnessReport, fitnessSummary } from './fitness-summary.js';
+import { prepareHouse } from './house.js';
 import { hairCare, nextRoutine, routineToday } from './recurrence.js';
 import { bowelView } from './bowel.js';
 import { UserError } from '../errors.js';
@@ -42,12 +43,16 @@ export function lifeView(group) {
     }
     const datasets = Object.fromEntries(await Promise.all([...kinds].map(async kind => [kind, await ctx.planner.list(collection(kind))])));
     const canonical = new Map(Object.entries(datasets).flatMap(([kind, rows]) => rows.map(row => [kind + ':' + row.id, row])));
-    const familyHabits = group === 'filhos' && ctx.enabledModules.includes('habitos')
+    const familyHabits = ['filhos','casa'].includes(group) && ctx.enabledModules.includes('habitos')
       ? new Map((await ctx.store.list('habitos')).filter(row => row.ativo !== false).map(row => ['habitos:' + row.id,row.nome]))
+      : new Map();
+    const restockItems = group === 'casa' && ctx.enabledModules.includes('compras')
+      ? new Map((await ctx.store.list('compras')).map(row => ['compras:' + row.id,row.nome]))
       : new Map();
     function markup(fields, kind) {
       return line('Título', 'name', 'text', kind === 'refeicoes' ? 'maxlength="150"' : 'required maxlength="150"') + Object.entries(fields).map(([name, field]) => {
-        if (name === 'habit' && group === 'filhos') return familyHabits.size ? select(field.label,name,familyHabits,'Sem vínculo') : '';
+        if (name === 'habit' && ['filhos','casa'].includes(group)) return familyHabits.size ? select(field.label,name,familyHabits,'Sem vínculo') : '';
+        if (name === 'restock') return restockItems.size ? select(field.label,name,restockItems,'Sem vínculo') : '';
         const refs = new Map((field.collections ?? []).flatMap(kind => datasets[kind].map(row => [kind + ':' + row.id, row.name])));
         return fieldMarkup(field, name, refs);
       }).join('');
@@ -68,7 +73,7 @@ export function lifeView(group) {
           for (const [key, field] of Object.entries(fields)) {
             const value = row[key];
             if (value === '' || value == null || field.type === 'file') continue;
-            const display = key === 'habit' && kind === 'familia' ? familyHabits.get(value) : field.options?.[value] ?? (field.collections ? canonical.get(value)?.name : field.type === 'money' ? currency(cents(value)) : value);
+            const display = key === 'habit' ? familyHabits.get(value) : key === 'restock' ? restockItems.get(value) : field.options?.[value] ?? (field.collections ? canonical.get(value)?.name : field.type === 'money' ? currency(cents(value)) : value);
             if (display != null) node.append(el('p', field.label + ' · ' + display));
           }
           const photo = row.image || (row.photo && canonical.get(row.photo)?.image);
@@ -162,6 +167,14 @@ export function lifeView(group) {
           if (kind === 'tarefasdomesticas' && !row.origin) {
             const last = datasets.tarefasdomesticas.filter(item => (item.id === row.id || item.origin === row.id) &&
               item.status === 'realizado' && item.date <= ctx.today).map(item => item.date).sort().at(-1);
+            if (routineToday(datasets.tarefasdomesticas,ctx.today).some(item => [item.id,item.origin].includes(row.id) && !(item.date === ctx.today && item.status === 'realizado'))) {
+              node.append(editor('', 'Concluir tarefa de hoje e atualizar vínculos', {}, async () => {
+                const plan = { changes: [], legacy: [], steps: [] };
+                await prepareHouse(ctx,{id:row.id},plan);
+                if (plan.changes.length) await ctx.planner.commitAurora(crypto.randomUUID(),plan.changes,plan.legacy,plan.checks);
+                await ctx.saved('Tarefa doméstica atualizada.');
+              }));
+            }
             const next = nextRoutine(row,ctx.today);
             node.append(el('p','Última execução: ' + (last || 'sem registro') + ' · Próxima previsão: ' + (next || 'sem previsão')));
           }
