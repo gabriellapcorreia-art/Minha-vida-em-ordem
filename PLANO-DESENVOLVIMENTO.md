@@ -322,3 +322,9 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - A política provisória de anexos foi preservada. As alternativas para aprovação estão em [Retenção de anexos](docs/RETENCAO-DE-ANEXOS.md).
 
 - As três pendências da retomada do Grupo 2 foram concluídas no escopo de desenvolvimento e passaram no GitHub Actions. As evoluções adicionais da matriz, a homologação e o iPhone continuam no planejamento. Próximo bloco iniciado: Finanças, separando compras, pagamentos e estornos e conciliando projeções com os saldos informados.
+
+### Grupo 3 · Primeiro bloco de Finanças
+
+- A Central e a Aurora separam as esferas pessoal e empresarial, o saldo bancário informado, o limite cadastrado e o fluxo previsto. As parcelas são repartidas em centavos. Compras vinculadas à fatura compõem a dívida, estornos reduzem o valor em aberto e pagamentos efetivos reduzem caixa e dívida uma vez. O cálculo projeta parcelas futuras sem gravar lançamentos adicionais.
+- A Aurora consulta recebíveis do mês, faturas em aberto, vencimentos da semana, saldo e projeção de três meses. O registro interno de pagamento, estorno e correção de valor exige confirmação e preserva a origem. O caixa parte do saldo informado no fim do dia, com movimentos posteriores vinculados à conta; movimentos sem conta são sinalizados.
+- Próximo ponto exato: validar o primeiro bloco em duas sessões, implementar ciclo automático de competência por fechamento/vencimento, reconciliação de recebíveis e pagamentos parciais, orçamentos por categoria e histórico de saldos. Continuar então aos demais módulos do Grupo 3, mantendo Saúde Intestinal na ordem definida.

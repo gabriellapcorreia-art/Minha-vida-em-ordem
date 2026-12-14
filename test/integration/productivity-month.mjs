@@ -166,4 +166,22 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
     assert.match(report,/Carreira no período anterior:/);
     assert.doesNotMatch(report,/infinito|NaN|crescimento/i);
   }
+  const financeToday = '2027-06-15';
+  const account = await first.save('saldos',{name:'Conta da simulação',scope:'pessoal',value:500,date:'2027-05-31',balanceType:'credor'});
+  const card = await first.save('cartoes',{name:'Cartão da simulação',scope:'pessoal',dueDay:20,limit:2000});
+  const invoice = await first.save('faturas',{name:'Fatura de validação',scope:'pessoal',card:'cartoes:' + card.id,month:'2027-06',due:'2027-06-20',status:'previsto'});
+  await first.save('movimentacoes',{name:'Compra da simulação',scope:'pessoal',date:'2027-06-01',type:'despesa',
+    invoice:'faturas:' + invoice.id,invoiceRole:'compra',installments:3,value:300,status:'realizado'});
+  await first.save('obrigacoes',{name:'Recebível de validação',type:'receber',scope:'pessoal',due:'2027-06-18',value:70,status:'previsto'});
+  await run(financeToday,'registrar estorno da fatura: Fatura de validação | 20 | 2027-06-09',true,second,otherStore);
+  await run(financeToday,'registrar pagamento da fatura: Fatura de validação | 50 | 2027-06-10 | Conta da simulação',true,second,otherStore);
+  await assert.rejects(run(financeToday,'registrar pagamento da fatura: Fatura de validação | 50 | 2027-06-10 | Conta da simulação',true),/igual/);
+  assert.match((await run(financeToday,'Quanto ainda falta pagar da minha fatura?')).reads.join(' '),/30,00 em aberto/);
+  assert.match((await run(financeToday,'Quanto preciso receber de outras pessoas neste mês?')).reads.join(' '),/70,00/);
+  assert.match((await run(financeToday,'Quais despesas vencem nesta semana?')).reads.join(' '),/Fatura de validação.*30,00/);
+  assert.match((await run(financeToday,'Quanto dinheiro realmente tenho disponível?')).reads.join(' '),/450,00.*Limite.*2[. ]000,00/);
+  assert.match((await run(financeToday,'Como ficará meu orçamento nos próximos meses?')).reads.join(' '),/2027-07.*100,00/);
+  await run(financeToday,'corrigir valor de movimento: Pagamento · Fatura de validação | 55 | 2027-06-10 | Conferência fictícia',true);
+  assert.match((await run(financeToday,'Quanto ainda falta pagar da minha fatura?',false,second,otherStore)).reads.join(' '),/25,00 em aberto/);
+
 }

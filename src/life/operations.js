@@ -51,7 +51,7 @@ export async function lifeFields(kind, input) {
   if (!name || name.length > 150) throw new UserError('Informe um título de até 150 caracteres.');
   const values = { name };
   for (const [key, field] of Object.entries(template[1])) {
-    const raw = input[key];
+    const raw = input[key] ?? field.default;
     if (field.type === 'file') {
       const image = await fakePhoto(raw);
       if (image) values.image = image;
@@ -84,10 +84,21 @@ export function validateLifeRecord(kind, row, rows) {
   for (const [field, definition] of Object.entries(templates[kind][1])) {
     if (definition.collections && row[field]) {
       const [type, target] = row[field].split(':');
-      if (!definition.collections.includes(type) || !rows(collection(type)).some(item => item.id === target)) {
+      const linked = definition.collections.includes(type) && rows(collection(type)).find(item => item.id === target);
+      if (!linked) {
         throw new UserError('Vínculo não disponível nesta conta.');
       }
+      if (['card','invoice','bank'].includes(field) && (linked.scope || 'pessoal') !== (row.scope || 'pessoal')) {
+        throw new UserError('Escolha um vínculo da mesma esfera financeira.');
+      }
     }
+  }
+  if (kind === 'movimentacoes' && ['pagamento','estorno'].includes(row.invoiceRole) &&
+      (!row.invoice || row.type !== (row.invoiceRole === 'pagamento' ? 'despesa' : 'receita'))) {
+    throw new UserError('O pagamento ou estorno precisa de uma fatura e do tipo de movimento correspondente.');
+  }
+  if (kind === 'movimentacoes' && row.installments > 1 && (!row.invoice || row.invoiceRole !== 'compra' || row.type !== 'despesa')) {
+    throw new UserError('Parcelas no cartão se aplicam à compra vinculada a uma fatura.');
   }
   const peers = rows(kind).filter(other => other.id !== row.id);
   if (kind === 'faturas' && row.card && peers.some(other => other.card === row.card && other.month === row.month)) {

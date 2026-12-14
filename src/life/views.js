@@ -1,3 +1,4 @@
+import { cashProjection, availableCash, invoiceBreakdown } from './finance.js';
 import { el, card, list, run } from '../ui.js';
 import { area, line, entry, editor, editForm, select } from '../planner/fields.js';
 import { wishForecast, celebrateEntry, annualNext } from '../planner/wellbeing.js';
@@ -16,40 +17,7 @@ function fieldMarkup(field, name, references) {
   return line(field.label, name, numeric ? 'number' : field.type, (numeric ? step : '') + (field.required ? 'required' : ''));
 }
 
-export function cashProjection({ movements, bills, obligations }, month) {
-  let actual = 0;
-  let expected = 0;
-  function apply(value, date, status) {
-    if (!date?.startsWith(month + '-') || status === 'cancelado') return;
-    if (status === 'realizado') actual += value;
-    else expected += value;
-  }
-  for (const row of movements) apply(cents(row.value) * (row.type === 'receita' ? 1 : -1), row.date, row.status);
-  for (const row of bills) {
-    if (!row.due) continue;
-    let date = row.due;
-    // A conta fixa é a fonte da previsão. A projeção não cria lançamentos.
-    for (let n = 0; date.slice(0, 7) < month && row.recurring !== 'nenhuma' && n < 3660; n++) {
-      date = row.recurring === 'mensal' ? advanceMonth(row.due, n + 1) : periodDate(date, row.recurring);
-    }
-    const status = date === row.due ? row.status : row.status === 'cancelado' ? 'cancelado' : 'previsto';
-    apply(-cents(row.value), date, status);
-    if (['semanal', 'diaria'].includes(row.recurring) && date.slice(0, 7) === month) {
-      for (date = periodDate(date, row.recurring); date.slice(0, 7) === month; date = periodDate(date, row.recurring)) {
-        apply(-cents(row.value), date, row.status === 'cancelado' ? 'cancelado' : 'previsto');
-      }
-    }
-  }
-  for (const row of obligations) {
-    if (!row.due) continue;
-    const parts = expensePlan(cents(row.value), row.parts || 1);
-    parts.forEach((amount, index) => {
-      const status = row.status === 'cancelado' ? 'cancelado' : row.settled?.includes(index) || row.status === 'realizado' ? 'realizado' : 'previsto';
-      apply(amount * (row.type === 'receber' ? 1 : -1), advanceMonth(row.due, index), status);
-    });
-  }
-  return { actual, expected, total: actual + expected };
-}
+export { cashProjection } from './finance.js';
 
 function download(data) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
@@ -109,9 +77,9 @@ export function lifeView(group) {
             node.append(link);
           }
           if (kind === 'faturas') {
-            const total = datasets.movimentacoes.filter(item => item.invoice === 'faturas:' + row.id && item.type === 'despesa' && item.status !== 'cancelado')
-              .reduce((sum, item) => sum + cents(item.value), 0);
-            node.append(el('p', 'Total em despesas · ' + currency(total)));
+            const amounts = invoiceBreakdown(row,datasets.movimentacoes,datasets.cartoes,datasets.faturas);
+            node.append(el('p','Compras e parcelas · ' + currency(amounts.purchases) + ' · Estornos · ' + currency(amounts.credits) +
+              ' · Pago · ' + currency(amounts.paid) + ' · Em aberto · ' + currency(amounts.remaining)));
           }
           if (kind === 'obrigacoes' && row.due && row.parts > 1) {
             const parts = expensePlan(cents(row.value), row.parts);
@@ -214,13 +182,21 @@ export function lifeView(group) {
     }
     if (group === 'financeiro') {
       const preview = el('p');
-      function update(month) {
-        const { actual, expected, total } = cashProjection({ movements: datasets.movimentacoes, bills: datasets.contas, obligations: datasets.obrigacoes }, month);
+      const financeData = {movements:datasets.movimentacoes,bills:datasets.contas,obligations:datasets.obrigacoes,
+        invoices:datasets.faturas,cards:datasets.cartoes,banks:datasets.saldos};
+      const balance = el('p');
+      function update(month,scope = 'pessoal') {
+        const { actual, expected, total } = cashProjection(financeData,month,scope);
+        const cash = availableCash(financeData,ctx.today,scope);
+        balance.textContent = cash.accounts ? 'Saldo das contas cadastradas: ' + currency(cash.amount) +
+          (cash.unlinked ? ' · ' + cash.unlinked + ' movimento(s) efetivo(s) sem conta cadastrada' : '') : 'Sem saldo bancário informado.';
+
         preview.textContent = 'Realizado: ' + currency(actual) + ' · A realizar: ' + currency(expected) + ' · Projeção: ' + currency(total);
       }
       update(ctx.today.slice(0, 7));
-      result.push(card('Previsão mensal', editor(line('Mês da previsão', 'month', 'month', 'required'), 'Consultar previsão',
-        { month: ctx.today.slice(0, 7) }, data => update(data.month)), preview));
+      result.push(card('Previsão mensal', editor(line('Mês da previsão', 'month', 'month', 'required') +
+        select('Esfera da previsão','scope',{pessoal:'Pessoal',empresarial:'Empresarial'}), 'Consultar previsão',
+        { month: ctx.today.slice(0, 7),scope:'pessoal' }, data => update(data.month,data.scope)), preview,balance));
     }
     if (group === 'fitness') {
       const hydrated = datasets.hidratacao.filter(row => row.date === ctx.today && !row.archived).reduce((sum, row) => sum + row.volume, 0);

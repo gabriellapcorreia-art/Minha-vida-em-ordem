@@ -57,3 +57,25 @@ test('remover o prazo ou cancelar a tarefa preserva a agenda sem duplicar', asyn
   assert.equal(events.size, 1);
   assert.equal(events.get(task.id).status, 'cancelado');
 });
+
+test('caixa e fatura separam compra parcelada, estorno e pagamento sem dupla contagem', async () => {
+  const { availableCash, invoiceBreakdown, cashProjection } = await import('../src/life/finance.js');
+  const invoice = {id:'i',card:'cartoes:c',month:'2027-02',due:'2027-02-15'};
+  const data = { invoices:[invoice], cards:[{id:'c',name:'Cartão fictício',dueDay:15}], bills:[], obligations:[],
+    banks:[{id:'b',date:'2027-01-31',value:500}],
+    movements:[
+      {invoice:'faturas:i',type:'despesa',invoiceRole:'compra',date:'2027-02-02',value:300,installments:3,status:'realizado'},
+      {invoice:'faturas:i',type:'receita',invoiceRole:'estorno',date:'2027-02-05',value:20,status:'realizado'},
+      {invoice:'faturas:i',type:'despesa',invoiceRole:'pagamento',date:'2027-02-15',value:80,status:'realizado',bank:'saldos:b'},
+      {type:'receita',date:'2027-02-09',value:50,status:'previsto',bank:'saldos:b'},
+      {type:'receita',date:'2027-02-11',value:1000,status:'realizado',scope:'empresarial'},
+    ],
+  };
+  assert.deepEqual(invoiceBreakdown(invoice,data.movements,data.cards,data.invoices),
+    {purchases:10000,credits:2000,paid:8000,plannedPayments:0,remaining:0,credit:0,due:'2027-02-15'});
+  assert.deepEqual(cashProjection(data,'2027-02'),{actual:-8000,expected:5000,total:-3000});
+  assert.deepEqual(cashProjection(data,'2027-03'),{actual:0,expected:-10000,total:-10000});
+  assert.deepEqual(cashProjection(data,'2027-04'),{actual:0,expected:-10000,total:-10000});
+  assert.equal(cashProjection(data,'2027-02','empresarial').actual,100000);
+  assert.deepEqual(availableCash(data,'2027-02-20','pessoal'),{amount:42000,accounts:1,unlinked:0});
+});
