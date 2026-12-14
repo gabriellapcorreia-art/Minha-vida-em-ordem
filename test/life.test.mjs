@@ -335,3 +335,12 @@ test('utilização é vinculada ao tratamento existente e não modifica a orient
   await assert.rejects(saveLife(ctx,'utilizacoes',{...data,date:'2027-02-01'}),/já registrado/);
   assert.equal((await planner.list('tratamentos'))[0].instruction,'Orientação fictícia');
 });
+
+test('cronograma mostra dias alternados sem inventar execução e preserva exceções', async () => {
+  const {routineToday,nextRoutine} = await import('../src/life/recurrence.js');
+  const row = {id:'lavagem',name:'Lavagem fictícia',date:'2027-02-01',intervalDays:2,type:'lavagem',status:'previsto'};
+  assert.deepEqual(routineToday([row],'2027-02-02'),[]);
+  assert.equal(nextRoutine(row,'2027-02-01'),'2027-02-03');
+  assert.equal(routineToday([row],'2027-02-03')[0].status,'previsto');
+  assert.deepEqual(routineToday([row,{...row,id:'excecao',origin:row.id,date:'2027-02-03',status:'cancelado'}],'2027-02-03'),[]);
+});

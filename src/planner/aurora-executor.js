@@ -1,3 +1,4 @@
+import { hairCare, routineToday } from '../life/recurrence.js';
 import { bowelCommand, prepareBowel } from '../life/bowel.js';
 import { financeCommand, prepareFinance } from './finance-commands.js';
 import { achievementCommand, prepareAchievement } from './achievement-commands.js';
@@ -20,6 +21,8 @@ const days = { hoje: 0, amanha: 1 };
 const frequencies = { diariamente: 'diaria', semanalmente: 'semanal', mensalmente: 'mensal' };
 
 export function parseOperation(text) {
+  const query = normalize(text).replace(/[.!?]$/,'');
+  if (['qual e meu autocuidado de hoje','qual a etapa capilar de hoje'].includes(query)) return {type:'care-today'};
   const bowel = bowelCommand(text);
   if (bowel) return bowel;
   const finance = financeCommand(text);
@@ -74,7 +77,7 @@ export async function prepareBatch(ctx, input) {
   if (new Set(parts.map(normalize)).size !== parts.length) throw new UserError('Há comandos repetidos na mesma mensagem.');
   const specs = parts.map(part => {
     const parsed = parseOperation(part);
-    if (['daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel'].includes(parsed?.type)) return parsed;
+    if (['daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel','care-today'].includes(parsed?.type)) return parsed;
     const action = ctx.planner.canCommitMixed && legacyCommand(part, ctx.today);
     return action ? { type: 'legacy', action } : parsed;
   });
@@ -82,6 +85,16 @@ export async function prepareBatch(ctx, input) {
   const plan = { id: uuid(), requiresConfirmation: false, steps: [], changes: [], legacy: [] };
   for (const action of specs) {
     switch (action.type) {
+      case 'care-today': {
+        moduleEnabled(ctx,'beleza');
+        const care = await ctx.planner.list('cuidados');
+        const today = routineToday(care,ctx.today);
+        const hasPlan = care.some(row => hairCare.has(row.type) && !['cancelado','arquivado'].includes(row.status) &&
+          row.date <= ctx.today && (row.intervalDays || row.recurring && row.recurring !== 'nenhuma'));
+        (plan.reads ??= []).push(today.map(row => row.name).join(' · ') || 'Nenhuma etapa prevista para hoje.');
+        if (hasPlan && !today.some(row => hairCare.has(row.type))) plan.reads.push('Dia sem lavagem prevista no cronograma registrado.');
+        break;
+      }
       case 'bowel':
         await prepareBowel(ctx,action,plan);
         break;

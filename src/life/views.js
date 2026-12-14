@@ -1,3 +1,4 @@
+import { hairCare, nextRoutine, routineToday } from './recurrence.js';
 import { bowelView } from './bowel.js';
 import { UserError } from '../errors.js';
 import { parseStatement, statementStatus, statementCandidates, statementLink, validateStatement } from './statements.js';
@@ -157,7 +158,13 @@ export function lifeView(group) {
             link.href = '#lembretes';
             node.append(link);
           }
-          if (row.date && row.recurring && row.recurring !== 'nenhuma' && !['arquivado','cancelado'].includes(row.status) && ['familia', 'cuidados', 'tarefasdomesticas', 'espiritual'].includes(kind)) {
+          if (kind === 'tarefasdomesticas' && !row.origin) {
+            const last = datasets.tarefasdomesticas.filter(item => (item.id === row.id || item.origin === row.id) &&
+              item.status === 'realizado' && item.date <= ctx.today).map(item => item.date).sort().at(-1);
+            const next = nextRoutine(row,ctx.today);
+            node.append(el('p','Última execução: ' + (last || 'sem registro') + ' · Próxima previsão: ' + (next || 'sem previsão')));
+          }
+          if (row.date && (row.intervalDays || row.recurring && row.recurring !== 'nenhuma') && !['arquivado','cancelado'].includes(row.status) && ['familia', 'cuidados', 'tarefasdomesticas', 'espiritual'].includes(kind)) {
             node.append(editor('', 'Criar próxima ocorrência', {}, async () => {
               if (kind === 'familia') {
                 const plan = await familyOccurrencePlan(ctx,row);
@@ -166,7 +173,7 @@ export function lifeView(group) {
                 return;
               }
               const root = row.origin ?? row.id;
-              const date = periodDate(row.date, row.recurring);
+              const date = nextRoutine(row,row.date) || periodDate(row.date,row.recurring);
               await executeLifeOperation(ctx, { type: 'salvar_registro', kind, fields: { ...row, date, status: 'previsto' }, identity: { origin: root } });
               await ctx.saved('Próxima ocorrência criada.');
             }));
@@ -194,6 +201,13 @@ export function lifeView(group) {
       return card(label, ...entries, editForm('Novo registro', markup(fields, kind), 'Adicionar registro', { date: ctx.today }, data => save(kind, data)));
     }
     const result = [];
+    if (group === 'beleza') {
+      const today = routineToday(datasets.cuidados,ctx.today);
+      const scheduledHair = datasets.cuidados.some(row => hairCare.has(row.type) && !['cancelado','arquivado'].includes(row.status) &&
+        row.date <= ctx.today && (row.intervalDays || row.recurring && row.recurring !== 'nenhuma'));
+      result.push(card('Autocuidado de hoje',list(today,'Nenhuma etapa prevista para hoje.',row => entry(row.name)),
+        ...(scheduledHair && !today.some(row => hairCare.has(row.type)) ? [el('p','Dia sem lavagem prevista no cronograma registrado.')] : [])));
+    }
     if (group === 'financeiro') {
       const entries = datasets.extratos;
       const reconcile = list(entries,'Nenhuma linha importada.',row => {

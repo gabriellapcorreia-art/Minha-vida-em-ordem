@@ -396,3 +396,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - Saúde ganhou registro de utilização ou não utilização de medicamento e suplemento. O vínculo local preserva a orientação original e impede duplicidade de horário. Consultas podem referenciar profissional e despesa existente. Atividade Física ganhou modalidades livres e visão da semana com planejado, realizado, cancelado e ausência de registros.
 - Próximo ponto exato: validar os cenários novos, completar metas e comparações de Atividade Física e então avançar para a programação diária de Beleza e as recorrências de Casa. O cenário mensal integrado deste grupo permanece pendente.
+
+- Beleza ganhou estágios adicionais, skincare diurno e noturno e intervalos em dias. A tela e a Aurora consultam o cronograma do dia sem inferir execução e indicam dias sem lavagem quando houver um cronograma. Casa ganhou categorias e previsão com última execução. Os testes cobrem alternância e exceção cancelada.
+- Próximo ponto exato: conferir a execução integrada e fechar a cobertura de correções de utilização em Saúde, metas e comparação em Atividade Física, histórico dos ajustes de Beleza e vínculos de Casa com Hábitos e Compras. A matriz está em [Rotinas do Grupo 3](docs/GRUPO-3-ROTINAS.md).

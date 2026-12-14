@@ -148,8 +148,8 @@ export const groups = {
   beleza: {
     title: 'Beleza e autocuidado',
     entities: {
-      cuidados: ['Rotinas e procedimentos', { type: choice('Tipo', { hidratacao: 'Capilar · hidratação', nutricao: 'Capilar · nutrição', reconstrucao: 'Capilar · reconstrução', skincare: 'Skincare', banho: 'Banho premium', procedimento: 'Procedimento' }),
-        date, recurring: routine, status, product: reference('Produto vinculado', ['produtos']), ...notes }],
+      cuidados: ['Rotinas e procedimentos', { type: choice('Tipo', { hidratacao: 'Capilar · hidratação', nutricao: 'Capilar · nutrição', reconstrucao: 'Capilar · reconstrução', skincare: 'Skincare', skincare_dia:'Skincare diurno', skincare_noite:'Skincare noturno', banho: 'Banho premium', procedimento: 'Procedimento', acidificacao:'Capilar · acidificação', lamelar:'Capilar · água lamelar', lavagem:'Capilar · lavagem', unhas:'Unhas e cutículas', maos:'Mãos', pes:'Pés', labios:'Lábios', depilacao:'Depilação' }),
+        date, recurring: routine, intervalDays:input('Intervalo em dias (opcional)','positive'), status, product: reference('Produto vinculado', ['produtos']), ...notes }],
       produtos: ['Produtos e reposição', { quantity: input('Quantidade disponível', 'integer'), minimum: input('Avisar reposição a partir de', 'integer'), due: input('Validade ou reposição', 'date'), ...notes }],
     },
   },
@@ -158,7 +158,7 @@ export const groups = {
     entities: {
       ambientes: ['Ambientes', { ...notes }],
       tarefasdomesticas: ['Limpeza, organização e manutenção', { room: reference('Ambiente', ['ambientes']),
-        type: choice('Tipo', { limpeza: 'Limpeza', organizacao: 'Organização', manutencao: 'Manutenção' }), date, recurring: routine, status, ...notes }],
+        type: choice('Tipo', { limpeza: 'Limpeza', organizacao: 'Organização', manutencao: 'Manutenção', armarios:'Organização de armários', roupas:'Lavagem de roupas', cama:'Troca de roupa de cama', reposicao:'Reposição' }), date, recurring: routine, intervalDays:input('Intervalo em dias (opcional)','positive'), status, ...notes }],
     },
   },
   documentos: {
