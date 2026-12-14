@@ -47,3 +47,18 @@ test('prévia autenticada recusa destinos remotos e chaves privilegiadas', () =>
   assert.throws(() => disposableBackend({ MVO_DISPOSABLE: 'yes', MVO_PREVIEW_SUPABASE_ORIGIN: 'http://127.0.0.1:54321',
     MVO_PREVIEW_PUBLIC_KEY: 'sb_secret_ficticia' }), /publicável/);
 });
+
+test('provedor externo não recebe registros intestinais ou ferramentas familiares', async () => {
+  const account = {id:'a',modules:['fitness','saude','filhos','financeiro']};
+  let invoked = 0;
+  const provider = {plan:async ({tools}) => {
+    invoked++;
+    assert.ok(!tools.count.includes('saude') && !tools.count.includes('filhos'));
+    assert.ok(!tools.register.some(kind => ['intestino','familia','dependentes','extratos'].includes(kind)));
+    return {steps:[{type:'register',kind:'intestino',fields:{}}]};
+  }};
+  await assert.rejects(prepareModelPlan({provider,account,prompt:'Aurora, fiz cocô hoje!',savePlan:()=>{}}),/dispositivo/);
+  assert.equal(invoked,0);
+  await assert.rejects(prepareModelPlan({provider,account,prompt:'Plano fictício',savePlan:()=>{}}),/fluxo manual/);
+  assert.equal(invoked,1);
+});

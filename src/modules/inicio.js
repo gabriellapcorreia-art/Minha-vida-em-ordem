@@ -28,6 +28,11 @@ export async function home(ctx) {
     link.href = '#' + route;
     grid.append(card(label, el('p', detail), link));
   }
+  if (ctx.planner && ctx.enabledModules.includes('saude') && (await ctx.planner.list('experience'))[0]?.bowelShortcut) {
+    const link = el('a','Abrir registro pessoal');
+    link.href = '#saude';
+    grid.append(card('Registro pessoal',link));
+  }
   if (ctx.planner) {
     const [tasks, goals, hydration, wins, rituals, reminders, lists, marks, treatments, encounters, inbox, reminderMarks, checklistLists] = await Promise.all([
       ctx.planner.list('tasks'), ctx.planner.list('goals'), ctx.planner.list('hidratacao'), read('conquistas', 'conquistas'),

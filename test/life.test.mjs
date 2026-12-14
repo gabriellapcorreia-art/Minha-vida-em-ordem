@@ -293,3 +293,19 @@ test('Saúde Intestinal diferencia ausência, lacuna, múltiplas ocorrências e 
   assert.match((await run('Quantos dias estou sem evacuar?')).reads[0],/^1 dia/);
   await assert.rejects(prepareBatch({...ctx,enabledModules:[]},'Aurora, fiz cocô hoje!'),/Ative Saúde/);
 });
+
+test('restauração cifrada preserva os registros intestinais no mesmo titular', async () => {
+  const {prepareBatch,executeBatch} = await import('../src/planner/aurora-executor.js');
+  const {sealBackup,openBackup} = await import('../src/planner/encrypted-backup.js');
+  const planner = store();
+  const ctx = {planner,today:'2027-02-20',enabledModules:['saude']};
+  await executeBatch(planner,await prepareBatch(ctx,'Ontem consegui duas vezes, mas tive dificuldade.'),true);
+  const backup = JSON.stringify(await planner.exportBackup());
+  const encrypted = await sealBackup(backup,'senha fictícia para backup');
+  assert.ok(!encrypted.includes('dificuldade'));
+  const restored = store();
+  const plain = await openBackup(encrypted,'senha fictícia para backup');
+  assert.equal((await restored.restoreBackup(plain)).added,3);
+  assert.deepEqual(await restored.list('intestino'),await planner.list('intestino'));
+  assert.equal((await restored.restoreBackup(plain)).added,0);
+});

@@ -404,6 +404,10 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   await executeBatch(p1,await prepareBatch(healthCtx,'Hoje não consegui evacuar.'),true);
   const healthBackup = await p1.exportBackup();
   assert.equal(healthBackup.records.intestino.filter(row => row.state === 'ausencia').length,1);
+  const healthCipher = await sealBackup(JSON.stringify(healthBackup),password);
+  const healthPlain = await openBackup(healthCipher,password);
+  assert.ok(await p2.inspectBackup(healthPlain));
+  await assert.rejects(pB.inspectBackup(healthPlain),/desta conta/);
   console.log('Saúde Intestinal preservou ocorrências separadas, backup e isolamento de contas.');
 
 

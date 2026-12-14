@@ -176,6 +176,12 @@ export async function bowelView(ctx) {
       el('p','Os registros do mesmo período não estabelecem causa.'));
   }
   draw(ctx.today,'mes');
+  const [preferences] = await ctx.planner.list('experience');
+  const shortcut = preferences ? [editor('<label><input type="checkbox" name="shortcut"> Mostrar atalho discreto no início</label>',
+    'Salvar preferência do atalho',{shortcut:preferences.bowelShortcut},async data => {
+      await ctx.planner.save('experience',{bowelShortcut:Boolean(data.shortcut)},preferences.id);
+      await ctx.saved('Preferência do atalho salva.');
+    })] : [];
   const reminders = ctx.enabledModules.includes('lembretes') ? await ctx.planner.list('reminders') : [];
   const source = 'personal:bowel-checkin';
   const old = reminders.find(row => row.source === source);
@@ -196,6 +202,6 @@ export async function bowelView(ctx) {
   return card('Saúde Intestinal',editor(fields,'Guardar registro intestinal',{day:ctx.today,state:'normal'},data => save(data)),
     editor(line('Data de referência','day','date','required max="' + ctx.today + '"') +
       select('Período intestinal','period',{dia:'Dia',semana:'Semana até a data',mes:'Mês até a data'}),'Consultar calendário intestinal',
-    {day:ctx.today,period:'mes'},data => draw(data.day,data.period)),calendar,...optIn,
+    {day:ctx.today,period:'mes'},data => draw(data.day,data.period)),calendar,...shortcut,...optIn,
     el('p','Procure orientação de saúde se os sintomas persistirem ou preocuparem. Sangue, dor intensa ou piora acentuada merecem avaliação prontamente.'));
 }
