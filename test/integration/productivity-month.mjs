@@ -14,6 +14,7 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   const studyProject = (await first.list('projects')).find(row => row.name === 'Curso mensal');
   const taskFields = {name:'Tarefa pela interface',project:studyProject.id,state:'aberta',deadline:month + '07',agendaTime:'09:30'};
   const firstTask = await saveSyncedTask(context(month + '03'),studyProject,taskFields);
+  assert.deepEqual(firstTask,(await second.list('tasks')).find(row => row.id === firstTask.id));
   await otherStore.update('agenda',firstTask.id,{fim:'2027-04-07T13:00:00Z'});
   await saveSyncedTask(context(month + '03',second,otherStore),studyProject,{...taskFields,deadline:month + '10'},firstTask);
   await assert.rejects(saveSyncedTask(context(month + '03'),studyProject,{...taskFields,deadline:month + '11'},firstTask),/mudou/);
@@ -21,6 +22,7 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   const movedTaskEvent = (await otherStore.list('agenda')).find(row => row.id === firstTask.id);
   assert.match(movedTaskEvent.inicio,/^2027-04-10T12:30/);
   assert.match(movedTaskEvent.fim,/^2027-04-10T13:00/);
+  console.log('Tarefa autenticada preservou a versão e a duração do compromisso em duas sessões.');
   await run(month + '05', 'criar curso: Formação mensal; criar disciplina: Formação mensal | Direito; criar assunto: Direito | Temas de avaliação');
   await run(month + '07', 'Estudei duas horas de Temas de avaliação hoje; Fiz 20 questões e acertei 14; vincular assunto a meta: Temas de avaliação | Meta profissional');
   await run(month + '07', 'programar revisões: Temas de avaliação | 1,3,7,15', true);
