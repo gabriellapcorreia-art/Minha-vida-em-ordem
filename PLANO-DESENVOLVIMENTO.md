@@ -314,3 +314,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 - Ao mover o horário da tarefa vinculada, a Agenda mantém a duração explícita do compromisso, se houver. A verificação móvel procura o estado arquivado no cartão de Carreira, sem confundi-lo com a opção no formulário.
 
 - A edição autenticada de tarefas devolve o registro como persistido pelo Supabase, para que a próxima edição use a mesma versão confirmada pelo banco.
+
+- O checkpoint de código `81db903` passou com 233 testes no GitHub Actions, com prévia mobile autenticada, backup com foto e cenários de uma semana e um mês em duas sessões. A validação confirmou duração e versão da tarefa vinculada no Supabase descartável.
+- Próxima retomada em `src/planner/evolution.js` e no cenário mensal: comparar períodos mistos de registros de Metas, Projetos, Estudos, Carreira, Biblioteca e Conquistas, com ajustes de plano avaliados a partir de dados efetivos. Depois fechar os pontos de interface da matriz e só então começar Finanças no Grupo 3.
