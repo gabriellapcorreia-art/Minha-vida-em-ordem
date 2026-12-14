@@ -42,8 +42,8 @@ export async function verifyGroupFourMonth(first, second, stranger, core, otherS
   const trip = await add('18','destinos',{name:'Outubro fictício · viagem',city:'Destino fictício',state:'planejado',budget:300});
   const document = await add('18','documentos',{name:'Outubro fictício · documento',category:'Viagem',related:'destinos:' + trip.id});
   const expiring = await add('18','documentos',{name:'Outubro fictício · validade',person:'Pessoa fictícia',expires:month + '29'});
-  const alert = await first.save('reminders',{name:'Revisar documento',date:month + '28',time:'09:00',
-    frequency:'nenhuma',source:'documentos:' + expiring.id});
+  await run('18','Lembrar validade do documento: Outubro fictício · validade | 09:00',true);
+  const alert = (await second.list('reminders')).find(row => row.source === 'documentos:' + expiring.id);
   const dated = new Map([[alert.source,expiring]]);
   const delivered = () => desiredReminderDeliveries({reminders:[alert],marks:[],events:[],dated,zone:context('28').zone,today:month + '28'});
   assert.deepEqual([...delivered().keys()],['lembrete:' + alert.id + ':' + month + '29']);
@@ -66,9 +66,9 @@ export async function verifyGroupFourMonth(first, second, stranger, core, otherS
 
   const area = await first.save('customAreas',{name:'Outubro fictício'});
   const field = await first.save('customFields',{name:'Marcador',type:'number',area:area.id});
-  await run('25','Criar área Outubro fictício: Revisar objetivos | Marcador=2',true);
+  await run('25','Criar área Outubro fictício: Revisar objetivos | Marcador=2 | tipo=meta | alvo=5 | progresso=2',true);
   const item = (await second.list('customEntries')).find(row => row.area === area.id);
-  assert.equal(item['field_' + field.id],2);
+  assert.deepEqual([item['field_' + field.id],item.kind,item.target,item.progress],[2,'meta',5,2]);
   await run('26','Arquivar área Outubro fictício: Revisar objetivos',true);
   await run('27','Reativar área Outubro fictício: Revisar objetivos',true);
   assert.equal((await second.list('customEntries')).find(row => row.id === item.id).archived,false);

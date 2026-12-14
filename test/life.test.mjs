@@ -545,3 +545,23 @@ test('arquivo privado de documentos e itens personalizados preserva anexos, vín
   await run('reativar documentos: Anexo fictício',true);
   assert.equal((await planner.list('documentos')).find(row => row.id === doc.id).archived,false);
 });
+
+test('validade documental pode ser corrigida e reagenda lembrete privado sem duplicar', async () => {
+  const planner = store();
+  const {prepareBatch,executeBatch} = await import('../src/planner/aurora-executor.js');
+  const {datedSourceReminder} = await import('../src/planner/source-reminder.js');
+  const ctx = {planner,today:'2027-04-01',enabledModules:['documentos','lembretes']};
+  const run = async (text,approved = true) => executeBatch(planner,await prepareBatch(ctx,text),approved);
+  await run('Criar documentos: Documento fictício | validade=2027-05-01 | person=Pessoa fictícia');
+  await assert.rejects(run('Lembrar validade do documento: Documento fictício | 08:30',false),/Confirme/);
+  await run('Lembrar validade do documento: Documento fictício | 08:30');
+  await run('Lembrar validade do documento: Documento fictício | 09:30');
+  const [reminder] = await planner.list('reminders');
+  assert.equal((await planner.list('reminders')).length,1);
+  assert.equal(reminder.time,'09:30');
+  await run('Editar documentos: Documento fictício | validade=2027-05-02');
+  const [updated] = await planner.list('documentos');
+  assert.equal(datedSourceReminder(reminder,updated).date,'2027-05-02');
+  await run('Arquivar documentos: Documento fictício');
+  assert.equal(datedSourceReminder(reminder,(await planner.list('documentos'))[0]).archived,true);
+});

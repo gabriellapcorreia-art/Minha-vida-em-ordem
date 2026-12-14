@@ -1,3 +1,4 @@
+import { validateCustomEntry } from './custom-areas.js';
 import { tripSummary, tripSummaryLines } from '../life/trip-summary.js';
 import { archivePrivateRecord, diaryAudit } from '../life/private-diary.js';
 import { materializeAgenda } from './agenda-rules.js';
@@ -146,7 +147,7 @@ export async function prepareRecordCommand(ctx, action, plan) {
     plan.steps.push(action.verb + ' entrada privada · ' + old.name);
     return;
   }
-  if (['tratamentos','documentos'].includes(kind)) throw new UserError('Use a tela do módulo para modificar tratamentos ou anexos.');
+  if (kind === 'tratamentos') throw new UserError('Use a tela do módulo para modificar tratamentos ou anexos.');
   if ((kids || kind === 'espiritual') && action.verb === 'repetir') {
     const next = kids ? await familyOccurrencePlan(ctx,old) : await spiritualOccurrence(ctx,old);
     plan.changes.push(...next.changes);
@@ -169,6 +170,13 @@ export async function prepareRecordCommand(ctx, action, plan) {
   }
   if (['cancelar','concluir','arquivar'].includes(action.verb)) {
     if (scope && action.verb === 'concluir') values.done = true;
+    else if (kind === 'destinos' || kind === 'desejos') {
+      const state = kind === 'destinos'
+        ? {concluir:'realizado',cancelar:'cancelado'}[action.verb]
+        : {concluir:'adquirido',arquivar:'arquivado'}[action.verb];
+      if (!state) throw new UserError('Este tipo de registro não tem essa situação.');
+      values.state = state;
+    }
     else {
       const state = {concluir:'realizado',cancelar:'cancelado',arquivar:'arquivado'}[action.verb];
       if (!status?.[state]) throw new UserError('Este tipo de registro não tem essa situação.');
@@ -177,7 +185,8 @@ export async function prepareRecordCommand(ctx, action, plan) {
   }
   const schema = templates[kind]?.[1] ?? Object.fromEntries(
     (await ctx.planner.list('customFields')).filter(field => field.area === scope.id).map(field => ['field_' + field.id, { label: field.name, type: field.type }]));
-  const allowed = { ...schema, name: { label: 'título' }, ...(scope && { note: { label: 'anotações' }, day: { label: 'data', type: 'date' } }) };
+  const allowed = { ...schema, name: { label: 'título' }, ...(scope && { note:{label:'anotações'},day:{label:'data',type:'date'},kind:{label:'tipo'},
+    category:{label:'categoria'},target:{label:'alvo',type:'number'},progress:{label:'progresso',type:'number'} }) };
   for (const [label, value] of Object.entries(fields)) {
     const keys = Object.keys(allowed).filter(key => key.toLowerCase() === label || normalize(allowed[key].label) === label);
     if (!['editar','criar'].includes(action.verb) || keys.length !== 1 || allowed[keys[0]].type === 'file') {
@@ -193,7 +202,7 @@ export async function prepareRecordCommand(ctx, action, plan) {
       values.habit = await familyHabit(ctx,value);
       continue;
     }
-    if ((kids || ['utilizacoes','atendimentos','cuidados','social','roteiros'].includes(kind)) && definition.collections && value && !value.includes(':')) {
+    if ((kids || ['utilizacoes','atendimentos','cuidados','social','roteiros','destinos','documentos'].includes(kind)) && definition.collections && value && !value.includes(':')) {
       const found = (await Promise.all(definition.collections.filter(kind => ctx.enabledModules.includes(catalog.get(kind)?.route))
         .map(async kind => (await ctx.planner.list(kind)).filter(row => normalize(row.name) === normalize(value))
           .map(row => kind + ':' + row.id)))).flat();
@@ -207,7 +216,7 @@ export async function prepareRecordCommand(ctx, action, plan) {
   if (!Object.keys(values).length) throw new UserError('Informe os campos a corrigir.');
   if (values.name !== undefined && (!values.name.trim() || values.name.length > 150)) throw new UserError('Confira o título.');
   if (child) values.child = 'dependentes:' + child.id;
-  const validated = scope ? { ...values, ...(!old && { area: scope.id, kind: 'registro', done: false }) }
+  const validated = scope ? { ...(!old && { area: scope.id, kind: 'registro', done: false }), ...values }
     : await lifeFields(kind, { ...old, ...values });
   preserveManualWishState(kind,old,validated);
   if (values.agendaOverride) validated.agendaOverride = values.agendaOverride;
@@ -222,7 +231,10 @@ export async function prepareRecordCommand(ctx, action, plan) {
   if (kids && old) plan.changes.push(familyAudit(old,ctx.today));
   if (old && ['cuidados','utilizacoes','atendimentos','sintomas'].includes(kind)) plan.changes.push(lifeCorrection(kind,old,ctx.today));
   plan.changes.push({ kind, id: old?.id ?? crypto.randomUUID(), before: old, fields: validated, validate: (row, list) => {
-    if (scope && !list('customAreas').some(area => area.id === scope.id)) throw new UserError('Área indisponível.');
+    if (scope) {
+      if (!list('customAreas').some(area => area.id === scope.id)) throw new UserError('Área indisponível.');
+      validateCustomEntry(row);
+    }
     if (child && !list('dependentes').some(profile => profile.id === child.id)) throw new UserError('Espaço indisponível.');
     if (house) validateHouseEdit(row,old,list(kind));
     if (!scope) validateLifeRecord(kind, row, list);

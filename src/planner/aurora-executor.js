@@ -1,3 +1,4 @@
+import { datedSourceReminder } from './source-reminder.js';
 import { prepareWishForecast, prepareWishShopping } from './wellbeing.js';
 import { careReplanCommand, prepareCareReplan, prepareCareException, completeCare } from '../life/care-replan.js';
 import { houseCommand, prepareHouse } from '../life/house.js';
@@ -25,6 +26,8 @@ const days = { hoje: 0, amanha: 1 };
 const frequencies = { diariamente: 'diaria', semanalmente: 'semanal', mensalmente: 'mensal' };
 
 export function parseOperation(text) {
+  const validity = /^lembrar validade do documento\s*:\s*(.+?)\s*\|\s*([01]\d|2[0-3]):([0-5]\d)$/iu.exec(text);
+  if (validity) return {type:'document-reminder',name:validity[1].trim(),time:validity[2] + ':' + validity[3]};
   const shoppingWish = /^adicionar desejo [àa]s compras\s*:\s*(.+)$/iu.exec(text);
   if (shoppingWish) return {type:'wish-shopping',name:shoppingWish[1].trim()};
   const wish = /^planejar compra de desejo\s*:\s*(.+)$/iu.exec(text);
@@ -96,7 +99,7 @@ export async function prepareBatch(ctx, input) {
   if (new Set(parts.map(normalize)).size !== parts.length) throw new UserError('Há comandos repetidos na mesma mensagem.');
   const specs = parts.map(part => {
     const parsed = parseOperation(part);
-    if (['daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel','care-today','fitness-report','house-complete','care-edit','care-replan','finish-care','wish-forecast','wish-shopping'].includes(parsed?.type)) return parsed;
+    if (['daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel','care-today','fitness-report','house-complete','care-edit','care-replan','finish-care','wish-forecast','wish-shopping','document-reminder'].includes(parsed?.type)) return parsed;
     const action = ctx.planner.canCommitMixed && legacyCommand(part, ctx.today);
     return action ? { type: 'legacy', action } : parsed;
   });
@@ -104,6 +107,24 @@ export async function prepareBatch(ctx, input) {
   const plan = { id: uuid(), requiresConfirmation: false, steps: [], changes: [], legacy: [] };
   for (const action of specs) {
     switch (action.type) {
+      case 'document-reminder': {
+        moduleEnabled(ctx,'documentos');
+        moduleEnabled(ctx,'lembretes');
+        const docs = (await ctx.planner.list('documentos')).filter(row => !row.archived && normalize(row.name) === normalize(action.name));
+        if (docs.length !== 1) throw new UserError('Identifique um único documento ativo pelo título.');
+        const [doc] = docs;
+        const source = 'documentos:' + doc.id;
+        const reminders = (await ctx.planner.list('reminders')).filter(row => row.source === source);
+        const [before] = reminders;
+        if (reminders.length > 1) throw new UserError('Revise os lembretes já vinculados ao documento.');
+        const fields = datedSourceReminder({source,time:action.time,name:'Revisar validade de documento'},doc);
+        if (fields.archived) throw new UserError('Informe a validade no documento antes de programar o lembrete.');
+        (plan.checks ??= []).push({kind:'documentos',before:doc},{kind:'reminders',filter:{source},rows:reminders});
+        plan.changes.push({kind:'reminders',id:before?.id ?? uuid(),before:before ?? null,fields});
+        plan.requiresConfirmation = true;
+        plan.steps.push('Programar lembrete privado para ' + fields.date + ' às ' + fields.time);
+        break;
+      }
       case 'wish-shopping': {
         moduleEnabled(ctx,'desejos');
         const wishes = (await ctx.planner.list('desejos')).filter(row => normalize(row.name) === normalize(action.name));

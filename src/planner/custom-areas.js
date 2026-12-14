@@ -6,6 +6,12 @@ import { line, area, select, editor, editForm, entry } from './fields.js';
 const types = { text: 'Texto', number: 'Número', date: 'Data' };
 const recordTypes = { registro: 'Registro', tarefa: 'Tarefa', meta: 'Meta', lembrete: 'Lembrete' };
 
+export function validateCustomEntry(data) {
+  if (!Object.hasOwn(recordTypes,data.kind)) throw new UserError('Escolha um tipo de item válido.');
+  if (data.kind === 'lembrete' && !data.day) throw new UserError('Informe a data do lembrete.');
+  if (data.kind === 'meta' && !(Number(data.target) > 0)) throw new UserError('Informe um alvo maior que zero.');
+}
+
 export function customAreaView(areaId) {
   return async ctx => {
     const { planner, saved } = ctx;
@@ -22,8 +28,7 @@ export function customAreaView(areaId) {
         'field_' + field.id, field.type, field.type === 'number' ? 'step="any"' : '')).join('');
     async function save(data, old) {
       const name = required(data.name);
-      if (data.kind === 'lembrete' && !data.day) throw new UserError('Informe a data do lembrete.');
-      if (data.kind === 'meta' && !(Number(data.target) > 0)) throw new UserError('Informe um alvo maior que zero.');
+      validateCustomEntry(data);
       await planner.save('customEntries', { ...data, name, area: areaId, done: old?.done ?? false }, old?.id);
       await saved('Item salvo.');
     }
