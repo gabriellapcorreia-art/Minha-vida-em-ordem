@@ -1,4 +1,4 @@
-import { fitnessReport, fitnessSummary } from './fitness-summary.js';
+import { fitnessMeasurements, fitnessReport, fitnessSummary } from './fitness-summary.js';
 import { prepareHouse } from './house.js';
 import { hairCare, nextRoutine, routineToday } from './recurrence.js';
 import { bowelView } from './bowel.js';
@@ -299,8 +299,10 @@ export function lifeView(group) {
     if (group === 'fitness') {
       const performance = el('div');
       performance.setAttribute('aria-live','polite');
-      const compare = period => performance.replaceChildren(...fitnessReport(fitnessSummary(datasets.treinos,ctx.today,period))
-        .map(text => el('p',text)));
+      const compare = period => performance.replaceChildren(...[
+        ...fitnessReport(fitnessSummary(datasets.treinos,ctx.today,period)),
+        ...fitnessMeasurements(datasets.treinos,datasets.exercicios,datasets.medidas,ctx.today,period),
+      ].map(text => el('p',text)));
       compare('semana');
       result.push(card('Comparar períodos de treino',editor(select('Período','period',{semana:'Semana',mes:'Mês'}),
         'Consultar comparação',{period:'semana'},data => compare(data.period)),performance));

@@ -1,5 +1,5 @@
 import { houseCommand, prepareHouse } from '../life/house.js';
-import { fitnessQuery, fitnessReport, fitnessSummary } from '../life/fitness-summary.js';
+import { fitnessMeasurements, fitnessQuery, fitnessReport, fitnessSummary } from '../life/fitness-summary.js';
 import { hairCare, routineToday } from '../life/recurrence.js';
 import { bowelCommand, prepareBowel } from '../life/bowel.js';
 import { financeCommand, prepareFinance } from './finance-commands.js';
@@ -99,7 +99,9 @@ export async function prepareBatch(ctx, input) {
         break;
       case 'fitness-report': {
         moduleEnabled(ctx,'fitness');
-        (plan.reads ??= []).push(...fitnessReport(fitnessSummary(await ctx.planner.list('treinos'),ctx.today,action.period)));
+        const [workouts, exercises, measurements] = await Promise.all(['treinos','exercicios','medidas'].map(kind => ctx.planner.list(kind)));
+        (plan.reads ??= []).push(...fitnessReport(fitnessSummary(workouts,ctx.today,action.period)),
+          ...fitnessMeasurements(workouts,exercises,measurements,ctx.today,action.period));
         break;
       }
       case 'care-edit': {

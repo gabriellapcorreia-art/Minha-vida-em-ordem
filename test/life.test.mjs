@@ -385,3 +385,20 @@ test('corrigir omissão preserva orientação registrada e histórico privado', 
   assert.equal((await planner.list('tratamentos'))[0].instruction,'Orientação fictícia');
   assert.equal((await planner.list('auroraHistory')).find(row => row.target === entry.id).previous.outcome,'omitido');
 });
+
+test('comparação física lê somente exercícios realizados e mantém ausências de medidas explícitas', async () => {
+  const planner = store();
+  const {prepareBatch,executeBatch} = await import('../src/planner/aurora-executor.js');
+  const current = await planner.save('treinos',{name:'Treino atual',modality:'Musculação',date:'2027-01-12',status:'realizado'});
+  const prior = await planner.save('treinos',{name:'Treino anterior',modality:'Musculação',date:'2027-01-05',status:'realizado'});
+  const planned = await planner.save('treinos',{name:'Treino futuro',modality:'Musculação',date:'2027-01-13',status:'previsto'});
+  for (const [row,load] of [[current,20],[prior,15],[planned,99]]) {
+    await planner.save('exercicios',{name:'Agachamento',workout:'treinos:' + row.id,load,sets:3,repetitions:10});
+  }
+  await planner.save('medidas',{name:'Medição fictícia',date:'2027-01-12',weight:60,waist:''});
+  const result = await executeBatch(planner,await prepareBatch({planner,today:'2027-01-13',enabledModules:['fitness']},'Como foram meus treinos nesta semana?'));
+  const lines = result.reads.join('\n');
+  assert.match(lines,/Carga: 20 kg · anterior: 15 kg/);
+  assert.match(lines,/Peso: 60 kg · anterior: sem registro/);
+  assert.doesNotMatch(lines,/99 kg|Cintura:/);
+});
