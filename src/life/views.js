@@ -3,7 +3,7 @@ import { el, card, list, run } from '../ui.js';
 import { area, line, entry, editor, editForm, select } from '../planner/fields.js';
 import { wishForecast, celebrateEntry, annualNext } from '../planner/wellbeing.js';
 import { groups } from './catalog.js';
-import { advanceMonth, cents, collection, executeLifeOperation, expensePlan, periodDate } from './operations.js';
+import { advanceMonth, cents, collection, executeLifeOperation, expensePlan, obligationSettled, validateLifeRecord } from './operations.js';
 
 const currency = centsValue => (centsValue / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -81,19 +81,23 @@ export function lifeView(group) {
             node.append(el('p','Compras e parcelas · ' + currency(amounts.purchases) + ' · Estornos · ' + currency(amounts.credits) +
               ' · Pago · ' + currency(amounts.paid) + ' · Em aberto · ' + currency(amounts.remaining)));
           }
-          if (kind === 'obrigacoes' && row.due && row.parts > 1) {
-            const parts = expensePlan(cents(row.value), row.parts);
+          if (kind === 'obrigacoes' && row.due) {
+            const parts = expensePlan(cents(row.value), row.parts || 1);
             node.append(el('h4', 'Parcelas'));
             // A obrigação é a origem de suas parcelas. Alterar a situação de uma parcela não cria outro lançamento.
             const installments = el('ol', null, 'entries');
             parts.forEach((value, index) => {
               const part = entry();
               part.append(el('p', (index + 1) + '/' + parts.length + ' · ' + advanceMonth(row.due, index) + ' · ' + currency(value)));
-              if (row.status === 'previsto') {
+              const paid = obligationSettled(row,index,datasets.movimentacoes ?? []);
+              if (paid) part.append(el('p','Liquidado na conta · ' + currency(paid) + ' · Pendente · ' + currency(value - paid)));
+              if (row.status === 'previsto' && !paid) {
                 const button = el('button', row.settled?.includes(index) ? 'Reabrir parcela ' + (index + 1) : 'Liquidar parcela ' + (index + 1), 'quiet');
                 button.onclick = () => run(button, async () => {
                     const old = row.settled ?? [];
-                    await ctx.planner.save(kind, { settled: old.includes(index) ? old.filter(value => value !== index) : [...old, index] }, row.id);
+                    await ctx.planner.commitAurora(crypto.randomUUID(),[{kind,id:row.id,before:row,
+                      fields:{settled:old.includes(index) ? old.filter(value => value !== index) : [...old,index]},
+                      validate:(candidate,list) => validateLifeRecord(kind,candidate,list)}]);
                     await ctx.saved('Parcela atualizada.');
                 });
                 part.append(button);

@@ -19,7 +19,7 @@ export function financeCommand(text) {
   if (Object.hasOwn(queries,phrasing)) return {type:'finance-local',query:queries[phrasing],scope};
   const received = /^recebi\s+(?:r\$\s*)?(\d+(?:\.\d{3})*(?:,\d{1,2})?)\s*(?:reais?\s+)?(?:de|por)\s+(.+)$/iu.exec(text);
   if (received) return {type:'finance-local',verb:'receita efetiva',parts:[received[2],received[1]]};
-  const edit = /^(registrar pagamento da fatura|registrar estorno da fatura|corrigir valor de movimento|registrar compra no cart[ãa]o|registrar receita)\s*:\s*(.+)$/iu.exec(text);
+  const edit = /^(registrar pagamento da fatura|registrar estorno da fatura|corrigir valor de movimento|registrar compra no cart[ãa]o|registrar receita|conciliar obriga[çc][ãa]o)\s*:\s*(.+)$/iu.exec(text);
   return edit ? {type:'finance-local',verb:normalize(edit[1]),parts:edit[2].split('|').map(value => value.trim())} : null;
 }
 
@@ -40,7 +40,7 @@ export async function prepareFinance(ctx, action, plan) {
   const reply = text => (plan.reads ??= []).push(text);
   if (action.query === 'receber' || action.query === 'vencimentos') {
     const due = action.query === 'receber'
-      ? financeOccurrences({...data,movements:[],bills:[],invoices:[],cards:[]},month + '-01',financeDay(month,31),scope)
+      ? financeOccurrences({...data,movements:data.movements.filter(row => row.obligation),bills:[],invoices:[],cards:[]},month + '-01',financeDay(month,31),scope)
           .filter(item => item.amount > 0 && item.status !== 'realizado')
       : financeOccurrences(data,ctx.today,weekEnd(ctx.today),scope).filter(item => item.amount < 0 && item.status !== 'realizado');
     reply(due.length ? due.map(item => item.date + ' · ' + item.row.name + ' · ' + money(Math.abs(item.amount))).join('\n') +
@@ -71,6 +71,23 @@ export async function prepareFinance(ctx, action, plan) {
       reply(target + ' · realizado ' + money(flow.actual) + ' · previsto ' + money(flow.expected) +
         ' · fluxo projetado ' + money(flow.total));
     }
+    return;
+  }
+  if (action.verb === 'conciliar obrigacao') {
+    const [title,parcel,value,date,account] = action.parts;
+    const found = obligations.filter(row => normalize(row.name) === normalize(title ?? '') && row.status === 'previsto');
+    if (found.length !== 1) throw new UserError('Informe uma única obrigação pendente.');
+    if (!date || date > ctx.today) throw new UserError('Informe a data efetiva, até hoje.');
+    const [debt] = found;
+    const bank = banks.filter(row => normalize(row.name) === normalize(account ?? '') && financeScope(row) === financeScope(debt));
+    if (bank.length !== 1) throw new UserError('Informe a conta bancária da liquidação.');
+    const fields = await lifeFields('movimentacoes',{ name:'Liquidação · ' + debt.name,type:debt.type === 'receber' ? 'receita' : 'despesa',
+      date,value:parseMoney(value),scope:financeScope(debt),bank:'saldos:' + bank[0].id,obligation:'obrigacoes:' + debt.id,
+      obligationPart:parcel,status:'realizado',recurring:'nenhuma' });
+    plan.requiresConfirmation = true;
+    plan.changes.push({kind:'movimentacoes',id:crypto.randomUUID(),before:null,fields,
+      validate:(row,list) => validateLifeRecord('movimentacoes',row,list)});
+    plan.steps.push(fields.name + ' · parcela ' + (fields.obligationPart || 1) + ' · ' + money(cents(fields.value)) + ' · ' + date);
     return;
   }
   if (['receita efetiva','registrar receita'].includes(action.verb)) {
@@ -123,7 +140,7 @@ export async function prepareFinance(ctx, action, plan) {
     if (matches.length !== 1 || !detail) throw new UserError('Informe um movimento único no formato título | valor | data original | motivo.');
     const [before] = matches;
     const fields = await lifeFields('movimentacoes',{...before,value});
-    plan.changes.push({kind:'movimentacoes',id:before.id,before,fields:{value:fields.value}});
+    plan.changes.push({kind:'movimentacoes',id:before.id,before,fields:{value:fields.value},validate:(row,list) => validateLifeRecord('movimentacoes',row,list)});
     plan.changes.push({kind:'auroraHistory',id:crypto.randomUUID(),before:null,silent:true,fields:{
       action:'finance_correction',target:before.id,effective:before.date,previousValue:before.value,value:fields.value,reason:detail.slice(0,500),
     }});

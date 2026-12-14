@@ -75,6 +75,12 @@ export async function lifeFields(kind, input) {
 const aliases = { projetos: 'projects', metas: 'goals' };
 export const collection = key => aliases[key] ?? key;
 
+export function obligationSettled(row, index, movements) {
+  return movements.filter(item => item.obligation === 'obrigacoes:' + row.id &&
+    (item.obligationPart || 1) === index + 1 && item.status === 'realizado')
+    .reduce((total,item) => total + cents(item.value),0);
+}
+
 export async function saveLife(ctx, kind, input, id, identity = {}) {
   const values = await lifeFields(kind, input);
   return ctx.planner.save(kind, { ...values, ...identity }, id, (row, rows) => validateLifeRecord(kind, row, rows));
@@ -88,7 +94,7 @@ export function validateLifeRecord(kind, row, rows) {
       if (!linked) {
         throw new UserError('Vínculo não disponível nesta conta.');
       }
-      if (['card','invoice','bank'].includes(field) && (linked.scope || 'pessoal') !== (row.scope || 'pessoal')) {
+      if (['card','invoice','bank','obligation'].includes(field) && (linked.scope || 'pessoal') !== (row.scope || 'pessoal')) {
         throw new UserError('Escolha um vínculo da mesma esfera financeira.');
       }
     }
@@ -99,6 +105,31 @@ export function validateLifeRecord(kind, row, rows) {
   }
   if (kind === 'movimentacoes' && row.installments > 1 && (!row.invoice || row.invoiceRole !== 'compra' || row.type !== 'despesa')) {
     throw new UserError('Parcelas no cartão se aplicam à compra vinculada a uma fatura.');
+  }
+  if (kind === 'movimentacoes' && row.obligation && row.status !== 'cancelado') {
+    const debt = rows('obrigacoes').find(item => 'obrigacoes:' + item.id === row.obligation);
+    const part = (row.obligationPart || 1) - 1;
+    if (row.invoice || !debt?.due || debt.status !== 'previsto' || debt.settled?.includes(part) ||
+        row.status !== 'realizado' || row.type !== (debt.type === 'receber' ? 'receita' : 'despesa')) {
+      throw new UserError('Concilie apenas uma parcela pendente com movimento efetivo do mesmo tipo.');
+    }
+    const amount = expensePlan(cents(debt.value),debt.parts || 1)[part];
+    const settled = obligationSettled(debt,part,rows(kind).filter(item => item.id !== row.id));
+    if (!amount || settled + cents(row.value) > amount || !cents(row.value)) {
+      throw new UserError('O valor informado excede o saldo da parcela ou é inválido.');
+    }
+  }
+  if (kind === 'obrigacoes') {
+    const movements = rows('movimentacoes').filter(item => item.obligation === 'obrigacoes:' + row.id && item.status === 'realizado');
+    if (movements.length) {
+      const parts = expensePlan(cents(row.value),row.parts || 1);
+      if (row.status !== 'previsto' || !row.due || movements.some(item => (item.scope || 'pessoal') !== (row.scope || 'pessoal') ||
+          item.type !== (row.type === 'receber' ? 'receita' : 'despesa') || !parts[(item.obligationPart || 1) - 1]) ||
+          parts.some((amount,index) => {
+            const paid = obligationSettled(row,index,movements);
+            return paid > amount || paid > 0 && row.settled?.includes(index);
+          })) throw new UserError('Revise as liquidações já vinculadas antes de alterar esta obrigação.');
+    }
   }
   const peers = rows(kind).filter(other => other.id !== row.id);
   if (kind === 'faturas' && row.card && peers.some(other => other.card === row.card && other.month === row.month)) {

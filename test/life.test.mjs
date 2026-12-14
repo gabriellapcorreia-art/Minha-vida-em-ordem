@@ -98,3 +98,23 @@ test('Aurora registra compra no ciclo do cartão, reaproveita a fatura e separa 
   await executeBatch(planner,await prepareBatch(ctx,'Recebi R$ 42,50 de uma venda fictícia.'),true);
   assert.equal((await planner.list('movimentacoes')).find(row => row.type === 'receita').value,42.5);
 });
+
+test('conciliação parcial conta o depósito efetivo e apenas o saldo restante do recebível', async () => {
+  const {prepareBatch,executeBatch} = await import('../src/planner/aurora-executor.js');
+  const planner = store();
+  const ctx = {planner,today:'2027-02-18',enabledModules:['financeiro']};
+  const bank = await planner.save('saldos',{name:'Conta fictícia',value:400,date:'2027-01-31',scope:'pessoal'});
+  const debt = await planner.save('obrigacoes',{name:'Recebível fictício',type:'receber',scope:'pessoal',value:100,
+    due:'2027-02-15',status:'previsto'});
+  const run = async (command,approved) => executeBatch(planner,await prepareBatch(ctx,command),approved);
+  await run('conciliar obrigação: Recebível fictício | 1 | 40 | 2027-02-16 | Conta fictícia',true);
+  const [movement] = await planner.list('movimentacoes');
+  assert.equal(movement.obligation,'obrigacoes:' + debt.id);
+  assert.equal(movement.bank,'saldos:' + bank.id);
+  assert.match((await run('Quanto preciso receber de outras pessoas neste mês?')).reads.join(' '),/60,00/);
+  assert.match((await run('Quanto dinheiro realmente tenho disponível?')).reads.join(' '),/440,00/);
+  assert.deepEqual(cashProjection({movements:[movement],bills:[],obligations:[debt]},'2027-02'),
+    {actual:4000,expected:6000,total:10000});
+  await assert.rejects(run('conciliar obrigação: Recebível fictício | 1 | 61 | 2027-02-17 | Conta fictícia',true),/excede/);
+  assert.equal((await planner.list('movimentacoes')).length,1);
+});

@@ -331,3 +331,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - A Aurora também registra receita efetiva e compra parcelada a partir do cartão, após confirmação. A competência representa o mês do vencimento. O cálculo usa a data da compra e os dias de fechamento e vencimento cadastrados e reaproveita a fatura da competência. O teste exercita duas compras no mesmo lote e uma compra empresarial gravada em ambiente autenticado.
 - Próximo ponto exato: reconciliar valores a receber com liquidações efetivas e contas bancárias, incluindo pagamentos parciais, sem contar a obrigação e o depósito como duas receitas. Depois acrescentar limites por categoria e verificar projeções com renegociação e alterações retroativas.
+
+- A conciliação de uma obrigação permite registrar recebimento ou pagamento efetivo total ou parcial, com data e conta. A projeção inclui apenas o restante da parcela, e o caixa inclui apenas o movimento efetivamente vinculado. O histórico da obrigação é preservado e o valor acima do saldo da parcela é rejeitado.
+- Próximo ponto exato: orçamentos por categoria e competência em Finanças, com comparação entre compromissos, realizado e projeção. Depois revisar assinaturas e renegociações e avançar para Universo dos Filhos, mantendo Saúde Intestinal na sequência.

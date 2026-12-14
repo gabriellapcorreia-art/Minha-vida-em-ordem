@@ -189,5 +189,9 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   assert.equal(corporate.due,'2027-08-05');
   await run(financeToday,'Recebi R$ 42,50 de uma venda fictícia.',true);
   assert.ok((await second.list('movimentacoes')).some(row => row.type === 'receita' && row.status === 'realizado' && row.value === 42.5));
+  await run(financeToday,'conciliar obrigação: Recebível de validação | 1 | 30 | 2027-06-12 | Conta da simulação',true,second,otherStore);
+  assert.match((await run(financeToday,'Quanto preciso receber de outras pessoas neste mês?')).reads.join(' '),/40,00/);
+  assert.match((await run(financeToday,'Quanto dinheiro realmente tenho disponível?')).reads.join(' '),/475,00/);
+  await assert.rejects(run(financeToday,'conciliar obrigação: Recebível de validação | 1 | 41 | 2027-06-13 | Conta da simulação',true),/excede/);
 
 }

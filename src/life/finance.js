@@ -1,5 +1,5 @@
 import { nextDay } from '../domain.js';
-import { advanceMonth, cents, expensePlan, periodDate } from './operations.js';
+import { advanceMonth, cents, expensePlan, obligationSettled, periodDate } from './operations.js';
 
 export const financeScope = row => row.scope || 'pessoal';
 export const financeCurrency = amount => (amount / 100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
@@ -87,9 +87,13 @@ export function financeOccurrences(data, start, end, scope = 'pessoal') {
   }
   for (const row of data.obligations) {
     if (financeScope(row) !== scope || !row.due || row.status === 'cancelado') continue;
-    expensePlan(cents(row.value),row.parts || 1).forEach((amount,index) =>
-      add(row,advanceMonth(row.due,index),amount * (row.type === 'receber' ? 1 : -1),
-        row.status === 'realizado' || row.settled?.includes(index) ? 'realizado' : 'previsto'));
+    expensePlan(cents(row.value),row.parts || 1).forEach((amount,index) => {
+      const legacySettled = row.status === 'realizado' || row.settled?.includes(index);
+      const paid = obligationSettled(row,index,moves);
+      const remaining = Math.max(0,amount - paid);
+      if (remaining) add(row,advanceMonth(row.due,index),remaining * (row.type === 'receber' ? 1 : -1),
+        legacySettled ? 'realizado' : 'previsto');
+    });
   }
   return out;
 }
