@@ -9,6 +9,17 @@ export const financeDay = (month, day) => {
   return month + '-' + String(Math.min(day,Number(end))).padStart(2,'0');
 };
 
+export function cardCycle(card, purchaseDate) {
+  if (!card.closing || !card.dueDay) return null;
+  const month = purchaseDate.slice(0,7);
+  const closure = financeDay(month,card.closing);
+  const closeMonth = purchaseDate <= closure ? month : advanceMonth(month + '-01',1).slice(0,7);
+  const closeDate = financeDay(closeMonth,card.closing);
+  const sameMonthDue = financeDay(closeMonth,card.dueDay);
+  const dueMonth = sameMonthDue > closeDate ? closeMonth : advanceMonth(closeMonth + '-01',1).slice(0,7);
+  return {month:dueMonth,due:financeDay(dueMonth,card.dueDay),closed:closeDate};
+}
+
 export function invoiceBreakdown(invoice, movements, cards = [], invoices = [invoice]) {
   const applies = row => row.invoice === 'faturas:' + invoice.id && row.status !== 'cancelado';
   const index = Number(invoice.month.slice(0,4)) * 12 + Number(invoice.month.slice(5));

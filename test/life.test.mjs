@@ -79,3 +79,22 @@ test('caixa e fatura separam compra parcelada, estorno e pagamento sem dupla con
   assert.equal(cashProjection(data,'2027-02','empresarial').actual,100000);
   assert.deepEqual(availableCash(data,'2027-02-20','pessoal'),{amount:42000,accounts:1,unlinked:0});
 });
+
+test('Aurora registra compra no ciclo do cartão, reaproveita a fatura e separa receita efetiva', async () => {
+  const {prepareBatch,executeBatch} = await import('../src/planner/aurora-executor.js');
+  const planner = store();
+  const ctx = {planner,today:'2027-01-27',enabledModules:['financeiro']};
+  await planner.save('cartoes',{name:'Cartão fictício',scope:'empresarial',closing:25,dueDay:5});
+  const buying = 'registrar compra no cartão: Material fictício | Cartão fictício | 300,00 | 2027-01-26 | 3';
+  await assert.rejects(executeBatch(planner,await prepareBatch(ctx,buying)),/Confirme/);
+  assert.equal((await planner.list('faturas')).length,0);
+  const combined = await prepareBatch(ctx,buying + '; registrar compra no cartão: Livro fictício | Cartão fictício | 60 | 2027-01-27');
+  await executeBatch(planner,combined,true);
+  const invoices = await planner.list('faturas');
+  assert.equal(invoices.length,1);
+  assert.deepEqual([invoices[0].month,invoices[0].due,invoices[0].scope],['2027-03','2027-03-05','empresarial']);
+  const entries = await planner.list('movimentacoes');
+  assert.ok(entries.every(row => row.invoice === 'faturas:' + invoices[0].id && row.scope === 'empresarial'));
+  await executeBatch(planner,await prepareBatch(ctx,'Recebi R$ 42,50 de uma venda fictícia.'),true);
+  assert.equal((await planner.list('movimentacoes')).find(row => row.type === 'receita').value,42.5);
+});

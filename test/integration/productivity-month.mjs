@@ -183,5 +183,11 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   assert.match((await run(financeToday,'Como ficará meu orçamento nos próximos meses?')).reads.join(' '),/2027-07.*100,00/);
   await run(financeToday,'corrigir valor de movimento: Pagamento · Fatura de validação | 55 | 2027-06-10 | Conferência fictícia',true);
   assert.match((await run(financeToday,'Quanto ainda falta pagar da minha fatura?',false,second,otherStore)).reads.join(' '),/25,00 em aberto/);
+  await first.save('cartoes',{name:'Cartão empresarial fictício',scope:'empresarial',closing:12,dueDay:5});
+  await run(financeToday,'registrar compra no cartão: Material fictício | Cartão empresarial fictício | 90 | 2027-06-14 | 2',true);
+  const corporate = (await second.list('faturas')).find(row => row.scope === 'empresarial' && row.month === '2027-08');
+  assert.equal(corporate.due,'2027-08-05');
+  await run(financeToday,'Recebi R$ 42,50 de uma venda fictícia.',true);
+  assert.ok((await second.list('movimentacoes')).some(row => row.type === 'receita' && row.status === 'realizado' && row.value === 42.5));
 
 }

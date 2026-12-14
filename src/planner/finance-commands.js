@@ -1,7 +1,9 @@
 import { normalize } from '../domain.js';
 import { UserError } from '../errors.js';
 import { advanceMonth, cents, lifeFields, validateLifeRecord } from '../life/operations.js';
-import { availableCash, cashProjection, financeCurrency, financeDay, financeOccurrences, financeScope, invoiceBreakdown, weekEnd } from '../life/finance.js';
+import { availableCash, cardCycle, cashProjection, financeCurrency, financeDay, financeOccurrences, financeScope, invoiceBreakdown, weekEnd } from '../life/finance.js';
+
+const parseMoney = value => value?.replace(/^R\$\s*/i,'').replace(/\.(?=\d{3}(?:\D|$))/g,'').replace(',','.');
 
 export function financeCommand(text) {
   const input = normalize(text).replace(/[.!?]$/, '');
@@ -15,14 +17,22 @@ export function financeCommand(text) {
   const scope = / empresarial$/.test(input) ? 'empresarial' : 'pessoal';
   const phrasing = input.replace(/ (pessoal|empresarial)$/,'');
   if (Object.hasOwn(queries,phrasing)) return {type:'finance-local',query:queries[phrasing],scope};
-  const edit = /^(registrar pagamento da fatura|registrar estorno da fatura|corrigir valor de movimento)\s*:\s*(.+)$/iu.exec(text);
+  const received = /^recebi\s+(?:r\$\s*)?(\d+(?:\.\d{3})*(?:,\d{1,2})?)\s*(?:reais?\s+)?(?:de|por)\s+(.+)$/iu.exec(text);
+  if (received) return {type:'finance-local',verb:'receita efetiva',parts:[received[2],received[1]]};
+  const edit = /^(registrar pagamento da fatura|registrar estorno da fatura|corrigir valor de movimento|registrar compra no cart[ãa]o|registrar receita)\s*:\s*(.+)$/iu.exec(text);
   return edit ? {type:'finance-local',verb:normalize(edit[1]),parts:edit[2].split('|').map(value => value.trim())} : null;
 }
 
 export async function prepareFinance(ctx, action, plan) {
   if (!ctx.enabledModules.includes('financeiro')) throw new UserError('Ative Finanças para consultar seus registros.');
   const [movements,bills,obligations,invoices,cards,banks] = await Promise.all(
-    ['movimentacoes','contas','obrigacoes','faturas','cartoes','saldos'].map(kind => ctx.planner.list(kind)));
+    ['movimentacoes','contas','obrigacoes','faturas','cartoes','saldos'].map(async kind => {
+      const rows = new Map((await ctx.planner.list(kind)).map(row => [row.id,row]));
+      for (const patch of plan.changes.filter(item => item.kind === kind && item.id)) {
+        rows.set(patch.id,{...rows.get(patch.id),...patch.fields,id:patch.id});
+      }
+      return [...rows.values()];
+    }));
   const data = {movements,bills,obligations,invoices,cards,banks};
   const scope = action.scope;
   const month = ctx.today.slice(0,7);
@@ -63,8 +73,50 @@ export async function prepareFinance(ctx, action, plan) {
     }
     return;
   }
+  if (['receita efetiva','registrar receita'].includes(action.verb)) {
+    const [name,raw,day = ctx.today,account] = action.parts;
+    if (day > ctx.today) throw new UserError('Receita efetiva deve ter data até hoje.');
+    const bank = account ? banks.filter(item => normalize(item.name) === normalize(account)) : [];
+    if (account && bank.length !== 1) throw new UserError('Informe uma única conta bancária.');
+    const fields = await lifeFields('movimentacoes',{
+      name,type:'receita',value:parseMoney(raw),date:day,scope:bank[0] ? financeScope(bank[0]) : 'pessoal',
+      bank:bank[0] ? 'saldos:' + bank[0].id : '',status:'realizado',recurring:'nenhuma',
+    });
+    plan.requiresConfirmation = true;
+    plan.changes.push({kind:'movimentacoes',id:crypto.randomUUID(),before:null,fields,
+      validate:(row,list) => validateLifeRecord('movimentacoes',row,list)});
+    plan.steps.push('Registrar receita efetiva · ' + fields.name + ' · ' + money(cents(fields.value)) + ' · ' + fields.scope);
+    return;
+  }
+  if (action.verb === 'registrar compra no cartao') {
+    const [name,cardName,raw,day,parts] = action.parts;
+    if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(day)) ||
+        new Date(day).toISOString().slice(0,10) !== day || day > ctx.today) throw new UserError('Informe a data efetiva da compra, até hoje.');
+    const found = cards.filter(row => normalize(row.name) === normalize(cardName ?? ''));
+    if (found.length !== 1) throw new UserError('Informe o título de um único cartão.');
+    const [card] = found;
+    const cycle = cardCycle(card,day);
+    if (!cycle) throw new UserError('Informe fechamento e vencimento no cadastro do cartão.');
+    const cardRef = 'cartoes:' + card.id;
+    const existing = invoices.find(row => row.card === cardRef && row.month === cycle.month);
+    if (existing?.status === 'cancelado') throw new UserError('A fatura desta competência está cancelada.');
+    const id = existing?.id ?? crypto.randomUUID();
+    if (!existing) plan.changes.push({kind:'faturas',id,before:null,fields:{
+      name:card.name + ' · ' + cycle.month,card:cardRef,scope:financeScope(card),month:cycle.month,due:cycle.due,status:'previsto',
+    },validate:(row,list) => validateLifeRecord('faturas',row,list)});
+    const fields = await lifeFields('movimentacoes',{
+      name,type:'despesa',value:parseMoney(raw),date:day,scope:financeScope(card),invoice:'faturas:' + id,
+      invoiceRole:'compra',installments:parts,status:'realizado',recurring:'nenhuma',
+    });
+    plan.requiresConfirmation = true;
+    plan.changes.push({kind:'movimentacoes',id:crypto.randomUUID(),before:null,fields,
+      validate:(row,list) => validateLifeRecord('movimentacoes',row,list)});
+    plan.steps.push('Compra · ' + name + ' · ' + money(cents(fields.value)) + ' · ' + (fields.installments || 1) +
+      ' parcela(s) · fatura de ' + cycle.month + ' · vence em ' + (existing?.due || cycle.due));
+    return;
+  }
   const [name, numeric, day, detail] = action.parts;
-  const value = numeric?.replace(/^R\$\s*/i,'').replace(/\.(?=\d{3}(?:\D|$))/g,'').replace(',','.');
+  const value = parseMoney(numeric);
   plan.requiresConfirmation = true;
   if (action.verb === 'corrigir valor de movimento') {
     const matches = movements.filter(row => normalize(row.name) === normalize(name ?? '') && row.date === day && row.status !== 'cancelado');
