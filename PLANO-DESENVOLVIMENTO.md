@@ -343,3 +343,9 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - A matriz inicial de [Finanças](docs/GRUPO-3-FINANCAS.md) separa o que foi implementado das próximas verificações. O teste móvel inclui cadastro de conta, saldo e orçamento e consulta da mesma gravação por outra sessão autenticada. Dados antigos incompletos continuam editáveis sem invalidar o painel.
 - Próxima retomada: em `src/life/finance.js`, completar crédito excedente, exceções de recorrência e transferência entre contas. Em seguida, revisar o isolamento de dados de menores ao abrir Universo dos Filhos. Não alterar a política provisória de anexos.
+
+### Retomada após o checkpoint 015267a
+
+- Recuperados 12 commits, com a cópia local idêntica ao remoto. O checkpoint de código 57001b0 passou com 240 testes, Chromium mobile e Supabase descartável na execução 49200931159. As três pendências de desenvolvimento do Grupo 2 estavam fechadas.
+- Finanças agora registra transferências internas entre contas da mesma esfera como um único registro. A data-base de cada saldo determina se sua entrada ou saída já está refletida. A transferência fica fora de receitas, despesas e orçamento. A Aurora exige confirmação. O teste direcionado passou e a validação autenticada cobre duas sessões.
+- Próximo ponto exato: em `src/life/finance.js`, tratar crédito excedente de fatura e exceções de recorrência. Em seguida, conferir a edição e a representação de transferências pela interface móvel e retomar a matriz de Finanças antes de abrir Universo dos Filhos.

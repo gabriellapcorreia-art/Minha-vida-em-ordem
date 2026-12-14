@@ -21,21 +21,21 @@ export function financeCommand(text) {
   if (Object.hasOwn(queries,phrasing)) return {type:'finance-local',query:queries[phrasing],scope};
   const received = /^recebi\s+(?:r\$\s*)?(\d+(?:\.\d{3})*(?:,\d{1,2})?)\s*(?:reais?\s+)?(?:de|por)\s+(.+)$/iu.exec(text);
   if (received) return {type:'finance-local',verb:'receita efetiva',parts:[received[2],received[1]]};
-  const edit = /^(registrar pagamento da fatura|registrar estorno da fatura|corrigir valor de movimento|registrar compra no cart[ãa]o|registrar receita|conciliar obriga[çc][ãa]o|definir or[çc]amento de categoria|renegociar d[ií]vida)\s*:\s*(.+)$/iu.exec(text);
+  const edit = /^(registrar pagamento da fatura|registrar estorno da fatura|corrigir valor de movimento|registrar compra no cart[ãa]o|registrar receita|conciliar obriga[çc][ãa]o|definir or[çc]amento de categoria|renegociar d[ií]vida|registrar transfer[êe]ncia)\s*:\s*(.+)$/iu.exec(text);
   return edit ? {type:'finance-local',verb:normalize(edit[1]),parts:edit[2].split('|').map(value => value.trim())} : null;
 }
 
 export async function prepareFinance(ctx, action, plan) {
   if (!ctx.enabledModules.includes('financeiro')) throw new UserError('Ative Finanças para consultar seus registros.');
-  const [movements,bills,obligations,invoices,cards,banks,budgets] = await Promise.all(
-    ['movimentacoes','contas','obrigacoes','faturas','cartoes','saldos','orcamentos'].map(async kind => {
+  const [movements,bills,obligations,invoices,cards,banks,budgets,transfers] = await Promise.all(
+    ['movimentacoes','contas','obrigacoes','faturas','cartoes','saldos','orcamentos','transferencias'].map(async kind => {
       const rows = new Map((await ctx.planner.list(kind)).map(row => [row.id,row]));
       for (const patch of plan.changes.filter(item => item.kind === kind && item.id)) {
         rows.set(patch.id,{...rows.get(patch.id),...patch.fields,id:patch.id});
       }
       return [...rows.values()];
     }));
-  const data = {movements,bills,obligations,invoices,cards,banks};
+  const data = {movements,bills,obligations,invoices,cards,banks,transfers};
   const scope = action.scope;
   const month = ctx.today.slice(0,7);
   const money = financeCurrency;
@@ -97,6 +97,22 @@ export async function prepareFinance(ctx, action, plan) {
       validate:(row,list) => validateLifeRecord('orcamentos',row,list)});
     plan.steps.push(fields.category + ' · ' + fields.month + ' · ' + fields.scope + ' · ' +
       (before ? money(cents(before.value)) + ' → ' : '') + money(cents(fields.value)));
+    return;
+  }
+  if (action.verb === 'registrar transferencia') {
+    const [origin,destination,value,date] = action.parts;
+    const find = name => banks.filter(row => !row.archived && normalize(row.name) === normalize(name ?? ''));
+    const from = find(origin);
+    const to = find(destination);
+    if (from.length !== 1 || to.length !== 1 || !date || date > ctx.today) {
+      throw new UserError('Informe contas inequívocas, valor e data efetiva até hoje.');
+    }
+    const fields = await lifeFields('transferencias',{name:origin + ' → ' + destination,scope:financeScope(from[0]),
+      fromBank:'saldos:' + from[0].id,toBank:'saldos:' + to[0].id,value:parseMoney(value),date,status:'realizado'});
+    plan.requiresConfirmation = true;
+    plan.changes.push({kind:'transferencias',id:crypto.randomUUID(),before:null,fields,
+      validate:(row,list) => validateLifeRecord('transferencias',row,list)});
+    plan.steps.push('Registrar transferência interna · ' + fields.name + ' · ' + money(cents(fields.value)) + ' · ' + date);
     return;
   }
   if (action.verb === 'renegociar divida') {

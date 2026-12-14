@@ -157,3 +157,24 @@ test('renegociação preserva pagamento efetivo e move só a previsão ao novo a
   assert.deepEqual(cashProjection({movements,bills:[],obligations},'2027-02'),{actual:-4000,expected:0,total:-4000});
   assert.equal(cashProjection({movements,bills:[],obligations},'2027-03').expected,-3250);
 });
+
+test('transferência interna preserva o total, respeita a data-base de cada conta e rejeita duplicidade', async () => {
+  const {prepareBatch,executeBatch} = await import('../src/planner/aurora-executor.js');
+  const {availableCash} = await import('../src/life/finance.js');
+  const planner = store();
+  const ctx = {planner,today:'2027-02-20',enabledModules:['financeiro']};
+  const banks = [];
+  banks.push(await planner.save('saldos',{name:'Conta A',scope:'pessoal',value:500,date:'2027-01-31'}));
+  banks.push(await planner.save('saldos',{name:'Conta B',scope:'pessoal',value:100,date:'2027-01-31'}));
+  await planner.save('saldos',{name:'Empresa',scope:'empresarial',value:50,date:'2027-01-31'});
+  const run = async (command,approved) => executeBatch(planner,await prepareBatch(ctx,command),approved);
+  const command = 'registrar transferência: Conta A | Conta B | 60 | 2027-02-10';
+  await assert.rejects(run(command),/Confirme/);
+  await run(command,true);
+  await assert.rejects(run(command,true),/igual/);
+  await assert.rejects(run('registrar transferência: Conta A | Empresa | 20 | 2027-02-10',true),/mesma esfera/);
+  const data = {banks,transfers:await planner.list('transferencias'),invoices:[],movements:[],bills:[],obligations:[]};
+  assert.equal(availableCash(data,ctx.today,'pessoal').amount,60000);
+  assert.equal(availableCash({...data,banks:[banks[0],{...banks[1],date:'2027-02-11',value:160}]},ctx.today,'pessoal').amount,60000);
+  assert.deepEqual(cashProjection(data,'2027-02'),{actual:0,expected:0,total:0});
+});

@@ -196,20 +196,22 @@ export function lifeView(group) {
     if (group === 'financeiro') {
       const preview = el('p');
       const financeData = {movements:datasets.movimentacoes,bills:datasets.contas,obligations:datasets.obrigacoes,
-        invoices:datasets.faturas,cards:datasets.cartoes,banks:datasets.saldos};
+        invoices:datasets.faturas,cards:datasets.cartoes,banks:datasets.saldos,transfers:datasets.transferencias};
       const balance = el('p');
+      const accountBalances = el('ul');
       function update(month,scope = 'pessoal') {
         const { actual, expected, total } = cashProjection(financeData,month,scope);
-        const cash = availableCash(financeData,ctx.today,scope);
+        const cash = availableCash(financeData,ctx.today,scope,true);
         balance.textContent = cash.accounts ? 'Saldo das contas cadastradas: ' + currency(cash.amount) +
           (cash.unlinked ? ' · ' + cash.unlinked + ' movimento(s) efetivo(s) sem conta cadastrada' : '') : 'Sem saldo bancário informado.';
+        accountBalances.replaceChildren(...cash.balances.map(row => el('li',row.name + ' · ' + currency(row.amount))));
 
         preview.textContent = 'Realizado: ' + currency(actual) + ' · A realizar: ' + currency(expected) + ' · Projeção: ' + currency(total);
       }
       update(ctx.today.slice(0, 7));
       result.push(card('Previsão mensal', editor(line('Mês da previsão', 'month', 'month', 'required') +
         select('Esfera da previsão','scope',{pessoal:'Pessoal',empresarial:'Empresarial'}), 'Consultar previsão',
-        { month: ctx.today.slice(0, 7),scope:'pessoal' }, data => update(data.month,data.scope)), preview,balance));
+        { month: ctx.today.slice(0, 7),scope:'pessoal' }, data => update(data.month,data.scope)), preview,balance,accountBalances));
     }
     if (group === 'fitness') {
       const hydrated = datasets.hidratacao.filter(row => row.date === ctx.today && !row.archived).reduce((sum, row) => sum + row.volume, 0);

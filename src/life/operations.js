@@ -94,7 +94,7 @@ export function validateLifeRecord(kind, row, rows) {
       if (!linked) {
         throw new UserError('Vínculo não disponível nesta conta.');
       }
-      if (['card','invoice','bank','obligation'].includes(field) && (linked.scope || 'pessoal') !== (row.scope || 'pessoal')) {
+      if (['card','invoice','bank','obligation','fromBank','toBank'].includes(field) && (linked.scope || 'pessoal') !== (row.scope || 'pessoal')) {
         throw new UserError('Escolha um vínculo da mesma esfera financeira.');
       }
     }
@@ -134,7 +134,14 @@ export function validateLifeRecord(kind, row, rows) {
           })) throw new UserError('Revise as liquidações já vinculadas antes de alterar esta obrigação.');
     }
   }
+  if (kind === 'transferencias' && (row.fromBank === row.toBank || cents(row.value) <= 0)) {
+    throw new UserError('Escolha contas diferentes e um valor positivo.');
+  }
   const peers = rows(kind).filter(other => other.id !== row.id);
+  if (kind === 'transferencias' && row.status !== 'cancelado' && peers.some(other => other.status !== 'cancelado' &&
+      other.fromBank === row.fromBank && other.toBank === row.toBank && other.date === row.date && cents(other.value) === cents(row.value))) {
+    throw new UserError('Já existe uma transferência igual nesta data. Confira o registro anterior.');
+  }
   if (kind === 'orcamentos' && peers.some(other => other.month === row.month &&
       (other.scope || 'pessoal') === (row.scope || 'pessoal') && normalize(other.category) === normalize(row.category))) {
     throw new UserError('Já existe orçamento para essa categoria, esfera e competência.');

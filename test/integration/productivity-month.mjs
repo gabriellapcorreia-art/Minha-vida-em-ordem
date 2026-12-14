@@ -201,4 +201,13 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   const debts = (await second.list('obrigacoes')).filter(row => row.name.includes('Dívida da simulação'));
   assert.equal(debts.find(row => row.name === 'Dívida da simulação').renegotiatedTo,debts.find(row => row.renegotiatedFrom).id);
 
+  const secondBank = await first.save('saldos',{name:'Segunda conta da simulação',scope:'pessoal',value:100,date:'2027-05-31'});
+  const transfer = 'registrar transferência: Conta da simulação | Segunda conta da simulação | 20 | 2027-06-14';
+  await assert.rejects(run(financeToday,transfer),/Confirme/);
+  await run(financeToday,transfer,true);
+  await assert.rejects(run(financeToday,transfer,true,second,otherStore),/igual/);
+  const [registered] = await second.list('transferencias');
+  assert.equal(registered.toBank,'saldos:' + secondBank.id);
+  assert.match((await run(financeToday,'Quanto dinheiro realmente tenho disponível?',false,second,otherStore)).reads.join(' '),/575,00/);
+
 }

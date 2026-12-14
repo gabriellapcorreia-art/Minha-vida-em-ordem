@@ -145,16 +145,23 @@ export function categoryBudget(data, budget) {
   return {limit,actual,expected,committed,credits,projected,remaining:limit - projected};
 }
 
-export function availableCash(data, today, scope) {
+export function availableCash(data, today, scope, includeBalances = false) {
   const scoped = data.banks.filter(row => financeScope(row) === scope && !row.archived && row.date <= today && Number.isFinite(row.value));
   const accounts = new Map(scoped.map(row => ['saldos:' + row.id,row]));
   const linked = new Set(data.invoices.map(row => 'faturas:' + row.id));
   const realized = data.movements.filter(row => financeScope(row) === scope && row.status === 'realizado' &&
     row.date <= today && (!linked.has(row.invoice) || row.invoiceRole === 'pagamento'));
-  const amount = scoped.reduce((sum,row) => sum + cents(row.value) * (row.balanceType === 'devedor' ? -1 : 1),0) +
-    realized.filter(row => accounts.has(row.bank) && row.date > accounts.get(row.bank).date)
+  const balances = scoped.map(account => {
+    const ref = 'saldos:' + account.id;
+    const movements = realized.filter(row => row.bank === ref && row.date > account.date)
       .reduce((sum,row) => sum + cents(row.value) * (row.type === 'receita' ? 1 : -1),0);
-  return {amount,accounts:scoped.length,unlinked:realized.filter(row => !accounts.has(row.bank)).length};
+    const transfers = (data.transfers ?? []).filter(row => financeScope(row) === scope && row.status === 'realizado' &&
+      row.date > account.date && row.date <= today)
+      .reduce((sum,row) => sum + cents(row.value) * (Number(row.toBank === ref) - Number(row.fromBank === ref)),0);
+    return {id:account.id,name:account.name,amount:cents(account.value) * (account.balanceType === 'devedor' ? -1 : 1) + movements + transfers};
+  });
+  return {amount:balances.reduce((sum,row) => sum + row.amount,0),accounts:scoped.length,
+    unlinked:realized.filter(row => !accounts.has(row.bank)).length, ...(includeBalances && {balances})};
 }
 
 export function weekEnd(today) {

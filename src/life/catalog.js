@@ -93,6 +93,8 @@ export const groups = {
     entities: {
       orcamentos: ['Orçamentos por categoria', { scope, category:input('Categoria do orçamento','text',true),
         month:input('Competência do orçamento','month',true), value, ...notes }],
+      transferencias: ['Transferências entre contas', { scope, value, date,
+        fromBank:reference('Conta de origem',['saldos'],true), toBank:reference('Conta de destino',['saldos'],true), status, ...notes }],
       saldos: ['Contas bancárias e posição de caixa', { scope, value, date:input('Data-base do saldo (fim do dia)','date',true),
         balanceType:{...choice('Natureza do saldo',{credor:'Positivo ou zero',devedor:'Negativo'}),default:'credor'}, ...notes }],
       cartoes: ['Cartões', { closing: input('Dia de fechamento', 'day'), dueDay: input('Dia de vencimento', 'day'), limit: input('Limite (R$)', 'money'), scope, ...notes }],
