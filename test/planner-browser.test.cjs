@@ -182,15 +182,16 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   const docs = await openNew('documentos', 'Documentos privados');
   await field('Título', docs).fill('Foto fictícia da evolução');
   await field('Categoria', docs).fill('Evolução');
+  await field('Pessoa de referência', docs).fill('Pessoa de teste');
   await field('Foto fictícia opcional', docs).setInputFiles({
     name: 'ficticia.png', mimeType: 'image/png',
     buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jQMcAAAAASUVORK5CYII=', 'base64'),
   });
   await click('Adicionar registro', docs);
   await heading('Foto fictícia da evolução').waitFor();
-  await field('Buscar por título ou categoria').fill('Inexistente');
+  await field('Buscar por título, pessoa ou categoria').fill('Inexistente');
   await heading('Foto fictícia da evolução').waitFor({ state: 'hidden' });
-  await field('Buscar por título ou categoria').fill('evolução');
+  await field('Buscar por título, pessoa ou categoria').fill('pessoa de teste');
   await heading('Foto fictícia da evolução').waitFor();
 
   const family = await openNew('filhos', 'Rotina, escola e desenvolvimento');

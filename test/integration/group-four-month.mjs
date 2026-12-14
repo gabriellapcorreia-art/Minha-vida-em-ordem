@@ -16,9 +16,11 @@ export async function verifyGroupFourMonth(first, second, stranger, core, otherS
 
   const note = await add('02','diario',{name:'Outubro fictício · reflexão',type:'reflexao',mood:'neutro',note:'Observação fictícia inicial'});
   await run('05','Editar diario: Outubro fictício · reflexão | note=Observação fictícia corrigida',true);
+  await run('05','Celebrar diário no Pote: Outubro fictício · reflexão',true);
   await celebrateEntry(context('05'),note);
-  await celebrateEntry(context('05'),note);
-  assert.equal((await otherStore.list('conquistas')).filter(item => item.id === note.id).length,1);
+  const wins = (await otherStore.list('conquistas')).filter(item => item.id === note.id);
+  assert.equal(wins.length,1);
+  assert.ok(!JSON.stringify(wins).includes('Observação fictícia'));
   await run('06','Arquivar diario: Outubro fictício · reflexão; Reativar diario: Outubro fictício · reflexão',true)
     .then(() => assert.fail('Dois estados da mesma entrada no mesmo lote devem conflitar'),error => assert.match(error.message,/arquivada|ativa|mudou/));
   await run('07','Arquivar diario: Outubro fictício · reflexão',true);
@@ -72,6 +74,11 @@ export async function verifyGroupFourMonth(first, second, stranger, core, otherS
   await run('26','Arquivar área Outubro fictício: Revisar objetivos',true);
   await run('27','Reativar área Outubro fictício: Revisar objetivos',true);
   assert.equal((await second.list('customEntries')).find(row => row.id === item.id).archived,false);
+  await run('28','Renomear área personalizada: Outubro fictício | Outubro fictício revisto',true);
+  const lookup = await run('29','Consultar área Outubro fictício revisto: Revisar objetivos');
+  assert.match(lookup.reads.join(' '),/Revisar objetivos/);
+  assert.equal((await second.list('customEntries')).find(row => row.id === item.id).area,area.id);
+
 
   for (const [kind,id] of [['diario',note.id],['documentos',document.id],['desejos',wish.id],['customEntries',item.id]]) {
     assert.ok(!(await stranger.list(kind)).some(row => row.id === id));

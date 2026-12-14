@@ -1,3 +1,4 @@
+import { renameCustomArea } from './custom-areas.js';
 import { datedSourceReminder } from './source-reminder.js';
 import { prepareWishForecast, prepareWishShopping } from './wellbeing.js';
 import { careReplanCommand, prepareCareReplan, prepareCareException, completeCare } from '../life/care-replan.js';
@@ -26,6 +27,10 @@ const days = { hoje: 0, amanha: 1 };
 const frequencies = { diariamente: 'diaria', semanalmente: 'semanal', mensalmente: 'mensal' };
 
 export function parseOperation(text) {
+  const renameArea = /^renomear [áa]rea personalizada\s*:\s*([^|]+)\|\s*(.+)$/iu.exec(text);
+  if (renameArea) return {type:'rename-custom-area',name:renameArea[1].trim(),replacement:renameArea[2].trim()};
+  const celebration = /^celebrar di[áa]rio no pote\s*:\s*(.+)$/iu.exec(text);
+  if (celebration) return {type:'diary-celebration',name:celebration[1].trim()};
   const validity = /^lembrar validade do documento\s*:\s*(.+?)\s*\|\s*([01]\d|2[0-3]):([0-5]\d)$/iu.exec(text);
   if (validity) return {type:'document-reminder',name:validity[1].trim(),time:validity[2] + ':' + validity[3]};
   const shoppingWish = /^adicionar desejo [àa]s compras\s*:\s*(.+)$/iu.exec(text);
@@ -99,7 +104,7 @@ export async function prepareBatch(ctx, input) {
   if (new Set(parts.map(normalize)).size !== parts.length) throw new UserError('Há comandos repetidos na mesma mensagem.');
   const specs = parts.map(part => {
     const parsed = parseOperation(part);
-    if (['daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel','care-today','fitness-report','house-complete','care-edit','care-replan','finish-care','wish-forecast','wish-shopping','document-reminder'].includes(parsed?.type)) return parsed;
+    if (['daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel','care-today','fitness-report','house-complete','care-edit','care-replan','finish-care','wish-forecast','wish-shopping','document-reminder','diary-celebration','rename-custom-area'].includes(parsed?.type)) return parsed;
     const action = ctx.planner.canCommitMixed && legacyCommand(part, ctx.today);
     return action ? { type: 'legacy', action } : parsed;
   });
@@ -107,6 +112,32 @@ export async function prepareBatch(ctx, input) {
   const plan = { id: uuid(), requiresConfirmation: false, steps: [], changes: [], legacy: [] };
   for (const action of specs) {
     switch (action.type) {
+      case 'rename-custom-area': {
+        const areas = (await ctx.planner.list('customAreas')).filter(row => normalize(row.name) === normalize(action.name));
+        if (areas.length !== 1) throw new UserError('Identifique uma única área personalizada.');
+        plan.changes.push(renameCustomArea(areas[0],action.replacement));
+        plan.requiresConfirmation = true;
+        plan.steps.push('Renomear a área sem mover os registros');
+        break;
+      }
+      case 'diary-celebration': {
+        moduleEnabled(ctx,'pessoal');
+        moduleEnabled(ctx,'conquistas');
+        if (!ctx.planner.canCommitMixed) throw new UserError('Use a sessão autenticada para incluir a conquista.');
+        const notes = (await ctx.planner.list('diario')).filter(row => !row.archived && normalize(row.name) === normalize(action.name));
+        if (notes.length !== 1) throw new UserError('Identifique uma única entrada ativa do diário.');
+        const [note] = notes;
+        if ((await ctx.store.list('conquistas')).some(row => row.id === note.id)) {
+          (plan.reads ??= []).push('Esta entrada já tem uma conquista vinculada.');
+          break;
+        }
+        (plan.checks ??= []).push({kind:'diario',before:note});
+        plan.legacy.push({table:'conquistas',id:note.id,before:null,
+          fields:{titulo:note.name,categoria:'Pessoal',data_conquista:note.date}});
+        plan.requiresConfirmation = true;
+        plan.steps.push('Incluir no Pote somente o título e a data da entrada');
+        break;
+      }
       case 'document-reminder': {
         moduleEnabled(ctx,'documentos');
         moduleEnabled(ctx,'lembretes');

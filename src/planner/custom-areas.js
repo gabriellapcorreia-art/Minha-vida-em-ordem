@@ -1,3 +1,4 @@
+import { normalize } from '../domain.js';
 import { archivePrivateRecord } from '../life/private-diary.js';
 import { UserError } from '../errors.js';
 import { el, card, list, required, run } from '../ui.js';
@@ -10,6 +11,21 @@ export function validateCustomEntry(data) {
   if (!Object.hasOwn(recordTypes,data.kind)) throw new UserError('Escolha um tipo de item válido.');
   if (data.kind === 'lembrete' && !data.day) throw new UserError('Informe a data do lembrete.');
   if (data.kind === 'meta' && !(Number(data.target) > 0)) throw new UserError('Informe um alvo maior que zero.');
+}
+
+export function renameCustomArea(row,newName) {
+  const name = required(newName).slice(0,80);
+  return {kind:'customAreas',id:row.id,before:row,fields:{name},validate:(_,list) => {
+    if (list('customAreas').some(item => item.id !== row.id && normalize(item.name) === normalize(name))) {
+      throw new UserError('Já existe uma área com esse nome.');
+    }
+  }};
+}
+
+function validateCustomField(row,list) {
+  const siblings = list('customFields').filter(field => field.area === row.area && field.id !== row.id);
+  if (siblings.length >= 8) throw new UserError('Use até oito campos personalizados por área.');
+  if (siblings.some(field => normalize(field.name) === normalize(row.name))) throw new UserError('Já existe um campo com esse nome.');
 }
 
 export function customAreaView(areaId) {
@@ -34,7 +50,11 @@ export function customAreaView(areaId) {
     }
     const active = rows.filter(row => !row.archived);
     const due = active.filter(row => row.kind === 'lembrete' && row.day <= ctx.today && !row.done);
-    return [card('Indicadores', el('p', active.length + ' item(ns) · ' + active.filter(row => row.done).length + ' concluído(s) · ' + due.length + ' lembrete(s) em aberto')),
+    return [card('Configuração da área',editForm('Renomear área',
+      line('Nome da área','name','text','required maxlength="80"'),'Salvar nome',current,async data => {
+        await planner.commitAurora(crypto.randomUUID(),[renameCustomArea(current,data.name)]);
+        await saved('Área renomeada.');
+      })),card('Indicadores', el('p', active.length + ' item(ns) · ' + active.filter(row => row.done).length + ' concluído(s) · ' + due.length + ' lembrete(s) em aberto')),
       card('Itens de ' + current.name, list(rows, 'Nenhum item nesta área.', row => {
         const node = entry(row.name);
         node.append(el('p', [recordTypes[row.kind], row.category, row.day, row.done && 'Concluído'].filter(Boolean).join(' · ')));
@@ -53,12 +73,18 @@ export function customAreaView(areaId) {
         }),editForm('Editar item', markup, 'Salvar item', row, data => save(data, row)));
         return node;
       }), editor(markup, 'Adicionar item', {}, data => save(data))),
-      card('Campos da área', el('p', fields.map(field => field.name + ' (' + types[field.type] + ')').join(' · ') || 'Sem campos adicionais.'),
-        editor(line('Nome do campo', 'name', 'text', 'required maxlength="60"') + select('Tipo do campo', 'type', types), 'Adicionar campo', {}, async data => {
-          await planner.save('customFields', { name: required(data.name), type: data.type, area: areaId }, undefined, (row, index) => {
-            if (index('customFields').filter(field => field.area === areaId).length >= 8) throw new UserError('Use até oito campos personalizados por área.');
-          });
-          await saved('Campo adicionado.');
-        }))];
+      card('Campos da área', list(fields,'Sem campos adicionais.',field => {
+        const node = entry(field.name);
+        node.append(el('p',types[field.type]),editForm('Renomear campo',line('Nome do campo','name','text','required maxlength="60"'),
+          'Salvar campo',field,async data => {
+            await planner.commitAurora(crypto.randomUUID(),[{kind:'customFields',id:field.id,before:field,
+              fields:{name:required(data.name)},validate:validateCustomField}]);
+            await saved('Campo renomeado.');
+          }));
+        return node;
+      }),editor(line('Nome do campo', 'name', 'text', 'required maxlength="60"') + select('Tipo do campo', 'type', types), 'Adicionar campo', {}, async data => {
+        await planner.save('customFields', { name: required(data.name), type: data.type, area: areaId }, undefined, validateCustomField);
+        await saved('Campo adicionado.');
+      }))];
   };
 }
