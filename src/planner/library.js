@@ -1,4 +1,4 @@
-import { completedBooks, readingJournal, validateReadingTarget } from './reading-commands.js';
+import { completedBooks, readingHabits, readingJournal, validateReadingTarget } from './reading-commands.js';
 import { UserError } from '../errors.js';
 import { bookProgress, bookStates, number, safeLink } from './rules.js';
 import { card, list, el, line, area, select, editor, editForm, entry, required, text } from './fields.js';
@@ -8,7 +8,7 @@ const int = value => value === '' ? null : number(value, { integer: true });
 
 export async function library(ctx) {
   const { planner, today, saved } = ctx;
-  const [items, quotes, targets, history] = await Promise.all([planner.list('books'), planner.list('quotes'), planner.list('readingGoals'), planner.list('auroraHistory')]);
+  const [items, quotes, targets, history, habits] = await Promise.all([planner.list('books'), planner.list('quotes'), planner.list('readingGoals'), planner.list('auroraHistory'), readingHabits(ctx)]);
   const fields = line('Título da referência', 'name', 'text', 'required maxlength="170"') +
     select('Tipo de referência', 'kind', kinds) + select('Situação da leitura', 'state', bookStates) +
     line('Autoria ou fonte', 'author', 'text', 'maxlength="150"') + line('Gênero', 'genre', 'text', 'maxlength="100"') +
@@ -17,6 +17,13 @@ export async function library(ctx) {
     line('Percentual informado', 'progressPercent', 'number', 'min="0" max="100" step=".1"') +
     line('Avaliação (0 a 5)', 'rating', 'number', 'min="0" max="5" step=".5"') +
     line('Data de conclusão', 'finished', 'date', 'max="' + today + '"') + area('Resenha', 'review');
+  const habitsById = new Map(habits.map(row => [row.id, row.nome]));
+  const habitField = row => {
+    if (!ctx.enabledModules.includes('habitos')) return '';
+    const choices = new Map(habitsById);
+    if (row?.habitId && !choices.has(row.habitId)) choices.set(row.habitId, 'Vínculo existente');
+    return select('Hábito de leitura vinculado', 'habitId', choices, 'Sem vínculo');
+  };
   async function save(data, row) {
     const pages = data.pages === '' ? null : number(data.pages, { min: 1, integer: true });
     const current = int(data.current) ?? 0;
@@ -28,6 +35,8 @@ export async function library(ctx) {
     const fields = { ...data, name: required(data.name), pages, current, link, finished,
       progressPercent: data.progressPercent === '' ? null : number(data.progressPercent, { max: 100 }),
       rating: data.rating === '' ? null : number(data.rating, { max: 5 }) };
+    if (data.habitId && data.habitId !== row?.habitId && !habitsById.has(data.habitId)) throw new UserError('Escolha um hábito ativo.');
+    if (Object.hasOwn(data, 'habitId')) fields.habitId = data.kind === 'livro' ? data.habitId || null : null;
     if (!row) await planner.save('books', fields);
     else {
       const changed = ['current','progressPercent','state','rating'].some(key => fields[key] !== (row[key] ?? null));
@@ -68,7 +77,7 @@ export async function library(ctx) {
         targets.find(row => row.month === data.month)?.id, validateReadingTarget);
       await saved('Meta mensal salva.');
     }));
-  return [card('Nova referência', editor(fields, 'Adicionar referência', {}, data => save(data))), metadata, monthly,
+  return [card('Nova referência', editor(fields + habitField(), 'Adicionar referência', {}, data => save(data))), metadata, monthly,
     ...Object.entries(bookStates).map(([state, label]) => card(label,
       list(items.filter(row => row.state === state), 'Nenhuma referência nesta situação.', row => {
         const node = entry(row.name);
@@ -90,7 +99,8 @@ export async function library(ctx) {
             item.percent == null ? '' : item.percent + '% informado', item.readingMinutes ? item.readingMinutes + ' min' : '', bookStates[item.state]].filter(Boolean).join(' · ')));
           return li;
         }));
-        node.append(editForm('Editar referência', fields, 'Salvar referência', row, data => save(data, row)),
+        if (row.habitId) node.append(el('p', habitsById.get(row.habitId) ?? 'Hábito vinculado'));
+        node.append(editForm('Editar referência', fields + habitField(row), 'Salvar referência', row, data => save(data, row)),
           list(quotes.filter(item => item.book === row.id), 'Sem citações.', quote => {
             const li = entry();
             li.append(el('blockquote', quote.text), el('small', quote.page ? 'Página ' + quote.page : ''));

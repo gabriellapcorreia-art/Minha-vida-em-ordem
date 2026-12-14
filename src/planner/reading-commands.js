@@ -19,12 +19,19 @@ export function readingCommand(text) {
   if (percent) return { type: 'reading-local', verb: 'percent', percent: Number(percent[1].replace(',', '.')), title: percent[2] };
   const finish = /^terminei esse livro e dou\s+(\d+|uma|duas|tres|quatro|cinco)\s+estrelas?$/u.exec(input);
   if (finish) return { type: 'reading-local', verb: 'finish', rating: count(finish[1]) };
+  const habit = /^vincular h[áa]bito de leitura\s*:\s*(.+?)\s*\|\s*(.+)$/iu.exec(text);
+  if (habit) return { type: 'reading-local', verb: 'link-habit', title: habit[1].trim(), value: habit[2].trim() };
   const existing = /^(cadastrar|consultar|selecionar|pausar|retomar|abandonar|corrigir)\s+livro\s*:\s*(.+)$/iu.exec(text);
   if (existing) {
     const [title, value] = existing[2].split('|').map(item => item.trim());
     return { type: 'reading-local', verb: normalize(existing[1]), title, value };
   }
   return null;
+}
+
+export async function readingHabits(ctx) {
+  if (!ctx.enabledModules.includes('habitos')) return [];
+  return (await ctx.store.list('habitos')).filter(row => row.ativo !== false);
 }
 
 export function completedBooks(books, period, today) {
@@ -105,6 +112,18 @@ export async function prepareReading(ctx, action, plan) {
   plan.bookContext = book.id;
   if (action.verb === 'selecionar') {
     result('Livro selecionado · ' + book.name);
+    return;
+  }
+  if (action.verb === 'link-habit') {
+    const matches = (await readingHabits(ctx)).filter(row => normalize(row.nome) === normalize(action.value));
+    if (matches.length !== 1) throw new UserError('Informe o nome exato de um único hábito ativo.');
+    const [habit] = matches;
+    if (book.habitId === habit.id) {
+      result('O vínculo com ' + habit.nome + ' já está salvo.');
+      return;
+    }
+    plan.changes.push({ kind: 'books', id: book.id, before: book, fields: { habitId: habit.id } });
+    plan.steps.push('Vincular ' + book.name + ' ao hábito ' + habit.nome);
     return;
   }
   if (action.verb === 'consultar') {

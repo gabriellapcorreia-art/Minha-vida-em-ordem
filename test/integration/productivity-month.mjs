@@ -31,7 +31,14 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   await assert.rejects(run(month + '09', 'Não consegui estudar ontem. Reorganize meu planejamento.'), /Confirme/);
   await run(month + '09', 'Não consegui estudar ontem. Reorganize meu planejamento.', true);
   await run(month + '11', 'cadastrar livro: Livro do mês; retomar livro: Livro do mês; Li dez páginas hoje');
-  await run(month + '13', 'Estou em 35% do livro.', false, second, otherStore);
+  await run(month + '12', 'criar hábitos: Leitura mensal fictícia');
+  await run(month + '12', 'vincular hábito de leitura: Livro do mês | Leitura mensal fictícia');
+  const readingHabit = (await otherStore.list('habitos')).find(row => row.nome === 'Leitura mensal fictícia');
+  assert.equal((await second.list('books')).find(row => row.name === 'Livro do mês').habitId, readingHabit.id);
+  assert.equal((await otherStore.list('habitos_registros')).filter(row => row.habito_id === readingHabit.id).length, 0);
+  await run(month + '13', 'Estou em 35% do livro; concluir hábitos: Leitura mensal fictícia', false, second, otherStore);
+  const marks = (await otherStore.list('habitos_registros')).filter(row => row.habito_id === readingHabit.id);
+  assert.deepEqual(marks.map(row => [row.data, row.status]), [[month + '13', 'concluido']]);
   const reschedule = 'replanejar projeto: Portfólio mensal | hora=19:00 | minutos=30';
   const draft = await prepareBatch(context(month + '14'), reschedule);
   await assert.rejects(executeBatch(first, draft), /Confirme/);

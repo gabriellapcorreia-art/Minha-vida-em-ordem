@@ -153,3 +153,17 @@ test('metas mensais e anuais de leitura usam apenas conclusões únicas e datada
   assert.match((await run('consultar meta de leitura: 2027-03')).reads[0], /1 de 3/);
   assert.equal((await ctx.planner.list('readingGoals')).length, 2);
 });
+
+test('vínculo de leitura referencia um hábito ativo e não cria marcação por inferência', async () => {
+  const { ctx, run } = example();
+  ctx.enabledModules.push('habitos');
+  ctx.store = { list: async table => {
+    assert.equal(table, 'habitos');
+    return [{ id: 'habito-ficticio', nome: 'Leitura diária', ativo: true }];
+  } };
+  await run('cadastrar livro: Livro vinculado');
+  await run('vincular hábito de leitura: Livro vinculado | Leitura diária');
+  assert.equal((await ctx.planner.list('books'))[0].habitId, 'habito-ficticio');
+  const repeat = await run('vincular hábito de leitura: Livro vinculado | Leitura diária');
+  assert.match(repeat.reads[0], /já está salvo/);
+});
