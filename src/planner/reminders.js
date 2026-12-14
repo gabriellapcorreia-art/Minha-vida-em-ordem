@@ -45,7 +45,7 @@ export async function reminders(ctx) {
     if (row.source?.startsWith('agenda:')) return agendaReminder(row, agenda, ctx.zone);
     if (!/^(atendimentos|tratamentos):/.test(row.source)) return row;
     const source = origins.get(row.source);
-    if (!source?.time || source.status === 'cancelado') return { ...row, archived: true };
+    if (!source?.time || ['cancelado','realizado'].includes(source.status)) return { ...row, archived: true };
     return { ...row, date: source.date, time: source.time, end: source.end, frequency: source.recurring ?? 'nenhuma' };
   }
   async function save(data, old) {

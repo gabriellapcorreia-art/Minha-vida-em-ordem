@@ -127,6 +127,13 @@ export async function saveLife(ctx, kind, input, id, identity = {}, before) {
     ]);
     return {...before,...values};
   }
+  if (kind === 'atendimentos' && id && before?.id === id && before.scheduled && ctx.planner.canCommitMixed) {
+    const legacy = await healthAgendaPatch(ctx,before,values);
+    await ctx.planner.commitAurora(crypto.randomUUID(), [
+      {kind,id,before,fields:values,validate:(row,list) => validateLifeRecord(kind,row,list)},
+    ],[legacy]);
+    return {...before,...values};
+  }
   if (kind === 'familia' && id && before?.id === id) {
     const legacy = [];
     if (before.scheduled && ctx.planner.canCommitMixed) {
@@ -281,6 +288,18 @@ export function validateLifeRecord(kind, row, rows) {
 export function lifeEventFields(row, category, zone) {
   return {titulo:row.name,categoria:category,inicio:toInstant(row.date + 'T' + (row.time || '12:00'),zone),
     dia_inteiro:!row.time,status:{previsto:'agendado',realizado:'concluido',cancelado:'cancelado',arquivado:'cancelado'}[row.status]};
+}
+
+export async function healthAgendaPatch(ctx, before, values) {
+  if (!ctx.enabledModules.includes('agenda') || !ctx.planner.canCommitMixed) {
+    throw new UserError('Ative a Agenda autenticada para atualizar o atendimento vinculado.');
+  }
+  const event = (await ctx.store.list('agenda')).find(row => row.id === before.id);
+  if (!event) throw new UserError('Compromisso vinculado indisponível.');
+  const fields = lifeEventFields({...before,...values},'Saúde',ctx.zone);
+  if (event.fim && !fields.dia_inteiro) fields.fim = new Date(Date.parse(fields.inicio) + Date.parse(event.fim) - Date.parse(event.inicio)).toISOString();
+  else if (fields.dia_inteiro) fields.fim = null;
+  return {table:'agenda',id:event.id,before:event,fields};
 }
 
 export async function syncLifeEvent(ctx, row, category) {

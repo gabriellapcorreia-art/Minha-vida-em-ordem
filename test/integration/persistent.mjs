@@ -450,6 +450,20 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   assert.match(training.reads[0],/1 realizado.*1 cancelado/);
 
 
+  const checkup = await p1.save('atendimentos',{name:'Check-up fictício integrado',type:'checkup',specialty:'Clínica',
+    date:today,time:'15:00',status:'previsto',scheduled:true});
+  const checkupCtx = {...healthCtx,enabledModules:['saude','agenda']};
+  await syncLifeEvent(checkupCtx,checkup,'Saúde');
+  const originalEvent = (await core.list('agenda')).find(row => row.id === checkup.id);
+  await core.update('agenda',checkup.id,{fim:new Date(Date.parse(originalEvent.inicio) + 30 * 60000).toISOString()});
+  const rescheduleHealth = await prepareBatch(checkupCtx,'reagendar atendimentos: Check-up fictício integrado | data=amanhã');
+  await executeBatch(p1,rescheduleHealth,true);
+  const updatedEvent = (await otherStore.list('agenda')).find(row => row.id === checkup.id);
+  assert.equal(Date.parse(updatedEvent.fim) - Date.parse(updatedEvent.inicio),30 * 60000);
+  assert.notEqual(updatedEvent.inicio,originalEvent.inicio);
+  await executeBatch(p1,await prepareBatch(checkupCtx,'concluir atendimentos: Check-up fictício integrado'),true);
+  assert.equal((await otherStore.list('agenda')).find(row => row.id === checkup.id).status,'concluido');
+  assert.equal((await p2.list('atendimentos')).find(row => row.id === checkup.id).status,'realizado');
   const houseHabit = await core.add('habitos',{nome:'Rotina doméstica fictícia',ativo:true});
   const housePurchase = await core.add('compras',{nome:'Reposição fictícia',comprado:true});
   const house = await p1.save('tarefasdomesticas',{name:'Arrumar cômodo fictício',date:today,status:'previsto',recurring:'diaria',

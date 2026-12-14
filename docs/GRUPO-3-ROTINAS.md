@@ -22,3 +22,5 @@ Atividade Física compara frequência, carga, séries, repetições, peso, medid
 O cenário descartável foi ampliado para a correção aprovada de utilização pela Aurora e para criação e conclusão de atividade extracurricular recorrente no formulário móvel, com conferência em outra sessão. As demais modalidades foram incluídas na verificação das opções do formulário e ainda precisam de exercícios completos por modalidade.
 
 Adiamentos individuais aprovados registram uma exceção para a data anterior e impedem sobreposição com outra ocorrência da série. Replanejamento a partir de uma data de vigência e atualização de etapas vinculadas à Agenda continuam em aberto.
+
+Check-ups e acompanhamentos ginecológicos são tipos de atendimento. Alterações autenticadas de atendimentos já vinculados são transacionais com a Agenda, preservam o identificador e a duração informada quando houver horário. A fila ignora lembretes de atendimentos cancelados ou realizados. A rotina de medicamentos continua baseada nas orientações registradas.

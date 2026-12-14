@@ -12,7 +12,7 @@ export function desiredReminderDeliveries({ reminders, marks, events, medical = 
     if (habitLink && !habit) continue;
     const source = original.source && medical.get(original.source);
     const medicalLink = /^(tratamentos|atendimentos):/.test(original.source ?? '');
-    if (medicalLink && (!source?.time || source.status === 'cancelado')) continue;
+    if (medicalLink && (!source?.time || ['cancelado','realizado'].includes(source.status))) continue;
     const row = medicalLink ? { ...original, date: source.date, time: source.time, end: source.end,
       frequency: source.recurring ?? 'nenhuma' } : agendaReminder(original, events, zone);
     for (const day of [today, nextDay(today)]) {

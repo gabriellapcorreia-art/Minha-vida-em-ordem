@@ -60,7 +60,7 @@ export function lifeView(group) {
     }
     async function save(kind, data, row) {
       const record = await executeLifeOperation(ctx, { type: 'salvar_registro', kind, fields: data, id: row?.id, before:row });
-      if (row?.scheduled && ctx.enabledModules.includes('agenda') && !(kind === 'familia' && ctx.planner.canCommitMixed)) {
+      if (row?.scheduled && ctx.enabledModules.includes('agenda') && !(['familia','atendimentos'].includes(kind) && ctx.planner.canCommitMixed)) {
         try { await executeLifeOperation(ctx, { type: 'sincronizar_compromisso', record, category: groups[group].title }); }
         catch { return ctx.saved('Registro salvo. Sincronização pendente; use Enviar para agenda.'); }
       }

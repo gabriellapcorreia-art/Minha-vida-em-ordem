@@ -18,7 +18,7 @@ export const groups = {
       refeicoes: ['Alimentação opcional', { date, time:input('Horário opcional','time'),
         food:input('Alimentos ou refeição','text'), ...notes }],
       atendimentos: ['Consultas, exames e retornos', {
-        type: choice('Tipo', { consulta: 'Consulta', exame: 'Exame', retorno: 'Retorno', vacina: 'Vacina' }),
+        type: choice('Tipo', { consulta: 'Consulta', exame: 'Exame', retorno: 'Retorno', vacina: 'Vacina', checkup: 'Check-up', ginecologia: 'Acompanhamento ginecológico' }),
         specialty: input('Especialidade', 'text', true), professional:input('Profissional'), date, time: input('Hora', 'time'), status,
         result: input('Resultado ou orientação recebida', 'textarea'), document: reference('Documento privado', ['documentos']),
         expense:reference('Despesa já registrada',['movimentacoes']), ...notes,
