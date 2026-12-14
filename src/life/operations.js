@@ -142,6 +142,16 @@ export function validateLifeRecord(kind, row, rows) {
       other.fromBank === row.fromBank && other.toBank === row.toBank && other.date === row.date && cents(other.value) === cents(row.value))) {
     throw new UserError('Já existe uma transferência igual nesta data. Confira o registro anterior.');
   }
+  if (kind === 'ajustescontas') {
+    const bill = rows('contas').find(item => 'contas:' + item.id === row.bill);
+    if (!bill?.recurring || bill.recurring === 'nenhuma' || !bill.due || row.date < bill.due ||
+        (row.action === 'reajustar' && !Number.isFinite(row.value))) {
+      throw new UserError('Informe uma conta recorrente, data válida e valor para reajuste.');
+    }
+    if (peers.some(other => other.bill === row.bill && other.date === row.date && (other.action === row.action || (other.action !== 'reajustar' && row.action !== 'reajustar')))) {
+      throw new UserError('Já existe uma alteração desse tipo para a conta nessa data.');
+    }
+  }
   if (kind === 'orcamentos' && peers.some(other => other.month === row.month &&
       (other.scope || 'pessoal') === (row.scope || 'pessoal') && normalize(other.category) === normalize(row.category))) {
     throw new UserError('Já existe orçamento para essa categoria, esfera e competência.');

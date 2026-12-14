@@ -49,6 +49,7 @@ async function database(t) {
   await db.exec(await readFile(new URL('../supabase/migrations/20261214180000_saldos_financeiros.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261214181000_orcamentos.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261214182000_transferencias.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261214183000_ajustes_contas.sql', import.meta.url), 'utf8'));
   await db.query('insert into auth.users(id) values ($1), ($2)', [a, b]);
   // Concede SELECT para verificar a política em si, independentemente da configuração de grants do gateway.
   await db.exec('grant select on public.test_notes to anon');

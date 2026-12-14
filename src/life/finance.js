@@ -113,8 +113,19 @@ export function financeOccurrences(data, start, end, scope = 'pessoal') {
   for (const row of data.bills) {
     if (financeScope(row) !== scope || !row.due || row.status === 'cancelado') continue;
     let due = row.due;
+    const adjustments = (data.billAdjustments ?? []).filter(item => item.bill === 'contas:' + row.id)
+      .sort((a,b) => a.date.localeCompare(b.date) || a.action.localeCompare(b.action));
+    let paused = false;
+    let value = row.value;
+    let cursor = 0;
     for (let index = 0; due <= end && index < 3660; index++) {
-      add(row,due,-cents(row.value),index ? 'previsto' : row.status);
+      while (cursor < adjustments.length && adjustments[cursor].date <= due) {
+        const adjustment = adjustments[cursor++];
+        if (adjustment.action === 'reajustar') value = adjustment.value;
+        if (adjustment.action === 'pausar' || adjustment.action === 'retomar') paused = adjustment.action === 'pausar';
+      }
+      const actual = index === 0 && row.status === 'realizado';
+      if (actual || !paused) add(row,due,-cents(actual ? row.value : value),index ? 'previsto' : row.status);
       if (!row.recurring || row.recurring === 'nenhuma') break;
       due = row.recurring === 'mensal' ? advanceMonth(row.due,index + 1) : periodDate(due,row.recurring);
     }

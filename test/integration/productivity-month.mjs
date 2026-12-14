@@ -214,4 +214,10 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   const projection = (await run(financeToday,'Como ficará meu orçamento nos próximos meses?',false,second,otherStore)).reads.join(' ');
   assert.match(projection,/2027-07.*75,00.*2027-08.*100,00/);
 
+  await first.save('contas',{name:'Assinatura da simulação',type:'assinatura',scope:'pessoal',due:'2027-06-30',
+    value:20,status:'previsto',recurring:'mensal'});
+  await run(financeToday,'pausar conta recorrente: Assinatura da simulação | 2027-06-25; retomar conta recorrente: Assinatura da simulação | 2027-07-01; reajustar conta recorrente: Assinatura da simulação | 2027-07-15 | 25',true,second,otherStore);
+  const adjusted = (await run(financeToday,'Como ficará meu orçamento nos próximos meses?')).reads.join(' ');
+  assert.match(adjusted,/2027-07.*100,00.*2027-08.*125,00/);
+
 }

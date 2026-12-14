@@ -78,7 +78,7 @@ export function lifeView(group) {
           }
           if (kind === 'orcamentos') {
             const budget = categoryBudget({movements:datasets.movimentacoes,bills:datasets.contas,obligations:datasets.obrigacoes,
-              invoices:datasets.faturas,cards:datasets.cartoes},row);
+              invoices:datasets.faturas,cards:datasets.cartoes,billAdjustments:datasets.ajustescontas},row);
             if (budget) node.append(el('p','Realizado fora do cartão · ' + currency(budget.actual) + ' · Comprometido no cartão · ' +
               currency(budget.committed) + ' · Previsto fora do cartão · ' + currency(budget.expected) +
               ' · Estornos categorizados · ' + currency(budget.credits) + ' · Projeção da categoria · ' + currency(budget.projected) +
@@ -198,7 +198,7 @@ export function lifeView(group) {
     if (group === 'financeiro') {
       const preview = el('p');
       const financeData = {movements:datasets.movimentacoes,bills:datasets.contas,obligations:datasets.obrigacoes,
-        invoices:datasets.faturas,cards:datasets.cartoes,banks:datasets.saldos,transfers:datasets.transferencias};
+        invoices:datasets.faturas,cards:datasets.cartoes,banks:datasets.saldos,transfers:datasets.transferencias,billAdjustments:datasets.ajustescontas};
       const balance = el('p');
       const accountBalances = el('ul');
       function update(month,scope = 'pessoal') {

@@ -352,3 +352,6 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 
 - Crédito excedente registrado é transportado para as competências posteriores do mesmo cartão, mesmo quando há apenas uma parcela projetada naquele mês. O crédito permanece separado do saldo bancário. O painel informa crédito aplicado e remanescente.
 - Próxima retomada: implementar pausa ou reajuste datado de contas fixas e assinaturas, preservando o histórico. Depois validar edição de transferências e recorrências pela interface mobile e retomar Universo dos Filhos após revisar a matriz de Finanças.
+
+- Contas fixas e assinaturas aceitam pausa, retomada e reajuste datados. A projeção reaproveita a série original, sem copiar lançamentos nem reescrever pagamentos já efetivados. Alterações conflitantes no mesmo dia são recusadas. A interface usa a mesma coleção que a Aurora.
+- Próximo ponto exato: no teste móvel autenticado em `test/integration/persistent.mjs`, verificar criação e edição de transferência e criação de ajuste recorrente. Incluir a prova de isolamento antes de iniciar Universo dos Filhos e manter Saúde Intestinal na sequência documentada.

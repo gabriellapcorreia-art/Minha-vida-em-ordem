@@ -193,3 +193,17 @@ test('crédito excedente permanece no cartão e é consumido nas competências s
   assert.equal(cashProjection(data,'2027-04').expected,-6000);
   assert.equal(invoiceBreakdown(last,movements,data.cards,data.invoices).appliedCredit,4000);
 });
+
+test('pausa, retomada e reajuste alteram projeções de assinatura sem reescrever o pagamento anterior', async () => {
+  const {prepareBatch,executeBatch} = await import('../src/planner/aurora-executor.js');
+  const planner = store();
+  const ctx = {planner,today:'2027-02-15',enabledModules:['financeiro']};
+  const bill = await planner.save('contas',{name:'Assinatura fictícia',type:'assinatura',value:25,due:'2027-01-31',status:'realizado',recurring:'mensal'});
+  const run = async (command,approved) => executeBatch(planner,await prepareBatch(ctx,command),approved);
+  await assert.rejects(run('pausar conta recorrente: Assinatura fictícia | 2027-02-20'),/Confirme/);
+  await run('pausar conta recorrente: Assinatura fictícia | 2027-02-20; retomar conta recorrente: Assinatura fictícia | 2027-03-01; reajustar conta recorrente: Assinatura fictícia | 2027-03-15 | 30',true);
+  const data = {movements:[],bills:[bill],obligations:[],billAdjustments:await planner.list('ajustescontas')};
+  assert.equal(cashProjection(data,'2027-01').actual,-2500);
+  assert.equal(cashProjection(data,'2027-02').expected,0);
+  assert.equal(cashProjection(data,'2027-03').expected,-3000);
+});
