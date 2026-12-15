@@ -1,4 +1,4 @@
-import { sealDocument } from '../../src/planner/backup-parts.js';
+import { readFile } from 'node:fs/promises';
 import { verifyAllGroupsMonth } from './all-groups-month.mjs';
 import { verifyGroupFourMonth } from './group-four-month.mjs';
 import { verifyLifeMonth } from './life-month.mjs';
@@ -1019,11 +1019,20 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await page.locator('nav a[href="#backup"]').click();
     const segmented = page.getByRole('heading',{name:'Inspecionar anexo segmentado',exact:true}).locator('..');
     const password = 'Senha fictícia de anexo segmentado';
-    const files = [];
-    const manifest = await sealDocument(new Blob(['Teste fictício']),password,(index,cipher) => {
-      files.push({name:'parte-' + String(index).padStart(3,'0') + '.json',mimeType:'application/json',buffer:Buffer.from(cipher)});
-    });
-    await segmented.getByLabel('Manifesto segmentado').setInputFiles({name:'manifesto.json',mimeType:'application/json',buffer:Buffer.from(manifest)});
+    const exportCard = page.getByRole('heading',{name:'Criar cópia segmentada',exact:true}).locator('..');
+    await exportCard.getByLabel('Anexo para cifrar').setInputFiles({name:'ficticio.bin',mimeType:'application/octet-stream',buffer:Buffer.from('Teste fictício')});
+    await exportCard.getByLabel('Senha da cópia segmentada').fill(password);
+    await exportCard.getByRole('button',{name:'Preparar cópia segmentada'}).click();
+    await exportCard.getByRole('status').getByText(/prontos para baixar/).waitFor();
+    const downloadFile = async name => {
+      const [download] = await Promise.all([page.waitForEvent('download'),
+        exportCard.getByRole('button',{name:'Baixar ' + name,exact:true}).click()]);
+      assert.equal(download.suggestedFilename(),name);
+      return {name,mimeType:'application/json',buffer:await readFile(await download.path())};
+    };
+    const manifest = await downloadFile('manifesto.json');
+    const files = [await downloadFile('parte-000.json'),await downloadFile('parte-001.json')];
+    await segmented.getByLabel('Manifesto segmentado').setInputFiles(manifest);
     await segmented.getByLabel('Partes cifradas').setInputFiles(files.slice(0,1));
     await segmented.getByLabel('Senha do anexo segmentado').fill(password);
     await segmented.getByRole('button',{name:'Inspecionar partes'}).click();

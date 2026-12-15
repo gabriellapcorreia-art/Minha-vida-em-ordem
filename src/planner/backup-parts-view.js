@@ -1,6 +1,48 @@
+import { downloadFile } from './reminders.js';
 import { UserError } from '../errors.js';
-import { restoreDocument } from './backup-parts.js';
+import { restoreDocument, sealDocument } from './backup-parts.js';
 import { card, el, editor, line } from './fields.js';
+
+const exportLimit = 32 * 1024 * 1024;
+
+export async function exportSegmentedFiles(file,password) {
+  if (!(file instanceof Blob) || !file.size || file.size > exportLimit) {
+    throw new UserError('Selecione um anexo de até 32 MiB.');
+  }
+  const parts = [];
+  const manifest = await sealDocument(file,password,(index,cipher) => {
+    parts.push(new File([cipher],'parte-' + String(index).padStart(3,'0') + '.json',{type:'application/json'}));
+  });
+  return {manifest:new File([manifest],'manifesto.json',{type:'application/json'}),parts};
+}
+
+export function segmentedExportCard() {
+  const status = el('p');
+  status.setAttribute('role','status');
+  const downloads = el('div',null,'stack');
+  return card('Criar cópia segmentada',
+    el('p','Escolha um arquivo deste aparelho de até 32 MiB. Guarde o manifesto e todas as partes juntos.'),
+    editor(line('Anexo para cifrar','attachment','file','required') +
+      line('Senha da cópia segmentada','password','password','required minlength="12" autocomplete="new-password"'),
+    'Preparar cópia segmentada',{},async (data,node) => {
+      downloads.replaceChildren();
+      status.textContent = '';
+      try {
+        const {manifest,parts} = await exportSegmentedFiles(data.attachment,data.password);
+        const buttons = [manifest,...parts].map(file => {
+          const button = el('button','Baixar ' + file.name,'quiet');
+          button.type = 'button';
+          button.onclick = () => downloadFile(file.name,file,file.type);
+          return button;
+        });
+        downloads.append(...buttons);
+        status.textContent = 'Manifesto e ' + parts.length + ' parte(s) prontos para baixar.';
+        node.reset();
+      } finally {
+        node.elements.namedItem('password').value = '';
+      }
+    }),status,downloads);
+}
 
 export async function inspectSegmentedFiles(manifest,files,password) {
   if (!manifest?.size || manifest.size > 32 * 1024 || !files.length || files.length > 100) {

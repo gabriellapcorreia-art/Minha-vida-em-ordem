@@ -31,3 +31,5 @@ A primeira prova deve usar dados fictícios, um recurso de leitura, autenticaç�
 O código de desenvolvimento mantém a interpretação local e os testes do gateway, com transporte simulado. Saúde, documentos e informações familiares privadas precisam continuar fora do envio. Autorização, escopos, retenção, provedor, orçamento, revogação e escrita mediada exigem uma decisão separada antes do piloto. Nenhum provedor foi ativado.
 
 Em Backup, a inspeção segmentada aceita um manifesto cifrado e partes chamadas `parte-000.json`, `parte-001.json` e assim por diante. A ordem de seleção é livre. Partes ausentes, repetidas, extras ou modificadas são rejeitadas. A inspeção autentica e descarta cada bloco, sem publicar anexo nem enviar conteúdo ao servidor.
+
+A mesma tela pode gerar uma cópia segmentada de arquivo local de até 32 MiB. Baixe individualmente o manifesto e todas as partes. Restauração permanente para o acervo da conta e o fluxo de downloads no Safari do iPhone continuam para validação posterior.
