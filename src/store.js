@@ -109,6 +109,11 @@ export function createStore(db, expectedUserId, onSessionRejected) {
         throw new UserError('A foto já existe com conteúdo diferente. A restauração não substituiu o arquivo.');
       }
     },
+    async reserveWorkspaceRestore(path) {
+      const uid = await owner();
+      if (!path.startsWith(uid + '/')) throw new UserError('Anexo privado inválido.');
+      unwrap(await db.rpc('mvo_reserve_attachment_restore',{object_path:path}));
+    },
     async restoreWorkspaceDocument(path,file) {
       const uid = await owner();
       const ext = file.type === 'application/pdf' ? 'pdf' : extensions.get(file.type);

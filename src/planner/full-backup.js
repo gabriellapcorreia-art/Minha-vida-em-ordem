@@ -133,7 +133,10 @@ export async function restoreFull(ctx, inspected) {
     const path = name.slice(slash + 1);
     if (bucket === documentBucket) {
       const existing = current.get(path.split('/')[1]);
-      if (!existing || existing.attachment === path) await ctx.store.restoreWorkspaceDocument(path,blob);
+      if (!existing || existing.attachment === path) {
+        await ctx.store.reserveWorkspaceRestore(path);
+        await ctx.store.restoreWorkspaceDocument(path,blob);
+      }
     } else {
       await ctx.store.restoreAttachment(bucket,path,blob);
     }

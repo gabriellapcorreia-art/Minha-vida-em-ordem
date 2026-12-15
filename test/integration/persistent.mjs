@@ -223,6 +223,9 @@ export async function verifyPersistent(config, accounts, env = process.env) {
     medidas:backupState.records.medidas.filter(row => row.id !== linkedMeasure.id)};
   unlock(await first.rpc('mvo_commit_workspace',{owner_id:owner,expected_revision:backupState.revision,
     operation_id:crypto.randomUUID(),new_records:records}));
+  assert.ok((await first.storage.from('documentos-privados').upload(backupPath,pdf,{upsert:false,contentType:'application/pdf'})).error,
+    'Sem documento nem reserva, não se pode gravar');
+  assert.ok((await stranger.rpc('mvo_reserve_attachment_restore',{object_path:backupPath})).error);
   const interrupted = { ...ctx, planner:{...p1,restoreFull:async () => { throw new Error('Interrupção fictícia após preparar anexos'); }} };
   await assert.rejects(restoreFull(interrupted,inspection),/Interrupção/);
   assert.ok(!(await p2.list('documentos')).some(row => row.id === backupDocument.id));
