@@ -217,11 +217,11 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   unlock(await first.storage.from('fotos-conquistas').remove([attachment]));
   const privileged = client(config.base,env.MVO_TEST_SERVICE_KEY);
   unlock(await privileged.storage.from('documentos-privados').remove([backupPath]));
-  const state = unlock(await first.from('mvo_workspaces').select('records,revision').eq('user_id',owner).single());
-  const records = {...state.records,
-    documentos:state.records.documentos.filter(row => row.id !== backupDocument.id),
-    medidas:state.records.medidas.filter(row => row.id !== linkedMeasure.id)};
-  unlock(await first.rpc('mvo_commit_workspace',{owner_id:owner,expected_revision:state.revision,
+  const backupState = unlock(await first.from('mvo_workspaces').select('records,revision').eq('user_id',owner).single());
+  const records = {...backupState.records,
+    documentos:backupState.records.documentos.filter(row => row.id !== backupDocument.id),
+    medidas:backupState.records.medidas.filter(row => row.id !== linkedMeasure.id)};
+  unlock(await first.rpc('mvo_commit_workspace',{owner_id:owner,expected_revision:backupState.revision,
     operation_id:crypto.randomUUID(),new_records:records}));
   const interrupted = { ...ctx, planner:{...p1,restoreFull:async () => { throw new Error('Interrupção fictícia após preparar anexos'); }} };
   await assert.rejects(restoreFull(interrupted,inspection),/Interrupção/);
