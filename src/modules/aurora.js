@@ -48,8 +48,45 @@ export async function executeCommand(ctx, input) {
 export function aurora(ctx, { quick = false } = {}) {
   const name = ctx.personal?.assistant ?? 'Aurora';
   const commandContext = quick ? { ...ctx, enabledModules: [...new Set([...ctx.enabledModules, ...ctx.availableModules])] } : ctx;
-  const reply = el('p', 'Digite um comando para começar.', 'aurora-reply');
+  const reply = el('p', quick ? '' : 'Como posso ajudar hoje?', 'aurora-reply');
   reply.setAttribute('role', 'status');
+  const transcript = el('div',null,'chat-thread');
+  transcript.setAttribute('aria-label','Histórico da conversa');
+  const historyMessages = el('div',null,'chat-messages');
+  const latest = el('div',null,'chat-turn');
+  const turns = ctx.conversation ?? [];
+  let currentTurn;
+  function pastMessage(turn) {
+    const group = el('div',null,'chat-turn');
+    group.append(el('p',turn.prompt,'chat-user'));
+    if (turn.answer) group.append(el('p',turn.answer,'chat-answer'));
+    return group;
+  }
+  if (!quick) {
+    historyMessages.append(...turns.map(pastMessage));
+    reply.classList.add('chat-answer');
+    latest.append(reply);
+    transcript.append(historyMessages,latest);
+    const observer = new MutationObserver(() => {
+      if (currentTurn) currentTurn.answer = reply.textContent;
+    });
+    observer.observe(reply,{childList:true,subtree:true,characterData:true});
+  }
+  function beginTurn(prompt) {
+    if (quick) return;
+    if (currentTurn) {
+      currentTurn.answer = reply.textContent;
+      historyMessages.append(pastMessage(currentTurn));
+    }
+    currentTurn = {prompt};
+    turns.push(currentTurn);
+    if (turns.length > 30) {
+      turns.shift();
+      historyMessages.firstElementChild?.remove();
+    }
+    latest.replaceChildren(el('p',prompt,'chat-user'),reply);
+    reply.textContent = 'Processando…';
+  }
   let pending;
   let lastChecklist;
   let lastBook;
@@ -84,70 +121,81 @@ export function aurora(ctx, { quick = false } = {}) {
   });
   const editor = form(line(quick ? 'Captura rápida por texto ou ditado' : 'Comando', 'comando', 'text', 'required maxlength="1200"'), quick ? 'Registrar' : 'Enviar', async (data, node) => {
     resetConfirmation();
-    const address = /^(?<name>[^,:]+)[,:]\s*(?<command>.+)$/u.exec(data.comando.trim())?.groups;
-    if (address && normalize(address.name) === normalize(name)) data.comando = address.command;
-    if (/^(adaptar|revisar) lembretes (?:de|dos) habitos$/.test(normalize(data.comando))) {
-      const link = el('a', 'Revisar lembretes dos hábitos');
-      link.href = '#aurora-config';
-      reply.replaceChildren(link);
-      node.reset();
-      return;
-    }
-    const followUp = continuity.correction(data.comando);
-    if (followUp?.expired) throw new UserError('Informe o volume anterior e o novo: “corrigir hidratação: 250 ml para 300 ml”.');
-    if (followUp) data.comando = followUp.command;
-    const customization = await moduleCommand(ctx, data.comando.trim());
-    if (customization) {
-      reply.textContent = customization;
-      node.reset();
-      return;
-    }
-    const agenda = ctx.planner && !ctx.planner.canCommitMixed && !data.comando.includes(';') && parseAgendaChange(data.comando.trim());
-    if (agenda) {
-      pending = { agenda: await prepareAgendaChange(commandContext, agenda) };
-      confirm.textContent = 'Confirmar alteração na agenda';
-      confirm.hidden = false;
-      discard.hidden = false;
-      reply.textContent = 'Revise antes de confirmar. ' + agenda.verb + ' ' + pending.agenda.event.titulo + '.';
-      node.reset();
-      return;
-    }
-    const action = ctx.planner && interpretPlan(data.comando);
-    const supported = ctx.planner && parseOperation(data.comando.trim());
-    const mixed = ctx.planner?.canCommitMixed && !data.comando.includes(';') && legacyCommand(data.comando, ctx.today);
-    if (ctx.planner && (mixed || data.comando.includes(';') || supported && ['hydration', 'expense', 'reading', 'routine', 'finish-care', 'capture', 'reminder', 'records', 'daily', 'agenda-series', 'productivity', 'study', 'reading-local', 'achievement', 'finance-local', 'bowel', 'care-today', 'fitness-report', 'house-complete', 'care-edit', 'care-replan', 'wish-forecast', 'wish-shopping', 'product-restock', 'document-reminder', 'diary-celebration', 'rename-custom-area'].includes(supported.type))) {
-      const batch = await prepareBatch({ ...commandContext, correctionRecordId: followUp?.id, currentBook: Date.now() - (lastBook?.at ?? 0) < 600000 ? lastBook.id : undefined, lastChecklist: Date.now() - (lastChecklist?.at ?? 0) < 600000 ? lastChecklist.name : undefined }, data.comando);
-      if (batch.requiresConfirmation) {
-        pending = { batch };
-        confirm.textContent = 'Confirmar e executar lote';
+    beginTurn(data.comando.trim());
+    try {
+      const address = /^(?<name>[^,:]+)[,:]\s*(?<command>.+)$/u.exec(data.comando.trim())?.groups;
+      if (address && normalize(address.name) === normalize(name)) data.comando = address.command;
+      if (/^(adaptar|revisar) lembretes (?:de|dos) habitos$/.test(normalize(data.comando))) {
+        const link = el('a', 'Revisar lembretes dos hábitos');
+        link.href = '#aurora-config';
+        reply.replaceChildren(link);
+        node.reset();
+        return;
+      }
+      const followUp = continuity.correction(data.comando);
+      if (followUp?.expired) throw new UserError('Informe o volume anterior e o novo: “corrigir hidratação: 250 ml para 300 ml”.');
+      if (followUp) data.comando = followUp.command;
+      const customization = await moduleCommand(ctx, data.comando.trim());
+      if (customization) {
+        reply.textContent = customization;
+        node.reset();
+        return;
+      }
+      const agenda = ctx.planner && !ctx.planner.canCommitMixed && !data.comando.includes(';') && parseAgendaChange(data.comando.trim());
+      if (agenda) {
+        pending = { agenda: await prepareAgendaChange(commandContext, agenda) };
+        confirm.textContent = 'Confirmar alteração na agenda';
         confirm.hidden = false;
         discard.hidden = false;
-        reply.textContent = 'Revise o lote antes de executar\n' + [...batch.steps, ...(batch.reads ?? [])].map(step => '• ' + step).join('\n');
-      } else {
-        const result = await executeBatch(ctx.planner, batch);
-        if (!result.duplicate) continuity.remember(batch);
-        if (batch.bookContext) lastBook = { id: batch.bookContext, at: Date.now() };
-        if (batch.checklistContext) lastChecklist = { name: batch.checklistContext, at: Date.now() };
-        reply.textContent = supported?.type === 'hydration' && !data.comando.includes(';') && result.applied === 1 ? 'Hidratação registrada.' :
-          [result.applied && result.applied + ' alteração(ões) realizada(s).', ...(result.reads ?? [])].filter(Boolean).join('\n');
+        reply.textContent = 'Revise antes de confirmar. ' + agenda.verb + ' ' + pending.agenda.event.titulo + '.';
+        node.reset();
+        return;
       }
+      const action = ctx.planner && interpretPlan(data.comando);
+      const supported = ctx.planner && parseOperation(data.comando.trim());
+      const mixed = ctx.planner?.canCommitMixed && !data.comando.includes(';') && legacyCommand(data.comando, ctx.today);
+      if (ctx.planner && (mixed || data.comando.includes(';') || supported && ['hydration', 'expense', 'reading', 'routine', 'finish-care', 'capture', 'reminder', 'records', 'daily', 'agenda-series', 'productivity', 'study', 'reading-local', 'achievement', 'finance-local', 'bowel', 'care-today', 'fitness-report', 'house-complete', 'care-edit', 'care-replan', 'wish-forecast', 'wish-shopping', 'product-restock', 'document-reminder', 'diary-celebration', 'rename-custom-area'].includes(supported.type))) {
+        const batch = await prepareBatch({ ...commandContext, correctionRecordId: followUp?.id, currentBook: Date.now() - (lastBook?.at ?? 0) < 600000 ? lastBook.id : undefined, lastChecklist: Date.now() - (lastChecklist?.at ?? 0) < 600000 ? lastChecklist.name : undefined }, data.comando);
+        if (batch.requiresConfirmation) {
+          pending = { batch };
+          confirm.textContent = 'Confirmar e executar lote';
+          confirm.hidden = false;
+          discard.hidden = false;
+          reply.textContent = 'Revise o lote antes de executar\n' + [...batch.steps, ...(batch.reads ?? [])].map(step => '• ' + step).join('\n');
+        } else {
+          const result = await executeBatch(ctx.planner, batch);
+          if (!result.duplicate) continuity.remember(batch);
+          if (batch.bookContext) lastBook = { id: batch.bookContext, at: Date.now() };
+          if (batch.checklistContext) lastChecklist = { name: batch.checklistContext, at: Date.now() };
+          reply.textContent = supported?.type === 'hydration' && !data.comando.includes(';') && result.applied === 1 ? 'Hidratação registrada.' :
+            [result.applied && result.applied + ' alteração(ões) realizada(s).', ...(result.reads ?? [])].filter(Boolean).join('\n');
+        }
+        node.reset();
+        return;
+      }
+      if (action?.confirm) {
+        pending = action;
+        confirm.textContent = 'Confirmar registro privado';
+        confirm.hidden = false;
+        discard.hidden = false;
+        reply.textContent = 'Confirme para guardar o texto como reflexão privada no diário.';
+      } else reply.textContent = action ? await applyPlan(ctx, action) : await executeCommand(commandContext, data.comando);
       node.reset();
-      return;
+    } catch (error) {
+      if (!quick) reply.textContent = error instanceof UserError ? error.message : 'Não consegui concluir. Tente novamente.';
+      throw error;
     }
-    if (action?.confirm) {
-      pending = action;
-      confirm.textContent = 'Confirmar registro privado';
-      confirm.hidden = false;
-      discard.hidden = false;
-      reply.textContent = 'Confirme para guardar o texto como reflexão privada no diário.';
-    } else reply.textContent = action ? await applyPlan(ctx, action) : await executeCommand(commandContext, data.comando);
-    node.reset();
   });
   if (quick) {
     const link = el('a', 'Conversar com ' + name);
     link.href = '#aurora';
-    return card('Captura rápida', editor, reply, confirm, discard, link);
+    editor.elements.comando.placeholder = 'Escreva ou dite aqui';
+    const capture = card('Captura rápida', editor, reply, confirm, discard, link);
+    capture.classList.add('quick-capture');
+    return capture;
   }
+  editor.classList.add('chat-composer');
+  editor.elements.comando.placeholder = 'Escreva ou dite sua mensagem';
   const history = el('div');
   if (ctx.planner) {
     const button = el('button', 'Mostrar alterações da Aurora', 'quiet');
@@ -174,11 +222,26 @@ export function aurora(ctx, { quick = false } = {}) {
       el('p','Use o ditado do teclado e revise o texto antes de enviar.'),
       el('p','Experimente “resumo de hoje”, “registrar hidratação 250 ml”, “balanço semanal” ou “registrar reflexão: meu texto”.'),
       el('p','Para reunir operações, separe cada comando por ponto e vírgula.'));
-    return card('Comandos da ' + name, editor, reply, confirm, discard,
+    const actions = el('div',null,'chat-actions');
+    actions.append(confirm,discard);
+    const suggestions = el('div',null,'chat-suggestions');
+    for (const prompt of ['Resumo de hoje','Como foi essa semana?','Como corrigir um registro?']) {
+      const suggestion = el('button',prompt,'quiet');
+      suggestion.type = 'button';
+      suggestion.onclick = () => {
+        editor.elements.comando.value = prompt.startsWith('Como corrigir') ? 'corrigir ' : prompt;
+        if (prompt.startsWith('Como corrigir')) help.open = true;
+        editor.elements.comando.focus();
+      };
+      suggestions.append(suggestion);
+    }
+    help.append(el('p','Informe qual registro e o que deve mudar. Exemplo: “corrigir hidratação: 250 ml para 300 ml”. Para reverter um lote, abra o histórico de operações.'));
+    const chat = card('Comandos da ' + name, transcript, actions, suggestions, editor,
       el('p',name + ' interpreta comandos por regras locais. A integração com IA generativa está pendente.','muted'),
       help, button, history, settings,
       ...(ctx.planner.canCommitMixed && ctx.userId ? [queueCard(ctx)] : []));
+    chat.classList.add('chat-card');
+    return chat;
   }
-  return card('Comandos da Aurora', el('p', 'A Aurora usa regras locais. A IA ainda não está integrada. Os comandos salvam alterações na sua conta.'),
-    el('p', 'Experimente “adicionar café à lista de compras”, “concluí leitura” ou “marcar dentista amanhã às 14h”.'), editor, reply);
+  return card('Comandos da Aurora',transcript,editor,el('p','Experimente “adicionar café à lista de compras” ou “marcar dentista amanhã às 14h”.','muted'));
 }

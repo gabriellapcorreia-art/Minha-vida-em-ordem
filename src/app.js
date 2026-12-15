@@ -1,3 +1,4 @@
+import { appNavigation } from './navigation.js';
 import { removeOfflineVault, revokeOfflineVaultForAccount } from './planner/offline-vault.js';
 import { UserError } from './errors.js';
 import { fixedRoutes, neutral, palettes, personalRoutes, styles, themes, activity } from './planner/experience.js';
@@ -32,7 +33,8 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
   const account = byId('account');
   const view = byId('view');
   const available = new Map([...modules].filter(([key, module]) => product.enabledModules.includes(key) && (!module.isolated || plannerStorage || plannerRepository)));
-  const navigation = byId('navigation');
+  const appNav = appNavigation(byId('navigation'));
+  const conversation = [];
   let routes = available;
   let personal = { ...neutral, assistant: onboarding ? neutral.assistant : 'Aurora' };
   let custom = new Map();
@@ -41,11 +43,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
 
   function rebuildNavigation() {
     routes = personalRoutes(available, personal, custom, labels);
-    navigation.replaceChildren(...[...routes].map(([key, { label }]) => {
-      const link = el('a', label);
-      link.href = '#' + key;
-      return link;
-    }));
+    appNav.rebuild(routes);
     byId('account-profile').hidden = !routes.has('perfil');
   }
   rebuildNavigation();
@@ -90,6 +88,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     selectedDate = undefined;
     account.hidden = true;
     workspace.hidden = true;
+    conversation.length = 0;
     byId('account-profile').textContent = 'Meu perfil';
     view.replaceChildren();
     applyProfile();
@@ -126,10 +125,8 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       const day = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: zone }).format(new Date());
       heading.prepend(el('p', day));
     }
-    for (const link of navigation.querySelectorAll('a')) {
-      if (link.hash === '#' + route) link.setAttribute('aria-current', 'page');
-      else link.removeAttribute('aria-current');
-    }
+    appNav.select(route);
+    view.dataset.route = route;
     const body = el('div', null, 'stack');
     body.setAttribute('aria-busy', 'true');
     body.append(el('p', 'Carregando…'));
@@ -196,7 +193,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       await configureModule(key, { enabled: true });
     };
     const ctx = {
-      userId, pushKey, personal, moduleCatalog: catalog, moduleLabels: labels, saveExperience, configureModule: planner && configureModule, addArea,
+      userId, pushKey, personal, conversation, moduleCatalog: catalog, moduleLabels: labels, saveExperience, configureModule: planner && configureModule, addArea,
       availableModules: [...available.keys()],
       store: activeStore, planner, profile, zone, today, date: selectedDate && selectedDate <= today ? selectedDate : today, highlight, enabledModules: [...routes.keys()],
       saved: (notice, id) => stillHere() && render(notice, id, true),
@@ -389,6 +386,14 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     });
   }
   window.addEventListener('hashchange', () => void render(undefined, undefined, true));
+  const viewport = window.visualViewport;
+  if (viewport) {
+    const fitComposer = () => document.documentElement.style.setProperty('--keyboard-offset',
+      Math.max(0,window.innerHeight - viewport.height - viewport.offsetTop) + 'px');
+    viewport.addEventListener('resize',fitComposer);
+    viewport.addEventListener('scroll',fitComposer);
+  }
+
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && store) void store.verifySession().catch(() => {});
   });

@@ -1,3 +1,4 @@
+import { openArea } from './navigation.cjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { performance } from 'node:perf_hooks';
@@ -19,7 +20,7 @@ try {
   const button = name => page.getByRole('button', { name, exact: true });
   const field = name => page.getByLabel(name, { exact: true });
   const heading = name => page.getByRole('heading', { name, exact: true });
-  const nav = route => page.locator('nav a[href="#' + route + '"]').click();
+  const nav = route => openArea(page,route);
   const type = (target, content) => target.pressSequentially(content, { delay: 65 });
   await page.goto(url);
   await task('configuracao', async () => {

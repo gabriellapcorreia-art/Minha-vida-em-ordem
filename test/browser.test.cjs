@@ -1,3 +1,4 @@
+const { openArea } = require('./navigation.cjs');
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
@@ -22,7 +23,7 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   });
   await page.goto('https://app.example.invalid/');
   const navigate = async (route, heading) => {
-    await page.locator('nav a[href="#' + route + '"]').click();
+    await openArea(page,route);
     await page.getByRole('heading', { name: heading, exact: true }).waitFor();
   };
   const login = async (user, password) => {
@@ -149,7 +150,7 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   assert.equal(await variant.title(), 'Agenda da equipe');
   await variant.getByRole('link', { name: 'Equipe Exemplo' }).waitFor();
   assert.equal(await variant.locator('nav a[href="#compras"]').count(), 0);
-  await variant.locator('nav a[href="#perfil"]').click();
+  await openArea(variant,'perfil');
   await variant.getByLabel('Fuso horário').waitFor();
   assert.equal(await variant.getByLabel('Fuso horário').inputValue(), 'America/Sao_Paulo');
   assert.equal(await variant.evaluate(() => document.activeElement.textContent), 'Perfil');

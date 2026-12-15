@@ -1,3 +1,4 @@
+const { openArea } = require('./navigation.cjs');
 const { chromium } = require('playwright');
 const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
@@ -22,7 +23,7 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
   const button = (name, scope = page) => scope.getByRole('button', { name, exact:true });
   const heading = name => page.getByRole('heading', { name, exact:true });
   const card = name => heading(name).locator('..');
-  const nav = key => page.locator('nav a[href="#' + key + '"]').click();
+  const nav = key => openArea(page,key);
   async function login(id) {
     await page.getByLabel('E-mail').fill(id+'@example.invalid');
     await page.getByLabel('Senha').fill('teste');
@@ -60,7 +61,7 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
   assert.equal(await button('Confirmar e executar lote').isVisible(),false);
   await nav('aurora');
   await command('ocultar Central financeira');
-  await page.locator('nav a[href="#financeiro"]').waitFor({state:'hidden'});
+  await page.locator('nav a[href="#financeiro"]').waitFor({state:'detached'});
   await command('ativar Central financeira');
   await nav('financeiro');
   await heading('Material fictício').waitFor();

@@ -1,3 +1,4 @@
+const { openArea } = require('./navigation.cjs');
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
@@ -28,7 +29,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   const field = (name, target = page) => target.getByLabel(name, { exact: true });
   const click = (name, target = page) => target.getByRole('button', { name, exact: true }).click();
   const nav = async (route, ready) => {
-    await page.locator('nav a[href="#' + route + '"]').click();
+    await openArea(page,route);
     await heading(ready).waitFor();
     const layout = await page.locator('nav').evaluate(node => ({height:node.clientHeight, viewport:innerHeight,
       wide:document.documentElement.scrollWidth > innerWidth}));

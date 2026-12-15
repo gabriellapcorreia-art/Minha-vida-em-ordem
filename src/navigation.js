@@ -1,0 +1,85 @@
+import { el } from './ui.js';
+
+const primary = [
+  ['inicio','Início','⌂'], ['agenda','Agenda','▦'], ['aurora','Aurora','✦'], ['evolucao','Evolução','↗'],
+];
+const sections = [
+  ['Dia a dia','habitos checklists lembretes compras casa beleza'],
+  ['Planos e projetos','metas projetos estudos biblioteca conquistas desejos viagens'],
+  ['Vida pessoal','financeiro filhos saude fitness pessoal espiritualidade relacionamentos documentos'],
+  ['Preferências','personalizar perfil aurora-config backup notas'],
+];
+const iconByRoute = {
+  habitos:'✓', checklists:'☷', lembretes:'◷', compras:'⊞', casa:'⌂', beleza:'✧',
+  metas:'◎', projetos:'◇', estudos:'▤', biblioteca:'▥', conquistas:'✦', desejos:'♡', viagens:'➜',
+  financeiro:'$', filhos:'♡', saude:'+', fitness:'↗', pessoal:'◇', espiritualidade:'✧',
+  relacionamentos:'♡', documentos:'▤', personalizar:'◈', perfil:'◉', backup:'⇩',
+};
+
+function addIcon(node,symbol) {
+  const icon = el('span',symbol,'app-icon');
+  icon.setAttribute('aria-hidden','true');
+  node.prepend(icon);
+}
+
+export function appNavigation(root) {
+  const tabs = el('div',null,'tab-bar');
+  const panel = el('div',null,'module-menu');
+  panel.id = 'module-menu';
+  panel.hidden = true;
+  const menu = el('button','Menu','tab-menu');
+  menu.type = 'button';
+  menu.setAttribute('aria-controls',panel.id);
+  addIcon(menu,'☷');
+  function toggle(open, restoreFocus = false) {
+    panel.hidden = !open;
+    menu.setAttribute('aria-expanded',String(open));
+    if (open) panel.querySelector('a')?.focus();
+    else if (restoreFocus) menu.focus();
+  }
+  menu.onclick = () => toggle(panel.hidden,!panel.hidden);
+  root.addEventListener('keydown',event => {
+    if (event.key === 'Escape' && !panel.hidden) toggle(false,true);
+  });
+  root.addEventListener('focusout',event => {
+    if (event.relatedTarget && !root.contains(event.relatedTarget)) toggle(false);
+  });
+  root.replaceChildren(panel,tabs);
+  function link(key,label,icon) {
+    const node = el('a',label);
+    node.href = '#' + key;
+    addIcon(node,icon);
+    node.addEventListener('click',() => toggle(false));
+    return node;
+  }
+  return {
+    rebuild(routes) {
+      toggle(false);
+      tabs.replaceChildren(...primary.filter(([key]) => routes.has(key))
+        .map(([key,label,icon]) => link(key,key === 'inicio' && routes.get(key).label === 'Visão geral' ? label : routes.get(key).label,icon)),menu);
+      const groups = new Map(sections.map(([name]) => [name,[]]));
+      groups.set('Minhas áreas',[]);
+      for (const [key,{label}] of routes) {
+        if (primary.some(([route]) => route === key)) continue;
+        const category = sections.find(([,keys]) => keys.split(' ').includes(key))?.[0] ?? 'Minhas áreas';
+        groups.get(category).push(link(key,label,iconByRoute[key] ?? '◇'));
+      }
+      panel.replaceChildren(el('h2','Todas as áreas'),...[...groups]
+        .filter(([,items]) => items.length).map(([name,items]) => {
+          const section = el('section',null,'menu-group');
+          const grid = el('div',null,'menu-grid');
+          grid.append(...items);
+          section.append(el('h3',name),grid);
+          return section;
+        }));
+    },
+    select(route) {
+      toggle(false);
+      for (const node of root.querySelectorAll('a')) {
+        if (node.hash === '#' + route) node.setAttribute('aria-current','page');
+        else node.removeAttribute('aria-current');
+      }
+      menu.classList.toggle('module-active',Boolean(panel.querySelector('[aria-current]')));
+    },
+  };
+}

@@ -1,3 +1,4 @@
+import { habitSummary } from '../planner/evolution.js';
 import { materializeAgenda } from '../planner/agenda-rules.js';
 import { habitReminderOccurs } from '../planner/habit-reminders.js';
 import { aurora } from './aurora.js';
@@ -21,12 +22,18 @@ export async function home(ctx) {
     ['Hábitos', habits.filter(row => row.ativo !== false && completed.has(row.id)).length + ' hábito(s) concluído(s) hoje', 'habitos'],
     ['Compras', purchases.filter(row => !row.comprado).length + ' item(ns) pendente(s)', 'compras'],
   ];
-  const grid = el('div', null, 'grid');
+  const grid = el('div',null,'home-shortcuts');
+  grid.setAttribute('aria-label','Atalhos das áreas ativas');
+  const shortcut = (label,route) => {
+    const link = el('a',label,'home-shortcut');
+    link.href = '#' + route;
+    return link;
+  };
   for (const [label, detail, route] of summaries) {
     if (!ctx.enabledModules.includes(route)) continue;
-    const link = el('a', 'Abrir ' + label.toLowerCase());
-    link.href = '#' + route;
-    grid.append(card(label, el('p', detail), link));
+    const link = shortcut(label,route);
+    link.append(el('small',detail));
+    grid.append(link);
   }
   if (ctx.planner && ctx.enabledModules.includes('saude') &&
       (ctx.profile?.preferencias?.bowelShortcut ?? (await ctx.planner.list('experience'))[0]?.bowelShortcut)) {
@@ -75,17 +82,38 @@ export async function home(ctx) {
       return source?.time && source.status !== 'cancelado' && reminderPending({ ...row, date: source.date, end: source.end,
         frequency: source.recurring ?? 'nenhuma' }, today, reminderMarks);
     });
-    const details = el('div', null, 'grid');
-    details.append(
-      card('Prioridades', textualList(priorities, 'Nenhuma tarefa com vencimento até hoje.', row => row.name + ' · ' + row.deadline)),
-      card('Agenda de hoje', textualList(todayEvents, 'Sem compromisso registrado para hoje.',
-        row => (row.dia_inteiro ? 'Dia inteiro' : localDateTime(row.inicio, zone).slice(11)) + ' · ' + row.titulo)),
-      card('Hidratação e checklists', el('p', hydration.filter(row => row.date === today && !row.archived).reduce((sum, row) => sum + row.volume, 0) + ' ml registrados hoje'),
-        el('p', checklist + ' item(ns) avulso(s) marcado(s) · ' + completed.size + ' hábito(s) concluído(s)')),
-      card('Progresso', el('p', goals.filter(row => row.state === 'ativa').length + ' meta(s) ativa(s) · ' +
-        goals.filter(row => row.state === 'concluida').length + ' concluída(s)')),
-      card('Lembretes do dia', el('p', activeReminders.length + ' lembrete(s) para hoje')),
-    );
+    const details = el('div',null,'grid daily-grid');
+    const running = ctx.enabledModules.includes.bind(ctx.enabledModules);
+    if (running('agenda')) details.append(card('Agenda de hoje',textualList(todayEvents.slice(0,5),
+      'Sem compromisso registrado para hoje.',row => (row.dia_inteiro ? 'Dia inteiro' : localDateTime(row.inicio,zone).slice(11)) + ' · ' + row.titulo),
+      shortcut('Ver agenda','agenda')));
+    if (running('projetos')) details.append(card('Prioridades',textualList(priorities,
+      'Nenhuma tarefa com prazo até hoje.',row => row.name + ' · ' + row.deadline),shortcut('Ver projetos','projetos')));
+    if (running('habitos')) {
+      const habitsToday = habitSummary(habits,records,today,today,zone);
+      const scheduled = habitsToday.concluido + habitsToday.nao_concluido + habitsToday.nao_registrado;
+      const gauge = el('progress');
+      gauge.max = scheduled || 1;
+      gauge.value = habitsToday.concluido;
+      gauge.setAttribute('aria-label','Hábitos concluídos hoje');
+      details.append(card('Hábitos',el('p',scheduled ? habitsToday.concluido + ' de ' + scheduled + ' concluídos' : 'Sem hábitos programados hoje'),
+        ...(scheduled ? [gauge,el('p',habitsToday.nao_registrado + ' sem registro · ' + habitsToday.nao_concluido + ' não realizados','muted')] : []),
+        shortcut('Ver hábitos','habitos')));
+    }
+    if (running('fitness')) {
+      const todayWater = hydration.filter(row => row.date === today && !row.archived);
+      const amount = todayWater.reduce((sum,row) => sum + row.volume,0);
+      const tally = el('div',null,'water-tally');
+      tally.setAttribute('aria-hidden','true');
+      const drops = Math.min(todayWater.length,8);
+      for (let number = 0; number < (drops || 1); number++) tally.append(el('span','',drops ? 'drop filled' : 'drop'));
+      details.append(card('Hidratação',tally,el('p',amount ? amount + ' ml registrados hoje' : 'Sem registro hoje'),shortcut('Ver hidratação','fitness')));
+    }
+    if (running('checklists')) details.append(card('Checklists',el('p',checklist ? checklist + ' itens avulsos marcados' : 'Sem itens avulsos marcados hoje'),
+      shortcut('Abrir checklists','checklists')));
+    if (running('metas')) details.append(card('Progresso',el('p',goals.filter(row => row.state === 'ativa').length + ' metas ativas · ' +
+      goals.filter(row => row.state === 'concluida').length + ' concluídas'),shortcut('Ver metas','metas')));
+    if (running('lembretes')) details.append(card('Lembretes do dia',el('p',activeReminders.length ? activeReminders.length + ' lembretes para hoje' : 'Sem lembretes pendentes')));
     const celebrations = wins.filter(row => !row.arquivado && row.data_conquista === today);
     if (celebrations.length) details.append(card('Conquistas de hoje', textualList(celebrations, '', row => '✦ ' + row.titulo)));
     const captured = list(inbox, 'Nenhuma ideia ou tarefa avulsa capturada.', row => {
@@ -98,8 +126,12 @@ export async function home(ctx) {
       item.append(el('p', row.kind === 'ideia' ? 'Ideia' : 'Tarefa'), button);
       return item;
     });
-    return [aurora(ctx, { quick: true }), card('Ideias e tarefas capturadas', captured), card('Frase do dia', el('p', phrase)), details, card('Ritual matinal', editRitual('morning', 'Intenção da manhã')),
-      card('Reflexão noturna', editRitual('night', 'Reflexão da noite')), grid];
+    const thought = el('blockquote',phrase,'day-thought');
+    thought.setAttribute('aria-label','Frase do dia');
+    const more = el('details',null,'home-more');
+    more.append(el('summary','Ideias e reflexões'),card('Ideias e tarefas capturadas',captured),
+      card('Ritual matinal',editRitual('morning','Intenção da manhã')),card('Reflexão noturna',editRitual('night','Reflexão da noite')));
+    return [thought,aurora(ctx,{quick:true}),details,grid,more];
   }
   return grid.childElementCount ? grid : el('p', 'Nenhum módulo adicional disponível.', 'muted');
 }

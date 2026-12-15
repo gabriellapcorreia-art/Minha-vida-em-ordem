@@ -1,3 +1,4 @@
+import { openArea } from '../navigation.cjs';
 import { workspaceDocumentStage } from '../../src/planner/document-restore.js';
 import { restoreDocument, sealDocument } from '../../src/planner/backup-parts.js';
 import { readFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -764,7 +765,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await page.getByLabel('E-mail').fill(account.email);
     await page.getByLabel('Senha').fill(account.password);
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
-    await page.locator('nav a[href="#inicio"]').click();
+    await openArea(page,'inicio');
     await page.getByRole('heading', { name: 'Olá, Perfil fictício' }).waitFor({ timeout: 10000 });
     const ready = await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration())?.active),
       undefined,{timeout:10000});
@@ -791,7 +792,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await executeBatch(otherDevice,await prepareBatch(mobileBuy,'Adicionar desejo às compras: ' + mobileWish.name));
     await executeBatch(otherDevice,await prepareBatch(mobileBuy,'Concluir compras: ' + mobileWish.name));
     await otherDevice.save('desejos',{note:'Alteração posterior fictícia'},mobileWish.id);
-    await page.locator('nav a[href="#compras"]').click();
+    await openArea(page,'compras');
     await page.getByRole('checkbox',{name:mobileWish.name,exact:true}).uncheck();
     await page.getByText('Lista atualizada.',{exact:true}).waitFor();
     const reversed = (await otherDevice.list('desejos')).find(row => row.id === mobileWish.id);
@@ -803,7 +804,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     assert.ok((await otherDevice.list('auroraHistory')).some(row => row.target === mobileWish.id && row.action === 'wish_purchase_reversed'));
 
     const mobileChild = await otherDevice.save('dependentes',{name:'Espaço móvel fictício',relation:'Dependente'});
-    await page.locator('nav a[href="#filhos"]').click();
+    await openArea(page,'filhos');
     const familyForm = page.getByRole('heading',{name:'Rotina, escola e desenvolvimento',exact:true}).locator('..').locator(':scope > details');
     await familyForm.getByText('Novo registro',{exact:true}).click();
     const kinds = await familyForm.locator('select[name=type] option').evaluateAll(options => options.map(option => option.value));
@@ -871,7 +872,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
 
     const privateEntry = await otherDevice.save('diario',{name:'Diário móvel fictício',date:todayMobile,type:'diario',
       mood:'bom',note:'Texto fictício de teste'});
-    await page.locator('nav a[href="#pessoal"]').click();
+    await openArea(page,'pessoal');
     const diaryEntry = page.getByRole('heading',{name:privateEntry.name,exact:true}).locator('..');
     await diaryEntry.getByText('Arquivar entrada',{exact:true}).click();
     await diaryEntry.getByRole('button',{name:'Confirmar arquivo',exact:true}).click();
@@ -882,7 +883,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await diaryEntry.getByText('Entrada arquivada',{exact:true}).waitFor({state:'detached'});
     assert.equal((await otherDevice.list('diario')).find(row => row.id === privateEntry.id).note,'Texto fictício de teste');
 
-    await page.locator('nav a[href="#documentos"]').click();
+    await openArea(page,'documentos');
     const photoNames = ['Foto física fictícia inicial','Foto física fictícia substituta'];
     const photoCard = page.getByRole('heading',{name:'Documentos privados',exact:true}).locator('..');
     for (const name of photoNames) {
@@ -894,7 +895,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
       await photoCard.getByRole('heading',{name,exact:true}).waitFor();
     }
     const photos = (await otherDevice.list('documentos')).filter(row => photoNames.includes(row.name));
-    await page.locator('nav a[href="#fitness"]').click();
+    await openArea(page,'fitness');
     const measures = page.getByRole('heading',{name:'Medidas e bioimpedância',exact:true}).locator('..');
     const measuresForm = measures.locator(':scope > details');
     await measuresForm.getByText('Novo registro',{exact:true}).click();
@@ -926,7 +927,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     assert.equal((await restored.list('medidas')).find(row => row.id === body.id).photo,'');
     console.log('Fotos fictícias de evolução: upload móvel, visualização, substituição, desvinculação e restauração cifrada.');
 
-    await page.locator('nav a[href="#agenda"]').click();
+    await openArea(page,'agenda');
     const create = page.getByRole('heading', { name: 'Novo compromisso' }).locator('..');
     await create.getByLabel('Título', { exact: true }).fill('Série pela interface');
     const recurrence = create.locator('select[name=recorrencia]');
@@ -937,7 +938,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await page.getByText('Compromisso salvo.', { exact: true }).waitFor({ timeout: 10000 });
     const eventsList = page.getByRole('heading', { name: 'Compromissos', exact: true }).locator('..');
     assert.equal(await eventsList.getByRole('heading', { name: 'Série pela interface', exact: true }).count(), 2);
-    await page.locator('nav a[href="#aurora-config"]').click();
+    await openArea(page,'aurora-config');
     await page.getByRole('heading', { name: 'Lembretes dos hábitos', exact: true }).waitFor({ timeout: 10000 });
     const habit = page.getByRole('heading', { name: 'Leitura para fila', exact: true }).locator('..');
     await habit.locator('select[name=mode]').selectOption('desligado');
@@ -945,9 +946,9 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await habit.getByRole('button', { name: 'Personalizar lembrete', exact: true }).click();
     await page.getByText('Escolha sobre lembrete salva.', { exact: true }).waitFor({ timeout: 10000 });
 
-    await page.locator('nav a[href="#inicio"]').click();
+    await openArea(page,'inicio');
     await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
-    await page.locator('nav a[href="#metas"]').click();
+    await openArea(page,'metas');
     const goal = page.getByRole('heading', { name: 'Progresso fictício', exact: true }).locator('..');
     await goal.getByText(/Original · substituído/).waitFor({ timeout: 10000 });
     await goal.getByRole('button', { name: 'Filtrar histórico', exact: true }).click();
@@ -961,7 +962,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await otherDevice.commitAurora(crypto.randomUUID(),[goalCorrection(goalRow,currentProgress,'9','Segunda sessão fictícia')]);
     await goal.getByRole('button',{name:'Confirmar correção de progresso',exact:true}).click();
     await page.getByText('O lançamento já foi corrigido em outra sessão.',{exact:true}).waitFor();
-    await page.locator('nav a[href="#estudos"]').click();
+    await openArea(page,'estudos');
     await page.getByRole('heading', { name: 'Formação e carreira', exact: true }).waitFor({ timeout: 10000 });
     const weekCard = page.getByRole('heading',{name:'Plano semanal de estudos',exact:true}).locator('..');
     const days = weekCard.getByLabel('Dias disponíveis (seg,ter,qua,qui,sex,sab,dom)',{exact:true});
@@ -1017,7 +1018,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
       await careerEntry.getByRole('button',{name:'Salvar carreira',exact:true}).click();
       await careerEntry.locator(':scope > p').filter({hasText:'Arquivado'}).waitFor();
     }
-    await page.locator('nav a[href="#conquistas"]').click();
+    await openArea(page,'conquistas');
     await page.getByRole('button', { name: 'Filtrar conquistas', exact: true }).click();
     await page.getByRole('heading', { name: 'Conquistas arquivadas', exact: true }).waitFor({ timeout: 10000 });
     const mobileWin = 'Conquista mobile fictícia';
@@ -1033,7 +1034,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await mobileEntry.getByRole('button',{name:'Salvar conquista',exact:true}).click();
     await mobilePhoto.waitFor({state:'detached'});
     await mobileEntry.waitFor();
-    await page.locator('nav a[href="#financeiro"]').click();
+    await openArea(page,'financeiro');
     const bankCard = page.getByRole('heading',{name:'Contas bancárias e posição de caixa',exact:true}).locator('..');
     const bankForm = bankCard.locator(':scope > details');
     await bankForm.getByText('Novo registro',{exact:true}).click();
@@ -1093,7 +1094,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await adjustment.getByRole('button',{name:'Adicionar registro',exact:true}).click();
     await page.getByRole('heading',{name:'Pausa móvel fictícia',exact:true}).waitFor();
     assert.ok((await otherDevice.list('ajustescontas')).some(row => row.name === 'Pausa móvel fictícia' && row.action === 'pausar'));
-    await page.locator('nav a[href="#aurora"]').click();
+    await openArea(page,'aurora');
     const offline = page.getByRole('heading',{name:'Fila de comandos offline',exact:true}).locator('..');
     const unlockOffline = async password => {
       await offline.getByLabel('Senha da fila neste aparelho').fill(password);
@@ -1151,7 +1152,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await offline.getByRole('button',{name:'Preparar abertura offline'}).click();
     await offline.getByText('Cópia offline preparada para este aparelho.',{exact:true}).waitFor();
 
-    await page.locator('nav a[href="#backup"]').click();
+    await openArea(page,'backup');
     const segmented = page.getByRole('heading',{name:'Inspecionar anexo segmentado',exact:true}).locator('..');
     const password = 'Senha fictícia de anexo segmentado';
     const exportCard = page.getByRole('heading',{name:'Criar cópia segmentada',exact:true}).locator('..');
@@ -1196,7 +1197,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     console.log('Backup móvel autenticado: anexo do acervo exportado e restaurado no vínculo original.');
 
 
-    await page.locator('nav a[href="#inicio"]').click();
+    await openArea(page,'inicio');
     await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
     const resources = await page.evaluate(async () => {
@@ -1224,7 +1225,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await page.context().setOffline(false);
     await page.reload();
     await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
-    await page.locator('nav a[href="#aurora"]').click();
+    await openArea(page,'aurora');
     await unlockOffline(queuePassword);
     await offline.getByRole('button',{name:'Revisar para sincronizar',exact:true}).click();
     await offline.getByRole('button',{name:'Confirmar envio',exact:true}).click();
