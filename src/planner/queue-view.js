@@ -102,12 +102,14 @@ export function queueCard(ctx) {
     status.textContent = 'Fila bloqueada. Os rascunhos continuam criptografados neste aparelho.';
   };
   const prepare = form(line('Senha já usada na fila','password','password','required minlength="12" autocomplete="off"') +
-    '<label><input type="checkbox" required> Guardar tarefas e nomes de hábitos neste dispositivo pessoal por 24 horas</label>',
+    '<label><input type="checkbox" required> Guardar tarefas e nomes de hábitos neste dispositivo pessoal por 24 horas</label>' +
+    '<label><input type="checkbox" name="health"> Incluir somente a contagem de registros intestinais</label>' +
+    '<label><input type="checkbox" name="finance"> Incluir somente a contagem de lançamentos financeiros</label>',
     'Preparar abertura offline',async (data,node) => {
       try {
         const candidate = encryptedQueue({storage:localStorage,owner:ctx.userId,passphrase:data.password,optIn:true});
         await candidate.review();
-        await prepareOfflineVault(ctx,localStorage,data.password);
+        await prepareOfflineVault(ctx,localStorage,data.password,Date.now(),{health:Boolean(data.health),finance:Boolean(data.finance)});
         status.textContent = 'Cópia offline preparada para este aparelho.';
       } finally { node.reset(); }
     });

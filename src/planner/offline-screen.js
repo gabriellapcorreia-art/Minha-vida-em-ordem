@@ -53,6 +53,12 @@ access.onsubmit = async event => {
     line('Cópia de ' + view.snapshot.day + ' · ' + view.snapshot.appointments + ' compromisso(s) agendado(s)');
     for (const task of view.snapshot.tasks) line('Tarefa · ' + task.name + (task.date ? ' · ' + task.date : ''));
     for (const name of view.snapshot.habits) line('Hábito ativo · ' + name);
+    const labels = {checklists:'Marcações de checklist',water:'Hidratação (ml)',study:'Estudos (min)',
+      health:'Registros de Saúde Intestinal',finance:'Lançamentos financeiros realizados'};
+    for (const [key,value] of Object.entries(view.snapshot.counts ?? {})) {
+      if (Object.hasOwn(labels,key)) line(labels[key] + ' · ' + value);
+    }
+
     expiry = setTimeout(lock,view.snapshot.expires - Date.now());
     status.textContent = 'Cópia desbloqueada. Os registros podem estar desatualizados.';
   } catch (error) {

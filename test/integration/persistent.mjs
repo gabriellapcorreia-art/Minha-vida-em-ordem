@@ -1175,6 +1175,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await page.getByRole('button',{name:'Desbloquear cópia offline'}).click();
     await page.getByText(/Cópia desbloqueada/).waitFor();
     assert.equal(await page.locator('html').getAttribute('data-palette'),'oceano');
+    await page.getByText(/Hidratação \(ml\) · /).waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
     await page.getByLabel('Comando para revisar').fill('ideia: Rascunho após abertura offline fictícia');

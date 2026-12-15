@@ -284,3 +284,32 @@ test('abertura offline cifra a cópia, omite detalhes de agenda e revoga no apar
   removeOfflineVault(storage);
   assert.equal(opened.isCurrent(),false);
 });
+
+test('offline minimiza saúde e finanças e revoga a cópia ao trocar de conta', async () => {
+  const {prepareOfflineVault,unlockOfflineVault,revokeOfflineVaultForAccount} = await import('../src/planner/offline-vault.js');
+  const values = new Map();
+  const storage = {setItem:(key,value) => values.set(key,value),getItem:key => values.get(key),removeItem:key => values.delete(key)};
+  const day = '2027-01-01';
+  const rows = {
+    hidratacao:[{date:day,volume:250},{date:day,volume:100,archived:true}],
+    sessions:[{day,minutes:30,title:'Matéria fictícia'}],
+    checklists:[{id:'lista'}],checklistItems:[{id:'item',list:'lista'}],checklistMarks:[{item:'item',date:day,done:true}],
+    intestino:[{day,state:'dificuldade',note:'Motivo fictício'}],
+    movimentacoes:[{date:day,status:'realizado',value:1234,description:'Gasto fictício'}],
+  };
+  const ctx = {today:day,zone:'UTC',enabledModules:['fitness','estudos','checklists','saude','financeiro'],
+    store:{verifySession:async () => 'conta-ficticia-a'},planner:{list:async name => rows[name] ?? []}};
+  const password = 'Senha fictícia para cópia';
+  await prepareOfflineVault(ctx,storage,password);
+  let opened = await unlockOfflineVault(storage,password);
+  assert.deepEqual(opened.snapshot.counts,{checklists:1,water:250,study:30});
+  await revokeOfflineVaultForAccount(storage,'conta-ficticia-a');
+  assert.equal(opened.isCurrent(),true);
+  await prepareOfflineVault(ctx,storage,password,Date.now(),{health:true,finance:true});
+  opened = await unlockOfflineVault(storage,password);
+  assert.deepEqual(opened.snapshot.counts,{checklists:1,water:250,study:30,health:1,finance:1});
+  assert.doesNotMatch(JSON.stringify(opened.snapshot),/dificuldade|Motivo fictício|Gasto fictício|1234|Matéria fictícia/);
+  await revokeOfflineVaultForAccount(storage,'conta-ficticia-b');
+  assert.equal(opened.isCurrent(),false);
+  await assert.rejects(unlockOfflineVault(storage,password),/Nenhuma cópia/);
+});
