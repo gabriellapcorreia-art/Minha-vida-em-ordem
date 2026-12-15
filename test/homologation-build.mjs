@@ -26,9 +26,12 @@ function backendUrl(value,loopback) {
 }
 
 const read = (path) => readFile(resolve(root,path));
-export async function buildHomologation({out,url,key,version,loopback = false}) {
+export async function buildHomologation({out,url,key,version,pushKey,loopback = false}) {
   const endpoint = backendUrl(url,loopback);
   const anon = publicKey(key);
+  if (pushKey !== undefined && (!/^[A-Za-z0-9_-]{87}$/.test(pushKey) ||
+      Buffer.from(pushKey,'base64url')[0] !== 4)) throw new Error('Informe somente a chave pública VAPID em formato P-256.');
+
   if (!/^[a-z0-9-]{1,40}$/i.test(version)) throw new Error('Use um identificador de versão simples.');
   const output = resolve(out);
   await mkdir(output);
@@ -61,7 +64,7 @@ import '/supabase.js';
 const backend = ${JSON.stringify(endpoint)};
 const db = globalThis.supabase.createClient(backend === '/backend' ? location.origin + backend : backend,
   ${JSON.stringify(anon)}, {auth:{detectSessionInUrl:false}});
-mount(db,undefined,{plannerRepository:supabaseRepository(db),onboarding:true});
+mount(db,undefined,{plannerRepository:supabaseRepository(db),onboarding:true,pushKey:${JSON.stringify(pushKey ?? null)}});
 void registerPwa().catch(() => {});
 `);
   await emit('src/styles.css',await read('src/styles.css'));
@@ -96,8 +99,8 @@ void registerPwa().catch(() => {});
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const {MVO_BUILD_OUTPUT:out,MVO_PUBLIC_SUPABASE_URL:url,MVO_PUBLIC_SUPABASE_KEY:key,MVO_BUILD_VERSION:version} = process.env;
+  const {MVO_BUILD_OUTPUT:out,MVO_PUBLIC_SUPABASE_URL:url,MVO_PUBLIC_SUPABASE_KEY:key,MVO_BUILD_VERSION:version,MVO_PUBLIC_VAPID_KEY:pushKey} = process.env;
   if (!out) throw new Error('Informe um novo diretório de saída.');
-  await buildHomologation({out,url,key,version});
+  await buildHomologation({out,url,key,version,pushKey});
   console.log('Pacote preparado localmente.');
 }

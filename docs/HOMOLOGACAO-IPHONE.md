@@ -41,3 +41,5 @@ A fundadora precisa autorizar a criação dos dois recursos dedicados, indicar q
 A revisão local usou viewport de 390 × 844 pontos, toque emulado, movimento reduzido e conta fictícia. As capturas cobrem configuração inicial, Aurora, início, Agenda, Hábitos, Checklists e personalização. A navegação já limita sua altura em telas estreitas. O destaque de página fica separado do estado de passagem do ponteiro, e os controles de escolha offline têm área de toque de 44 px. Safari instalado, VoiceOver, ditado, tratamento de recortes da tela e downloads no app Arquivos entram no roteiro físico.
 
 O pacote incorpora no service worker somente os arquivos estáticos da abertura offline. A instalação do cache não baixa páginas de login do Access nem respostas da API. A verificação de acesso no alias e nos endereços por hash continua sendo requisito do piloto.
+
+Quando o piloto de notificações for autorizado, `MVO_PUBLIC_VAPID_KEY` permite incluir a chave pública VAPID no pacote para inscrever o aparelho. Sem essa opção, a tela não oferece inscrição. A chave privada e o emissor agendado pertencem a um ambiente separado.
