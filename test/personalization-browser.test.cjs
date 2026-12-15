@@ -82,6 +82,8 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
   await nav('personalizar');
   await page.getByLabel('Nome da nova área').fill('Cuidados de animais');
   await button('Criar área').click();
+  await page.getByRole('link',{name:'Cuidados de animais',exact:true,includeHidden:true}).waitFor({state:'attached'});
+  await page.locator('#view [aria-busy=true]').waitFor({state:'detached'});
   const menu = button('Menu');
   await menu.press('Enter');
   assert.equal(await menu.getAttribute('aria-expanded'),'true');

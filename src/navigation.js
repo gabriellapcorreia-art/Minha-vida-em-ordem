@@ -32,10 +32,10 @@ export function appNavigation(root) {
   menu.setAttribute('aria-controls',panel.id);
   addIcon(menu,'☷');
   function toggle(open, restoreFocus = false) {
+    if (!open && restoreFocus) menu.focus({preventScroll:true});
     panel.hidden = !open;
     menu.setAttribute('aria-expanded',String(open));
     if (open) panel.querySelector('a')?.focus();
-    else if (restoreFocus) menu.focus();
   }
   menu.onclick = () => toggle(panel.hidden,!panel.hidden);
   root.addEventListener('keydown',event => {
