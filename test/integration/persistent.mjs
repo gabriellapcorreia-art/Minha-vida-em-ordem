@@ -1015,7 +1015,38 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await offline.getByRole('button',{name:'Confirmar envio',exact:true}).click();
     await offline.getByText('1 alteração(ões) sincronizada(s).',{exact:true}).waitFor();
     assert.equal((await otherDevice.list('projects')).filter(row => row.name === 'Rascunho offline fictício').length,1);
-    console.log('Fila móvel criptografada: bloqueio, senha incorreta, revisão e sincronização única.');
+    await offline.getByLabel('Comando para revisar depois').fill('ideia: Confirmação fictícia perdida');
+    await offline.getByRole('button',{name:'Guardar na fila criptografada',exact:true}).click();
+    await offline.getByRole('button',{name:'Revisar para sincronizar',exact:true}).click();
+    const rpc = '**/rest/v1/rpc/mvo_commit_workspace';
+    let commitsObserved = 0;
+    await page.route(rpc,async route => {
+      const response = await route.fetch();
+      if (response.ok()) commitsObserved++;
+      await route.fulfill({status:503,json:{code:'TEST_RESPONSE_LOST',message:'Resposta de teste perdida'}});
+    });
+    try {
+      await offline.getByRole('button',{name:'Confirmar envio',exact:true}).click();
+      await offline.getByText('Comando já sincronizado.',{exact:true}).waitFor();
+    } finally {
+      await page.unroute(rpc);
+    }
+    assert.equal(commitsObserved,1);
+    assert.equal((await otherDevice.list('projects')).filter(row => row.name === 'Confirmação fictícia perdida').length,1);
+    await offline.getByLabel('Comando para revisar depois').fill('Editar diario: Diário móvel fictício | note=Revisão pendente fictícia');
+    await offline.getByRole('button',{name:'Guardar na fila criptografada',exact:true}).click();
+    await offline.getByRole('button',{name:'Revisar para sincronizar',exact:true}).click();
+    await offline.getByRole('button',{name:'Confirmar envio',exact:true}).waitFor();
+    await otherDevice.save('diario',{note:'Revisão concorrente fictícia'},privateEntry.id);
+    await offline.getByRole('button',{name:'Confirmar envio',exact:true}).click();
+    await page.getByText(/Um registro mudou desde o planejamento/).waitFor();
+    assert.equal((await otherDevice.list('diario')).find(row => row.id === privateEntry.id).note,'Revisão concorrente fictícia');
+    await offline.getByRole('button',{name:'Bloquear fila neste aparelho',exact:true}).click();
+    await unlockOffline(queuePassword);
+    await offline.getByText('Editar diario: Diário móvel fictício | note=Revisão pendente fictícia',{exact:true}).waitFor();
+    await offline.getByRole('button',{name:'Descartar rascunho',exact:true}).click();
+    console.log('Fila móvel: conflito preservou o rascunho e a perda de resposta não repetiu a gravação.');
+
     await page.locator('nav a[href="#backup"]').click();
     const segmented = page.getByRole('heading',{name:'Inspecionar anexo segmentado',exact:true}).locator('..');
     const password = 'Senha fictícia de anexo segmentado';

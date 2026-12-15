@@ -3,6 +3,7 @@ import { encryptedQueue } from './encrypted-queue.js';
 import { prepareBatch, executeBatch } from './aurora-executor.js';
 import { dayInZone } from '../domain.js';
 import { line } from './fields.js';
+import { UserError } from '../errors.js';
 
 export function queueCard(ctx) {
   const status = el('p', 'Desativada. Ative apenas no seu dispositivo pessoal.');
@@ -41,7 +42,15 @@ export function queueCard(ctx) {
         confirm.type = 'button';
         confirm.onclick = () => run(confirm, async () => {
           if (queue !== activeQueue) return;
-          const result = await executeBatch(ctx.planner, plan, true);
+          let result;
+          try {
+            result = await executeBatch(ctx.planner, plan, true);
+          } catch (error) {
+            if (error instanceof UserError || queue !== activeQueue) throw error;
+            const saved = await ctx.planner.list('auroraOperations').catch(() => []);
+            if (!saved.some(row => row.id === item.id)) throw error;
+            result = {duplicate:true};
+          }
           await activeQueue.acknowledge(item.id);
           await screen(activeQueue);
           if (queue === activeQueue) status.textContent = result.duplicate ? 'Comando já sincronizado.' : result.applied + ' alteração(ões) sincronizada(s).';

@@ -33,3 +33,5 @@ O código de desenvolvimento mantém a interpretação local e os testes do gate
 Em Backup, a inspeção segmentada aceita um manifesto cifrado e partes chamadas `parte-000.json`, `parte-001.json` e assim por diante. A ordem de seleção é livre. Partes ausentes, repetidas, extras ou modificadas são rejeitadas. A inspeção autentica e descarta cada bloco, sem publicar anexo nem enviar conteúdo ao servidor.
 
 A mesma tela pode gerar uma cópia segmentada de arquivo local de até 32 MiB. Baixe individualmente o manifesto e todas as partes. Restauração permanente para o acervo da conta e o fluxo de downloads no Safari do iPhone continuam para validação posterior.
+
+Se a confirmação de sincronização se perder na rede, a fila consulta o identificador enviado e só retira o rascunho se encontrar a gravação. Um conflito de edição continua exigindo revisão explícita.
