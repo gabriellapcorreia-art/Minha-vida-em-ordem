@@ -5,6 +5,7 @@
   "scripts": {
     "test": "node --test --test-isolation=none test/*.test.*",
     "preview": "node test/preview.mjs",
+    "build:homologacao": "node test/homologation-build.mjs",
     "test:supabase": "node test/integration/supabase.mjs"
   },
   "engines": {

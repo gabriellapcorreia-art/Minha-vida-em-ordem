@@ -1,0 +1,37 @@
+# Homologação privada no iPhone
+
+O pacote estático usa o Supabase dedicado ao piloto e o tema padrão Rosé & Amora. O piloto aceita login por senha com contas previamente autorizadas. Convites, recuperação por link e login social exigiriam um fluxo de retorno próprio. O código de homologação não interpreta tokens de autenticação na URL.
+
+## Preparar em ambiente local
+
+1. Execute `npm ci`.
+2. Configure `MVO_PUBLIC_SUPABASE_URL` com a origem HTTPS do projeto descartável, `MVO_PUBLIC_SUPABASE_KEY` com sua chave pública, `MVO_BUILD_VERSION` com a revisão curta e `MVO_BUILD_OUTPUT` com um diretório novo.
+3. Execute `npm run build:homologacao`. O diretório resultante é o pacote completo da interface. Revise `_headers`, `manifest.webmanifest` e `src/bootstrap.js`. O código contém a origem e a chave pública do projeto. Senhas, chave administrativa, chave VAPID privada, dados de teste e dados de contas ficam fora do pacote.
+4. Execute `bash test/integration/run-local.sh` em uma máquina com Supabase CLI, Docker, Chromium do Playwright e OpenSSL. O teste serve o pacote com um certificado local descartável e envia as chamadas para a pilha Supabase isolada. O certificado serve apenas para o ensaio.
+
+## Configurar após autorização
+
+1. Criar um novo projeto Supabase Free só para homologação, em vaga gratuita disponível. Aplicar o esquema e as migrações de forma explícita nesse projeto. Verificar as políticas por titular, os buckets privados e o bloqueio de cadastro público. Provisionar somente a conta da fundadora e as contas fictícias autorizadas. Usar uma cópia local de implantação sem apontar para o projeto já hospedado.
+2. Preparar o projeto Cloudflare Pages sem entregar o aplicativo na raiz pública `<projeto>.pages.dev`. Habilitar a proteção Access para prévias antes do primeiro pacote funcional. Restringir a política aos e-mails autorizados e revisar os demais hosts. Se houver domínio personalizado no futuro, exigir política Access própria e verificar o acesso direto no domínio padrão também.
+3. Em sessão anônima, visitar a raiz, o alias, cada URL por hash, qualquer domínio alternativo e os caminhos de HTML, JavaScript, manifesto, ícones e service worker. Nenhum endereço deve servir a aplicação a alguém fora da lista. A raiz pode responder com uma página vazia ou sem conteúdo do aplicativo. Fazer a mesma verificação com uma conta autorizada e conferir que os arquivos têm o tipo de conteúdo correto, sem redirecionamento para login após autenticar no Access. Só entregar o alias fixo se todos os testes passarem.
+4. Manter o backup cifrado e o código da implantação sob controle. Registrar versões do esquema, dos assets e da lista de contas de teste. Ensaiar a recuperação num novo projeto descartável antes de incorporar dados pessoais. A restauração atual exige a mesma identidade autenticada para formatos vinculados ao titular. A migração para outro titular ou projeto com novo UUID exige procedimento próprio.
+5. Se o Supabase suspender o projeto por inatividade, reativá-lo no painel e repetir login, Storage e isolamento. Se algum painel exigir contratação ou se não houver vaga gratuita, pausar o provisionamento.
+
+O Cloudflare Pages documenta 500 builds por mês e 25 MiB por arquivo estático no Free. Access é gratuito para equipes pequenas dentro do limite anunciado. No Supabase Free, verificar no painel as cotas vigentes antes de aprovar o volume do piloto. As referências do projeto registram 500 MB de banco, 1 GB de arquivos e pausa após uma semana de inatividade. Os limites de transferência e a restauração podem restringir testes com fotos grandes. O pacote estático não executa uma rotina agendada de notificações no servidor. A entrega com o app fechado precisa de homologação separada do emissor e autorização para enviar. [Pages](https://developers.cloudflare.com/pages/platform/limits/) · [Access para prévias](https://developers.cloudflare.com/pages/configuration/preview-deployments/) · [Supabase Free](https://supabase.com/pricing) · [Web Push no iPhone](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)
+
+## Roteiro no iPhone
+
+Use somente registros fictícios. Anote o resultado e, se falhar, anote em qual passo ocorreu.
+
+| Passo | Como fazer | O que deve acontecer |
+|---|---|---|
+| 1. Acesso | Abrir o endereço no Safari e passar pelas duas telas de acesso | O Access libera o endereço. O login do aplicativo abre a página inicial da conta correta |
+| 2. Instalar | Abrir Compartilhar → Adicionar à Tela de Início e abrir pelo ícone | Ícone, nome e visual aparecem corretamente. A janela instalada recupera o acesso ou solicita entrar novamente de forma compreensível |
+| 3. Registrar | Ditar em português pelo teclado do iPhone. Registrar um compromisso e conferir na Agenda | Texto pode ser revisado antes do envio. Aparece um único compromisso, com a data pretendida |
+| 4. Sessão e atualização | Fechar, reabrir e atualizar o pacote com uma nova versão de teste | A conta correta permanece disponível. A versão nova abre após fechar as janelas antigas |
+| 5. Offline | Habilitar a cópia local para um conjunto fictício, ativar modo avião, reabrir e salvar um rascunho | A tela offline abre, pede a senha local e preserva apenas o escopo autorizado. Após reconectar, o rascunho entra uma vez |
+| 6. Privacidade | Sair e entrar na conta fictícia separada autorizada | A outra conta não exibe registros nem abre arquivos da primeira. A cópia local anterior não pode mais ser aberta |
+| 7. Recuperação | Criar um backup cifrado e restaurar com a conta titular de teste | Documentos e fotos esperados são abertos. Repetir a restauração não duplica registros |
+| 8. Notificações | Somente após autorização específica, instalar no iOS 16.4 ou posterior, permitir avisos, fechar o app e bloquear a tela | Texto genérico na tela bloqueada, aviso único, reagendamento e cancelamento respeitados e toque abre o destino previsto |
+
+A fundadora precisa autorizar a criação dos dois recursos dedicados, indicar quem pode entrar, aprovar o texto de avisos e autorizar separadamente o teste físico de notificações. Antes da autorização de uso real, confirmar privacidade, instalação, autenticação, restauração, isolamento e regressões no iPhone.

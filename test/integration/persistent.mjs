@@ -1,6 +1,10 @@
 import { workspaceDocumentStage } from '../../src/planner/document-restore.js';
 import { restoreDocument, sealDocument } from '../../src/planner/backup-parts.js';
-import { readFile } from 'node:fs/promises';
+import { readFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { buildHomologation } from '../homologation-build.mjs';
 import { verifyAllGroupsMonth } from './all-groups-month.mjs';
 import { verifyGroupFourMonth } from './group-four-month.mjs';
 import { verifyLifeMonth } from './life-month.mjs';
@@ -714,8 +718,16 @@ export async function verifyPersistent(config, accounts, env = process.env) {
 
 async function verifyMobile(config, account, otherDevice, otherStore) {
   const { MVO_TEST_SERVICE_KEY: ignored, ...previewEnv } = process.env;
+  const directory = await mkdtemp(join(tmpdir(),'mvo-homologacao-'));
+  const bundle = join(directory,'bundle');
+  const cert = join(directory,'test.crt');
+  const key = join(directory,'test.key');
+  await buildHomologation({out:bundle,url:'/backend',key:config.key,version:'teste-1',loopback:true});
+  execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=127.0.0.1',
+    '-addext','subjectAltName=IP:127.0.0.1','-keyout',key,'-out',cert],{stdio:'ignore'});
   const child = spawn(process.execPath, [fileURLToPath(new URL('../preview.mjs', import.meta.url))], {
-    env: { ...previewEnv, PORT: '0', MVO_PREVIEW_SUPABASE_ORIGIN: config.base, MVO_PREVIEW_PUBLIC_KEY: config.key, MVO_DISPOSABLE: 'yes' },
+    env: { ...previewEnv, PORT: '0', MVO_PREVIEW_SUPABASE_ORIGIN: config.base, MVO_PREVIEW_PUBLIC_KEY: config.key, MVO_DISPOSABLE: 'yes',
+      MVO_PREVIEW_STATIC_DIR:bundle,MVO_PREVIEW_TLS_CERT:cert,MVO_PREVIEW_TLS_KEY:key },
     stdio: ['ignore', 'pipe', 'ignore'],
   });
   let browser;
@@ -729,11 +741,22 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
       });
     });
     browser = await chromium.launch({ args: ['--no-sandbox'] });
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    await page.goto('http://127.0.0.1:' + port);
+    const browserContext = await browser.newContext({ viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true });
+    const page = await browserContext.newPage();
+    const origin = 'https://127.0.0.1:' + port;
+    await page.goto(origin + '/#agenda');
+    assert.ok(await page.evaluate(() => isSecureContext));
+    const packageManifest = await (await page.request.get(origin + '/manifest.webmanifest')).json();
+    assert.deepEqual([packageManifest.start_url,packageManifest.scope,packageManifest.display],['/','/','standalone']);
+    for (const icon of packageManifest.icons) {
+      const bytes = await (await page.request.get(origin + icon.src)).body();
+      assert.equal(bytes.readUInt32BE(16),Number(icon.sizes.split('x')[0]));
+    }
+    assert.equal((await page.request.get(origin + '/src/deployment.js')).status(),404);
     await page.getByLabel('E-mail').fill(account.email);
     await page.getByLabel('Senha').fill(account.password);
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await page.locator('nav a[href="#inicio"]').click();
     await page.getByRole('heading', { name: 'Olá, Perfil fictício' }).waitFor({ timeout: 10000 });
     await page.waitForFunction(() => navigator.serviceWorker.getRegistration().then(Boolean));
     const [settings] = await otherDevice.list('experience');
@@ -1165,7 +1188,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
     const resources = await page.evaluate(async () => {
-      const cache = await caches.open('mvo-shell-offline-1');
+      const cache = await caches.open('mvo-shell-offline-teste-1');
       return (await cache.keys()).map(request => new URL(request.url).pathname);
     });
     assert.deepEqual(resources.sort(),['/offline.html','/src/errors.js','/src/styles.css','/src/planner/encrypted-backup.js',
@@ -1199,9 +1222,25 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await page.getByLabel('E-mail').waitFor();
     assert.equal(await page.evaluate(() => localStorage.getItem('mvo-offline-vault-v1')),null);
     console.log('Abertura offline: cópia cifrada, rascunho, sincronização e revogação local na saída.');
+    const workerPath = join(bundle,'mvo-sw.js');
+    await writeFile(workerPath,(await readFile(workerPath,'utf8')).replace('mvo-shell-offline-teste-1','mvo-shell-offline-teste-2'));
+    await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.ready;
+      await registration.update();
+    });
+    await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration())?.waiting));
+    await page.close();
+    const reopened = await browserContext.newPage();
+    await reopened.goto(origin);
+    await reopened.waitForFunction(async () => (await caches.keys()).includes('mvo-shell-offline-teste-2') &&
+      !(await caches.keys()).includes('mvo-shell-offline-teste-1'));
+    await reopened.getByLabel('E-mail').waitFor();
+    console.log('Pacote HTTPS: manifesto, ícones, login, retomada de sessão e troca de versão do cache conferidos.');
+
 
   } finally {
     if (browser) await browser.close();
     child.kill();
+    await rm(directory,{recursive:true,force:true});
   }
 }

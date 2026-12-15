@@ -1,4 +1,6 @@
 import { createServer } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
+import { resolve } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { disposableBackend } from './disposable-proxy.mjs';
 import { appIcon } from '../server/app-icon.mjs';
@@ -19,7 +21,13 @@ mount(createClient({ demo: true }), undefined, { plannerStorage: localStorage, o
 const demoNotice = backend ? '<aside>Supabase descartável. Use somente contas fictícias.</aside>' :
   '<aside class="muted">Prévia fictícia. Contas a@example.invalid, b@example.invalid ou c@example.invalid, senha teste.</aside>';
 
-const server = createServer(async (request, response) => {
+const packageRoot = process.env.MVO_PREVIEW_STATIC_DIR;
+const cert = process.env.MVO_PREVIEW_TLS_CERT;
+const key = process.env.MVO_PREVIEW_TLS_KEY;
+if ((cert || key || packageRoot) && !(cert && key && packageRoot && backend)) {
+  throw new Error('O ensaio HTTPS precisa de pacote estático, certificado e Supabase descartável.');
+}
+const handler = async (request, response) => {
   response.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; connect-src " + (backend ? "'self'" : "'none'"));
   response.setHeader('Cache-Control', 'no-store');
   response.setHeader('X-Content-Type-Options', 'nosniff');
@@ -31,7 +39,14 @@ const server = createServer(async (request, response) => {
       "default-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'");
     const isIndex = path === '/' || path === '/index.html';
     let body;
-    if (isIndex) {
+    if (packageRoot) {
+      const file = isIndex ? 'index.html' : path.slice(1);
+      if (!/^(?:(?:src\/(?:(?:modules|planner|life)\/)?[a-z-]+|offline|mvo-sw|manifest|icon-(?:192|512)|(?:591\.)?supabase)\.(?:html|js|css|webmanifest|png)|index\.html)$/.test(file)) {
+        response.writeHead(404).end();
+        return;
+      }
+      body = await readFile(resolve(packageRoot,file));
+    } else if (isIndex) {
       body = (await readFile(new URL('index.html', root), 'utf8'))
         .replace('</head>', '<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"></head>')
         .replace('<main id="main">', '<main id="main">' + demoNotice);
@@ -57,6 +72,8 @@ const server = createServer(async (request, response) => {
   } catch {
     response.writeHead(404).end();
   }
-}).listen(Number(process.env.PORT ?? 3000), backend ? '127.0.0.1' : '0.0.0.0', () => {
+};
+const server = cert ? createHttpsServer({cert:await readFile(cert),key:await readFile(key)},handler) : createServer(handler);
+server.listen(Number(process.env.PORT ?? 3000), backend ? '127.0.0.1' : '0.0.0.0', () => {
   console.log('Prévia pronta na porta ' + server.address().port);
 });

@@ -4,6 +4,14 @@ const offlineAssets = ['/offline.html','/src/styles.css','/src/planner/offline-s
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(offlineCache).then(cache => cache.addAll(offlineAssets)));
 });
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    for (const name of await caches.keys()) {
+      if (name.startsWith('mvo-shell-offline-') && name !== offlineCache) await caches.delete(name);
+    }
+    await self.clients.claim();
+  })());
+});
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.method === 'GET' && url.origin === self.location.origin && offlineAssets.includes(url.pathname)) {

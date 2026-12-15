@@ -1,0 +1,94 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, posix, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { appIcon } from '../server/app-icon.mjs';
+
+const root = fileURLToPath(new URL('../',import.meta.url));
+
+export function publicKey(value = '') {
+  if (/^sb_publishable_[A-Za-z0-9_-]+$/.test(value)) return value;
+  try {
+    const segments = value.split('.');
+    const claims = JSON.parse(Buffer.from(segments[1],'base64url').toString());
+    if (segments.length === 3 && segments.every(part => /^[A-Za-z0-9_-]+$/.test(part)) && claims.role === 'anon' &&
+        Object.keys(claims).every(key => ['role','iss','exp','iat','ref'].includes(key))) return value;
+  } catch {}
+  throw new Error('Informe exclusivamente uma chave pública do Supabase dedicado.');
+}
+
+function backendUrl(value,loopback) {
+  if (value === '/backend' && loopback) return value;
+  const parsed = new URL(value);
+  if (parsed.protocol !== 'https:' || parsed.origin !== value || !/^[a-z0-9-]+\.supabase\.co$/.test(parsed.hostname)) {
+    throw new Error('Informe a origem HTTPS do Supabase isolado, sem caminho nem parâmetros.');
+  }
+  return value;
+}
+
+const read = (path) => readFile(resolve(root,path));
+export async function buildHomologation({out,url,key,version,loopback = false}) {
+  const endpoint = backendUrl(url,loopback);
+  const anon = publicKey(key);
+  if (!/^[a-z0-9-]{1,40}$/i.test(version)) throw new Error('Use um identificador de versão simples.');
+  const output = resolve(out);
+  await mkdir(output);
+  const emit = async (name,bytes) => {
+    const destination = resolve(output,name);
+    await mkdir(dirname(destination),{recursive:true});
+    await writeFile(destination,bytes,{flag:'wx'});
+  };
+  const seen = new Set();
+  async function source(path) {
+    if (!/^src\/(?:(?:modules|planner|life)\/)?[a-z-]+\.js$/.test(path) ||
+        ['src/deployment.js','src/client.js','src/bootstrap.js'].includes(path)) throw new Error('Dependência fora do pacote.');
+    if (seen.has(path)) return;
+    seen.add(path);
+    const code = (await read(path)).toString();
+    await emit(path,code);
+    for (const match of code.matchAll(/(?:\bfrom\s*|\bimport\s*)(['"])(\.[^'"]+)\1/g)) {
+      await source(posix.normalize(posix.join(posix.dirname(path),match[2])));
+    }
+  }
+  await source('src/app.js');
+  for (const path of ['src/planner/pwa.js','src/planner/supabase-repository.js','src/planner/offline-screen.js']) await source(path);
+  const sdk = 'node_modules/@supabase/supabase-js/dist/umd/';
+  for (const name of ['supabase.js','591.supabase.js']) await emit(name,await read(sdk + name));
+  await emit('src/bootstrap.js',`
+import { mount } from './app.js';
+import { supabaseRepository } from './planner/supabase-repository.js';
+import { registerPwa } from './planner/pwa.js';
+import '/supabase.js';
+const backend = ${JSON.stringify(endpoint)};
+const db = globalThis.supabase.createClient(backend === '/backend' ? location.origin + backend : backend,
+  ${JSON.stringify(anon)}, {auth:{detectSessionInUrl:false}});
+mount(db,undefined,{plannerRepository:supabaseRepository(db),onboarding:true});
+void registerPwa().catch(() => {});
+`);
+  await emit('src/styles.css',await read('src/styles.css'));
+  const index = (await read('index.html')).toString().replace('</head>',
+    '<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"></head>');
+  await emit('index.html',index);
+  await emit('offline.html',await read('public/offline.html'));
+  await emit('manifest.webmanifest',await read('public/manifest.webmanifest'));
+  const worker = (await read('public/mvo-sw.js')).toString().replace('mvo-shell-offline-1','mvo-shell-offline-' + version);
+  await emit('mvo-sw.js',worker);
+  for (const size of [192,512]) await emit('icon-' + size + '.png',appIcon(size));
+  const connect = endpoint === '/backend' ? "'self'" : "'self' " + endpoint;
+  await emit('_headers', `/*
+  Content-Security-Policy: default-src 'self'; connect-src ${connect}; img-src 'self' data: ${endpoint === '/backend' ? "" : endpoint}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  Cache-Control: no-cache
+  X-Robots-Tag: noindex, nofollow
+/mvo-sw.js
+  Cache-Control: no-store
+`);
+  return output;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const {MVO_BUILD_OUTPUT:out,MVO_PUBLIC_SUPABASE_URL:url,MVO_PUBLIC_SUPABASE_KEY:key,MVO_BUILD_VERSION:version} = process.env;
+  if (!out) throw new Error('Informe um novo diretório de saída.');
+  await buildHomologation({out,url,key,version});
+  console.log('Pacote preparado localmente.');
+}
