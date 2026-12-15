@@ -44,7 +44,10 @@ a { color: var(--accent); }
 .workspace { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 1.5rem; margin-top: .8rem; }
 nav { display: grid; align-content: start; gap: .35rem; }
 nav a { text-decoration: none; padding: .65rem .8rem; border-radius: .65rem; color: var(--muted); }
-nav a[aria-current="page"], nav a:hover { background: var(--soft); color: var(--ink); }
+nav a[aria-current="page"] { background: var(--soft); color: var(--ink); }
+@media (hover: hover) {
+  nav a:hover { color: var(--ink); text-decoration: underline; }
+}
 .card, .hero { background: var(--paper); border: 1px solid var(--line); border-radius: 1.35rem; padding: clamp(1rem, 4vw, 2rem); box-shadow: 0 8px 28px var(--shadow); }
 .hero { background: radial-gradient(ellipse at 100% 10%, var(--soft), transparent 60%), var(--hero); margin-bottom: 1rem; }
 .hero p, .muted { color: var(--muted); }

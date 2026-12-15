@@ -70,7 +70,16 @@ void registerPwa().catch(() => {});
   await emit('index.html',index);
   await emit('offline.html',await read('public/offline.html'));
   await emit('manifest.webmanifest',await read('public/manifest.webmanifest'));
-  const worker = (await read('public/mvo-sw.js')).toString().replace('mvo-shell-offline-1','mvo-shell-offline-' + version);
+  const paths = ['/offline.html','/src/styles.css','/src/planner/offline-screen.js','/src/planner/offline-vault.js',
+    '/src/planner/encrypted-queue.js','/src/planner/encrypted-backup.js','/src/errors.js'];
+  const shell = await Promise.all(paths.map(async path => {
+    const type = path.endsWith('.html') ? 'text/html' : path.endsWith('.css') ? 'text/css' : 'text/javascript';
+    const body = await readFile(resolve(output,path.slice(1)),'utf8');
+    return {path,type,body};
+  }));
+  const worker = (await read('public/mvo-sw.js')).toString()
+    .replace('mvo-shell-offline-1','mvo-shell-offline-' + version)
+    .replace('const packagedAssets = null;',() => 'const packagedAssets = ' + JSON.stringify(shell) + ';');
   await emit('mvo-sw.js',worker);
   for (const size of [192,512]) await emit('icon-' + size + '.png',appIcon(size));
   const connect = endpoint === '/backend' ? "'self'" : "'self' " + endpoint;

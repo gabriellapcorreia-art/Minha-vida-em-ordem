@@ -236,7 +236,7 @@ export async function verifyPersistent(config, accounts, env = process.env) {
     'Sem documento nem reserva, não se pode gravar');
   assert.ok((await stranger.rpc('mvo_reserve_attachment_restore',{object_path:backupPath})).error);
   const interrupted = { ...ctx, planner:{...p1,restoreFull:async () => { throw new Error('Interrupção fictícia após preparar anexos'); }} };
-  await assert.rejects(restoreFull(interrupted,inspection),/Interrupção/);
+  await assert.rejects(restoreFullSegments(interrupted,manifest,password,readPart,parts.size),/Interrupção/);
   assert.ok(!(await p2.list('documentos')).some(row => row.id === backupDocument.id));
   await restoreFullSegments(ctx,manifest,password,readPart,parts.size);
   assert.equal((await p2.list('documentos')).find(row => row.id === backupDocument.id).attachment,backupPath);
@@ -754,18 +754,21 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     const origin = 'https://127.0.0.1:' + port;
     await page.goto(origin + '/#agenda');
     assert.ok(await page.evaluate(() => isSecureContext));
-    const packageManifest = await (await page.request.get(origin + '/manifest.webmanifest')).json();
+    const packageManifest = await (await page.request.get(origin + '/manifest.webmanifest',{ignoreHTTPSErrors:true})).json();
     assert.deepEqual([packageManifest.start_url,packageManifest.scope,packageManifest.display],['/','/','standalone']);
     for (const icon of packageManifest.icons) {
-      const bytes = await (await page.request.get(origin + icon.src)).body();
+      const bytes = await (await page.request.get(origin + icon.src,{ignoreHTTPSErrors:true})).body();
       assert.equal(bytes.readUInt32BE(16),Number(icon.sizes.split('x')[0]));
     }
-    assert.equal((await page.request.get(origin + '/src/deployment.js')).status(),404);
+    assert.equal((await page.request.get(origin + '/src/deployment.js',{ignoreHTTPSErrors:true})).status(),404);
     await page.getByLabel('E-mail').fill(account.email);
     await page.getByLabel('Senha').fill(account.password);
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
     await page.locator('nav a[href="#inicio"]').click();
     await page.getByRole('heading', { name: 'Olá, Perfil fictício' }).waitFor({ timeout: 10000 });
+    const ready = await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration())?.active),
+      undefined,{timeout:10000});
+    await ready.dispose();
     const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
     assert.equal(scope,origin + '/');
     const [settings] = await otherDevice.list('experience');
