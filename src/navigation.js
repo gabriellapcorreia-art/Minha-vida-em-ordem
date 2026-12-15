@@ -1,7 +1,7 @@
 import { el } from './ui.js';
 
 const primary = [
-  ['inicio','Início','⌂'], ['agenda','Agenda','▦'], ['aurora','Aurora','✦'], ['evolucao','Evolução','↗'],
+  ['inicio','Início','⌂'], ['agenda','Agenda','▦'], ['aurora','Aurora','✦'], ['evolucao','Evolução',''],
 ];
 const sections = [
   ['Dia a dia','habitos checklists lembretes compras casa beleza'],
@@ -11,8 +11,8 @@ const sections = [
 ];
 const iconByRoute = {
   habitos:'✓', checklists:'☷', lembretes:'◷', compras:'⊞', casa:'⌂', beleza:'✧',
-  metas:'◎', projetos:'◇', estudos:'▤', biblioteca:'▥', conquistas:'✦', desejos:'♡', viagens:'➜',
-  financeiro:'$', filhos:'♡', saude:'+', fitness:'↗', pessoal:'◇', espiritualidade:'✧',
+  metas:'◎', projetos:'◇', estudos:'▤', biblioteca:'▥', conquistas:'✦', desejos:'♡', viagens:'»',
+  financeiro:'$', filhos:'♡', saude:'+', fitness:'×', pessoal:'◇', espiritualidade:'✧',
   relacionamentos:'♡', documentos:'▤', personalizar:'◈', perfil:'◉', backup:'⇩',
 };
 

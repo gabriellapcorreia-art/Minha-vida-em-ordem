@@ -277,3 +277,11 @@ a, button, summary { text-underline-offset: .22em; }
   overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 .chat-composer input::placeholder, .quick-capture input::placeholder { color: var(--muted); opacity: 1; }
+.masthead {
+  padding-inline-start: max(1rem, env(safe-area-inset-left), calc((100vw - 1180px)/2));
+  padding-inline-end: max(1rem, env(safe-area-inset-right), calc((100vw - 1180px)/2));
+}
+.chat-composer { width: auto; max-inline-size: 37rem; }
+.module-menu {
+  width: min(calc(100% - max(.5rem,env(safe-area-inset-left)) - max(.5rem,env(safe-area-inset-right))),42rem);
+}
