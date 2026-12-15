@@ -87,6 +87,19 @@ export function lifeView(group) {
             image.alt = 'Foto fictícia de ' + row.name;
             node.append(image);
           }
+          if (kind === 'documentos' && row.attachment && ctx.planner.canRestoreLegacy) {
+            const button = el('button','Preparar acesso ao anexo','quiet');
+            button.type = 'button';
+            button.onclick = () => run(button,async () => {
+              const url = await ctx.store.workspaceDocumentUrl(row.attachment);
+              const link = el('a','Abrir anexo privado');
+              link.href = url;
+              link.target = '_blank';
+              link.rel = 'noopener noreferrer';
+              button.replaceWith(link);
+            });
+            node.append(button);
+          }
           if (row.reference && ['documentos', 'desejos'].includes(kind)) {
             const link = el('a', 'Abrir referência externa');
             link.href = row.reference;

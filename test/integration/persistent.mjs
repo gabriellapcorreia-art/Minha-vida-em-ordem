@@ -1,3 +1,5 @@
+import { workspaceDocumentStage } from '../../src/planner/document-restore.js';
+import { restoreDocument, sealDocument } from '../../src/planner/backup-parts.js';
 import { readFile } from 'node:fs/promises';
 import { verifyAllGroupsMonth } from './all-groups-month.mjs';
 import { verifyGroupFourMonth } from './group-four-month.mjs';
@@ -575,6 +577,39 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   await verifyLifeMonth(p1,p2,pB,core,otherStore);
   await verifyGroupFourMonth(p1,p2,pB,core,otherStore);
   await verifyAllGroupsMonth(p1,p2,pB,core,otherStore);
+  const linkedDocument = await p1.save('documentos',{name:'Anexo segmentado fictício'});
+  const photoLink = await p1.save('medidas',{name:'Medida fictícia vinculada',photo:'documentos:' + linkedDocument.id});
+  const object = crypto.randomUUID();
+  const pass = 'Senha de restauração fictícia 2027';
+  const makeArchive = async bytes => {
+    const parts = [];
+    const manifest = await sealDocument(new Blob([bytes],{type:'image/png'}),pass,(index,cipher) => {parts[index] = cipher;},
+      32,{owner,document:linkedDocument.id,object});
+    return {manifest,parts};
+  };
+  const archive = await makeArchive(png);
+  const restore = (ctx,holder,copy = archive,read = index => copy.parts[index]) =>
+    restoreDocument(copy.manifest,pass,read,workspaceDocumentStage(ctx,holder));
+  await assert.rejects(restore({store:coreB,planner:pB},ownerB),/não pertence/);
+  const destination = {store:core,planner:p1};
+  await assert.rejects(restore(destination,owner,archive,index => index === 2 ? undefined : archive.parts[index]),/ausente/);
+  await assert.rejects(restore(destination,owner,archive,index => index === 2 ? archive.parts[1] : archive.parts[index]),/modificada/);
+  assert.equal((await p2.list('documentos')).find(row => row.id === linkedDocument.id).attachment,undefined);
+  await assert.rejects(restore({store:core,planner:{list:p1.list,commitAurora:async () => {
+    throw new Error('Interrupção fictícia após envio');
+  }}},owner),/Interrupção/);
+  await restore(destination,owner);
+  await restore(destination,owner);
+  const restoredPath = (await p2.list('documentos')).find(row => row.id === linkedDocument.id).attachment;
+  assert.equal(restoredPath,owner + '/' + linkedDocument.id + '/' + object + '.png');
+  const altered = new Uint8Array(png);
+  altered[altered.length - 1] ^= 1;
+  await assert.rejects(restore(destination,owner,await makeArchive(altered)),/anexo diferente/);
+  assert.deepEqual(new Uint8Array(await (await fetch(await core.workspaceDocumentUrl(restoredPath))).arrayBuffer()),new Uint8Array(png));
+  const foreignAttachment = await stranger.storage.from('documentos-privados').download(restoredPath);
+  assert.ok(foreignAttachment.error);
+  assert.equal((await p2.list('medidas')).find(row => row.id === photoLink.id).photo,'documentos:' + linkedDocument.id);
+  console.log('Acervo segmentado: titular, partes, retomada, repetição, isolamento e vínculo preservado.');
   const spiritualCtx = {...houseCtx,enabledModules:['espiritualidade','agenda']};
   const spiritual = await p1.save('espiritual',{name:'Compromisso espiritual fictício',date:'2027-07-31',time:'10:30',
     type:'compromisso',recurring:'mensal',status:'previsto',scheduled:true});

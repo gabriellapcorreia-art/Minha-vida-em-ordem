@@ -109,6 +109,33 @@ export function createStore(db, expectedUserId, onSessionRejected) {
         throw new UserError('A foto já existe com conteúdo diferente. A restauração não substituiu o arquivo.');
       }
     },
+    async restoreWorkspaceDocument(path,file) {
+      const uid = await owner();
+      const ext = file.type === 'application/pdf' ? 'pdf' : extensions.get(file.type);
+      const parts = path.split('/');
+      if (parts.length !== 3 || parts[0] !== uid || !['pdf','jpg','png'].includes(ext) ||
+          !/^[a-f0-9-]{36}$/.test(parts[1]) || !/^[a-f0-9-]{36}$/.test(parts[2].split('.')[0]) ||
+          !parts[2].endsWith('.' + ext) || !file.size || file.size > 10 * 1024 * 1024) {
+        throw new UserError('Anexo privado inválido.');
+      }
+      const isValid = ext === 'pdf' ? await file.slice(0,5).text() === '%PDF-' : await declaredImageMatches(file);
+      if (!isValid) throw new UserError('O conteúdo não corresponde ao formato do anexo.');
+      const bucket = db.storage.from('documentos-privados');
+      const result = await bucket.upload(path,file,{upsert:false,contentType:file.type});
+      if (!result.error) return;
+      const existing = await bucket.download(path);
+      if (existing.error) throw result.error;
+      const expected = new Uint8Array(await file.arrayBuffer());
+      const actual = new Uint8Array(await existing.data.arrayBuffer());
+      if (actual.length !== expected.length || actual.some((byte,i) => byte !== expected[i])) {
+        throw new UserError('Já existe um anexo diferente neste destino.');
+      }
+    },
+    async workspaceDocumentUrl(path) {
+      const uid = await owner();
+      if (!path.startsWith(uid + '/')) throw new UserError('Anexo privado inválido.');
+      return unwrap(await db.storage.from('documentos-privados').createSignedUrl(path,60)).signedUrl;
+    },
     async photo(bucket, path) {
       const uid = await owner();
       if (!bucketLimits.has(bucket) || !path.startsWith(uid + '/')) throw new UserError('Foto inválida.');

@@ -6,7 +6,7 @@ import { card, el, line, editor, fromStore } from './fields.js';
 import { limitBackup } from './backup.js';
 import { downloadFile } from './reminders.js';
 
-export function backupView(ctx) {
+export async function backupView(ctx) {
   let pending;
   const review = el('p', 'Selecione uma cópia para validar antes de restaurar.');
   review.setAttribute('role', 'status');
@@ -23,7 +23,9 @@ export function backupView(ctx) {
     const count = typeof pending === 'string' ? await ctx.planner.inspectBackup(raw) : pending.count;
     review.textContent = count + ' registro(s) validados. Confirme para mesclar sem substituir registros atuais.';
   });
-  return [segmentedExportCard(),segmentedBackupCard(),card('Exportar dados', el('p', 'A cópia contém dados privados. Guarde o arquivo em local de sua confiança.'),
+  const documents = ctx.planner.canRestoreLegacy && ctx.enabledModules.includes('documentos')
+    ? (await ctx.planner.list('documentos')).filter(row => !row.archived) : [];
+  return [segmentedExportCard(ctx,documents),segmentedBackupCard(ctx),card('Exportar dados', el('p', 'A cópia contém dados privados. Guarde o arquivo em local de sua confiança.'),
     editor(line('Senha para criptografar a cópia', 'password', 'password', 'required minlength="12" autocomplete="new-password"') +
       check, 'Baixar cópia criptografada do planejador', {}, async (data, node) => {
       const payload = await sealBackup(JSON.stringify(await ctx.planner.exportBackup()), data.password);
