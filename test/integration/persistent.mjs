@@ -1112,6 +1112,24 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await segmented.getByRole('button',{name:'Inspecionar partes'}).click();
     await segmented.getByText(/Inspeção concluída/).waitFor();
     console.log('Interface móvel autenticou manifesto e partes sem gravar anexos na conta.');
+    const savedDocument = await otherDevice.save('documentos',{name:'Anexo móvel fictício já salvo'});
+    const savedPath = await otherStore.verifySession() + '/' + savedDocument.id + '/' + crypto.randomUUID() + '.png';
+    await otherStore.restoreWorkspaceDocument(savedPath,new Blob([png],{type:'image/png'}));
+    await otherDevice.save('documentos',{attachment:savedPath},savedDocument.id);
+    await page.reload();
+    await exportCard.getByLabel('Documento de destino').selectOption(savedDocument.id);
+    await exportCard.getByLabel('Senha da cópia segmentada').fill(password);
+    await exportCard.getByRole('button',{name:'Preparar cópia segmentada'}).click();
+    await exportCard.getByText(/prontos para baixar/).waitFor();
+    await segmented.getByLabel('Manifesto segmentado').setInputFiles(await downloadFile('manifesto.json'));
+    await segmented.getByLabel('Partes cifradas').setInputFiles([await downloadFile('parte-000.json'),await downloadFile('parte-001.json')]);
+    await segmented.getByLabel('Senha do anexo segmentado').fill(password);
+    await segmented.getByLabel('Restaurar no documento vinculado após conferir todas as partes').check();
+    await segmented.getByRole('button',{name:'Inspecionar partes'}).click();
+    await segmented.getByText(/Anexo restaurado no documento/).waitFor();
+    assert.equal((await otherDevice.list('documentos')).find(row => row.id === savedDocument.id).attachment,savedPath);
+    console.log('Backup móvel autenticado: anexo do acervo exportado e restaurado no vínculo original.');
+
 
     await page.locator('nav a[href="#inicio"]').click();
     await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });

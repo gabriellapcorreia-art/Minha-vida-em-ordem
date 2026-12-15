@@ -23,16 +23,27 @@ export function segmentedExportCard(ctx,documents = []) {
   status.setAttribute('role','status');
   const downloads = el('div',null,'stack');
   return card('Criar cópia segmentada',
-    el('p','Escolha um arquivo deste aparelho de até 32 MiB. Guarde o manifesto e todas as partes juntos.'),
-    editor(line('Anexo para cifrar','attachment','file','required') +
+    el('p','Escolha um arquivo local de até 32 MiB ou deixe o campo vazio para copiar o anexo do documento selecionado. Guarde o manifesto e todas as partes juntos.'),
+    editor(line('Anexo para cifrar','attachment','file') +
       (documents.length ? select('Documento de destino','document',new Map(documents.map(row => [row.id,row.name])),'Cópia local sem vínculo') : '') +
       line('Senha da cópia segmentada','password','password','required minlength="12" autocomplete="new-password"'),
     'Preparar cópia segmentada',{},async (data,node) => {
       downloads.replaceChildren();
       status.textContent = '';
       try {
-        const binding = data.document ? {owner:await ctx.store.verifySession(),document:data.document,object:crypto.randomUUID()} : undefined;
-        const {manifest,parts} = await exportSegmentedFiles(data.attachment,data.password,binding);
+        const document = documents.find(row => row.id === data.document);
+        let file = data.attachment;
+        let object = crypto.randomUUID();
+        if (document?.attachment) {
+          if (file?.size) throw new UserError('Este documento já tem um anexo. Deixe o arquivo vazio para copiar o anexo salvo.');
+          file = await ctx.store.workspaceDocumentBlob(document.attachment);
+          object = document.attachment.split('/').at(-1).split('.')[0];
+          const extension = document.attachment.split('.').at(-1);
+          const type = Object.keys(documentTypes).find(mime => documentTypes[mime] === extension);
+          file = new Blob([file],{type});
+        }
+        const binding = document ? {owner:await ctx.store.verifySession(),document:document.id,object} : undefined;
+        const {manifest,parts} = await exportSegmentedFiles(file,data.password,binding);
         const buttons = [manifest,...parts].map(file => {
           const button = el('button','Baixar ' + file.name,'quiet');
           button.type = 'button';

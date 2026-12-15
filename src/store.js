@@ -131,6 +131,11 @@ export function createStore(db, expectedUserId, onSessionRejected) {
         throw new UserError('Já existe um anexo diferente neste destino.');
       }
     },
+    async workspaceDocumentBlob(path) {
+      const uid = await owner();
+      if (!path.startsWith(uid + '/')) throw new UserError('Anexo privado inválido.');
+      return unwrap(await db.storage.from('documentos-privados').download(path));
+    },
     async workspaceDocumentUrl(path) {
       const uid = await owner();
       if (!path.startsWith(uid + '/')) throw new UserError('Anexo privado inválido.');
