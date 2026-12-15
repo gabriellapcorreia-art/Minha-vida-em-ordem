@@ -4,6 +4,7 @@ import { readFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { createHash, X509Certificate } from 'node:crypto';
 import { buildHomologation } from '../homologation-build.mjs';
 import { verifyAllGroupsMonth } from './all-groups-month.mjs';
 import { verifyGroupFourMonth } from './group-four-month.mjs';
@@ -740,8 +741,10 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
         if (match) { clearTimeout(timeout); resolve(match[1]); }
       });
     });
-    browser = await chromium.launch({ args: ['--no-sandbox'] });
-    const browserContext = await browser.newContext({ viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true });
+    const publicKey = new X509Certificate(await readFile(cert)).publicKey.export({type:'spki',format:'der'});
+    const pin = createHash('sha256').update(publicKey).digest('base64');
+    browser = await chromium.launch({ args: ['--no-sandbox', '--ignore-certificate-errors-spki-list=' + pin] });
+    const browserContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await browserContext.newPage();
     const origin = 'https://127.0.0.1:' + port;
     await page.goto(origin + '/#agenda');
@@ -758,7 +761,8 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
     await page.locator('nav a[href="#inicio"]').click();
     await page.getByRole('heading', { name: 'Olá, Perfil fictício' }).waitFor({ timeout: 10000 });
-    await page.waitForFunction(() => navigator.serviceWorker.getRegistration().then(Boolean));
+    const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
+    assert.equal(scope,origin + '/');
     const [settings] = await otherDevice.list('experience');
     await otherDevice.save('experience', { nickname: 'Perfil sincronizado', enabled:[...new Set([...settings.enabled,'filhos','fitness','documentos','pessoal','compras','desejos'])] }, settings.id);
     await page.getByRole('button', { name: 'Atualizar dados' }).click();
