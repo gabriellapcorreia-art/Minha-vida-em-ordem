@@ -18,7 +18,8 @@ export async function verifyAllGroupsMonth(first,second,stranger,core,otherStore
   await run('04','Concluir checklist: Consolidação fictícia; Bebi 250 ml; Progresso meta: Meta fictícia integrada | valor=3; Registrar reflexão: Texto fictício conjunto');
   await run('08','Corrigir hidratação: 250 ml para 400 ml | 2027-10-04',second,otherStore);
   await run('10','Progresso meta: Meta fictícia integrada | valor=8',second,otherStore);
-  await run('21','Bebi 200 ml; Gastei doze reais com item fictício da casa; Registrar conquista: Marco fictício integrado | 2027-10-21 | Projeto');
+  await run('21','Bebi 200 ml; Gastei doze reais e cinquenta centavos com item fictício da casa; Registrar conquista: Marco fictício integrado | 2027-10-21 | Projeto');
+  assert.ok((await second.list('movimentacoes')).some(row => row.name === 'item fictício da casa' && row.value === 12.5));
   const summary = async (day,period) => applyPlan(context(day,second,otherStore),{type:'balanco',period});
   assert.match(await summary('04','diario'),/400 ml registrados/);
   assert.match(await summary('24','semanal'),/200 ml registrados/);

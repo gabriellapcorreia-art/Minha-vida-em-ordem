@@ -12,8 +12,9 @@ export function conversationContext(now = Date.now) {
   let last;
   return {
     remember(plan) {
-      if (plan.changes.length === 1 && plan.changes[0].kind === 'hidratacao' && !plan.legacy?.length) {
-        const { id, before, fields } = plan.changes[0];
+      const hydration = plan.changes.filter(change => change.kind === 'hidratacao');
+      if (hydration.length === 1) {
+        const { id, before, fields } = hydration[0];
         last = { id, volume: fields.volume ?? before?.volume, day: fields.date ?? before?.date, at: now() };
       } else if (plan.changes.length || plan.legacy?.length) last = null;
     },

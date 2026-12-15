@@ -575,3 +575,28 @@ test('Aurora aceita valores inequívocos ditados em português brasileiro sem in
   assert.match(normalizeSpokenMoney('Recebi cento e vinte e três reais por um serviço'),/123,00/);
   assert.equal(normalizeSpokenMoney('Gastei uns doze reais na feira'),'Gastei uns doze reais na feira');
 });
+
+
+test('mensagem cotidiana com compra e água mantém alvo inequívoco da correção, com expiração', async () => {
+  const {conversationContext} = await import('../src/planner/conversation-context.js');
+  const {prepareBatch,executeBatch} = await import('../src/planner/aurora-executor.js');
+  const planner = store();
+  const today = '2027-01-02';
+  const ctx = {planner,today,enabledModules:['financeiro','fitness']};
+  let clock = 0;
+  const conversation = conversationContext(() => clock);
+  const plan = await prepareBatch(ctx,'Paguei mil e duzentos reais no aluguel ontem; bebi 300 ml de água');
+  await executeBatch(planner,plan,true);
+  conversation.remember(plan);
+  const corrected = conversation.correction('Na verdade, eram 450 ml');
+  assert.match(corrected.command,/300 ml para 450 ml/);
+  await executeBatch(planner,await prepareBatch({...ctx,correctionRecordId:corrected.id},corrected.command),true);
+  assert.equal((await planner.list('hidratacao'))[0].volume,450);
+  const [expense] = await planner.list('movimentacoes');
+  assert.deepEqual([expense.value,expense.date],[1200,'2027-01-01']);
+  clock += 11 * 60_000;
+  assert.deepEqual(conversation.correction('Era 500 ml'),{expired:true});
+  const multiple = await prepareBatch(ctx,'bebi 120 ml; bebi 170 ml');
+  conversation.remember(multiple);
+  assert.deepEqual(conversation.correction('Era 200 ml'),{expired:true});
+});
