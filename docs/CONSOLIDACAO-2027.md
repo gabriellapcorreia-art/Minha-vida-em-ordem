@@ -42,3 +42,18 @@ Se a confirmação de sincronização se perder na rede, a fila consulta o ident
 2. Antes de usar dados pessoais, aprovar e ensaiar uma instalação privada persistente, restauração em conta isolada e recuperação após reinício.
 3. Executar os roteiros físicos com conta fictícia e registrar os resultados de instalação, ditado, acessibilidade e avisos. A abertura offline integral e a restauração de anexos no acervo ficam explícitas na decisão de liberar.
 4. Só liberar com autorização separada. IA externa e integração com ChatGPT podem permanecer desativadas na versão pessoal.
+
+### Disponibilidade por plano do ChatGPT
+
+O artigo oficial de disponibilidade consultado nesta rodada documenta MCP personalizado completo, com leitura e escrita, no ChatGPT Web para Business e Enterprise/Edu. No Business, criar e publicar depende de administrador ou proprietário; Enterprise/Edu também oferece delegação por RBAC. O artigo diz que a conexão de servidor personalizado não pode ser feita no aplicativo móvel. Isso não comprova que uma ferramenta já instalada possa ser executada pelo iPhone da fundadora. O plano e o workspace efetivos não estavam verificáveis nesta sessão. Para testar essa conta, é necessário que a fundadora confirme o plano e autorize um ensaio no Web e no iPhone com dados fictícios. Não foi criada conexão nem acessada a conta. [Disponibilidade e permissões](https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt)
+
+Com R$ 0,00, a alternativa atual é instalar o próprio aplicativo via Safari após homologação privada, usar o ditado do teclado e manter a Aurora local. Uma futura prova MCP começaria com leitura revogável, escopo mínimo e dados fictícios. Escrita e execução no iPhone exigem ensaios independentes, confirmação de permissões e autorização.
+
+### Opções de homologação persistente sem custo adicional
+
+| Opção | Persistência e limites | iPhone e notificações |
+| --- | --- | --- |
+| Supabase local em computador disponível | Docker e volumes persistentes, limitados pelo disco local. Configurar Auth, banco e Storage privados, aplicar migrações só na instância isolada e guardar cópia cifrada. Serviço depende de o computador permanecer ligado. Energia, armazenamento e disponibilidade podem gerar custos futuros. | Exige HTTPS confiável e acesso restrito ao dispositivo. Para Web Push real, testar inscrição e saída de rede em piloto autorizado. O ambiente descartável continua com transporte simulado. |
+| Projeto Supabase Free **novo e separado**, após autorização | A página consultada anuncia 500 MB de banco, 1 GB de arquivos, 50 mil usuários ativos mensais, 5 GB de egress e 5 GB de egress em cache. Projetos gratuitos podem pausar após uma semana sem atividade. O backend hospedado atual fica fora dessa opção. Será preciso decidir onde hospedar a interface privada e como fazer cópias, pois a tabela anuncia backups diários no Pro. | HTTPS privado da interface, login separado e instalação pelo Safari. O processamento persistente de avisos precisa de infraestrutura autorizada. Capacidade adicional, backups gerenciados ou processo contínuo podem exigir orçamento. |
+
+A fundadora deve escolher a opção, aprovar o alcance de rede e usuários de homologação e autorizar separadamente os testes físicos. Nenhum ambiente, projeto, túnel ou emissor externo foi criado. [Limites oficiais do Supabase](https://supabase.com/pricing)

@@ -1,3 +1,4 @@
+import { normalizeSpokenMoney } from './spoken-money.js';
 import { renameCustomArea } from './custom-areas.js';
 import { datedSourceReminder } from './source-reminder.js';
 import { prepareWishForecast, prepareWishShopping, prepareProductRestock } from './wellbeing.js';
@@ -27,6 +28,7 @@ const days = { hoje: 0, amanha: 1 };
 const frequencies = { diariamente: 'diaria', semanalmente: 'semanal', mensalmente: 'mensal' };
 
 export function parseOperation(text) {
+  text = normalizeSpokenMoney(text);
   const renameArea = /^renomear [áa]rea personalizada\s*:\s*([^|]+)\|\s*(.+)$/iu.exec(text);
   if (renameArea) return {type:'rename-custom-area',name:renameArea[1].trim(),replacement:renameArea[2].trim()};
   const celebration = /^celebrar di[áa]rio no pote\s*:\s*(.+)$/iu.exec(text);

@@ -565,3 +565,13 @@ test('validade documental pode ser corrigida e reagenda lembrete privado sem dup
   await run('Arquivar documentos: Documento fictício');
   assert.equal(datedSourceReminder(reminder,(await planner.list('documentos'))[0]).archived,true);
 });
+
+test('Aurora aceita valores inequívocos ditados em português brasileiro sem inferir quantias ambíguas', async () => {
+  const {parseOperation} = await import('../src/planner/aurora-executor.js');
+  const {normalizeSpokenMoney} = await import('../src/planner/spoken-money.js');
+  const expense = parseOperation('Gastei doze reais e cinquenta centavos na feira ontem');
+  assert.equal(expense.amount,'12.50');
+  assert.equal(expense.yesterday,true);
+  assert.match(normalizeSpokenMoney('Recebi cento e vinte e três reais por um serviço'),/123,00/);
+  assert.equal(normalizeSpokenMoney('Gastei uns doze reais na feira'),'Gastei uns doze reais na feira');
+});
