@@ -45,3 +45,10 @@ O pacote incorpora no service worker somente os arquivos estáticos da abertura 
 Quando o piloto de notificações for autorizado, `MVO_PUBLIC_VAPID_KEY` permite incluir a chave pública VAPID no pacote para inscrever o aparelho. Sem essa opção, a tela não oferece inscrição. A chave privada e o emissor agendado pertencem a um ambiente separado.
 
 O campo da Aurora aparece antes da ajuda. A usuária pode dizer o nome que escolheu para a assistente e pedir “como foi ontem?” ou “como foi essa semana?”. As respostas consultam os registros do período e usam regras locais. A ajuda expansível reúne exemplos e ditado.
+
+### Identidade visual e navegação inferior
+
+1. Em retrato e paisagem, confira o recorte da tela, a barra inferior e o indicador de início do iPhone. Todos os controles devem ficar alcançáveis.
+2. Com VoiceOver, abra Menu, escolha uma categoria, navegue para um módulo e volte ao Início. Confira a leitura dos nomes e da aba selecionada. Oculte uma área de teste e confirme que ela deixa de aparecer sem apagar seus registros.
+3. Abra a Aurora, ative o teclado e dite uma mensagem em português. Verifique se o campo e Enviar continuam visíveis, inclusive após girar o aparelho. Confira um registro, uma confirmação e uma correção. Saia da conta e confirme que a conversa anterior desaparece.
+4. Percorra os cartões do Início com dados fictícios e confira os mesmos registros em Agenda, Hábitos, Hidratação e Evolução. Mude de tema, feche o aplicativo e confira as preferências ao reabrir.

@@ -50,6 +50,20 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
   await setup('Perfil A','Íris','oceano','escuro','direto','desligada',['Central financeira']);
   assert.equal(await page.locator('nav a[href="#filhos"]').count(),0);
   assert.ok(await page.getByLabel('Comando',{exact:true}).evaluate(node => node.getBoundingClientRect().bottom <= innerHeight));
+  const contrast = await page.evaluate(() => {
+    const style = getComputedStyle(document.documentElement);
+    function luminance(token) {
+      const hex = style.getPropertyValue(token).trim().slice(1);
+      const rgb = [0,2,4].map(index => parseInt(hex.slice(index,index+2),16) / 255);
+      const linear = rgb.map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
+      return linear[0] * .2126 + linear[1] * .7152 + linear[2] * .0722;
+    }
+    return [['--muted','--paper'],['--ink','--soft'],['--on-accent','--accent']].map(pair => {
+      const values = pair.map(luminance).sort((left,right) => left - right);
+      return (values[1] + .05) / (values[0] + .05);
+    });
+  });
+  assert.ok(contrast.every(ratio => ratio >= 4.5),contrast.join(', '));
   await command('Íris, como foi essa semana?');
   await page.getByText(/min de estudo registrados/).waitFor();
   assert.equal(await page.locator('html').getAttribute('data-palette'),'oceano');
@@ -68,6 +82,13 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
   await nav('personalizar');
   await page.getByLabel('Nome da nova área').fill('Cuidados de animais');
   await button('Criar área').click();
+  const menu = button('Menu');
+  await menu.press('Enter');
+  assert.equal(await menu.getAttribute('aria-expanded'),'true');
+  await page.keyboard.press('Escape');
+  assert.equal(await menu.getAttribute('aria-expanded'),'false');
+  assert.ok(await menu.evaluate(node => node === document.activeElement));
+  await menu.click();
   await page.getByRole('link',{name:'Cuidados de animais',exact:true}).click();
   await page.getByLabel('Nome do campo').fill('Espécie');
   await button('Adicionar campo').click();
@@ -80,7 +101,8 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
 
   await login('b');
   await setup('Perfil B','Nina','rose','claro','acolhedor','discreta',['Filhos','Saúde']);
-  assert.equal(await page.getByRole('link',{name:'Cuidados de animais',exact:true}).count(),0);
+  assert.equal(await page.getByRole('link',{name:'Cuidados de animais',exact:true,includeHidden:true}).count(),0);
+  assert.equal(await page.locator('.chat-user').count(),0);
   await nav('filhos');
   const dependents = card('Espaços individuais');
   await dependents.getByText('Novo registro',{exact:true}).click();

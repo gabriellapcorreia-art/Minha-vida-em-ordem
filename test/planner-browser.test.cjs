@@ -343,7 +343,8 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await page.getByText(/sem registro · .* não programado/).waitFor();
   await heading('Estudos por semana').waitFor();
   await heading('Projetos no período').waitFor();
-  await nav('inicio', 'Ritual matinal');
+  await nav('inicio', 'Captura rápida');
+  await page.getByText('Ideias e reflexões',{exact:true}).click();
   await page.getByRole('link',{name:'Abrir registro pessoal',exact:true}).waitFor();
   await field('Intenção da manhã').fill('Intenção fictícia');
   await click('Salvar intenção da manhã');

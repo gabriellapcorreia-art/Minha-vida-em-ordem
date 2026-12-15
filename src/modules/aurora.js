@@ -68,7 +68,9 @@ export function aurora(ctx, { quick = false } = {}) {
     latest.append(reply);
     transcript.append(historyMessages,latest);
     const observer = new MutationObserver(() => {
-      if (currentTurn) currentTurn.answer = reply.textContent;
+      if (!currentTurn) return;
+      currentTurn.answer = reply.textContent;
+      if (reply.isConnected) reply.scrollIntoView({block:'nearest'});
     });
     observer.observe(reply,{childList:true,subtree:true,characterData:true});
   }
@@ -121,6 +123,7 @@ export function aurora(ctx, { quick = false } = {}) {
   });
   const editor = form(line(quick ? 'Captura rápida por texto ou ditado' : 'Comando', 'comando', 'text', 'required maxlength="1200"'), quick ? 'Registrar' : 'Enviar', async (data, node) => {
     resetConfirmation();
+    ctx.clearNotice?.();
     beginTurn(data.comando.trim());
     try {
       const address = /^(?<name>[^,:]+)[,:]\s*(?<command>.+)$/u.exec(data.comando.trim())?.groups;
@@ -235,6 +238,9 @@ export function aurora(ctx, { quick = false } = {}) {
       };
       suggestions.append(suggestion);
     }
+    const undo = el('a','Revisar ou desfazer operações');
+    undo.href = '#aurora-config';
+    suggestions.append(undo);
     help.append(el('p','Informe qual registro e o que deve mudar. Exemplo: “corrigir hidratação: 250 ml para 300 ml”. Para reverter um lote, abra o histórico de operações.'));
     const chat = card('Comandos da ' + name, transcript, actions, suggestions, editor,
       el('p',name + ' interpreta comandos por regras locais. A integração com IA generativa está pendente.','muted'),

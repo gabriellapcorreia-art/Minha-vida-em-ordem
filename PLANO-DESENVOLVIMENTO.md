@@ -485,3 +485,11 @@ Não incluir dados pessoais ou segredos no repositório público. A branch princ
 O código `e968f34` passou com **274 testes** e com a integração completa via HTTPS no Chromium e Supabase descartável. O CI confirmou manifesto e ícones, login e recuperação de sessão, cache com atualização de versão, sincronização offline com conflito e perda de resposta, backup com vínculo preservado, isolamento e arquivos privados. [GitHub Actions](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/49651640594)
 
 Próximo ponto exato após autorização da fundadora: executar o item 1 de **Configurar após autorização** em `docs/HOMOLOGACAO-IPHONE.md` em um projeto Supabase Free novo. Preparar o Pages protegido antes de subir o pacote e repetir as provas de acesso anônimo e autorizado em todos os endereços. Em seguida, seguir o roteiro no Safari instalado, com conta de homologação e registros fictícios. Inscrição e entrega real de notificações ficam no piloto específico.
+
+## Refinamento móvel Rosé & Amora
+
+- Barra inferior com Início, Agenda, Aurora, Evolução e Menu. As áreas ativadas, inclusive as personalizadas, aparecem no Menu em categorias. A ordem escolhida pela pessoa é respeitada dentro das categorias. Uma área principal ocultada também sai da barra.
+- O início reúne frase do dia, captura rápida, compromissos, prioridades e indicadores de registros. A hidratação representa os lançamentos do dia sem presumir meta. Ideias e rituais ficam em uma seção expansível.
+- A Aurora apresenta mensagens e confirmações em balões, oferece sugestões e mantém o campo de conversa próximo à barra inferior. O histórico de mensagens fica apenas em memória na sessão autenticada, limitado aos 30 turnos mais recentes. As operações registradas continuam no histórico já existente.
+- Os testes de navegador cobrem a abertura do menu por teclado, Escape, retorno do foco, contraste de texto, preservação de dados e isolamento entre contas. As capturas usam dados fictícios em 390 × 844 pontos. O ensaio também verifica encaixe em 320 × 640 e paisagem.
+- Próximo ponto exato. Confirmar no piloto autorizado a interação com teclado e ditado do Safari, VoiceOver, áreas seguras em retrato e paisagem e navegação na PWA instalada. Usar o roteiro de homologação e verificar os endereços protegidos antes de disponibilizar o acesso.

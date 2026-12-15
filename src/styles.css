@@ -270,3 +270,10 @@ a, button, summary { text-underline-offset: .22em; }
 .quick-capture > a { display: inline-flex; min-height: 44px; align-items: center; margin-top: .3rem; font-size: .9rem; }
 #view:not([data-route=inicio]) .hero { background: color-mix(in srgb,var(--hero) 60%,var(--paper)); }
 #view:not([data-route=inicio]) .hero h1 { font-size: clamp(1.95rem, 6vw, 3.1rem); }
+.chat-answer { scroll-margin-block-end: calc(var(--tab-height) + env(safe-area-inset-bottom) + var(--keyboard-offset,0px) + 5rem); }
+.chat-suggestions a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: .4rem; font-size: .82rem; }
+.chat-card > h2 {
+  position: absolute; inline-size: 1px; block-size: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.chat-composer input::placeholder, .quick-capture input::placeholder { color: var(--muted); opacity: 1; }

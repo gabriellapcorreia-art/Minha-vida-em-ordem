@@ -29,6 +29,8 @@ export async function home(ctx) {
     link.href = '#' + route;
     return link;
   };
+  const order = ctx.enabledModules;
+  summaries.sort((a,b) => order.indexOf(a[2]) - order.indexOf(b[2]));
   for (const [label, detail, route] of summaries) {
     if (!ctx.enabledModules.includes(route)) continue;
     const link = shortcut(label,route);

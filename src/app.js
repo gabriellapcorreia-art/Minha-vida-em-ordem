@@ -196,6 +196,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       userId, pushKey, personal, conversation, moduleCatalog: catalog, moduleLabels: labels, saveExperience, configureModule: planner && configureModule, addArea,
       availableModules: [...available.keys()],
       store: activeStore, planner, profile, zone, today, date: selectedDate && selectedDate <= today ? selectedDate : today, highlight, enabledModules: [...routes.keys()],
+      clearNotice: () => { if (stillHere()) say(); },
       saved: (notice, id) => stillHere() && render(notice, id, true),
       dateChanged: day => {
         if (!stillHere()) return;
