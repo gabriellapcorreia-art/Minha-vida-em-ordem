@@ -1121,7 +1121,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     const rpc = '**/rest/v1/rpc/mvo_commit_workspace';
     let commitsObserved = 0;
     await page.route(rpc,async route => {
-      const response = await route.fetch();
+      const response = await route.fetch({ignoreHTTPSErrors:true});
       if (response.ok()) commitsObserved++;
       await route.fulfill({status:503,json:{code:'TEST_RESPONSE_LOST',message:'Resposta de teste perdida'}});
     });
