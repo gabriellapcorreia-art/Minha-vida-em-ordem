@@ -9,6 +9,8 @@ on:
       - 'test/integration/**'
       - 'test/homologation-build*'
       - 'test/preview.mjs'
+      - 'test/*.test.cjs'
+      - 'test/navigation.cjs'
       - 'public/**'
       - 'src/**'
   workflow_dispatch:

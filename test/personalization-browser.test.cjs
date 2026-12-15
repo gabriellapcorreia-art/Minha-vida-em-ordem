@@ -82,7 +82,7 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
   await nav('personalizar');
   await page.getByLabel('Nome da nova área').fill('Cuidados de animais');
   await button('Criar área').click();
-  await page.getByRole('link',{name:'Cuidados de animais',exact:true,includeHidden:true}).waitFor({state:'attached'});
+  await page.locator('#module-menu a').filter({hasText:'Cuidados de animais'}).waitFor({state:'attached'});
   await page.locator('#view [aria-busy=true]').waitFor({state:'detached'});
   const menu = button('Menu');
   await menu.press('Enter');
@@ -103,7 +103,7 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
 
   await login('b');
   await setup('Perfil B','Nina','rose','claro','acolhedor','discreta',['Filhos','Saúde']);
-  assert.equal(await page.getByRole('link',{name:'Cuidados de animais',exact:true,includeHidden:true}).count(),0);
+  assert.equal(await page.locator('#module-menu a').filter({hasText:'Cuidados de animais'}).count(),0);
   assert.equal(await page.locator('.chat-user').count(),0);
   await nav('filhos');
   const dependents = card('Espaços individuais');
