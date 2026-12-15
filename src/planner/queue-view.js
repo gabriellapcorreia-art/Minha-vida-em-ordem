@@ -1,3 +1,4 @@
+import { prepareOfflineVault, removeOfflineVault } from './offline-vault.js';
 import { card, el, form, run } from '../ui.js';
 import { encryptedQueue } from './encrypted-queue.js';
 import { prepareBatch, executeBatch } from './aurora-executor.js';
@@ -100,5 +101,18 @@ export function queueCard(ctx) {
     items.replaceChildren();
     status.textContent = 'Fila bloqueada. Os rascunhos continuam criptografados neste aparelho.';
   };
-  return card('Fila de comandos offline', status, activate, capture, close, items);
+  const prepare = form(line('Senha já usada na fila','password','password','required minlength="12" autocomplete="off"') +
+    '<label><input type="checkbox" required> Guardar tarefas e nomes de hábitos neste dispositivo pessoal por 24 horas</label>',
+    'Preparar abertura offline',async (data,node) => {
+      try {
+        const candidate = encryptedQueue({storage:localStorage,owner:ctx.userId,passphrase:data.password,optIn:true});
+        await candidate.review();
+        await prepareOfflineVault(ctx,localStorage,data.password);
+        status.textContent = 'Cópia offline preparada para este aparelho.';
+      } finally { node.reset(); }
+    });
+  const remove = el('button','Remover cópia offline','quiet');
+  remove.type = 'button';
+  remove.onclick = () => { removeOfflineVault(localStorage); status.textContent = 'Cópia offline removida.'; };
+  return card('Fila de comandos offline', status, activate, capture, close, items, prepare, remove);
 }

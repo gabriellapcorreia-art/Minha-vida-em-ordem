@@ -1081,6 +1081,10 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await offline.getByText('Editar diario: Diário móvel fictício | note=Revisão pendente fictícia',{exact:true}).waitFor();
     await offline.getByRole('button',{name:'Descartar rascunho',exact:true}).click();
     console.log('Fila móvel: conflito preservou o rascunho e a perda de resposta não repetiu a gravação.');
+    await offline.getByLabel('Senha já usada na fila').fill(queuePassword);
+    await offline.getByLabel(/Guardar tarefas e nomes de hábitos/).check();
+    await offline.getByRole('button',{name:'Preparar abertura offline'}).click();
+    await offline.getByText('Cópia offline preparada para este aparelho.',{exact:true}).waitFor();
 
     await page.locator('nav a[href="#backup"]').click();
     const segmented = page.getByRole('heading',{name:'Inspecionar anexo segmentado',exact:true}).locator('..');
@@ -1116,14 +1120,33 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
       const cache = await caches.open('mvo-shell-offline-1');
       return (await cache.keys()).map(request => new URL(request.url).pathname);
     });
-    assert.deepEqual(resources, ['/offline.html']);
+    assert.deepEqual(resources.sort(),['/offline.html','/src/errors.js','/src/planner/encrypted-backup.js',
+      '/src/planner/encrypted-queue.js','/src/planner/offline-screen.js','/src/planner/offline-vault.js'].sort());
     await page.context().setOffline(true);
     await page.reload();
     await page.getByRole('heading', { name: 'Você está sem conexão' }).waitFor({ timeout: 10000 });
     assert.equal(await page.getByText('Perfil sincronizado').count(), 0);
+    await page.getByLabel('Senha da cópia offline').fill(queuePassword);
+    await page.getByRole('button',{name:'Desbloquear cópia offline'}).click();
+    await page.getByText(/Cópia desbloqueada/).waitFor();
+    await page.getByLabel('Comando para revisar').fill('ideia: Rascunho após abertura offline fictícia');
+    await page.getByRole('button',{name:'Guardar rascunho'}).click();
+    await page.getByText(/Rascunho cifrado/).waitFor();
+    assert.ok(!(await page.evaluate(() => Object.values(localStorage).join(' '))).includes('Rascunho após abertura offline fictícia'));
+
     await page.context().setOffline(false);
     await page.reload();
     await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
+    await page.locator('nav a[href="#aurora"]').click();
+    await unlockOffline(queuePassword);
+    await offline.getByRole('button',{name:'Revisar para sincronizar',exact:true}).click();
+    await offline.getByRole('button',{name:'Confirmar envio',exact:true}).click();
+    await offline.getByText('1 alteração(ões) sincronizada(s).',{exact:true}).waitFor();
+    assert.equal((await otherDevice.list('projects')).filter(row => row.name === 'Rascunho após abertura offline fictícia').length,1);
+    await page.locator('#logout').click();
+    await page.getByLabel('E-mail').waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('mvo-offline-vault-v1')),null);
+    console.log('Abertura offline: cópia cifrada, rascunho, sincronização e revogação local na saída.');
 
   } finally {
     if (browser) await browser.close();

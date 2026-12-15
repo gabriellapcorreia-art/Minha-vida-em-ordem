@@ -5,7 +5,19 @@
 <title>Minha Vida em Ordem · Sem conexão</title>
 <main>
   <h1>Você está sem conexão</h1>
-  <p>Reconecte para entrar e consultar seus registros. Se já estava com o aplicativo aberto em outra aba, rascunhos cifrados continuam disponíveis naquela sessão após desbloquear a fila.</p>
+  <p>Em aparelho pessoal, desbloqueie uma cópia preparada enquanto estava conectada. Em aparelho compartilhado, reconecte para entrar.</p>
+  <form id="offline-access">
+    <label>Senha da cópia offline <input name="password" type="password" minlength="12" required autocomplete="off"></label>
+    <button>Desbloquear cópia offline</button>
+  </form>
+  <button id="offline-lock" type="button">Bloquear cópia</button>
+  <div id="offline-content"></div>
+  <form id="offline-capture" hidden>
+    <label>Comando para revisar <input name="command" maxlength="1200" required></label>
+    <button>Guardar rascunho</button>
+  </form>
+  <p id="offline-status" role="status"></p>
   <a href="/">Tentar novamente</a>
 </main>
+<script type="module" src="/src/planner/offline-screen.js"></script>
 </html>

@@ -264,3 +264,23 @@ test('seletor segmentado autentica partes fora de ordem e rejeita partes extras 
   await assert.rejects(inspectSegmentedFiles(manifest,[...parts,new File(['extra'],'parte-099.json')],password),/não pertencem/);
   await assert.rejects(inspectSegmentedFiles(manifest,[...parts,parts[0]],password),/distintos/);
 });
+
+test('abertura offline cifra a cópia, omite detalhes de agenda e revoga no aparelho', async () => {
+  const {prepareOfflineVault,unlockOfflineVault,removeOfflineVault} = await import('../src/planner/offline-vault.js');
+  const values = new Map();
+  const storage = {setItem:(key,value) => values.set(key,value),getItem:key => values.get(key),removeItem:key => values.delete(key)};
+  const password = 'Senha da cópia fictícia';
+  const ctx = {today:'2027-01-01',zone:'UTC',enabledModules:['agenda','projetos'],
+    store:{verifySession:async () => 'ficticio',list:async () => [{titulo:'Consulta fictícia privada',inicio:'2027-01-01T12:00:00Z',status:'agendado'}]},
+    planner:{list:async () => [{name:'Tarefa fictícia',state:'aberta'}]}};
+  await prepareOfflineVault(ctx,storage,password);
+  assert.ok(![...values.values()].join('').includes('Tarefa fictícia'));
+  const opened = await unlockOfflineVault(storage,password);
+  assert.equal(opened.snapshot.appointments,1);
+  assert.equal(opened.snapshot.tasks[0].name,'Tarefa fictícia');
+  assert.doesNotMatch(JSON.stringify(opened.snapshot),/Consulta/);
+  await assert.rejects(unlockOfflineVault(storage,password,opened.snapshot.expires),/expirou/);
+  await assert.rejects(unlockOfflineVault(storage,'Senha incorreta fictícia'),/senha está incorreta/);
+  removeOfflineVault(storage);
+  assert.equal(opened.isCurrent(),false);
+});

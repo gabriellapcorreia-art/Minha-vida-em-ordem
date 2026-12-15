@@ -1,3 +1,4 @@
+import { removeOfflineVault } from './planner/offline-vault.js';
 import { UserError } from './errors.js';
 import { fixedRoutes, neutral, palettes, personalRoutes, styles, themes, activity } from './planner/experience.js';
 import { customAreaView } from './planner/custom-areas.js';
@@ -296,6 +297,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
 
   db.auth.onAuthStateChange((_event, session) => {
     const nextId = session?.user?.id;
+    if (_event === 'SIGNED_OUT' || userId && nextId !== userId) removeOfflineVault(localStorage);
     if (nextId && (nextId === userId || nextId === requestedUserId)) return;
     const version = ++authVersion;
     reset();
@@ -330,6 +332,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
 
   const logout = byId('logout');
   logout.onclick = () => run(logout, async () => {
+    removeOfflineVault(localStorage);
     try {
       const { error } = await db.auth.signOut({ scope: 'local' });
       if (error) throw error;
