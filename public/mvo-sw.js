@@ -1,5 +1,5 @@
 const offlineCache = 'mvo-shell-offline-1';
-const offlineAssets = ['/offline.html','/src/planner/offline-screen.js','/src/planner/offline-vault.js',
+const offlineAssets = ['/offline.html','/src/styles.css','/src/planner/offline-screen.js','/src/planner/offline-vault.js',
   '/src/planner/encrypted-queue.js','/src/planner/encrypted-backup.js','/src/errors.js'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(offlineCache).then(cache => cache.addAll(offlineAssets)));

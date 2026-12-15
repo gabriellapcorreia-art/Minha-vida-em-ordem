@@ -1,23 +1,26 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-palette="neutra" data-theme="automatico">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Minha Vida em Ordem · Sem conexão</title>
-<main>
-  <h1>Você está sem conexão</h1>
+<link rel="stylesheet" href="/src/styles.css">
+<main id="main" class="offline-shell">
+  <section class="card stack" aria-labelledby="offline-title">
+  <h1 id="offline-title">Você está sem conexão</h1>
   <p>Em aparelho pessoal, desbloqueie uma cópia preparada enquanto estava conectada. Em aparelho compartilhado, reconecte para entrar.</p>
   <form id="offline-access">
     <label>Senha da cópia offline <input name="password" type="password" minlength="12" required autocomplete="off"></label>
     <button>Desbloquear cópia offline</button>
   </form>
   <button id="offline-lock" type="button">Bloquear cópia</button>
-  <div id="offline-content"></div>
+  <div id="offline-content" tabindex="-1"></div>
   <form id="offline-capture" hidden>
     <label>Comando para revisar <input name="command" maxlength="1200" required></label>
     <button>Guardar rascunho</button>
   </form>
   <p id="offline-status" role="status"></p>
   <a href="/">Tentar novamente</a>
+  </section>
 </main>
 <script type="module" src="/src/planner/offline-screen.js"></script>
 </html>

@@ -1120,7 +1120,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
       const cache = await caches.open('mvo-shell-offline-1');
       return (await cache.keys()).map(request => new URL(request.url).pathname);
     });
-    assert.deepEqual(resources.sort(),['/offline.html','/src/errors.js','/src/planner/encrypted-backup.js',
+    assert.deepEqual(resources.sort(),['/offline.html','/src/errors.js','/src/styles.css','/src/planner/encrypted-backup.js',
       '/src/planner/encrypted-queue.js','/src/planner/offline-screen.js','/src/planner/offline-vault.js'].sort());
     await page.context().setOffline(true);
     await page.reload();
@@ -1129,6 +1129,9 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await page.getByLabel('Senha da cópia offline').fill(queuePassword);
     await page.getByRole('button',{name:'Desbloquear cópia offline'}).click();
     await page.getByText(/Cópia desbloqueada/).waitFor();
+    assert.equal(await page.locator('html').getAttribute('data-palette'),'oceano');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
     await page.getByLabel('Comando para revisar').fill('ideia: Rascunho após abertura offline fictícia');
     await page.getByRole('button',{name:'Guardar rascunho'}).click();
     await page.getByText(/Rascunho cifrado/).waitFor();

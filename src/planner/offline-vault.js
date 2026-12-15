@@ -19,6 +19,8 @@ export async function prepareOfflineVault(ctx,storage,password,now = Date.now())
   ]);
   const snapshot = {
     owner, expires:now + lifetime, day:ctx.today,
+    palette:['neutra','rose','oceano','bosque'].includes(ctx.personal?.palette) ? ctx.personal.palette : 'neutra',
+    theme:['automatico','claro','escuro'].includes(ctx.personal?.theme) ? ctx.personal.theme : 'automatico',
     tasks:tasks.filter(row => ['aberta','em_andamento'].includes(row.state)).slice(0,limit)
       .map(row => ({name:row.name,date:row.deadline})),
     habits:habits.filter(row => row.ativo !== false).slice(0,limit).map(row => row.nome),

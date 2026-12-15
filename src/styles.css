@@ -158,3 +158,6 @@ blockquote { margin: .4rem 0; padding-inline-start: .65rem; border-inline-start:
 .bowel-dificuldade { border-style: dashed; }
 .bowel-ausencia { border-style: double; }
 .bowel-neutro { color: var(--muted); background: var(--paper); }
+
+.offline-shell { max-width: 42rem; min-width: 0; }
+.offline-shell p { margin-block: 0; }

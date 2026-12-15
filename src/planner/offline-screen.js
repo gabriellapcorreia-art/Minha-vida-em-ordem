@@ -11,6 +11,8 @@ let expiry;
 
 function lock() {
   generation++;
+  document.documentElement.dataset.palette = 'neutra';
+  document.documentElement.dataset.theme = 'automatico';
   view = undefined;
   clearTimeout(expiry);
   content.replaceChildren();
@@ -45,6 +47,9 @@ access.onsubmit = async event => {
     const queue = encryptedQueue({storage:localStorage,owner:opened.snapshot.owner,passphrase:password,optIn:true});
     view = {...opened,queue};
     capture.hidden = false;
+    document.documentElement.dataset.palette = opened.snapshot.palette ?? 'neutra';
+    document.documentElement.dataset.theme = opened.snapshot.theme ?? 'automatico';
+    content.focus();
     line('Cópia de ' + view.snapshot.day + ' · ' + view.snapshot.appointments + ' compromisso(s) agendado(s)');
     for (const task of view.snapshot.tasks) line('Tarefa · ' + task.name + (task.date ? ' · ' + task.date : ''));
     for (const name of view.snapshot.habits) line('Hábito ativo · ' + name);
