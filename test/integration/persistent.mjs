@@ -193,7 +193,17 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const photoWin = await core.add('conquistas', { titulo: 'Foto fictícia', foto_path: attachment });
   const note = await core.add('test_notes', { content: 'Linha fictícia recuperável' });
   const ctx = { planner: p1, store: core };
+  const backupDocument = await p1.save('documentos',{name:'Documento fictício do backup integral',category:'Teste'});
+  const backupPath = owner + '/' + backupDocument.id + '/' + crypto.randomUUID() + '.pdf';
+  const pdf = new Blob(['%PDF-1.4\nTeste fictício'],{type:'application/pdf'});
+  await core.restoreWorkspaceDocument(backupPath,pdf);
+  await p1.save('documentos',{attachment:backupPath},backupDocument.id);
+  const linkedMeasure = await p1.save('medidas',{name:'Vínculo fictício do backup integral',photo:'documentos:' + backupDocument.id});
   const full = await exportFull(ctx);
+  const missing = structuredClone(full);
+  delete missing.attachments['documentos-privados/' + backupPath];
+  await assert.rejects(inspectFull(ctx,missing),/inválida/);
+
   const password = 'senha fictícia de restauração';
   const sealed = await sealBackup(JSON.stringify(full), password);
   const fromFile = JSON.parse(await openBackup(sealed, password));
@@ -205,7 +215,24 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const inspection = await inspectFull(ctx, fromFile);
   unlock(await first.from('test_notes').delete().eq('id', note.id));
   unlock(await first.storage.from('fotos-conquistas').remove([attachment]));
+  const privileged = client(config.base,env.MVO_TEST_SERVICE_KEY);
+  unlock(await privileged.storage.from('documentos-privados').remove([backupPath]));
+  const state = unlock(await first.from('mvo_workspaces').select('records,revision').eq('user_id',owner).single());
+  const records = {...state.records,
+    documentos:state.records.documentos.filter(row => row.id !== backupDocument.id),
+    medidas:state.records.medidas.filter(row => row.id !== linkedMeasure.id)};
+  unlock(await first.rpc('mvo_commit_workspace',{owner_id:owner,expected_revision:state.revision,
+    operation_id:crypto.randomUUID(),new_records:records}));
+  const interrupted = { ...ctx, planner:{...p1,restoreFull:async () => { throw new Error('Interrupção fictícia após preparar anexos'); }} };
+  await assert.rejects(restoreFull(interrupted,inspection),/Interrupção/);
+  assert.ok(!(await p2.list('documentos')).some(row => row.id === backupDocument.id));
   await restoreFull(ctx, inspection);
+  assert.equal((await p2.list('documentos')).find(row => row.id === backupDocument.id).attachment,backupPath);
+  assert.equal((await p2.list('medidas')).find(row => row.id === linkedMeasure.id).photo,'documentos:' + backupDocument.id);
+  assert.equal(await (await core.workspaceDocumentBlob(backupPath)).text(),await pdf.text());
+  assert.ok((await stranger.storage.from('documentos-privados').download(backupPath)).error);
+  console.log('Backup integral restaurou documento, PDF e vínculo após interrupção em conta isolada.');
+
   await restoreFull(ctx, inspection);
   assert.equal((await core.list('test_notes')).filter(row => row.id === note.id).length, 1);
   const recovered = await fetch(await core.photo('fotos-conquistas', attachment));
