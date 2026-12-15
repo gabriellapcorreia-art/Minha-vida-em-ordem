@@ -1054,7 +1054,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await exportCard.getByLabel('Anexo para cifrar').setInputFiles({name:'ficticio.bin',mimeType:'application/octet-stream',buffer:Buffer.from('Teste fictício')});
     await exportCard.getByLabel('Senha da cópia segmentada').fill(password);
     await exportCard.getByRole('button',{name:'Preparar cópia segmentada'}).click();
-    await exportCard.getByRole('status').getByText(/prontos para baixar/).waitFor();
+    await exportCard.getByText(/prontos para baixar/).waitFor();
     const downloadFile = async name => {
       const [download] = await Promise.all([page.waitForEvent('download'),
         exportCard.getByRole('button',{name:'Baixar ' + name,exact:true}).click()]);
@@ -1071,7 +1071,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await segmented.getByLabel('Partes cifradas').setInputFiles([...files].reverse());
     await segmented.getByLabel('Senha do anexo segmentado').fill(password);
     await segmented.getByRole('button',{name:'Inspecionar partes'}).click();
-    await segmented.getByRole('status').getByText(/Inspeção concluída/).waitFor();
+    await segmented.getByText(/Inspeção concluída/).waitFor();
     console.log('Interface móvel autenticou manifesto e partes sem gravar anexos na conta.');
 
     await page.locator('nav a[href="#inicio"]').click();

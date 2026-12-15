@@ -35,3 +35,10 @@ Em Backup, a inspeção segmentada aceita um manifesto cifrado e partes chamadas
 A mesma tela pode gerar uma cópia segmentada de arquivo local de até 32 MiB. Baixe individualmente o manifesto e todas as partes. Restauração permanente para o acervo da conta e o fluxo de downloads no Safari do iPhone continuam para validação posterior.
 
 Se a confirmação de sincronização se perder na rede, a fila consulta o identificador enviado e só retira o rascunho se encontrar a gravação. Um conflito de edição continua exigindo revisão explícita.
+
+## Critérios para a meta de 1º de janeiro de 2027
+
+1. Manter a suíte descartável verde e a versão pessoal reproduzível, com checkpoints menores.
+2. Antes de usar dados pessoais, aprovar e ensaiar uma instalação privada persistente, restauração em conta isolada e recuperação após reinício.
+3. Executar os roteiros físicos com conta fictícia e registrar os resultados de instalação, ditado, acessibilidade e avisos. A abertura offline integral e a restauração de anexos no acervo ficam explícitas na decisão de liberar.
+4. Só liberar com autorização separada. IA externa e integração com ChatGPT podem permanecer desativadas na versão pessoal.
