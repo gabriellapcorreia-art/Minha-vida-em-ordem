@@ -1,3 +1,4 @@
+import { sealDocument } from '../../src/planner/backup-parts.js';
 import { verifyAllGroupsMonth } from './all-groups-month.mjs';
 import { verifyGroupFourMonth } from './group-four-month.mjs';
 import { verifyLifeMonth } from './life-month.mjs';
@@ -1015,6 +1016,23 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await offline.getByText('1 alteração(ões) sincronizada(s).',{exact:true}).waitFor();
     assert.equal((await otherDevice.list('projects')).filter(row => row.name === 'Rascunho offline fictício').length,1);
     console.log('Fila móvel criptografada: bloqueio, senha incorreta, revisão e sincronização única.');
+    await page.locator('nav a[href="#backup"]').click();
+    const segmented = page.getByRole('heading',{name:'Inspecionar anexo segmentado',exact:true}).locator('..');
+    const password = 'Senha fictícia de anexo segmentado';
+    const files = [];
+    const manifest = await sealDocument(new Blob(['Teste fictício']),password,(index,cipher) => {
+      files.push({name:'parte-' + String(index).padStart(3,'0') + '.json',mimeType:'application/json',buffer:Buffer.from(cipher)});
+    });
+    await segmented.getByLabel('Manifesto segmentado').setInputFiles({name:'manifesto.json',mimeType:'application/json',buffer:Buffer.from(manifest)});
+    await segmented.getByLabel('Partes cifradas').setInputFiles(files.slice(0,1));
+    await segmented.getByLabel('Senha do anexo segmentado').fill(password);
+    await segmented.getByRole('button',{name:'Inspecionar partes'}).click();
+    await page.getByText('Parte ausente ou modificada.',{exact:true}).waitFor();
+    await segmented.getByLabel('Partes cifradas').setInputFiles([...files].reverse());
+    await segmented.getByLabel('Senha do anexo segmentado').fill(password);
+    await segmented.getByRole('button',{name:'Inspecionar partes'}).click();
+    await segmented.getByRole('status').getByText(/Inspeção concluída/).waitFor();
+    console.log('Interface móvel autenticou manifesto e partes sem gravar anexos na conta.');
 
     await page.locator('nav a[href="#inicio"]').click();
     await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });

@@ -252,3 +252,17 @@ test('documento de 19 MB é restaurado por partes e corrupção não publica des
   assert.deepEqual(readdirSync(directory).sort(),['anexo-restaurado.bin','existente.bin']);
 
 });
+
+test('seletor segmentado autentica partes fora de ordem e rejeita partes extras ou ausentes', async () => {
+  const {inspectSegmentedFiles} = await import('../src/planner/backup-parts-view.js');
+  const {sealDocument} = await import('../src/planner/backup-parts.js');
+  const password = 'Senha de inspeção fictícia';
+  const parts = [];
+  const manifest = new File([await sealDocument(new Blob(['ABC']),password,(index,value) => {
+    parts.push(new File([value],'parte-' + String(index).padStart(3,'0') + '.json'));
+  })],'manifesto.json');
+  assert.deepEqual(await inspectSegmentedFiles(manifest,[...parts].reverse(),password),{size:3});
+  await assert.rejects(inspectSegmentedFiles(manifest,parts.slice(0,1),password),/ausente/);
+  await assert.rejects(inspectSegmentedFiles(manifest,[...parts,new File(['extra'],'parte-099.json')],password),/não pertencem/);
+  await assert.rejects(inspectSegmentedFiles(manifest,[...parts,parts[0]],password),/distintos/);
+});
