@@ -11,7 +11,7 @@ import httpEce from 'http_ece';
 import { deliverPushJobs, isolatedPushSender } from '../server/web-push.mjs';
 import { providerAdapter } from '../server/model-provider.mjs';
 import { meteredProvider } from '../server/ai-budget.mjs';
-import { exportFull, legacyTables, restoreFull } from '../src/planner/full-backup.js';
+import { exportFull, legacyTables, restoreFull, exportFullSegments, restoreFullSegments } from '../src/planner/full-backup.js';
 
 test('Web Push assinado e cifrado chega ao receptor local sem navegador', async () => {
   const device = createECDH('prime256v1');
@@ -309,7 +309,35 @@ test('offline minimiza saúde e finanças e revoga a cópia ao trocar de conta',
   opened = await unlockOfflineVault(storage,password);
   assert.deepEqual(opened.snapshot.counts,{checklists:1,water:250,study:30,health:1,finance:1});
   assert.doesNotMatch(JSON.stringify(opened.snapshot),/dificuldade|Motivo fictício|Gasto fictício|1234|Matéria fictícia/);
+  await prepareOfflineVault(ctx,storage,password,Date.now(),{modules:['estudos']});
+  assert.deepEqual((await unlockOfflineVault(storage,password)).snapshot.counts,{study:30});
   await revokeOfflineVaultForAccount(storage,'conta-ficticia-b');
   assert.equal(opened.isCurrent(),false);
   await assert.rejects(unlockOfflineVault(storage,password),/Nenhuma cópia/);
+});
+
+test('backup integral em partes valida titular e conjunto acima de 18 MiB antes de restaurar', async () => {
+  const ctx = backupFixture();
+  const {legacy} = await ctx.planner.exportLegacySnapshot();
+  for (const prefix of ['c','d','e']) legacy.conquistas.push({user_id:owner,foto_path:owner + '/' + prefix.repeat(36) + '.png'});
+  const image = new Uint8Array(5 * 1024 * 1024);
+  image.set([137,80,78,71,13,10,26,10]);
+  const parts = new Map();
+  const password = 'Senha fictícia segmentada';
+  const manifest = await exportFullSegments(ctx,password,(name,cipher) => parts.set(name,cipher),
+    async () => new Response(image,{headers:{'Content-Type':'image/png'}}));
+  assert.equal(parts.size,4);
+  const restored = new Map();
+  ctx.store.restoreAttachment = async (_bucket,path,blob) => restored.set(path,blob.size);
+  ctx.planner.restoreFull = async (_planner,records) => ({added:records.conquistas.length});
+  const readPart = name => parts.get(name);
+  await assert.rejects(restoreFullSegments(ctx,manifest,password,readPart,5),/parte/);
+  const first = [...parts.keys()][0];
+  await assert.rejects(restoreFullSegments(ctx,manifest,password,name => name === first ? undefined : readPart(name)),/parte/);
+  assert.equal(restored.size,0);
+  const other = {...ctx,store:{...ctx.store,verifySession:async () => 'conta-diferente'}};
+  await assert.rejects(restoreFullSegments(other,manifest,password,readPart),/outra conta/);
+  assert.deepEqual(await restoreFullSegments(ctx,manifest,password,readPart,4),{added:4});
+  assert.equal(restored.size,4);
+  for (const size of restored.values()) assert.equal(size,image.length);
 });

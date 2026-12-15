@@ -95,3 +95,15 @@ test('balanços agregam dados sem transformar ausência de hábito em falha', as
   assert.match(result, /Hábitos sem registro/);
   assert.match(result, /50 min de estudo/);
 });
+
+
+test('Aurora reconhece retrospectivas informais e ancora ontem na data da conta', async () => {
+  const {interpretPlan,applyPlan} = await import('../src/planner/aurora-plan.js');
+  assert.equal(interpretPlan('Aurora, como foi essa semana?').period,'semanal');
+  assert.equal(interpretPlan('Como foi o mês?').period,'mensal');
+  const ctx = { today:'2027-01-01',zone:'America/Sao_Paulo',enabledModules:['fitness'],
+    planner:{list:async name => name === 'hidratacao' ? [{date:'2026-12-31',volume:250},{date:'2027-01-01',volume:400}] : []} };
+  const answer = await applyPlan(ctx,interpretPlan('Aurora, como foi ontem?'));
+  assert.match(answer,/2026-12-31.*250 ml/);
+  assert.doesNotMatch(answer,/400 ml/);
+});

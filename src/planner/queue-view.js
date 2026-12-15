@@ -101,15 +101,23 @@ export function queueCard(ctx) {
     items.replaceChildren();
     status.textContent = 'Fila bloqueada. Os rascunhos continuam criptografados neste aparelho.';
   };
+  const ordinaryScopes = { agenda:'Contagem de compromissos', habitos:'Nomes de hábitos', projetos:'Títulos e prazos de tarefas',
+    checklists:'Contagem de itens de checklist', fitness:'Total de hidratação', estudos:'Tempo total de estudo' };
+  const scopeFields = Object.entries(ordinaryScopes).filter(([route]) => ctx.enabledModules.includes(route))
+    .map(([route,label]) => '<label><input type="checkbox" name="' + route + '" checked> ' + label + '</label>').join('');
   const prepare = form(line('Senha já usada na fila','password','password','required minlength="12" autocomplete="off"') +
     '<label><input type="checkbox" required> Guardar tarefas e nomes de hábitos neste dispositivo pessoal por 24 horas</label>' +
+    '<fieldset><legend>Informações desta cópia cifrada</legend>' + scopeFields +
     '<label><input type="checkbox" name="health"> Incluir somente a contagem de registros intestinais</label>' +
-    '<label><input type="checkbox" name="finance"> Incluir somente a contagem de lançamentos financeiros</label>',
+    '<label><input type="checkbox" name="finance"> Incluir somente a contagem de lançamentos financeiros</label></fieldset>',
     'Preparar abertura offline',async (data,node) => {
       try {
         const candidate = encryptedQueue({storage:localStorage,owner:ctx.userId,passphrase:data.password,optIn:true});
         await candidate.review();
-        await prepareOfflineVault(ctx,localStorage,data.password,Date.now(),{health:Boolean(data.health),finance:Boolean(data.finance)});
+        const modules = Object.keys(ordinaryScopes).filter(route => data[route]);
+        if (data.health) modules.push('saude');
+        if (data.finance) modules.push('financeiro');
+        await prepareOfflineVault(ctx,localStorage,data.password,Date.now(),{modules,health:Boolean(data.health),finance:Boolean(data.finance)});
         status.textContent = 'Cópia offline preparada para este aparelho.';
       } finally { node.reset(); }
     });

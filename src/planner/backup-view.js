@@ -1,5 +1,5 @@
 import { segmentedBackupCard, segmentedExportCard } from './backup-parts-view.js';
-import { exportFull, inspectFull, restoreFull } from './full-backup.js';
+import { exportFull, inspectFull, restoreFull, exportFullSegments, restoreFullSegments } from './full-backup.js';
 import { sealBackup, openBackup, sealLimit } from './encrypted-backup.js';
 import { UserError } from '../errors.js';
 import { card, el, line, editor, fromStore } from './fields.js';
@@ -25,7 +25,7 @@ export async function backupView(ctx) {
   });
   const documents = ctx.planner.canRestoreLegacy && ctx.enabledModules.includes('documentos')
     ? (await ctx.planner.list('documentos')).filter(row => !row.archived) : [];
-  return [segmentedExportCard(ctx,documents),segmentedBackupCard(ctx),card('Exportar dados', el('p', 'A cópia contém dados privados. Guarde o arquivo em local de sua confiança.'),
+  return [...(ctx.planner.canRestoreLegacy ? [fullSegmentsCard(ctx,check)] : []),segmentedExportCard(ctx,documents),segmentedBackupCard(ctx),card('Exportar dados', el('p', 'A cópia contém dados privados. Guarde o arquivo em local de sua confiança.'),
     editor(line('Senha para criptografar a cópia', 'password', 'password', 'required minlength="12" autocomplete="new-password"') +
       check, 'Baixar cópia criptografada do planejador', {}, async (data, node) => {
       const payload = await sealBackup(JSON.stringify(await ctx.planner.exportBackup()), data.password);
@@ -59,4 +59,52 @@ export async function backupView(ctx) {
     review.textContent = (full ? 'Legado mesclado. Planejador: ' : '') +
       added + ' incluído(s) · ' + skipped + ' já existentes.';
   }))];
+}
+
+
+function fullSegmentsCard(ctx,check) {
+  const status = el('p');
+  status.setAttribute('role','status');
+  const downloads = el('div',null,'stack');
+  const password = name => line(name,'password','password','required minlength="12" autocomplete="off"');
+  return card('Cópia integral em partes',
+    el('p','Guarde o manifesto e todas as partes na mesma pasta. Use a conta titular para restaurar.'),
+    editor(password('Senha da cópia integral em partes') + check,'Preparar cópia integral em partes',{},async (data,node) => {
+      downloads.replaceChildren();
+      status.textContent = 'Preparando a cópia…';
+      const parts = [];
+      const addDownload = (name,payload,label) => {
+        const button = el('button',label,'quiet');
+        button.type = 'button';
+        button.onclick = () => downloadFile(name,payload,'application/json');
+        downloads.append(button);
+      };
+      try {
+        const manifest = await exportFullSegments(ctx,data.password,(name,cipher) => {
+          parts.push(new File([cipher],name,{type:'application/json'}));
+        });
+        addDownload('mvo-manifesto-integral.json',manifest,'Baixar manifesto da cópia integral');
+        for (const [index,file] of parts.entries()) addDownload(file.name,file,'Baixar parte ' + (index + 1));
+        status.textContent = 'Manifesto e ' + parts.length + ' parte(s) prontos para baixar.';
+      } catch (error) {
+        status.textContent = 'A cópia integral não foi concluída.';
+        throw error;
+      } finally { node.reset(); }
+    }),
+    downloads,
+    editor(line('Manifesto da cópia integral','manifest','file','accept=".json" required') +
+      line('Partes da cópia integral','parts','file','accept=".json" multiple') +
+      password('Senha para restaurar a cópia integral') + check,'Restaurar cópia integral em partes',{},async (_data,node) => {
+      const manifest = node.elements.manifest.files[0];
+      const files = [...node.elements.parts.files];
+      const parts = new Map(files.map(file => [file.name,file]));
+      if (!manifest?.size || manifest.size > sealLimit || files.length > 500 || parts.size !== files.length ||
+          files.some(file => !file.size || file.size > sealLimit)) throw new UserError('Selecione um manifesto e partes cifradas distintas.');
+      try {
+        const result = await restoreFullSegments(ctx,await manifest.text(),node.elements.password.value,
+          name => parts.get(name)?.text(),parts.size);
+        status.textContent = result.added + ' incluído(s) · ' + result.skipped + ' já existentes.';
+        node.reset();
+      } finally { node.elements.password.value = ''; }
+    }),status);
 }

@@ -25,7 +25,8 @@ export async function revokeOfflineVaultForAccount(storage,owner) {
 
 export async function prepareOfflineVault(ctx,storage,password,now = Date.now(),options = {}) {
   const owner = await ctx.store.verifySession();
-  const enabled = route => ctx.enabledModules.includes(route);
+  const selected = options.modules ? new Set(options.modules) : null;
+  const enabled = route => ctx.enabledModules.includes(route) && (!selected || selected.has(route));
   const planner = (route,kind) => enabled(route) ? ctx.planner.list(kind) : [];
   const [tasks,habits,agenda,lists,items,marks,water,sessions,bowel,money] = await Promise.all([
     planner('projetos','tasks'),
@@ -53,8 +54,8 @@ export async function prepareOfflineVault(ctx,storage,password,now = Date.now(),
     tasks:tasks.filter(row => ['aberta','em_andamento'].includes(row.state)).slice(0,limit)
       .map(row => ({name:row.name,date:row.deadline})),
     habits:habits.filter(row => row.ativo !== false).slice(0,limit).map(row => row.nome),
-    appointments:agenda.filter(row => !row.arquivado && row.status === 'agendado' &&
-      new Intl.DateTimeFormat('sv-SE',{timeZone:ctx.zone,dateStyle:'short'}).format(new Date(row.inicio)) === ctx.today).length,
+    appointments:enabled('agenda') ? agenda.filter(row => !row.arquivado && row.status === 'agendado' &&
+      new Intl.DateTimeFormat('sv-SE',{timeZone:ctx.zone,dateStyle:'short'}).format(new Date(row.inicio)) === ctx.today).length : null,
   };
   const cipher = await sealBackup(JSON.stringify(snapshot),password);
   const account = await ownerTag(owner);

@@ -28,7 +28,7 @@ import { dayInZone } from '../../src/domain.js';
 import { prepareBatch, executeBatch } from '../../src/planner/aurora-executor.js';
 import { pushQueue } from '../../server/push-queue.mjs';
 import { defaultAlerts } from '../../src/planner/aurora-monitor.js';
-import { exportFull, inspectFull, restoreFull } from '../../src/planner/full-backup.js';
+import { exportFull, inspectFull, restoreFull, exportFullSegments, restoreFullSegments } from '../../src/planner/full-backup.js';
 import { sealBackup, openBackup } from '../../src/planner/encrypted-backup.js';
 import { monitorClient, scheduledCycle } from '../../server/monitor-disposable.mjs';
 
@@ -210,6 +210,10 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   await assert.rejects(inspectFull(ctx,missing),/inválida/);
 
   const password = 'senha fictícia de restauração';
+  const parts = new Map();
+  const manifest = await exportFullSegments(ctx,password,(name,part) => parts.set(name,part));
+  const readPart = name => parts.get(name);
+  await assert.rejects(restoreFullSegments({planner:pB,store:coreB},manifest,password,readPart),/outra conta/);
   const sealed = await sealBackup(JSON.stringify(full), password);
   const fromFile = JSON.parse(await openBackup(sealed, password));
   await assert.rejects(inspectFull({ planner: pB, store: coreB }, fromFile), /outra conta/);
@@ -234,13 +238,14 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const interrupted = { ...ctx, planner:{...p1,restoreFull:async () => { throw new Error('Interrupção fictícia após preparar anexos'); }} };
   await assert.rejects(restoreFull(interrupted,inspection),/Interrupção/);
   assert.ok(!(await p2.list('documentos')).some(row => row.id === backupDocument.id));
-  await restoreFull(ctx, inspection);
+  await restoreFullSegments(ctx,manifest,password,readPart,parts.size);
   assert.equal((await p2.list('documentos')).find(row => row.id === backupDocument.id).attachment,backupPath);
   assert.equal((await p2.list('medidas')).find(row => row.id === linkedMeasure.id).photo,'documentos:' + backupDocument.id);
   assert.equal(await (await core.workspaceDocumentBlob(backupPath)).text(),await pdf.text());
   assert.ok((await stranger.storage.from('documentos-privados').download(backupPath)).error);
   console.log('Backup integral restaurou documento, PDF e vínculo após interrupção em conta isolada.');
 
+  await restoreFullSegments(ctx,manifest,password,readPart,parts.size);
   await restoreFull(ctx, inspection);
   assert.equal((await core.list('test_notes')).filter(row => row.id === note.id).length, 1);
   const recovered = await fetch(await core.photo('fotos-conquistas', attachment));

@@ -50,7 +50,8 @@ access.onsubmit = async event => {
     document.documentElement.dataset.palette = opened.snapshot.palette ?? 'neutra';
     document.documentElement.dataset.theme = opened.snapshot.theme ?? 'automatico';
     content.focus();
-    line('Cópia de ' + view.snapshot.day + ' · ' + view.snapshot.appointments + ' compromisso(s) agendado(s)');
+    line('Cópia de ' + view.snapshot.day);
+    if (Number.isInteger(view.snapshot.appointments)) line(view.snapshot.appointments + ' compromisso(s) agendado(s)');
     for (const task of view.snapshot.tasks) line('Tarefa · ' + task.name + (task.date ? ' · ' + task.date : ''));
     for (const name of view.snapshot.habits) line('Hábito ativo · ' + name);
     const labels = {checklists:'Marcações de checklist',water:'Hidratação (ml)',study:'Estudos (min)',

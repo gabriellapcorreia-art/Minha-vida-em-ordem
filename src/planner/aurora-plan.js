@@ -14,9 +14,13 @@ export const auroraContract = Object.freeze({
 
 export function interpretPlan(input) {
   const command = input.trim();
-  const period = /^balanco (diario|semanal|mensal|trimestral|anual)$/.exec(normalize(command))?.[1];
+  const query = normalize(command).replace(/^aurora[,!]?\s+/,'').replace(/[?!.]+$/,'');
+  const period = /^(?:balanco|resumo) (diario|semanal|mensal|trimestral|anual)$/.exec(query)?.[1];
   if (period) return { type: 'balanco', period, confirm: false };
-  if (normalize(command) === 'resumo de hoje') return { type: 'resumo_hoje', confirm: false };
+  const range = /^(?:(?:resumo|balanco) (?:de|d[ae]) |como foi (?:o |a )?)(ontem|hoje|esta semana|essa semana|esse mes|este mes|semana|mes)$/.exec(query)?.[1];
+  if (range === 'hoje') return { type: 'resumo_hoje', confirm: false };
+  if (range === 'ontem') return { type: 'balanco', period: 'diario', previousDay: true, confirm: false };
+  if (range) return { type: 'balanco', period: range.endsWith('semana') ? 'semanal' : 'mensal', confirm: false };
   const reflection = command.match(/^registrar reflex[ãa]o\s*:\s*(.+)$/iu);
   if (reflection) return { type: 'registrar_reflexao', text: reflection[1].trim(), confirm: true, id: crypto.randomUUID() };
   return null;
@@ -26,9 +30,10 @@ export async function applyPlan(ctx, action, confirmed = false) {
   if (!ctx.planner) throw new UserError('Comando indisponível nesta configuração.');
   if (action.confirm && !confirmed) throw new UserError('Confirme a operação antes de salvar.');
   if (action.type === 'balanco') {
+    const end = action.previousDay ? new Date(Date.parse(ctx.today) - 86400000).toISOString().slice(0,10) : ctx.today;
     const period = { semanal: 'semana', mensal: 'mes', trimestral: 'trimestre', anual: 'ano' }[action.period];
-    const start = period ? periodStart(ctx.today, period) : ctx.today;
-    const between = day => day >= start && day <= ctx.today;
+    const start = period ? periodStart(end, period) : end;
+    const between = day => day >= start && day <= end;
     const core = (route, collection) => ctx.enabledModules.includes(route) ? ctx.store.list(collection) : [];
     const local = (route, collection) => ctx.enabledModules.includes(route) ? ctx.planner.list(collection) : [];
     const [habits, definitions, wins, sessions, hydration, books, goals, logs, projects, tasks, history, career, workouts] = await Promise.all([
@@ -41,8 +46,8 @@ export async function applyPlan(ctx, action, confirmed = false) {
     const observed = habits.filter(row => between(row.data));
     const done = observed.filter(row => row.status === 'concluido').length;
     const missed = observed.filter(row => row.status === 'nao_concluido').length;
-    const schedule = habitSummary(definitions, observed, start, ctx.today, ctx.zone);
-    const report = evolutionComparison({ goals,logs,projects,tasks,history,sessions,books,wins,career,workouts }, ctx.today, period ?? 'dia');
+    const schedule = habitSummary(definitions, observed, start, end, ctx.zone);
+    const report = evolutionComparison({ goals,logs,projects,tasks,history,sessions,books,wins,career,workouts }, end, period ?? 'dia');
     const productivity = report.current;
     const minutes = productivity.minutes;
     const water = hydration.filter(row => !row.archived && between(row.date)).reduce((s, row) => s + row.volume, 0);
@@ -57,13 +62,14 @@ export async function applyPlan(ctx, action, confirmed = false) {
         productivity.progress + ' lançamento(s) de progresso' : '') +
       (ctx.enabledModules.includes('projetos') ? ' · ' + productivity.projects + ' projeto(s) concluído(s) · ' +
         productivity.tasks + ' tarefa(s) concluída(s)' + (productivity.overdue ?
-          ' · ' + productivity.overdue + ' tarefa(s) hoje em atraso. Revise prioridades e dependências antes de reagendar.' : '') : '') +
+          ' · ' + productivity.overdue + ' tarefa(s) em atraso no fim do período. Revise prioridades e dependências antes de reagendar.' : '') : '') +
       (ctx.enabledModules.includes('estudos') ? ' · ' + productivity.career + ' registro(s) de carreira · ' +
         productivity.missed + ' dia(s) sem estudo informado(s)' : '') +
       (ctx.enabledModules.includes('fitness') ? (productivity.training ? ' · ' + productivity.trainingDays + ' dia(s) com treino realizado' : ' · Atividade Física sem registro no período') : '') +
       comparisonLines(report,ctx.enabledModules).map(line => ' · ' + line).join('');
+    if (action.previousDay) return end + ' · ' + summary;
     if (style === 'acolhedor') return 'Veja como foi o período. ' + summary;
-    if (style === 'detalhado') return start + ' a ' + ctx.today + ' — ' + summary;
+    if (style === 'detalhado') return start + ' a ' + end + ' — ' + summary;
     return summary;
   }
   if (action.type === 'resumo_hoje') {
