@@ -7,6 +7,10 @@ on:
       - '.github/workflows/testes-isolados.yml'
       - 'supabase/migrations/**'
       - 'test/integration/**'
+      - 'test/homologation-build*'
+      - 'test/preview.mjs'
+      - 'public/**'
+      - 'src/**'
   workflow_dispatch:
     inputs:
       supabase:

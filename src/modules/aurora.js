@@ -84,6 +84,8 @@ export function aurora(ctx, { quick = false } = {}) {
   });
   const editor = form(line(quick ? 'Captura rápida por texto ou ditado' : 'Comando', 'comando', 'text', 'required maxlength="1200"'), quick ? 'Registrar' : 'Enviar', async (data, node) => {
     resetConfirmation();
+    const address = /^(?<name>[^,:]+)[,:]\s*(?<command>.+)$/u.exec(data.comando.trim())?.groups;
+    if (address && normalize(address.name) === normalize(name)) data.comando = address.command;
     if (/^(adaptar|revisar) lembretes (?:de|dos) habitos$/.test(normalize(data.comando))) {
       const link = el('a', 'Revisar lembretes dos hábitos');
       link.href = '#aurora-config';
@@ -167,10 +169,14 @@ export function aurora(ctx, { quick = false } = {}) {
         (suggestedName ? ' Posso guiar você se disser “configurar ' + suggestedName + '”.' : '') +
         (ctx.personal.missing ? ' Área que você pediu: ' + ctx.personal.missing + '. Você pode dizer “criar área ' + ctx.personal.missing + '”.' : ''))
       : el('p', 'Experimente um comando.');
-    return card('Comandos da ' + name, conversation, el('p', 'A Aurora usa regras locais. A IA ainda não está integrada. Para falar, use o ditado do teclado do dispositivo e revise o texto antes de enviar.'),
-      el('p', 'Experimente “resumo de hoje”, “registrar hidratação 250 ml” “balanço semanal” ou “registrar reflexão: meu texto”.'),
-      el('p', 'Separe operações por ponto e vírgula. Exemplo: “registrar hidratação 250 ml; registrar despesa 25 reais: material”.'),
-      editor, reply, confirm, discard, button, history, settings,
+    const help = el('details');
+    help.append(el('summary','Exemplos de comandos e ditado'),conversation,
+      el('p','Use o ditado do teclado e revise o texto antes de enviar.'),
+      el('p','Experimente “resumo de hoje”, “registrar hidratação 250 ml”, “balanço semanal” ou “registrar reflexão: meu texto”.'),
+      el('p','Para reunir operações, separe cada comando por ponto e vírgula.'));
+    return card('Comandos da ' + name, editor, reply, confirm, discard,
+      el('p',name + ' interpreta comandos por regras locais. A integração com IA generativa está pendente.','muted'),
+      help, button, history, settings,
       ...(ctx.planner.canCommitMixed && ctx.userId ? [queueCard(ctx)] : []));
   }
   return card('Comandos da Aurora', el('p', 'A Aurora usa regras locais. A IA ainda não está integrada. Os comandos salvam alterações na sua conta.'),

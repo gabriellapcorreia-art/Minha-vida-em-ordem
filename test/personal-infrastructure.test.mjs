@@ -316,28 +316,47 @@ test('offline minimiza saúde e finanças e revoga a cópia ao trocar de conta',
   await assert.rejects(unlockOfflineVault(storage,password),/Nenhuma cópia/);
 });
 
-test('backup integral em partes valida titular e conjunto acima de 18 MiB antes de restaurar', async () => {
+test('backup integral em partes recupera fotos, documento e vínculo acima de 18 MiB', async () => {
   const ctx = backupFixture();
-  const {legacy} = await ctx.planner.exportLegacySnapshot();
-  for (const prefix of ['c','d','e']) legacy.conquistas.push({user_id:owner,foto_path:owner + '/' + prefix.repeat(36) + '.png'});
+  const snapshot = await ctx.planner.exportLegacySnapshot();
+  ctx.planner.exportLegacySnapshot = async () => snapshot;
+  for (const prefix of ['c','d']) snapshot.legacy.conquistas.push({user_id:owner,foto_path:owner + '/' + prefix.repeat(36) + '.png'});
+  const documentId = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
+  const path = owner + '/' + documentId + '/eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee.pdf';
+  snapshot.planner.records = {documentos:[{id:documentId,attachment:path}],medidas:[{photo:'documentos:' + documentId}]};
   const image = new Uint8Array(5 * 1024 * 1024);
   image.set([137,80,78,71,13,10,26,10]);
+  const pdf = new Uint8Array(image.length);
+  pdf.set([37,80,68,70,45]);
   const parts = new Map();
   const password = 'Senha fictícia segmentada';
+  ctx.store.workspaceDocumentUrl = async () => 'https://example.invalid/documento.pdf';
   const manifest = await exportFullSegments(ctx,password,(name,cipher) => parts.set(name,cipher),
-    async () => new Response(image,{headers:{'Content-Type':'image/png'}}));
+    async url => url.endsWith('.pdf') ? new Response(pdf,{headers:{'Content-Type':'application/pdf'}})
+      : new Response(image,{headers:{'Content-Type':'image/png'}}));
   assert.equal(parts.size,4);
   const restored = new Map();
-  ctx.store.restoreAttachment = async (_bucket,path,blob) => restored.set(path,blob.size);
-  ctx.planner.restoreFull = async (_planner,records) => ({added:records.conquistas.length});
+  ctx.store.restoreAttachment = async (_bucket,name,blob) => restored.set(name,blob.size);
+  ctx.store.restoreWorkspaceDocument = async (name,blob) => restored.set(name,blob.size);
+  ctx.store.reserveWorkspaceRestore = async name => assert.equal(name,path);
+  ctx.planner.list = async () => [];
+  let commits = 0;
+  ctx.planner.restoreFull = async (planner,records) => {
+    assert.deepEqual(JSON.parse(planner).records,snapshot.planner.records);
+    if (++commits === 1) throw new Error('Interrupção simulada entre anexos e registros');
+    return {added:commits === 2 ? records.conquistas.length : 0};
+  };
   const readPart = name => parts.get(name);
-  await assert.rejects(restoreFullSegments(ctx,manifest,password,readPart,5),/parte/);
   const first = [...parts.keys()][0];
+  await assert.rejects(restoreFullSegments(ctx,manifest,password,readPart,5),/parte/);
   await assert.rejects(restoreFullSegments(ctx,manifest,password,name => name === first ? undefined : readPart(name)),/parte/);
+  await assert.rejects(restoreFullSegments(ctx,manifest,password,name => name === first ? readPart(name).slice(0,-3) : readPart(name)),/inválido/);
   assert.equal(restored.size,0);
   const other = {...ctx,store:{...ctx.store,verifySession:async () => 'conta-diferente'}};
   await assert.rejects(restoreFullSegments(other,manifest,password,readPart),/outra conta/);
-  assert.deepEqual(await restoreFullSegments(ctx,manifest,password,readPart,4),{added:4});
+  await assert.rejects(restoreFullSegments(ctx,manifest,password,readPart,4),/Interrupção/);
+  assert.deepEqual(await restoreFullSegments(ctx,manifest,password,readPart,4),{added:3});
+  assert.deepEqual(await restoreFullSegments(ctx,manifest,password,readPart,4),{added:0});
   assert.equal(restored.size,4);
   for (const size of restored.values()) assert.equal(size,image.length);
 });

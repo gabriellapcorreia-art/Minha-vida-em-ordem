@@ -48,6 +48,9 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
   await login('a');
   await setup('Perfil A','Íris','oceano','escuro','direto','desligada',['Central financeira']);
   assert.equal(await page.locator('nav a[href="#filhos"]').count(),0);
+  assert.ok(await page.getByLabel('Comando',{exact:true}).evaluate(node => node.getBoundingClientRect().bottom <= innerHeight));
+  await command('Íris, como foi essa semana?');
+  await page.getByText(/min de estudo registrados/).waitFor();
   assert.equal(await page.locator('html').getAttribute('data-palette'),'oceano');
   await nav('inicio');
   await heading('Olá, Perfil A').waitFor();

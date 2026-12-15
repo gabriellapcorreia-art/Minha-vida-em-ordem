@@ -43,3 +43,5 @@ A revisão local usou viewport de 390 × 844 pontos, toque emulado, movimento re
 O pacote incorpora no service worker somente os arquivos estáticos da abertura offline. A instalação do cache não baixa páginas de login do Access nem respostas da API. A verificação de acesso no alias e nos endereços por hash continua sendo requisito do piloto.
 
 Quando o piloto de notificações for autorizado, `MVO_PUBLIC_VAPID_KEY` permite incluir a chave pública VAPID no pacote para inscrever o aparelho. Sem essa opção, a tela não oferece inscrição. A chave privada e o emissor agendado pertencem a um ambiente separado.
+
+O campo da Aurora aparece antes da ajuda. A usuária pode dizer o nome que escolheu para a assistente e pedir “como foi ontem?” ou “como foi essa semana?”. As respostas consultam os registros do período e usam regras locais. A ajuda expansível reúne exemplos e ditado.
