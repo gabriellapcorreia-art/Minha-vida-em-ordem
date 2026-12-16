@@ -150,6 +150,8 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
   await nav('personalizar');
   assert.equal(await page.getByLabel('Meta diária de água (ml)').inputValue(),'2000');
   await nav('inicio');
+  await heading(/Bo[ma] (dia|tarde|noite), Perfil C!/).waitFor();
+  await page.locator('#view [aria-busy=true]').waitFor({state:'detached'});
 
   assert.equal(await page.locator('html').getAttribute('data-palette'),'bosque');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);

@@ -164,7 +164,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     document.body.classList.toggle('reference-active',reference);
     document.body.classList.toggle('first-onboarding',setupRequired);
     byId('navigation').hidden = setupRequired;
-    sessionSettings.open = !reference;
+    if (view.dataset.route !== route) sessionSettings.open = !reference;
     view.dataset.route = route;
     const body = el('div', null, 'stack');
     body.setAttribute('aria-busy', 'true');
