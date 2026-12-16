@@ -525,3 +525,7 @@ A auditoria da galeria e o escopo comparado com o Manual Visual 1.0 estão em [A
 As capturas devem ser geradas a partir de uma extração limpa do commit de código, com `test/reference-captures.mjs` e manifesto contendo os hashes dos PNGs. A próxima etapa é receber aprovação visual expressa para as quatro telas. A validação física de teclado, ditado e VoiceOver continua pendente no iPhone.
 
 A revisão `31455b4` passou com 275 testes e integração HTTPS em Supabase descartável. O ZIP de revisão contém quatro PNGs gerados dessa revisão e um manifesto de hashes. A auditoria substitui as galerias anteriores como referência para a próxima aprovação. Após a decisão explícita da fundadora, registrar por tela os ajustes aprovados antes de aplicar o padrão aos outros módulos. [GitHub Actions](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/49801644672)
+
+### Refinamento visual das quatro referências
+
+A aprovação concedida refere-se à estrutura. A navegação principal fica fora da configuração inicial e a sessão passa pelas configurações compactas nas quatro referências. Início mostra a agenda em ordem cronológica, horários, categorias, acesso a lembretes e atalhos de água. Aurora exibe confirmações e resumos estruturados no processamento local. Hábitos usa o título Meus rituais e recolhe a edição por hábito. A galeria desta rodada inclui estados preenchidos e vazios. A expansão ainda aguarda aprovação visual definitiva.

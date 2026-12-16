@@ -40,6 +40,6 @@ export async function verifyDailyWeek(first, second, store, today, refresh) {
 
   await run(sunday, 'corrigir hidratação: 250 ml para 400 ml | ' + days[1]);
   const weekly = await applyPlan(context(sunday, second), { type: 'balanco', period: 'semanal' });
-  assert.match(weekly, /3 hábito\(s\) concluído\(s\) · 1 não realizado\(s\).*1400 ml registrados/);
+  assert.match(weekly, /3 hábitos concluídos · 1 não realizado.*1400 ml registrados/);
   assert.equal((await store.list('agenda')).filter(row => row.serie_id).length, 5);
 }

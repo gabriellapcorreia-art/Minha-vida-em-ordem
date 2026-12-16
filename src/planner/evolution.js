@@ -84,14 +84,15 @@ export function evolutionComparison(data, today, period) {
 
 export function comparisonLines(report, enabled) {
   const { previous } = report;
+  const count = (number,singular,plural) => number + ' ' + (number === 1 ? singular : plural);
   const observed = [
-    ['metas','Metas',previous.achieved + ' concluída(s), ' + previous.progress + ' registro(s) de progresso',previous.achieved + previous.progress],
-    ['projetos','Projetos',previous.projects + ' concluído(s), ' + previous.tasks + ' tarefa(s) concluída(s)',previous.projects + previous.tasks],
-    ['estudos','Estudos',previous.minutes + ' min, ' + previous.missed + ' dia(s) sem estudo informado(s)',previous.sessions + previous.missed],
-    ['estudos','Carreira',previous.career + ' registro(s)',previous.career],
-    ['biblioteca','Biblioteca',previous.books + ' livro(s) concluído(s)',previous.books],
-    ['fitness','Atividade Física',previous.trainingDays + ' dia(s) com treino realizado',previous.training],
-    ['conquistas','Conquistas',previous.wins + ' conquista(s)',previous.wins],
+    ['metas','Metas',count(previous.achieved,'concluída','concluídas') + ', ' + count(previous.progress,'registro de progresso','registros de progresso'),previous.achieved + previous.progress],
+    ['projetos','Projetos',count(previous.projects,'concluído','concluídos') + ', ' + count(previous.tasks,'tarefa concluída','tarefas concluídas'),previous.projects + previous.tasks],
+    ['estudos','Estudos',previous.minutes + ' min, ' + count(previous.missed,'dia sem estudo informado','dias sem estudo informados'),previous.sessions + previous.missed],
+    ['estudos','Carreira',count(previous.career,'registro','registros'),previous.career],
+    ['biblioteca','Biblioteca',count(previous.books,'livro concluído','livros concluídos'),previous.books],
+    ['fitness','Atividade Física',count(previous.trainingDays,'dia com treino realizado','dias com treino realizado'),previous.training],
+    ['conquistas','Conquistas',count(previous.wins,'conquista','conquistas'),previous.wins],
   ].filter(([route]) => enabled.includes(route));
   return observed.map(([,label,summary,evidence]) => label + ' no período anterior: ' +
     (evidence ? summary : 'sem registros para comparação'));

@@ -178,7 +178,7 @@ test('uma semana de registros fictícios produz saldos de hidratação e hábito
   const daily = await applyPlan({ ...ctx, today: week[6] }, { type: 'resumo_hoje' });
   const weekly = await applyPlan({ ...ctx, today: week[6] }, { type: 'balanco', period: 'semanal' });
   assert.match(daily, /0 ml registrados · Hábitos sem registro/);
-  assert.match(weekly, /1 hábito\(s\) concluído\(s\) · 1 não realizado\(s\).*1350 ml registrados/);
+  assert.match(weekly, /1 hábito concluído · 1 não realizado.*1350 ml registrados/);
 });
 
 test('reagendar e arquivar série conserva ocorrência civil e não toca exceção individual', async () => {

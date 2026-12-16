@@ -164,7 +164,8 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   await variant.goto('https://app.example.invalid/#compras');
   await variant.getByRole('heading', { name: 'Visão geral' }).waitFor();
   assert.equal(await variant.title(), 'Agenda da equipe');
-  await variant.getByRole('link', { name: 'Equipe Exemplo' }).waitFor();
+  assert.equal(await variant.locator('#brand-name').textContent(),'Equipe Exemplo');
+  assert.equal(await variant.locator('.masthead .brand').isVisible(),false);
   assert.equal(await variant.locator('nav a[href="#compras"]').count(), 0);
   await openArea(variant,'perfil');
   await variant.getByLabel('Fuso horário').waitFor();

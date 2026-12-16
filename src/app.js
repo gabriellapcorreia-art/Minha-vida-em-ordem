@@ -126,7 +126,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     const today = dayInZone(new Date(), zone);
     const heading = el('header', null, 'hero');
     const displayName = personal.nickname || profile.nome_exibicao;
-    const headingText = route === 'inicio' && displayName ? 'Olá, ' + displayName : route === 'habitos' ? 'Meus rituais' : label;
+    const headingText = route === 'inicio' && displayName ? 'Olá, ' + displayName : route === 'inicio' && personal.configured ? 'Seu dia' : route === 'habitos' ? 'Meus rituais' : label;
     const title = el('h1', headingText);
     title.tabIndex = -1;
     heading.append(title);

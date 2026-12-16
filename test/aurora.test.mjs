@@ -107,3 +107,19 @@ test('Aurora reconhece retrospectivas informais e ancora ontem na data da conta'
   assert.match(answer,/2026-12-31.*250 ml/);
   assert.doesNotMatch(answer,/400 ml/);
 });
+
+
+test('Aurora pluraliza os totais do dia com base nos registros existentes', async () => {
+  const ctx = {today:'2027-03-04',zone:'UTC',enabledModules:['agenda','habitos','checklists'],
+    planner:{list:async () => []}};
+  const lists = {agenda:[{inicio:'2027-03-04T09:00:00Z',status:'agendado'}],
+    habitos_registros:[{data:'2027-03-04',status:'concluido'}]};
+  ctx.store = {list:async name => lists[name] ?? []};
+  const action = interpretPlan('resumo de hoje');
+  const singular = await applyPlan(ctx,action);
+  assert.match(singular,/1 compromisso hoje.*1 hábito concluído.*0 itens marcados/);
+  lists.agenda.push({inicio:'2027-03-04T10:00:00Z',status:'concluido'});
+  const plural = await applyPlan(ctx,action);
+  assert.match(plural,/2 compromissos hoje/);
+  assert.doesNotMatch(plural,/\((?:s|ns)\)/);
+});

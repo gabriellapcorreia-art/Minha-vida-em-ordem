@@ -108,6 +108,8 @@ try {
   await accountAction(page,'Sair');
   await enter('b');
   await configure('');
+  await visit('inicio');
+  await visit('aurora');
   await capture('02-aurora-vazia','aurora');
   await visit('inicio');
   await page.getByText('Sem compromisso registrado para hoje.',{exact:true}).waitFor();

@@ -570,3 +570,17 @@ input, textarea, select, button { border-radius: var(--radius-control); }
 .ritual-groups .entry > details summary { font-size: .75rem; }
 .constancy-grid button { border-color: transparent; border-radius: .6rem; background: var(--bg); }
 .constancy-grid button[aria-current=date] { border-color: var(--accent); }
+.reference-workspace .entry input[type=checkbox] {
+  appearance: none; position: relative; display: inline-grid; place-items: center; flex: none;
+  width: 1.25rem; height: 1.25rem; margin: .1rem .45rem .1rem .1rem; padding: 0;
+  border: 1.5px solid var(--accent); border-radius: .38rem; background: var(--paper);
+}
+.reference-workspace .entry input[type=checkbox]:checked { background: var(--accent); }
+.reference-workspace .entry input[type=checkbox]:checked::after {
+  content: ''; width: .52rem; height: .3rem; border: solid var(--on-accent);
+  border-width: 0 0 2px 2px; transform: translateY(-.05rem) rotate(-45deg);
+}
+.first-onboarding .onboarding-reference progress { appearance: none; height: .35rem; border: 0; background: var(--soft); border-radius: 1rem; overflow: hidden; }
+.first-onboarding .onboarding-reference progress::-webkit-progress-bar { background: var(--soft); }
+.first-onboarding .onboarding-reference progress::-webkit-progress-value { background: var(--accent); border-radius: 1rem; }
+.first-onboarding .onboarding-reference progress::-moz-progress-bar { background: var(--accent); }
