@@ -19,6 +19,14 @@ const paths = {
   beleza:'M12 3v18 M3 12h18 M6 6l12 12 M18 6L6 18', casa:'M3 10l9-7 9 7v10H3z M9 20v-7h6v7',
   documentos:'M6 3h8l4 4v14H6z M14 3v5h4 M9 12h6 M9 16h6',
   conquistas:'M6 4h12v5a6 6 0 01-12 0z M12 15v5 M8 20h8 M6 6H3v2a4 4 0 004 4 M18 6h3v2a4 4 0 01-4 4',
+  pessoal:'M4 4h13v16H4z M7 8h7 M7 12h7 M7 16h4 M19 8h2v12h-2',
+  espiritualidade:'M3 17c2-5 5-7 9-7s7 2 9 7c-5 3-13 3-18 0z M12 5V3 M6 7L4 5 M18 7l2-2',
+  social:'M8 10a3 3 0 100-6 3 3 0 000 6z M17 11a3 3 0 100-6 3 3 0 000 6z M2 20v-2a6 6 0 0112 0v2 M16 14a5 5 0 016 5v1',
+  viagens:'M5 8h14v12H5z M9 8V5h6v3 M9 12v4 M15 12v4',
+  desejos:'M12 3l2.7 5.7 6.3.8-4.6 4.4 1.1 6.1-5.5-3-5.5 3 1.1-6.1L3 9.5l6.3-.8z',
+  backup:'M4 15v5h16v-5 M12 3v12 M7 10l5 5 5-5',
+  notas:'M5 4h14v11l-5 5H5z M14 20v-5h5 M8 8h7 M8 11h6',
+  'aurora-config':'M4 6h16 M4 12h16 M4 18h16 M8 4v4 M15 10v4 M10 16v4',
   outros:'M4 12l8-8 8 8-8 8z',
 };
 export function icon(name) {
