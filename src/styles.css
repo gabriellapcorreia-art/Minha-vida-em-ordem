@@ -520,3 +520,6 @@ input, textarea, select, button { border-radius: var(--radius-control); }
 .ritual-bento > .card { padding: .85rem; min-width: 0; }
 .ritual-bento h2 { font-size: 1.15rem; }
 .ritual-bento p { font-size: .85rem; }
+.onboarding-reference .module-picker { max-block-size: min(34dvh,20rem); }
+.onboarding-actions { gap: .3rem; }
+.onboarding-actions button { padding-inline: .6rem; font-size: .85rem; }

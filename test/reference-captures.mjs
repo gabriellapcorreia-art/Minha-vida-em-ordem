@@ -60,6 +60,9 @@ try {
   await button('Evolução').click();
   await page.locator('.module-picker').evaluate(node => { node.scrollTop = 0; });
   await capture('03-personalizacao','personalizar');
+  const nextBounds = await button('Próxima etapa').boundingBox();
+  const barBounds = await page.locator('.tab-bar').boundingBox();
+  assert.ok(nextBounds.y + nextBounds.height <= barBounds.y,'CTA do onboarding encoberta pela navegação');
   await button('Próxima etapa').click();
   await page.getByLabel('Paleta').selectOption('rose');
   await page.getByLabel('Tema').selectOption('claro');
