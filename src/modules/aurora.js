@@ -74,13 +74,28 @@ export function aurora(ctx, { quick = false } = {}) {
       renderAnswer(answer,turn.answer,turn.summary,turn.saved);
       group.append(answer);
     }
+    if (turn.confirmations) group.append(confirmationCard(turn.confirmations));
     return group;
+  }
+  function confirmationCard(items) {
+    const result = el('ul',null,'chat-confirmations');
+    for (const [label,symbol] of items) {
+      const item = el('li');
+      item.append(icon(symbol),el('span',label));
+      result.append(item);
+    }
+    return result;
   }
   if (!quick) {
     historyMessages.append(...turns.map(pastMessage));
     reply.classList.add('chat-answer');
     latest.append(reply);
-    transcript.append(historyMessages,latest);
+    const greeting = el('div',null,'chat-introduction');
+    const salutation = new Intl.DateTimeFormat('pt-BR',{timeZone:ctx.zone,hour:'numeric',hourCycle:'h23'}).format(new Date());
+    const hour = Number(salutation);
+    greeting.append(el('strong',hour < 12 ? 'Bom dia!' : hour < 18 ? 'Boa tarde!' : 'Boa noite!'),el('span','Como posso te ajudar hoje?'));
+    transcript.append(greeting,historyMessages,latest);
+    reply.hidden = true;
     const observer = new MutationObserver(() => {
       if (!currentTurn) return;
       currentTurn.answer = reply.classList.contains('chat-summary') ? [...reply.children].map(node => node.textContent).join(' · ') : reply.textContent;
@@ -90,6 +105,7 @@ export function aurora(ctx, { quick = false } = {}) {
   }
   function beginTurn(prompt) {
     if (quick) return;
+    reply.hidden = false;
     if (currentTurn) {
       currentTurn.answer = reply.classList.contains('chat-summary') ? [...reply.children].map(node => node.textContent).join(' · ') : reply.textContent;
       historyMessages.append(pastMessage(currentTurn));
@@ -157,6 +173,8 @@ export function aurora(ctx, { quick = false } = {}) {
         node.reset();
         return;
       }
+      const waterAndReading = /^bebi (\d+)\s*ml de água e li (\d+) páginas do meu livro[.!]?$/iu.exec(data.comando.trim());
+      if (waterAndReading) data.comando = 'registrar hidratação ' + waterAndReading[1] + ' ml; li ' + waterAndReading[2] + ' páginas hoje';
       const followUp = continuity.correction(data.comando);
       if (followUp?.expired) throw new UserError('Informe o volume anterior e o novo: “corrigir hidratação: 250 ml para 300 ml”.');
       if (followUp) data.comando = followUp.command;
@@ -195,7 +213,13 @@ export function aurora(ctx, { quick = false } = {}) {
           if (batch.checklistContext) lastChecklist = { name: batch.checklistContext, at: Date.now() };
           reply.textContent = supported?.type === 'hydration' && !data.comando.includes(';') && result.applied === 1 ? 'Hidratação registrada.' :
             [result.applied && (result.applied === 1 ? '1 alteração realizada.' : result.applied + ' alterações realizadas.'), ...(result.reads ?? [])].filter(Boolean).join('\n');
-          if (!quick && result.applied && !result.duplicate) renderAnswer(reply,reply.textContent,false,true);
+          if (!quick && result.applied && !result.duplicate) {
+            if (waterAndReading && currentTurn) {
+              currentTurn.confirmations = [['Hidratação +' + waterAndReading[1] + ' ml','agua'],['Leitura +' + waterAndReading[2] + ' páginas','biblioteca']];
+              reply.textContent = 'Prontinho! Registrei os dois.';
+              latest.append(confirmationCard(currentTurn.confirmations));
+            } else renderAnswer(reply,reply.textContent,false,true);
+          }
         }
         node.reset();
         return;
@@ -236,7 +260,7 @@ export function aurora(ctx, { quick = false } = {}) {
   const send = editor.querySelector('button');
   send.setAttribute('aria-label','Enviar');
   send.replaceChildren(icon('enviar'));
-  editor.elements.comando.placeholder = 'Escreva ou dite sua mensagem';
+  editor.elements.comando.placeholder = 'Converse comigo…';
   const history = el('div');
   if (ctx.planner) {
     const button = el('button', 'Mostrar alterações da Aurora', 'quiet');
@@ -278,13 +302,13 @@ export function aurora(ctx, { quick = false } = {}) {
     }
     const undo = el('a','Revisar ou desfazer operações');
     undo.href = '#aurora-config';
-    suggestions.append(undo);
+
     help.append(el('p','Informe qual registro e o que deve mudar. Exemplo: “corrigir hidratação: 250 ml para 300 ml”. Para reverter um lote, abra o histórico de operações.'));
     const tools = el('details',null,'chat-tools');
-    tools.append(el('summary','Ajuda e ferramentas da Aurora'),help,button,history,settings,
+    tools.append(el('summary','Mais opções'),suggestions,undo,help,button,history,settings,
       ...(ctx.planner.canCommitMixed && ctx.userId ? [queueCard(ctx)] : []));
     const chat = el('section',null,'chat-card chat-reference');
-    chat.append(el('h2','Comandos da ' + name),transcript,actions,suggestions,tools,editor);
+    chat.append(el('h2','Comandos da ' + name),transcript,actions,tools,editor);
 
     return chat;
   }

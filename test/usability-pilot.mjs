@@ -29,9 +29,8 @@ try {
     await button('Entrar').click();
     await type(field('Nome ou apelido'), 'Perfil fictício');
     await button('Próxima etapa').click();
-    await button('Central financeira').click();
-    await button('Fitness').click();
-    await button('Configurar Aurora').click();
+    await button('Finanças').click();
+    await button('Vida saudável').click();
     await button('Próxima etapa').click();
     await page.getByLabel('Paleta').selectOption('oceano');
     await button('Próxima etapa').click();

@@ -150,6 +150,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
         heading.append(avatar);
       }
     }
+    if (route === 'habitos') heading.append(el('p','Pequenas escolhas, grandes mudanças.','context-date'));
     if (route === 'aurora') {
       heading.classList.add('assistant-heading');
       const symbol = el('span',null,'brand-mark assistant-avatar');
@@ -243,10 +244,12 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
         else favorites.add(key);
         return saveExperience({...personal,favorites:[...favorites]});
       },
-      setWaterShortcuts: values => {
+      setWaterShortcuts: (values,goal) => {
         const waterShortcuts = [...new Set(values.filter(value => value !== '').map(Number))];
         if (waterShortcuts.some(value => !Number.isInteger(value) || value < 1 || value > 10000)) throw new UserError('Use volumes inteiros entre 1 e 10.000 ml.');
-        return saveExperience({...personal,waterShortcuts});
+        const waterGoal = goal ? Number(goal) : null;
+        if (waterGoal !== null && (!Number.isInteger(waterGoal) || waterGoal < 1 || waterGoal > 10000)) throw new UserError('Informe uma meta inteira entre 1 e 10.000 ml.');
+        return saveExperience({...personal,waterShortcuts,waterGoal});
       },
       setAgendaColor: (category,color) => {
         if (!personal.configured || !/^#[\da-f]{6}$/i.test(color) || !category || category.length > 80) throw new UserError('Confira a categoria e a cor.');

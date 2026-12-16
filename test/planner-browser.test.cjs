@@ -51,6 +51,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await page.getByText('Adicionar hábito',{exact:true}).click();
   await field('Nome').fill('Alongamento');
   await click('Criar hábito');
+  await page.locator('.ritual-period[data-period=manha] > summary').click();
   await field('Alongamento').waitFor();
   await nav('agenda', 'Novo compromisso');
   await field('Título').fill('Rotina na agenda');
@@ -350,15 +351,18 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await page.getByText(/sem registro · .* não programado/).waitFor();
   await heading('Estudos por semana').waitFor();
   await heading('Projetos no período').waitFor();
-  await nav('inicio', 'Hidratação');
+  await nav('inicio', 'Visão geral');
   assert.ok(await page.locator('#view form').evaluateAll(forms => forms.length > 0 &&
     forms.every(form => form.closest('details:not([open])'))));
+  await page.locator('.manual-home-metrics a').filter({hasText:'Água'}).click();
   const water = box('Hidratação');
+  await water.getByText('Opções de hidratação',{exact:true}).click();
   await water.getByText('Adicionar água',{exact:true}).click();
   await water.getByLabel('Quantidade de água (ml)').fill('275');
   await click('Registrar água',water);
   await page.locator('#status').getByText('Hidratação registrada.',{exact:true}).waitFor();
 
+  await nav('inicio', 'Visão geral');
   await page.getByText('Ideias e reflexões',{exact:true}).click();
   await page.getByRole('link',{name:'Abrir registro pessoal',exact:true}).waitFor();
   await field('Intenção da manhã').fill('Intenção fictícia');

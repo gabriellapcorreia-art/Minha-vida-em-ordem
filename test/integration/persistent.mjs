@@ -1119,7 +1119,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await page.getByRole('heading',{name:'Pausa móvel fictícia',exact:true}).waitFor();
     assert.ok((await otherDevice.list('ajustescontas')).some(row => row.name === 'Pausa móvel fictícia' && row.action === 'pausar'));
     await openArea(page,'aurora');
-    await page.getByText('Ajuda e ferramentas da Aurora',{exact:true}).click();
+    await page.getByText('Mais opções',{exact:true}).click();
     const offline = page.getByRole('heading',{name:'Fila de comandos offline',exact:true}).locator('..');
     const unlockOffline = async password => {
       await offline.getByLabel('Senha da fila neste aparelho').fill(password);
@@ -1251,7 +1251,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await page.reload();
     await page.getByRole('heading', { name: /Bo[ma] (dia|tarde|noite), Perfil sincronizado!/ }).waitFor({ timeout: 10000 });
     await openArea(page,'aurora');
-    await page.getByText('Ajuda e ferramentas da Aurora',{exact:true}).click();
+    await page.getByText('Mais opções',{exact:true}).click();
     await unlockOffline(queuePassword);
     await offline.getByRole('button',{name:'Revisar para sincronizar',exact:true}).click();
     await offline.getByRole('button',{name:'Confirmar envio',exact:true}).click();

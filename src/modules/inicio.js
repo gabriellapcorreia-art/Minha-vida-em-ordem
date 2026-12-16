@@ -2,7 +2,7 @@ import { habitSummary } from '../planner/evolution.js';
 import { materializeAgenda } from '../planner/agenda-rules.js';
 import { habitReminderOccurs } from '../planner/habit-reminders.js';
 import { aurora } from './aurora.js';
-import { dailyProgress, dailyTile, waterTile } from './daily-widgets.js';
+import { dailyTile, waterProgress } from './daily-widgets.js';
 import { icon } from '../icons.js';
 import { run } from '../ui.js';
 import { area, editor, entry } from '../planner/fields.js';
@@ -46,11 +46,12 @@ export async function home(ctx) {
     link.append(el('small',detail));
     grid.append(link);
   }
+  let personalShortcut;
   if (ctx.planner && ctx.enabledModules.includes('saude') &&
       (ctx.profile?.preferencias?.bowelShortcut ?? (await ctx.planner.list('experience'))[0]?.bowelShortcut)) {
     const link = el('a','Abrir registro pessoal');
     link.href = '#saude';
-    grid.append(card('Registro pessoal',link));
+    personalShortcut = card('Registro pessoal',link);
   }
   if (ctx.planner) {
     const [tasks, goals, hydration, wins, rituals, reminders, lists, marks, treatments, encounters, inbox, reminderMarks, checklistLists] = await Promise.all([
@@ -62,7 +63,7 @@ export async function home(ctx) {
       'Comece pelo que importa para você hoje.',
       'Um passo de cada vez também é progresso.',
       'Organize o dia deixando espaço para descansar.',
-      'Reserve um momento para reconhecer o que já fez.',
+      'Torne-se a mulher que você prometeu ser.',
     ];
     const phrase = lines[Math.floor(Date.parse(today + 'T00:00Z') / 86400000) % lines.length];
     const now = rituals.find(row => row.date === today);
@@ -94,6 +95,13 @@ export async function home(ctx) {
         frequency: source.recurring ?? 'nenhuma' }, today, reminderMarks);
     });
     const details = el('div',null,'grid daily-grid');
+    const metrics = el('div',null,'manual-home-metrics');
+    const metric = (name,route,symbol,value) => {
+      const link = shortcut(name,route);
+      link.prepend(icon(symbol));
+      link.append(el('span',value));
+      metrics.append(link);
+    };
     const running = ctx.enabledModules.includes.bind(ctx.enabledModules);
     if (running('agenda')) {
       const todayAgenda = list(todayEvents.slice(0,5),'Sem compromisso registrado para hoje.',row => {
@@ -105,22 +113,18 @@ export async function home(ctx) {
         li.append(time,event);
         return li;
       });
-      const agenda = card('Meu dia',todayAgenda,shortcut('Ver agenda','agenda'));
+      const agenda = card('Meu dia',todayAgenda);
       agenda.classList.add('manual-home-agenda');
+      agenda.querySelector('h2').replaceChildren(shortcut('Meu dia','agenda'));
       details.append(agenda);
     }
     if (running('habitos')) {
       const habitsToday = habitSummary(habits,records,today,today,zone);
       const scheduled = habitsToday.concluido + habitsToday.nao_concluido + habitsToday.nao_registrado;
-      const gauge = dailyProgress(habitsToday.concluido,scheduled,'Hábitos concluídos hoje');
-      const habitTile = dailyTile('Hábitos','habitos',el('p',scheduled ? habitsToday.concluido + ' de ' + scheduled + ' concluídos' : 'Sem hábitos programados hoje'),
-        ...(scheduled ? [gauge,el('p',habitsToday.nao_registrado + ' sem registro · ' + habitsToday.nao_concluido + ' não realizados','muted')] : []),
-        shortcut('Ver hábitos','habitos'));
-      habitTile.classList.add('manual-home-habits');
-      details.append(habitTile);
+      metric('Hábitos','habitos','habitos',scheduled ? habitsToday.concluido + '/' + scheduled : 'Sem programação');
     }
     if (running('fitness')) {
-      details.append(waterTile(ctx,hydration));
+      metric('Água',running('habitos') ? 'habitos' : 'fitness','agua',waterProgress(ctx,hydration).label);
     }
     if (running('projetos')) details.append(dailyTile('Prioridades','metas',textualList(priorities,
       'Nenhuma tarefa com prazo até hoje.',row => row.name + ' · ' + row.deadline),shortcut('Ver projetos','projetos')));
@@ -155,7 +159,17 @@ export async function home(ctx) {
     quickEntry.append(el('summary','Captura rápida'),aurora(ctx,{quick:true}));
     const dashboard = el('section',null,'bento-dashboard');
     dashboard.setAttribute('aria-label','Visão do dia');
-    dashboard.append(thought,assist,details,grid,quickEntry,more);
+    const agenda = details.querySelector('.manual-home-agenda');
+    const extras = el('details',null,'home-more');
+    extras.append(el('summary','Prioridades, lembretes e atalhos'),details);
+    if (!favorites.length) extras.append(grid);
+    dashboard.append(thought,assist);
+    if (agenda) dashboard.append(agenda);
+    if (metrics.childElementCount) dashboard.append(metrics);
+    if (details.childElementCount || grid.childElementCount) dashboard.append(extras);
+    if (favorites.length && grid.childElementCount) dashboard.append(grid);
+    if (personalShortcut) dashboard.append(personalShortcut);
+    dashboard.append(quickEntry,more);
     return dashboard;
   }
   return grid.childElementCount ? grid : el('p', 'Nenhum módulo adicional disponível.', 'muted');

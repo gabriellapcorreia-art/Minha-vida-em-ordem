@@ -7,6 +7,8 @@ import { statusLabels } from '../domain.js';
 import { el, form, card, list, edit, values, required, checkbox } from '../ui.js';
 import { name, category, line, optional, sorted, newest, brDay, entry } from './fields.js';
 
+const openPeriods = new WeakMap();
+
 export async function habits(ctx) {
   const { store: db, today, zone, saved, date, dateChanged } = ctx;
   const [rows, registrations] = await Promise.all([db.list('habitos'), db.list('habitos_registros')]);
@@ -57,7 +59,7 @@ export async function habits(ctx) {
     node.append(checkbox(row.nome, status === 'concluido', async checked => {
       await db.record(row.id, date, checked ? 'concluido' : 'nao_concluido');
       await saved('Checklist atualizado.');
-    }), el('p', [statusLabels[status], periods[row.periodo], row.horario?.slice(0, 5), row.categoria].filter(Boolean).join(' · '), 'muted'),
+    }), el('p', [statusLabels[status], row.horario?.slice(0, 5), row.categoria].filter(Boolean).join(' · '), 'muted'),
     );
     const actions = el('div',null,'habit-actions');
     actions.append(edit('Mudar situação do dia',editorStatus),edit('Editar hábito',editor(row)));
@@ -84,18 +86,30 @@ export async function habits(ctx) {
     calls.append(link);
   }
   const progressLabel = total ? Math.round(100 * counts.concluido / total) + '% · ' + counts.concluido + ' de ' + total + ' hábitos' : 'Progresso do dia';
-  const progress = card(progressLabel,
-    el('p','Checklist de ' + brDay(date)),dailyProgress(counts.concluido,total,'Hábitos concluídos no dia'),
-    el('p',total ? counts.concluido + ' realizados · ' + counts.nao_registrado + ' sem registro' : 'Sem hábitos programados neste dia.'));
+  const progress = card(progressLabel,el('p',date === today ? 'Progresso de hoje' : 'Progresso de ' + brDay(date)),
+    dailyProgress(counts.concluido,total,'Hábitos concluídos no dia'));
+  if (!total) progress.append(el('p','Sem hábitos programados neste dia.'));
   progress.classList.add('ritual-overview');
   const sections = el('div',null,'ritual-groups');
+  const expanded = openPeriods.get(db) ?? new Set();
+  openPeriods.set(db,expanded);
   for (const [key,label] of Object.entries(periods)) {
     const entries = active.filter(row => (Object.hasOwn(periods,row.periodo) ? row.periodo : 'livre') === key);
     if (!entries.length) continue;
-    const eligible = entries.filter(row => registered.has(row.id) || habitScheduled(row,date,zone));
+    const eligible = entries.filter(row => {
+      const status = registered.get(row.id);
+      return status ? status !== 'nao_programado' : habitScheduled(row,date,zone);
+    });
     const done = eligible.filter(row => registered.get(row.id) === 'concluido').length;
-    const period = card(key === 'tarde' ? 'Durante o dia' : label,list(entries,'',renderHabit));
-    if (eligible.length) period.querySelector('h2').append(el('span',done + '/' + eligible.length,'ritual-period-count'));
+    const period = el('details',null,'ritual-period');
+    period.dataset.period = key;
+    period.open = expanded.has(key);
+    period.ontoggle = () => period.open ? expanded.add(key) : expanded.delete(key);
+    const title = el('strong',key === 'tarde' ? 'Durante o dia' : label);
+    if (eligible.length) title.append(el('span',done + '/' + eligible.length,'ritual-period-count'));
+    const summary = el('summary');
+    summary.append(title,el('span',entries.slice(0,3).map(row => row.nome).join(' • '),'ritual-period-names'));
+    period.append(summary,list(entries,'',renderHabit));
     sections.append(period);
   }
   const hydration = ctx.planner && ctx.enabledModules.includes('fitness')

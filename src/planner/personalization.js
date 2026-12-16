@@ -3,20 +3,55 @@ import { el, card, run, list, required } from '../ui.js';
 import { line, select, area, editor, editForm, entry } from './fields.js';
 import { activity, fixedRoutes, palettes, starter, styles, themes } from './experience.js';
 
+const lifeGroups = [
+  ['Minha rotina','agenda',['agenda','habitos','checklists','lembretes','casa','compras']],
+  ['Autocuidado','beleza',['beleza','pessoal']],
+  ['Finanças','financeiro',['financeiro']],
+  ['Carreira e estudos','estudos',['estudos','biblioteca']],
+  ['Família','filhos',['filhos','relacionamentos']],
+  ['Vida saudável','fitness',['fitness','saude']],
+  ['Espiritualidade','espiritualidade',['espiritualidade']],
+  ['Metas e sonhos','metas',['metas','projetos','evolucao','conquistas','viagens']],
+];
+
+function groupPicker(catalog, chosen) {
+  const grid = el('div',null,'manual-life-groups');
+  grid.setAttribute('role','group');
+  grid.setAttribute('aria-label','Áreas da vida');
+  for (const [label,symbol,keys] of lifeGroups) {
+    const modules = keys.filter(key => catalog.has(key));
+    if (!modules.length) continue;
+    const tile = el('button',null,'manual-life-tile');
+    tile.type = 'button';
+    tile.append(icon(symbol),el('span',label));
+    const refresh = () => {
+      const selected = modules.filter(key => chosen.has(key)).length;
+      tile.setAttribute('aria-pressed',selected === modules.length ? 'true' : selected ? 'mixed' : 'false');
+    };
+    tile.onclick = () => {
+      const remove = tile.getAttribute('aria-pressed') === 'true';
+      for (const key of modules) remove ? chosen.delete(key) : chosen.add(key);
+      refresh();
+    };
+    refresh();
+    grid.append(tile);
+  }
+  return grid;
+}
+
 export function personalization(ctx) {
   const profile = ctx.personal;
   const chosen = new Set(profile.configured ? profile.enabled : starter.filter(key => ctx.moduleCatalog.has(key)));
   const grid = el('div', null, 'grid module-picker');
   for (const [key, name] of ctx.moduleCatalog) {
-    if (fixedRoutes.includes(key)) continue;
-    const section = profile.configured ? el('section',null,'entry') : null;
+    if (!profile.configured || fixedRoutes.includes(key)) continue;
+    const section = el('section',null,'entry');
     const title = ctx.moduleLabels[key] || name;
     const toggle = el('button', '', 'quiet');
     toggle.type = 'button';
     toggle.setAttribute('aria-label', title);
     const state = () => {
-      if (section) toggle.textContent = chosen.has(key) ? 'Selecionado' : 'Adicionar';
-      else toggle.replaceChildren(icon(key),el('span',title),...(chosen.has(key) ? [icon('habitos')] : []));
+      toggle.textContent = chosen.has(key) ? 'Selecionado' : 'Adicionar';
       toggle.setAttribute('aria-pressed', String(chosen.has(key)));
     };
     toggle.onclick = () => {
@@ -25,9 +60,8 @@ export function personalization(ctx) {
       state();
     };
     state();
-    if (section) section.append(el('h3',title),toggle);
-    else toggle.classList.add('onboarding-tile');
-    grid.append(section ?? toggle);
+    section.append(el('h3',title),toggle);
+    grid.append(section);
   }
   const identity = editor(
     line('Nome ou apelido', 'nickname', 'text', 'maxlength="60"') +
@@ -39,23 +73,18 @@ export function personalization(ctx) {
       ...data, nickname: data.nickname.trim(), assistant: required(data.assistant), enabled: [...chosen], configured: true,
     }, !profile.configured));
   const missing = identity.elements.missing.closest('label');
-  identity.insertBefore(grid, missing);
-  if (!profile.configured) {
-    grid.setAttribute('role','group');
-    grid.setAttribute('aria-label','Áreas disponíveis');
-    grid.tabIndex = 0;
-    configureSteps(identity,grid);
-  }
+  if (profile.configured) identity.insertBefore(grid,missing);
+  else configureSteps(identity,groupPicker(ctx.moduleCatalog,chosen));
   const groups = [card(profile.configured ? 'Sua experiência' : 'Comece pelo que faz sentido para você',
     identity)];
   if (!profile.configured) groups[0].classList.add('onboarding-reference');
   if (profile.configured) {
     if (profile.enabled.includes('fitness')) {
       const presets = profile.waterShortcuts ?? [];
-      const fields = [1,2,3].map(slot => line('Atalho ' + slot + ' (ml)','volume' + slot,'number','min="1" max="10000" step="1"')).join('');
+      const fields = line('Meta diária de água (ml)','waterGoal','number','min="1" max="10000" step="1"') + [1,2,3].map(slot => line('Atalho ' + slot + ' (ml)','volume' + slot,'number','min="1" max="10000" step="1"')).join('');
       groups.push(card('Atalhos de hidratação',editor(fields,'Salvar atalhos de água',
-        {volume1:presets[0],volume2:presets[1],volume3:presets[2]},data =>
-          ctx.setWaterShortcuts([data.volume1,data.volume2,data.volume3]))));
+        {waterGoal:profile.waterGoal,volume1:presets[0],volume2:presets[1],volume3:presets[2]},data =>
+          ctx.setWaterShortcuts([data.volume1,data.volume2,data.volume3],data.waterGoal))));
     }
     groups.push(card('Organizar áreas', list(profile.enabled, 'Nenhuma área opcional selecionada.', key => {
       const node = entry(ctx.moduleLabels[key] || ctx.moduleCatalog.get(key) || key);
@@ -82,8 +111,8 @@ export function personalization(ctx) {
 function configureSteps(form,grid) {
   const control = name => form.elements.namedItem(name).closest('label');
   const stepFields = [
-    ['Seu nome',[control('nickname')]],
-    ['O que você deseja transformar?',[el('p','Escolha suas áreas. Você pode mudar de ideia depois.','muted'),grid]],
+    ['Como podemos chamar você?',[el('p','Vamos organizar seus dias do seu jeito. Comece pelo nome que você prefere.','muted'),control('nickname')]],
+    ['O que você deseja transformar?',[el('p','Escolha suas áreas.','muted'),grid]],
     ['Aparência',[control('palette'),control('theme')]],
     ['Sua assistente',[control('assistant'),control('style')]],
     ['Preferências',[control('proactivity'),control('missing')]],

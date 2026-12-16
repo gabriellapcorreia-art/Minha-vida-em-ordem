@@ -51,7 +51,7 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
     await button('Enviar').click();
   }
   await login('a');
-  await setup('Perfil A','Íris','oceano','escuro','direto','desligada',['Central financeira']);
+  await setup('Perfil A','Íris','oceano','escuro','direto','desligada',['Finanças']);
   assert.equal(await page.locator('nav a[href="#filhos"]').count(),0);
   assert.ok(await page.getByLabel('Comando',{exact:true}).evaluate(node => node.getBoundingClientRect().bottom <= innerHeight));
   const contrast = await page.evaluate(() => {
@@ -117,7 +117,7 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
   await accountAction(page,'Sair');
 
   await login('b');
-  await setup('Perfil B','Nina','rose','claro','acolhedor','discreta',['Filhos','Saúde']);
+  await setup('Perfil B','Nina','rose','claro','acolhedor','discreta',['Família','Vida saudável']);
   assert.equal(await page.locator('#module-menu a').filter({hasText:'Cuidados de animais'}).count(),0);
   assert.equal(await page.locator('.chat-user').count(),0);
   await nav('filhos');
@@ -139,18 +139,17 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
   await accountAction(page,'Sair');
 
   await login('c');
-  await setup('Perfil C','Sol','bosque','automatico','detalhado','ativa',['Estudos','Biblioteca','Fitness']);
+  await setup('Perfil C','Sol','bosque','automatico','detalhado','ativa',['Carreira e estudos','Vida saudável']);
   assert.equal(await page.locator('nav a[href="#filhos"]').count(),0);
   assert.equal(await page.locator('nav a[href="#biblioteca"]').count(),1);
   await nav('personalizar');
   await page.getByLabel('Atalho 1 (ml)').fill('325');
+  await page.getByLabel('Meta diária de água (ml)').fill('2000');
   await button('Salvar atalhos de água').click();
   await page.locator('#status').getByText('Personalização salva.',{exact:true}).waitFor();
+  await nav('personalizar');
+  assert.equal(await page.getByLabel('Meta diária de água (ml)').inputValue(),'2000');
   await nav('inicio');
-  await button('+325 ml').click();
-  await page.locator('#view').getByText('325 ml registrados hoje',{exact:true}).waitFor();
-  await page.reload();
-  await button('+325 ml').waitFor();
 
   assert.equal(await page.locator('html').getAttribute('data-palette'),'bosque');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);

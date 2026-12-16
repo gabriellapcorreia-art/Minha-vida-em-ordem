@@ -660,3 +660,113 @@ input, textarea, select, button { border-radius: var(--radius-control); }
 .ritual-bento .bento-water .water-measurement .water-glass { height: 3.45rem; width: 2.2rem; }
 .reference-workspace .water-glass { background: color-mix(in srgb,var(--soft) 75%,var(--accent)); border: 0; border-radius: .55rem; }
 .reference-workspace .water-glass span { border-radius: .3rem; }
+
+/* Geometria dos quadros do Manual 1.0, escalada para viewport de 390 px. */
+.reference-workspace {
+  --manual-gap: 10px;
+  --manual-inset: 16px;
+  --manual-radius: 18px;
+}
+.reference-workspace .bento-dashboard { gap: var(--manual-gap); }
+.reference-workspace .bento-dashboard .day-thought {
+  min-block-size: 120px;
+  padding: var(--manual-inset);
+  border-radius: var(--manual-radius);
+}
+.reference-workspace .bento-assist { min-block-size: 80px; border-radius: var(--manual-radius); }
+.manual-home-agenda { padding: 0; box-shadow: none; background: none; border: 0; }
+.manual-home-agenda h2 { margin: 0; }
+.manual-home-agenda h2 .home-shortcut {
+  display: flex; align-items: center; padding: 0; background: none; font: inherit; color: inherit;
+}
+.manual-home-agenda .entries { display: grid; padding: 0; gap: var(--manual-gap); }
+.manual-home-agenda .entries > li { min-block-size: 64px; }
+.manual-home-metrics { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--manual-gap); }
+.manual-home-metrics .home-shortcut {
+  display: flex; flex-wrap: wrap; align-content: center; align-items: baseline; gap: .2rem .35rem;
+  padding: .7rem .85rem; min-block-size: 70px; border: 0;
+  border-radius: var(--manual-radius); background: var(--soft); font-size: .82rem;
+}
+.manual-home-metrics svg { flex-basis: 100%; height: 1rem; stroke: var(--accent); }
+.manual-home-metrics span { font-size: .78rem; }
+.bento-dashboard .home-more { margin: 0; }
+.manual-life-groups { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--manual-gap); }
+.manual-life-groups .manual-life-tile {
+  display: grid; gap: .3rem; align-content: center; text-align: start;
+  min-block-size: clamp(64px,9.2dvh,80px); padding: .55rem .8rem;
+  border: 1px solid transparent; border-radius: 14px;
+  color: var(--ink); background: var(--soft); overflow-wrap: anywhere;
+}
+.manual-life-tile svg { color: var(--accent); width: 1rem; height: 1rem; }
+.manual-life-groups .manual-life-tile[aria-pressed=true] { border-color: var(--accent); }
+.manual-life-groups .manual-life-tile[aria-pressed=mixed] { border-color: var(--line); border-style: dashed; }
+.first-onboarding .onboarding-actions button:not(.quiet) { text-align: center; }
+.first-onboarding .onboarding-step legend { font-weight: 500; line-height: 1.12; }
+.reference-workspace #view[data-route=habitos] > .hero .context-date { margin: 1rem 0 0; }
+.ritual-bento { gap: var(--manual-gap); }
+.ritual-bento > .ritual-overview { min-block-size: 92px; border-radius: var(--manual-radius); }
+.ritual-overview h2, .ritual-overview p { margin: 0; }
+.ritual-overview .habit-ring { grid-row: 1 / span 2; width: 3.2rem; }
+.ritual-groups { gap: var(--manual-gap); }
+.ritual-period { border-radius: var(--manual-radius); background: var(--paper); }
+.reference-workspace .ritual-period > summary {
+  display: grid; gap: .15rem; min-block-size: 64px; align-content: center;
+  padding: .55rem .85rem; cursor: pointer; color: var(--accent);
+}
+.ritual-period > summary strong::after { content: '+'; float: inline-end; margin-inline-start: .4rem; }
+.ritual-period[open] > summary strong::after { content: '−'; }
+.ritual-period-names { color: var(--muted); font-size: .78rem; overflow-wrap: anywhere; }
+.ritual-period > .entries { padding: 0 .85rem .4rem; }
+.ritual-bento .bento-water .water-measurement { display: grid; grid-template-columns: auto minmax(0,1fr); gap: .8rem; }
+.ritual-bento .bento-water .water-measurement .water-glass { height: 4.65rem; width: 2.6rem; }
+.water-panel-content p { margin: 0; font-weight: 700; }
+.water-panel-content .water-shortcuts { margin: .15rem 0 0; }
+.water-panel-content .water-shortcuts button { background: transparent; border: 0; color: var(--accent); }
+.chat-introduction { display: grid; gap: .2rem; width: 86%; padding: 1rem; border-radius: var(--manual-radius); background: var(--paper); }
+.chat-introduction strong { color: var(--accent); }
+.chat-introduction span { font-size: .88rem; color: var(--muted); }
+.chat-reference .chat-user { inline-size: fit-content; min-inline-size: min(68%,16rem); }
+.chat-reference .chat-answer:not(.chat-summary), .chat-reference .chat-summary { inline-size: min(100%,34rem); }
+.chat-reference .chat-summary { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,9rem),1fr)); gap: .35rem; }
+.chat-reference .chat-summary[hidden] { display: none; }
+.chat-reference .chat-tools { margin-block-start: 1rem; }
+
+.reference-active #main { padding-inline: max(20px,env(safe-area-inset-left),env(safe-area-inset-right)); }
+.manual-life-groups .manual-life-tile { justify-self: stretch; min-block-size: clamp(64px,10.05dvh,89px); }
+.first-onboarding .onboarding-reference form { gap: .7rem; }
+.first-onboarding .onboarding-step > p { margin-block-end: 1.15rem; }
+.first-onboarding .onboarding-actions { margin-block-start: .4rem; }
+.first-onboarding .onboarding-actions button:not(.quiet) { min-block-size: 56px; }
+.reference-workspace #view[data-route=inicio] .context-date,
+.reference-workspace #view[data-route=habitos] > .hero .context-date { margin-block-start: clamp(20px,4.2dvh,36px); }
+.reference-workspace #view[data-route=inicio] > .hero,
+.reference-workspace #view[data-route=habitos] > .hero { padding-block: 1.35rem .7rem; }
+.reference-workspace .bento-dashboard .day-thought { min-block-size: clamp(110px,15.8dvh,135px); }
+.reference-workspace .bento-assist { min-block-size: clamp(74px,11dvh,96px); }
+.manual-home-agenda .entries > li { min-block-size: clamp(64px,9.3dvh,84px); }
+.manual-home-metrics .home-shortcut { min-block-size: 73px; }
+.chat-reference .chat-thread { padding-block-start: 1.65rem; }
+.chat-introduction { min-block-size: 89px; align-content: start; }
+.chat-reference .chat-turn > .chat-user { min-block-size: 92px; align-content: start; }
+.chat-reference .chat-turn > .chat-saved { min-block-size: 76px; align-items: start; }
+.chat-confirmations {
+  list-style: none; margin: 0; padding: .65rem 1rem; display: grid; gap: .25rem;
+  background: var(--paper); border-radius: var(--manual-radius);
+}
+.chat-confirmations li { display: flex; align-items: center; gap: .45rem; color: var(--accent); font-size: .88rem; }
+.chat-confirmations svg { width: 1rem; height: 1rem; }
+.ritual-bento > .ritual-overview { min-block-size: 100px; }
+.reference-workspace .ritual-period > summary { min-block-size: 73px; }
+.ritual-bento .water-glass span { background: var(--brand-lavanda); }
+.reference-workspace #view[data-route=inicio] > .hero { padding-block-end: clamp(.8rem,4.3dvh,2.3rem); }
+.first-onboarding .onboarding-reference { padding-block-start: clamp(.85rem,4.1dvh,2.15rem); }
+.first-onboarding .onboarding-step > p { margin-block-end: clamp(1.1rem,5dvh,2.2rem); }
+.chat-reference .chat-thread { gap: 1.1rem; padding-block-start: 2.35rem; }
+.chat-reference .chat-turn { gap: 1.1rem; }
+.chat-introduction { min-block-size: 97px; }
+.chat-reference .chat-turn > .chat-user { min-block-size: 116px; }
+.chat-reference .chat-turn > .chat-saved { min-block-size: 99px; }
+.chat-confirmations { min-block-size: 73px; }
+.ritual-bento > .ritual-overview { min-block-size: 113px; }
+.ritual-bento, .ritual-groups { gap: 12px; }
+.reference-workspace .ritual-period > summary { min-block-size: 81px; }

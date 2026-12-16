@@ -89,6 +89,7 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   await page.getByText('Adicionar hábito',{exact:true}).click();
   await page.getByLabel('Nome', { exact: true }).fill('Leitura');
   await page.getByRole('button', { name: 'Criar hábito' }).click();
+  await page.locator('.ritual-period[data-period=manha] > summary').click();
   await page.getByLabel('Leitura', { exact: true }).check();
   await page.getByRole('heading', { name: 'Leitura', exact: true }).waitFor();
   await page.getByText('Ações do hábito',{exact:true}).click();

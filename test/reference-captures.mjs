@@ -15,7 +15,7 @@ const browser = await chromium.launch({
 const captured = [];
 try {
   const page = await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
-  await page.clock.setFixedTime(new Date('2027-01-08T13:00:00Z'));
+  await page.clock.setFixedTime(new Date('2027-01-01T13:00:00Z'));
   page.setDefaultTimeout(8000);
   const origin = 'https://referencia.example.invalid';
   await page.route('**/*',async route => {
@@ -61,9 +61,10 @@ try {
   if (name) await label('Nome ou apelido').fill(name);
   if (!name) await capture('03-personalizacao-vazia','personalizar');
   await button('Próxima etapa').click();
-  await button('Fitness').click();
-  await button('Evolução').click();
-  await page.locator('.module-picker').evaluate(node => { node.scrollTop = 0; });
+  await button('Minha rotina').click();
+  await button('Vida saudável').click();
+  await button('Carreira e estudos').click();
+  assert.equal(await page.locator('.manual-life-tile:visible').count(),8);
   if (name) await capture('03-personalizacao-preenchida','personalizar');
   const nextBounds = await button('Próxima etapa').boundingBox();
   assert.ok(nextBounds.y + nextBounds.height <= 844,'CTA do onboarding fora do primeiro quadro');
@@ -75,36 +76,58 @@ try {
   await button('Continuar para minha página').click();
   await page.locator('.chat-reference').waitFor();
   }
+  await page.addInitScript(() => {
+    if (localStorage.getItem('test-db')) return;
+    const created_at = '2027-01-01T10:00:00Z';
+    const rows = [
+      ['Água','manha'],['Suplementos','manha'],['Skincare','manha'],
+      ['Leitura','tarde'],['Estudo','tarde'],['Movimento','tarde'],
+      ['Skincare noturno','noite'],['Mãos e pés','noite'],
+    ];
+    const common = {user_id:'a',created_at};
+    localStorage.setItem('test-db',JSON.stringify({
+      habitos:rows.map(([nome,periodo],index) => ({...common,id:'ritual-' + index,nome,periodo,ativo:true})),
+      habitos_registros:rows.slice(0,3).map((_,index) => ({...common,id:'marca-' + index,habito_id:'ritual-' + index,data:'2027-01-01',status:'concluido'})),
+      agenda:[
+        {...common,id:'evento-1',titulo:'Estudar',inicio:'2027-01-01T17:00:00Z',categoria:'Prioridade do dia',status:'agendado'},
+        {...common,id:'evento-2',titulo:'Atividade física',inicio:'2027-01-01T23:30:00Z',categoria:'Compromisso',status:'agendado'},
+      ],
+      compras:[],perfil:[],conquistas:[],test_notes:[],
+    }));
+  });
   await enter('a');
-  await configure('Clara');
-
-  await visit('habitos');
-  const habitForm = page.getByRole('heading',{name:'Novo hábito',exact:true}).locator('..');
-  for (const [name,period,marked] of [['Alongar ao acordar','manha',true],['Ler 10 páginas','tarde',true],['Desligar telas','noite',false]]) {
-    await habitForm.getByText('Adicionar hábito',{exact:true}).click();
-    await habitForm.getByLabel('Nome',{exact:true}).fill(name);
-    await habitForm.getByLabel('Período').selectOption(period);
-    await habitForm.getByRole('button',{name:'Criar hábito',exact:true}).click();
-    await label(name).waitFor();
-    if (marked) await label(name).check();
-  }
+  await configure('Gabi');
+  await visit('personalizar');
+  await label('Meta diária de água (ml)').fill('2000');
+  await button('Salvar atalhos de água').click();
+  await page.getByLabel('Meta diária de água (ml)',{exact:true}).waitFor();
   await visit('aurora');
   async function say(text,answer) {
     await label('Comando').fill(text);
     await button('Enviar').click();
     await page.locator('.chat-turn').last().getByText(answer).waitFor();
   }
-  await say('marcar planejar a semana hoje às 15h','Compromisso adicionado à agenda.');
-  await say('registrar hidratação 500 ml','Hidratação registrada.');
-  await say('resumo de hoje',/500 ml registrados/);
+  await say('cadastrar livro: Livro de demonstração; retomar livro: Livro de demonstração',/alterações? realizada/);
+  await page.reload();
+  await visit('aurora');
+  await say('Bebi 500 ml de água e li 10 páginas do meu livro.','Prontinho! Registrei os dois.');
+  await page.getByText('Leitura +10 páginas',{exact:true}).waitFor();
   await capture('02-aurora-preenchida','aurora');
-  await visit('inicio');
-  await page.getByText('500 ml registrados hoje',{exact:true}).waitFor();
-  assert.ok(await page.locator('#view form').evaluateAll(forms => forms.length > 0 &&
-    forms.every(form => form.closest('details:not([open])'))));
-  await capture('01-inicio-preenchido','inicio');
+  await visit('habitos');
+  await button('+250 ml').click();
+  await page.getByText('750 ml / 2.000 ml',{exact:true}).waitFor();
+  await page.reload();
   await visit('habitos');
   await capture('04-rituais-preenchidos','habitos');
+  await button('+250 ml').click();
+  await page.getByText('1.000 ml / 2.000 ml',{exact:true}).waitFor();
+  const period = page.locator('.ritual-period[data-period=tarde]');
+  await period.locator(':scope > summary').click();
+  await label('Estudo').check();
+  await label('Leitura').check();
+  await visit('inicio');
+  await page.getByText('1.000 ml / 2.000 ml',{exact:true}).waitFor();
+  await capture('01-inicio-preenchido','inicio');
   await accountAction(page,'Sair');
   await enter('b');
   await configure('');
@@ -123,6 +146,9 @@ try {
   const composer = await page.locator('.chat-composer').boundingBox();
   const tabs = await page.locator('.tab-bar').boundingBox();
   assert.ok(composer.y + composer.height <= tabs.y);
+  await page.setViewportSize({width:430,height:932});
+  await visit('habitos');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await writeFile(resolve(output,'MANIFESTO.json'),JSON.stringify({commit,dados:'fictícios',navegador:'Chromium',viewport:[390,844],pixels:[1170,2532],captured},null,2) + '\n');
 } finally {
   await browser.close();

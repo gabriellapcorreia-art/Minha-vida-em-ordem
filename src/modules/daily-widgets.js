@@ -3,15 +3,21 @@ import { card, edit, el } from '../ui.js';
 import { editor, line } from '../planner/fields.js';
 import { executeCommand } from './aurora.js';
 
+export function waterProgress(ctx,hydration) {
+  const amount = hydration.filter(row => row.date === ctx.today && !row.archived).reduce((sum,row) => sum + row.volume,0);
+  const goal = ctx.personal?.waterGoal;
+  const number = new Intl.NumberFormat('pt-BR',{useGrouping:'always'});
+  const volume = value => number.format(value);
+  return {amount,goal,label:goal ? volume(amount) + ' ml / ' + volume(goal) + ' ml' : amount ? volume(amount) + ' ml registrados hoje' : 'Sem registro hoje'};
+}
+
 export function waterTile(ctx,hydration) {
-  const {today} = ctx;
-  const todayWater = hydration.filter(row => row.date === today && !row.archived);
-  const amount = todayWater.reduce((sum,row) => sum + row.volume,0);
+  const {amount,goal,label} = waterProgress(ctx,hydration);
   const glass = el('div',null,'water-glass');
-  glass.title = 'Escala visual até 1 litro, sem meta automática';
+  glass.title = goal ? 'Progresso da meta individual' : 'Escala visual até 1 litro, sem meta automática';
   glass.setAttribute('aria-hidden','true');
   const band = el('span');
-  band.style.setProperty('--water-level',Math.min(amount,1000) / 10 + '%');
+  band.style.setProperty('--water-level',Math.min(100,amount / (goal || 1000) * 100) + '%');
   glass.append(band);
   const addWater = editor(line('Quantidade de água (ml)','volume','number','required min="1" max="10000" step="1"'),
     'Registrar água',{volume:250},async data => {
@@ -35,9 +41,12 @@ export function waterTile(ctx,hydration) {
   const link = el('a','Ver hidratação','home-shortcut');
   link.href = '#fitness';
   const measurement = el('div',null,'water-measurement');
-  measurement.append(glass,el('p',amount ? amount + ' ml registrados hoje' : 'Sem registro hoje'));
-  const result = dailyTile('Hidratação','agua',measurement,
-    ...(presets.childElementCount ? [presets] : []),action,link);
+  const content = el('div',null,'water-panel-content');
+  content.append(el('p',label),presets);
+  measurement.replaceChildren(glass,content);
+  const tools = edit('Opções de hidratação',action);
+  tools.append(link);
+  const result = dailyTile('Hidratação','agua',measurement,tools);
   result.classList.add('bento-water');
   return result;
 }
