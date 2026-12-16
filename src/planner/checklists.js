@@ -59,7 +59,7 @@ export async function checklists(ctx) {
     if (data.day > today) throw new UserError('Escolha hoje ou uma data anterior.');
     return dateChanged(data.day);
   });
-  const routine = el('div', null, 'grid');
+  const routine = el('div',null,'grid ritual-periods');
   for (const [period, items] of grouped) {
     routine.append(card(periods[period] ?? 'Sem horário', list(items, 'Nenhum item neste período.', control => {
       const row = entry();
@@ -67,6 +67,16 @@ export async function checklists(ctx) {
       return row;
     })));
   }
+  const checkboxes = [...routine.querySelectorAll('input[type=checkbox]')];
+  const checked = checkboxes.filter(control => control.checked).length;
+  const ritualMeter = el('progress');
+  ritualMeter.max = checkboxes.length || 1;
+  ritualMeter.value = checked;
+  ritualMeter.setAttribute('aria-label','Progresso da rotina selecionada');
+  const daily = card('Rotina de ' + brDay(date),el('p',checkboxes.length
+    ? checked + ' de ' + checkboxes.length + ' itens marcados' : 'Sem itens programados neste dia.'),
+    ...(checkboxes.length ? [ritualMeter] : []),dateForm);
+  daily.classList.add('ritual-feature');
   const source = new Map([
     ...habits.filter(row => row.ativo !== false).map(row => ['habit:' + row.id, 'Hábito · ' + row.nome]),
     ...agenda.map(row => ['event:' + row.id, 'Agenda · ' + row.titulo]),
@@ -121,7 +131,7 @@ export async function checklists(ctx) {
         });
       }));
   });
-  return [card('Rotina de ' + brDay(date), dateForm), routine, card('Nova lista personalizada',
+  return [daily, routine, card('Nova lista personalizada',
     editor(line('Nome da lista', 'name', 'text', 'required maxlength="100"'), 'Criar lista', {}, async data => {
       await planner.save('checklists', { name: required(data.name) });
       await saved('Lista criada.');

@@ -424,3 +424,5 @@ input, textarea, select, button { border-radius: var(--radius-control); }
   to { transform: translateY(0) rotate(-13deg); opacity: 1; }
 }
 .agenda-timeline li { border-inline-start: .2rem solid var(--category-color,transparent); padding-inline-start: var(--space-2); }
+.ritual-feature { background: var(--hero); }
+.ritual-periods > .card:nth-child(2n + 1) { background: color-mix(in srgb,var(--soft) 30%,var(--paper)); }
