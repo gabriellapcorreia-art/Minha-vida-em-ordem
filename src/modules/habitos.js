@@ -86,8 +86,7 @@ export async function habits(ctx) {
   const progressLabel = total ? Math.round(100 * counts.concluido / total) + '% · ' + counts.concluido + ' de ' + total + ' hábitos' : 'Progresso do dia';
   const progress = card(progressLabel,
     el('p','Checklist de ' + brDay(date)),dailyProgress(counts.concluido,total,'Hábitos concluídos no dia'),
-    el('p',total ? counts.concluido + ' realizados · ' + counts.nao_registrado + ' sem registro' : 'Sem hábitos programados neste dia.'),
-    calls,edit('Escolher outra data',picker));
+    el('p',total ? counts.concluido + ' realizados · ' + counts.nao_registrado + ' sem registro' : 'Sem hábitos programados neste dia.'));
   progress.classList.add('ritual-overview');
   const sections = el('div',null,'ritual-groups');
   for (const [key,label] of Object.entries(periods)) {
@@ -103,7 +102,8 @@ export async function habits(ctx) {
     ? [waterTile(ctx,await ctx.planner.list('hidratacao'))] : [];
   const overview = el('div',null,'ritual-bento');
   overview.append(progress,sections,...hydration);
-  return [overview,constancy(rows,registrations,date,today,zone,dateChanged),
+  calls.append(edit('Escolher outra data',picker));
+  return [overview,calls,constancy(rows,registrations,date,today,zone,dateChanged),
     card('Novo hábito',edit('Adicionar hábito',editor())),card('Histórico diário',history),card('Hábitos inativos',archived)];
 }
 
