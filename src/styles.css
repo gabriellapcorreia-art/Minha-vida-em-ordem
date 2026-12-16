@@ -426,3 +426,18 @@ input, textarea, select, button { border-radius: var(--radius-control); }
 .agenda-timeline li { border-inline-start: .2rem solid var(--category-color,transparent); padding-inline-start: var(--space-2); }
 .ritual-feature { background: var(--hero); }
 .ritual-periods > .card:nth-child(2n + 1) { background: color-mix(in srgb,var(--soft) 30%,var(--paper)); }
+.water-shortcuts { display: flex; gap: var(--space-1); flex-wrap: wrap; margin-block-end: var(--space-2); }
+.water-shortcuts button { padding-inline: .55rem; font-size: .8rem; }
+
+.goal-journey {
+  background: var(--accent); color: var(--on-accent);
+  padding: clamp(1.125rem,4vw,2rem);
+}
+.goal-journey progress { accent-color: var(--on-accent); }
+.goal-journey small { display: block; }
+.dream-board { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,8.25rem),1fr)); gap: var(--space-3); }
+.dream-tile { background: var(--soft); border-radius: var(--radius-control); overflow: hidden; }
+.dream-tile h3, .dream-tile p { padding-inline: var(--space-3); }
+.dream-tile h3 { padding-block: var(--space-3); }
+.dream-tile img { width: 100%; aspect-ratio: 4/3; object-fit: cover; }
+.dream-tile img:not([src]) { display: none; }

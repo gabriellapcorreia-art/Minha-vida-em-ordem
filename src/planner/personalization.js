@@ -41,6 +41,13 @@ export function personalization(ctx) {
   const groups = [card(profile.configured ? 'Sua experiência' : 'Comece pelo que faz sentido para você',
     el('p', 'Selecione as áreas que quer ver. Você pode mudar de ideia depois.'), identity)];
   if (profile.configured) {
+    if (profile.enabled.includes('fitness')) {
+      const presets = profile.waterShortcuts ?? [];
+      const fields = [1,2,3].map(slot => line('Atalho ' + slot + ' (ml)','volume' + slot,'number','min="1" max="10000" step="1"')).join('');
+      groups.push(card('Atalhos de hidratação',editor(fields,'Salvar atalhos de água',
+        {volume1:presets[0],volume2:presets[1],volume3:presets[2]},data =>
+          ctx.setWaterShortcuts([data.volume1,data.volume2,data.volume3]))));
+    }
     groups.push(card('Organizar áreas', list(profile.enabled, 'Nenhuma área opcional selecionada.', key => {
       const node = entry(ctx.moduleLabels[key] || ctx.moduleCatalog.get(key) || key);
       node.append(editForm('Renomear ou mover', line('Novo nome da área', 'label', 'text', 'maxlength="60"') +

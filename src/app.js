@@ -162,7 +162,8 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       const previous = (await activePlanner.list('experience'))[0];
       const favorites = [...new Set(fields.favorites ?? previous?.favorites ?? [])].filter(key => allowed.includes(key));
       const agendaColors = fields.agendaColors ?? previous?.agendaColors ?? {};
-      const result = await activePlanner.save('experience', { ...fields, enabled: allowed, favorites, agendaColors }, previous?.id, (row, tables) => {
+      const waterShortcuts = fields.waterShortcuts ?? previous?.waterShortcuts ?? [];
+      const result = await activePlanner.save('experience', { ...fields, enabled: allowed, favorites, agendaColors, waterShortcuts }, previous?.id, (row, tables) => {
         if (tables('experience').some(other => other.id !== row.id)) throw new UserError('As preferências mudaram em outra aba. Atualize.');
       });
       assertCurrent();
@@ -219,6 +220,11 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
         if (favorites.has(key)) favorites.delete(key);
         else favorites.add(key);
         return saveExperience({...personal,favorites:[...favorites]});
+      },
+      setWaterShortcuts: values => {
+        const waterShortcuts = [...new Set(values.filter(value => value !== '').map(Number))];
+        if (waterShortcuts.some(value => !Number.isInteger(value) || value < 1 || value > 10000)) throw new UserError('Use volumes inteiros entre 1 e 10.000 ml.');
+        return saveExperience({...personal,waterShortcuts});
       },
       setAgendaColor: (category,color) => {
         if (!personal.configured || !/^#[\da-f]{6}$/i.test(color) || !category || category.length > 80) throw new UserError('Confira a categoria e a cor.');

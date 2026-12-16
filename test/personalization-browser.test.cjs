@@ -138,9 +138,19 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
   await button('Sair').click();
 
   await login('c');
-  await setup('Perfil C','Sol','bosque','automatico','detalhado','ativa',['Estudos','Biblioteca']);
+  await setup('Perfil C','Sol','bosque','automatico','detalhado','ativa',['Estudos','Biblioteca','Fitness']);
   assert.equal(await page.locator('nav a[href="#filhos"]').count(),0);
   assert.equal(await page.locator('nav a[href="#biblioteca"]').count(),1);
+  await nav('personalizar');
+  await page.getByLabel('Atalho 1 (ml)').fill('325');
+  await button('Salvar atalhos de água').click();
+  await page.locator('#status').getByText('Personalização salva.',{exact:true}).waitFor();
+  await nav('inicio');
+  await button('+325 ml').click();
+  await page.locator('#view').getByText('325 ml registrados hoje',{exact:true}).waitFor();
+  await page.reload();
+  await button('+325 ml').waitFor();
+
   assert.equal(await page.locator('html').getAttribute('data-palette'),'bosque');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
   await button('Sair').click();

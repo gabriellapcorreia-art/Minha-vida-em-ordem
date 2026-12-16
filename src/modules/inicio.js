@@ -127,8 +127,20 @@ export async function home(ctx) {
           await ctx.saved(notice);
         });
       addWater.classList.add('water-entry');
+      const presets = el('div',null,'water-shortcuts');
+      for (const value of (ctx.personal?.waterShortcuts ?? []).slice(0,3)) {
+        if (!Number.isInteger(value) || value < 1 || value > 10000) continue;
+        const button = el('button','+' + value + ' ml','quiet');
+        button.type = 'button';
+        button.onclick = () => {
+          if (addWater.querySelector('button').disabled) return;
+          addWater.elements.volume.value = value;
+          addWater.requestSubmit();
+        };
+        presets.append(button);
+      }
       details.append(card('Hidratação',glass,el('p',amount ? amount + ' ml registrados hoje' : 'Sem registro hoje'),
-        addWater,shortcut('Ver hidratação','fitness')));
+        ...(presets.childElementCount ? [presets] : []),addWater,shortcut('Ver hidratação','fitness')));
 
     }
     if (running('checklists')) details.append(card('Checklists',el('p',checklist ? checklist + ' itens avulsos marcados' : 'Sem itens avulsos marcados hoje'),
