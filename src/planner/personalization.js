@@ -37,6 +37,7 @@ export function personalization(ctx) {
     }, !profile.configured));
   const missing = identity.elements.missing.closest('label');
   identity.insertBefore(grid, missing);
+  if (!profile.configured) configureSteps(identity,grid);
   const groups = [card(profile.configured ? 'Sua experiência' : 'Comece pelo que faz sentido para você',
     el('p', 'Selecione as áreas que quer ver. Você pode mudar de ideia depois.'), identity)];
   if (profile.configured) {
@@ -54,4 +55,62 @@ export function personalization(ctx) {
       'Criar área', {}, data => ctx.addArea(data.name))));
   }
   return groups;
+}
+
+
+function configureSteps(form,grid) {
+  const control = name => form.elements.namedItem(name).closest('label');
+  const stepFields = [
+    ['Seu nome',[control('nickname')]],
+    ['Áreas da sua vida',[grid]],
+    ['Aparência',[control('palette'),control('theme')]],
+    ['Sua assistente',[control('assistant'),control('style')]],
+    ['Preferências',[control('proactivity'),control('missing')]],
+  ];
+  const stage = stepFields.map(([title,children]) => {
+    const section = el('fieldset',null,'onboarding-step');
+    const label = el('legend',title);
+    label.tabIndex = -1;
+    section.append(label,...children);
+    return section;
+  });
+  const submit = form.querySelector('button:not([type]),button[type=submit]');
+  const meter = el('progress');
+  meter.max = stage.length;
+  meter.setAttribute('aria-label','Etapas de configuração');
+  const status = el('p',null,'muted');
+  status.setAttribute('role','status');
+  const controls = el('div',null,'onboarding-actions');
+  const back = el('button','Voltar','quiet');
+  const skip = el('button','Pular por agora','quiet');
+  const next = el('button','Próxima etapa');
+  for (const button of [back,skip,next]) button.type = 'button';
+  controls.append(back,skip,next,submit);
+  form.append(status,meter,...stage,controls);
+  let index = 0;
+  function show(step,focus = true) {
+    index = step;
+    for (const [position,section] of stage.entries()) section.hidden = position !== index;
+    meter.value = index + 1;
+    status.textContent = 'Etapa ' + (index + 1) + ' de ' + stage.length;
+    back.hidden = index === 0;
+    skip.hidden = index >= stage.length - 1 || index === 3;
+    next.hidden = index === stage.length - 1;
+    submit.hidden = !next.hidden;
+    if (focus) stage[index].querySelector('legend').focus();
+  }
+  next.onclick = () => {
+    const invalid = stage[index].querySelector(':invalid:not(fieldset)');
+    if (invalid) return invalid.reportValidity();
+    show(index + 1);
+  };
+  back.onclick = () => show(index - 1);
+  skip.onclick = () => show(index + 1);
+  form.addEventListener('submit',event => {
+    if (index === stage.length - 1) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    next.click();
+  },true);
+  show(0,false);
 }

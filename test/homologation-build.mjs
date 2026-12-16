@@ -69,15 +69,15 @@ void registerPwa().catch(() => {});
 `);
   await emit('src/styles.css',await read('src/styles.css'));
   const index = (await read('index.html')).toString().replace('</head>',
-    '<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"></head>');
+    '<link rel="icon" href="/icon-192.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"></head>');
   await emit('index.html',index);
   await emit('offline.html',await read('public/offline.html'));
   await emit('manifest.webmanifest',await read('public/manifest.webmanifest'));
   const paths = ['/offline.html','/src/styles.css','/src/planner/offline-screen.js','/src/planner/offline-vault.js',
     '/src/planner/encrypted-queue.js','/src/planner/encrypted-backup.js','/src/errors.js'];
   for (const font of ['playfairdisplay','plusjakartasans']) {
-    for (const suffix of ['.woff2','-OFL.txt']) await emit('fonts/' + font + suffix,await read('public/fonts/' + font + suffix));
-    paths.push('/fonts/' + font + '.woff2');
+    for (const suffix of ['.woff2','-OFL.txt']) await emit('public/fonts/' + font + suffix,await read('public/fonts/' + font + suffix));
+    paths.push('/public/fonts/' + font + '.woff2');
   }
   const shell = await Promise.all(paths.map(async path => {
     const type = path.endsWith('.html') ? 'text/html' : path.endsWith('.css') ? 'text/css' : 'text/javascript';

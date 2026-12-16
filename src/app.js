@@ -29,6 +29,10 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
   const status = byId('status');
   const login = byId('login');
   const loginForm = byId('login-form');
+  login.querySelector('.button-link').onclick = event => {
+    event.preventDefault();
+    loginForm.elements.email.focus();
+  };
   const workspace = byId('workspace');
   const account = byId('account');
   const view = byId('view');
@@ -49,7 +53,6 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
   rebuildNavigation();
   document.title = product.title;
   byId('brand-name').textContent = product.name;
-  byId('login-title').textContent = product.name;
   byId('account-profile').hidden = !routes.has('perfil');
   let userId;
   let requestedUserId;

@@ -39,7 +39,7 @@ const handler = async (request, response) => {
       "default-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'");
     const isIndex = path === '/' || path === '/index.html';
     let body;
-    const font = /^\/fonts\/(playfairdisplay|plusjakartasans)\.woff2$/.test(path);
+    const font = /^\/public\/fonts\/(playfairdisplay|plusjakartasans)\.woff2$/.test(path);
     if (packageRoot) {
       const file = isIndex ? 'index.html' : path.slice(1);
       if (!font && !/^(?:(?:src\/(?:(?:modules|planner|life)\/)?[a-z-]+|offline|mvo-sw|manifest|icon-(?:192|512)|(?:591\.)?supabase)\.(?:html|js|css|webmanifest|png)|index\.html)$/.test(file)) {
@@ -48,10 +48,10 @@ const handler = async (request, response) => {
       }
       body = await readFile(resolve(packageRoot,file));
     } else if (font) {
-      body = await readFile(new URL('public' + path,root));
+      body = await readFile(new URL('.' + path,root));
     } else if (isIndex) {
       body = (await readFile(new URL('index.html', root), 'utf8'))
-        .replace('</head>', '<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"></head>')
+        .replace('</head>', '<link rel="icon" href="/icon-192.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"></head>')
         .replace('<main id="main">', '<main id="main">' + demoNotice);
     } else if (path === '/src/bootstrap.js') {
       body = bootstrap;

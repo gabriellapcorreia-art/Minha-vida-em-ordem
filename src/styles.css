@@ -288,11 +288,11 @@ a, button, summary { text-underline-offset: .22em; }
 
 /* Lifestyle Premium */
 @font-face {
-  font-family: 'Playfair Display'; src: url('/fonts/playfairdisplay.woff2') format('woff2');
+  font-family: 'Playfair Display'; src: url('/public/fonts/playfairdisplay.woff2') format('woff2');
   font-weight: 400 800; font-display: swap;
 }
 @font-face {
-  font-family: 'Plus Jakarta Sans'; src: url('/fonts/plusjakartasans.woff2') format('woff2');
+  font-family: 'Plus Jakarta Sans'; src: url('/public/fonts/plusjakartasans.woff2') format('woff2');
   font-weight: 400 800; font-display: swap;
 }
 :root {
@@ -330,3 +330,44 @@ input, textarea, select, button { border-radius: var(--radius-control); }
   display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 50%;
   color: var(--on-accent); background: var(--accent); margin-top: -.5rem;
 }
+.login { overflow: hidden; padding: 0; gap: 0; }
+.login-art {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  gap: var(--space-3); padding: clamp(1.5rem, 5vw, 3rem); color: var(--ink);
+  border-radius: 0; font-size: 1rem;
+  background: radial-gradient(ellipse at 95% 5%, #96749f33, transparent 55%),
+    radial-gradient(ellipse at 0% 95%, #c58f9c55, transparent 60%), var(--bg);
+}
+.login-art > .brand-mark { font-size: 2.6rem; }
+.login-art h1 { font-size: clamp(2.5rem,6vw,4.2rem); letter-spacing: -.04em; }
+.login-art p { margin: 0; }
+.welcome-slogan { color: var(--muted); font-size: .88rem; font-weight: 700; }
+.login-content { padding: clamp(1.5rem, 5vw, 3rem); }
+.login-content h2 { font-size: 1.35rem; }
+.button-link {
+  display: inline-flex; align-items: center; min-height: 44px; border-radius: var(--radius-control);
+  padding: .55rem .9rem; background: var(--accent); color: var(--on-accent); text-decoration: none;
+}
+.day-thought {
+  display: grid; gap: var(--space-2); background: var(--accent); color: var(--on-accent);
+  border: 0; border-radius: var(--radius-card); padding: var(--space-4);
+}
+.day-kicker { font: 700 .72rem var(--type-interface); text-transform: uppercase; letter-spacing: .11em; }
+.onboarding-step { padding: var(--space-4); }
+.onboarding-step legend { padding-inline: var(--space-2); font: 600 1.25rem var(--type-editorial); }
+.onboarding-step label + label { margin-top: var(--space-3); }
+.onboarding-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.module-picker .entry:has([aria-pressed=true]) { background: var(--soft); border-color: var(--accent); }
+.segmented, .period-controls, .agenda-period { display: flex; gap: var(--space-1); flex-wrap: wrap; align-items: center; margin-block: var(--space-2); }
+.segmented { background: var(--bg); border-radius: var(--radius-control); padding: var(--space-1); }
+.segmented button { flex: 1; padding-inline: .35rem; border: 0; background: transparent; }
+.segmented button[aria-pressed=true], .agenda-period button[aria-pressed=true] { background: var(--soft); color: var(--ink); font-weight: 700; }
+.period-controls { justify-content: space-between; }
+.period-label { margin: 0; flex: 1; text-align: center; font-size: .83rem; }
+.agenda-period { display: grid; grid-template-columns: repeat(auto-fit,minmax(42px,1fr)); }
+.agenda-period button { width: 100%; padding: .2rem; font-size: .74rem; line-height: 1.3; }
+.agenda-dot { display: block; color: var(--accent); }
+.agenda-timeline { list-style: none; padding: 0; }
+.agenda-timeline li { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: baseline; padding: var(--space-2) 0; }
+.agenda-timeline time { font-weight: 700; color: var(--accent); }
+.agenda-timeline small { background: var(--soft); padding-inline: var(--space-2); border-radius: var(--radius-control); }

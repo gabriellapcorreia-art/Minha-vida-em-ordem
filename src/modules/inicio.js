@@ -129,6 +129,7 @@ export async function home(ctx) {
       return item;
     });
     const thought = el('blockquote',phrase,'day-thought');
+    thought.prepend(el('span','Intenção do dia','day-kicker'));
     thought.setAttribute('aria-label','Frase do dia');
     const more = el('details',null,'home-more');
     more.append(el('summary','Ideias e reflexões'),card('Ideias e tarefas capturadas',captured),

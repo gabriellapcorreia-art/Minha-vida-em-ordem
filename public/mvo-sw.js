@@ -1,6 +1,6 @@
 const offlineCache = 'mvo-shell-offline-1';
 const offlineAssets = ['/offline.html','/src/styles.css','/src/planner/offline-screen.js','/src/planner/offline-vault.js',
-  '/src/planner/encrypted-queue.js','/src/planner/encrypted-backup.js','/src/errors.js','/fonts/playfairdisplay.woff2','/fonts/plusjakartasans.woff2'];
+  '/src/planner/encrypted-queue.js','/src/planner/encrypted-backup.js','/src/errors.js','/public/fonts/playfairdisplay.woff2','/public/fonts/plusjakartasans.woff2'];
 const packagedAssets = null;
 self.addEventListener('install', event => {
   event.waitUntil((async () => {

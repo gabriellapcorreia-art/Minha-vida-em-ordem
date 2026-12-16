@@ -4,7 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
-  <link rel="icon" href="/icon-192.png" type="image/png">
   <title>Minha Vida em Ordem — 2027</title>
   <link rel="stylesheet" href="./src/styles.css">
   <script type="module" src="./src/bootstrap.js"></script>
@@ -21,10 +20,15 @@
   <main id="main">
     <p id="status" role="status">Verificando sua sessão…</p>
     <section id="login" class="login card" hidden aria-labelledby="login-title">
-      <div class="login-art" aria-hidden="true">✦</div>
+      <div class="login-art">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <p class="welcome-slogan">Sua vida, no seu ritmo.</p>
+        <h1 id="login-title">Uma vida mais leve começa aqui.</h1>
+        <p>Organize seus dias, cuide de você e transforme seus sonhos em conquistas.</p>
+        <a class="button-link" href="#login-form">Começar minha jornada</a>
+      </div>
       <div class="login-content">
-        <h1 id="login-title">Minha Vida em Ordem</h1>
-        <p>Entre na sua conta para acessar sua agenda, rotina e anotações.</p>
+        <h2>Já tenho uma conta — Entrar</h2>
         <form id="login-form">
           <label>E-mail<input type="email" name="email" autocomplete="username" required></label>
           <label>Senha<input type="password" name="password" autocomplete="current-password" required></label>

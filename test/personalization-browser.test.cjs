@@ -33,12 +33,16 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
   async function setup(name, assistant, palette, theme, style, proactive, keys) {
     await heading('Comece pelo que faz sentido para você').waitFor();
     await page.getByLabel('Nome ou apelido').fill(name);
-    await page.getByLabel('Nome da assistente').fill(assistant);
+    await button('Próxima etapa').click();
+    for (const label of keys) await button(label).click();
+    await button('Próxima etapa').click();
     await page.getByLabel('Paleta').selectOption(palette);
     await page.getByLabel('Tema').selectOption(theme);
+    await button('Próxima etapa').click();
+    await page.getByLabel('Nome da assistente').fill(assistant);
     await page.getByLabel('Estilo de comunicação').selectOption(style);
+    await button('Próxima etapa').click();
     await page.getByLabel('Proatividade').selectOption(proactive);
-    for (const label of keys) await button(label).click();
     await button('Continuar para minha página').click();
     await heading('Comandos da '+assistant).waitFor();
   }
