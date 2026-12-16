@@ -1,8 +1,19 @@
 import { achievementLinks, achievementRetrospective } from '../planner/achievement-commands.js';
 import { UserError } from '../errors.js';
 import { select } from '../planner/fields.js';
-import { el, form, card, list, edit, values, required, photo } from '../ui.js';
+import { el, form, card, actionCard, list, edit, values, required, photo } from '../ui.js';
 import { title, category, line, area, file, optional, newest, brDay, entry } from './fields.js';
+
+export function jarIllustration(rows, highlighted) {
+  const illustration = el('div',null,'achievement-jar');
+  illustration.setAttribute('aria-hidden','true');
+  for (const row of rows.slice(0,8)) {
+    const paper = el('span',null,'jar-note');
+    if (row.id === highlighted) paper.classList.add('jar-note-new');
+    illustration.append(paper);
+  }
+  return illustration;
+}
 
 export async function achievements(ctx) {
   const { store: db, today, saved } = ctx;
@@ -88,14 +99,8 @@ export async function achievements(ctx) {
       await ctx.profileSaved(updated);
     }), { effects });
   const visible = rows.filter(row => !row.arquivado);
-  const illustration = el('div',null,'achievement-jar');
-  illustration.setAttribute('aria-hidden','true');
-  for (const row of visible.slice(0,8)) {
-    const paper = el('span',null,'jar-note');
-    if (effects && row.id === ctx.highlight) paper.classList.add('jar-note-new');
-    illustration.append(paper);
-  }
-  const memoriesCard = card('Memórias guardadas',filter,memories);
+  const illustration = jarIllustration(visible,effects ? ctx.highlight : undefined);
+  const memoriesCard = card('Memórias guardadas',edit('Escolher período',filter),memories);
   const open = el('button','Abrir meu pote','quiet');
   open.type = 'button';
   open.onclick = () => {
@@ -104,9 +109,9 @@ export async function achievements(ctx) {
     heading.focus();
   };
   const pot = card('Sua coleção',illustration,
-    el('p',visible.length ? visible.length + ' conquista(s) guardada(s)' : 'Guarde uma lembrança que você quer revisitar.'),open);
+    el('p',visible.length ? visible.length + (visible.length === 1 ? ' conquista guardada' : ' conquistas guardadas') : 'Guarde uma lembrança que você quer revisitar.'),open);
   pot.classList.add('achievement-feature');
-  return [pot, memoriesCard, card('Nova conquista', editor()), card('Celebração do pote', settings),
+  return [pot, actionCard('Nova conquista','Registrar conquista',editor()), memoriesCard, actionCard('Celebração do pote','Preferências de animação',settings),
     ...(capable ? [card('Conquistas arquivadas', list(rows.filter(row => row.arquivado), 'Nenhuma conquista arquivada.', row => {
       const node = entry(row.titulo);
       node.append(form('', 'Reativar conquista', async () => {

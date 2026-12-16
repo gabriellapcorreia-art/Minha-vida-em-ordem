@@ -54,6 +54,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await page.locator('.ritual-period[data-period=manha] > summary').click();
   await field('Alongamento').waitFor();
   await nav('agenda', 'Novo compromisso');
+  await page.getByText('Criar compromisso',{exact:true}).click();
   await field('Título').fill('Rotina na agenda');
   await click('Adicionar compromisso');
   await heading('Rotina na agenda').waitFor();
@@ -101,6 +102,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   assert.equal(await heading('Reservar espaço').count(), 1);
 
   await nav('metas', 'Nova meta');
+  await page.getByText('Adicionar meta',{exact:true}).click();
   await field('Nome da meta').fill('Entregar feira');
   await field('Mostrar no mural dos sonhos').check();
   await page.getByLabel('Cálculo').selectOption('projetos');
@@ -346,8 +348,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await click('Atualizar previsão financeira', box('Item fictício de desejo'));
   await page.getByText('Previsão financeira atualizada.', { exact: true }).waitFor();
   await nav('evolucao', 'Período do balanço');
-  await box('Período do balanço').locator('select[name=period]').selectOption('mes');
-  await click('Atualizar balanço');
+  await click('Mês',box('Período do balanço'));
   await page.getByText(/sem registro · .* não programado/).waitFor();
   await heading('Estudos por semana').waitFor();
   await heading('Projetos no período').waitFor();

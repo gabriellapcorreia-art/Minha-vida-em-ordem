@@ -929,6 +929,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
 
     await openArea(page,'agenda');
     const create = page.getByRole('heading', { name: 'Novo compromisso' }).locator('..');
+    await create.getByText('Criar compromisso',{exact:true}).click();
     await create.getByLabel('Título', { exact: true }).fill('Série pela interface');
     const recurrence = create.locator('select[name=recorrencia]');
     assert.equal(await recurrence.getAttribute('aria-label'), 'Repetição');
@@ -1038,9 +1039,11 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
       await careerEntry.locator(':scope > p').filter({hasText:'Arquivado'}).waitFor();
     }
     await openArea(page,'conquistas');
+    await page.getByText('Escolher período',{exact:true}).click();
     await page.getByRole('button', { name: 'Filtrar conquistas', exact: true }).click();
     await page.getByRole('heading', { name: 'Conquistas arquivadas', exact: true }).waitFor({ timeout: 10000 });
     const mobileWin = 'Conquista mobile fictícia';
+    await page.getByText('Registrar conquista',{exact:true}).click();
     await page.getByLabel('Título', { exact:true }).fill(mobileWin);
     await page.getByRole('heading', {name:'Nova conquista',exact:true}).locator('..').getByLabel('Foto').setInputFiles({name:'ficticia.png',mimeType:'image/png',buffer:png});
     await page.getByRole('button', {name:'Guardar conquista',exact:true}).click();

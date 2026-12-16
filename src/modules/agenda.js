@@ -3,7 +3,7 @@ import { agendaRule, agendaRulePatch, materializeAgenda, recentAgendaRules, vali
 import { seriesUpdates } from '../planner/agenda-series.js';
 import { UserError } from '../errors.js';
 import { localDateTime, toInstant } from '../domain.js';
-import { el, form, card, list, edit, values, required } from '../ui.js';
+import { el, form, card, actionCard, list, edit, values, required } from '../ui.js';
 import { title, category, line, area, optional, dateTime, entry } from './fields.js';
 
 export async function agenda(ctx) {
@@ -71,6 +71,7 @@ export async function agenda(ctx) {
   const ordered = [...items].sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio));
   return [
     agendaOverview(ordered,today,zone,ctx.personal?.assistant,rules,{colors:ctx.personal?.agendaColors,save:ctx.personal?.configured ? ctx.setAgendaColor : null}),
+    actionCard('Novo compromisso','Criar compromisso',editor()),
     card('Compromissos', list(ordered.filter(row => !row.arquivado), 'Sua agenda está vazia.', row => {
       const node = entry(row.titulo);
       const start = dateTime(row.inicio, zone, row.dia_inteiro);
@@ -106,7 +107,7 @@ export async function agenda(ctx) {
         }
       }
       return node;
-    })), card('Novo compromisso', editor()),
+    })),
     ...(rules.length ? [card('Séries da Agenda', list(recentAgendaRules(rules), 'Nenhuma série.', rule => {
       const node = entry(rule.name);
       node.append(edit('Editar próximas ocorrências', values(form(line('Título da série', 'name', 'text', 'required maxlength="150"') +

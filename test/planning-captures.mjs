@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { chromium } from 'playwright';
+import { openArea, accountAction } from './navigation.cjs';
+
+const commit = process.env.MVO_CAPTURE_SHA;
+const output = process.env.MVO_CAPTURE_DIR;
+if (!/^[a-f0-9]{40}$/.test(commit ?? '') || !output) throw new Error('Informe o SHA completo e um diretório novo.');
+await mkdir(output);
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'],
+});
+const origin = 'https://planejamento.example.invalid';
+const captured = [];
+try {
+  const page = await browser.newPage({ viewport:{width:390,height:844}, deviceScaleFactor:3, isMobile:true, hasTouch:true, reducedMotion:'reduce' });
+  await page.clock.setFixedTime(new Date('2027-01-08T13:00Z'));
+  page.setDefaultTimeout(8000);
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    const path = url.pathname;
+    if (path === '/src/bootstrap.js') return route.fulfill({contentType:'text/javascript',body:
+      "import {mount} from './app.js'; import {createClient} from '/test/fake-supabase.mjs'; mount(createClient(),undefined,{plannerStorage:localStorage,onboarding:true});"});
+    if (path === '/') return route.fulfill({path:resolve('index.html')});
+    if (/^\/src\/[a-z/-]+\.(?:js|css)$/.test(path) || path === '/test/fake-supabase.mjs') return route.fulfill({path:resolve('.' + path)});
+    if (/^\/public\/fonts\/[a-z]+\.woff2$/.test(path)) return route.fulfill({path:resolve('.' + path),contentType:'font/woff2'});
+    return route.fulfill({status:404});
+  });
+  await page.addInitScript(() => {
+    if (localStorage.getItem('test-db')) return;
+    const created_at = '2027-01-04T11:00:00Z';
+    const common = { user_id:'a',created_at };
+    localStorage.setItem('test-db',JSON.stringify({
+      agenda:[
+        ['Rotina da manhã','13:00','Autocuidado'],['Trabalho','16:00','Carreira'],
+        ['Estudos','17:00','Estudos'],['Treino','23:30','Bem-estar'],
+      ].map(([titulo,hour,categoria],i) => ({ ...common,id:'agenda-' + i,titulo,inicio:'2027-01-08T' + hour + ':00Z',categoria,status:'agendado' })),
+      habitos:[{ ...common,id:'leitura',nome:'Leitura',periodo:'manha',ativo:true }],
+      habitos_registros:['04','05','07','08'].map(day => ({ ...common,id:'leitura-' + day,habito_id:'leitura',data:'2027-01-' + day,status:'concluido' })),
+      conquistas:[
+        { ...common,id:'conquista-1',titulo:'Primeira trilha do ano',data_conquista:'2027-01-05',categoria:'Bem-estar' },
+        { ...common,id:'conquista-2',titulo:'Concluí meu minicurso',data_conquista:'2027-01-07',categoria:'Estudos' },
+      ],
+      compras:[],perfil:[],test_notes:[],
+    }));
+  });
+
+  const button = (name, scope = page) => scope.getByRole('button',{name,exact:true});
+  const label = (name, scope = page) => scope.getByLabel(name,{exact:true});
+  async function visit(route) {
+    await openArea(page,route);
+    await page.locator('#view[data-route="' + route + '"]').waitFor();
+    await page.locator('#view [aria-busy=true]').waitFor({state:'detached'});
+  }
+  async function capture(name, scrollTo) {
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.evaluate(async () => { await document.fonts.ready; window.scrollTo(0,0); });
+    if (scrollTo) await scrollTo.evaluate(node => node.scrollIntoView({block:'start'}));
+    const file = name + '-' + commit.slice(0,7) + '.png';
+    const path = resolve(output,file);
+    await page.screenshot({path,animations:'disabled'});
+    captured.push({file,sha256:createHash('sha256').update(await readFile(path)).digest('hex')});
+  }
+  async function enter(account,name,groups) {
+    await page.goto(origin);
+    await label('E-mail').fill(account + '@example.invalid');
+    await label('Senha').fill('teste');
+    await button('Entrar').click();
+    await label('Nome ou apelido').fill(name);
+    await button('Próxima etapa').click();
+    for (const group of groups) await button(group).click();
+    await button('Próxima etapa').click();
+    await page.getByLabel('Paleta').selectOption('rose');
+    await page.getByLabel('Tema').selectOption('claro');
+    await button('Próxima etapa').click();
+    await button('Próxima etapa').click();
+    await button('Continuar para minha página').click();
+    await page.locator('.chat-reference').waitFor();
+  }
+  async function createGoal(name,description) {
+    const create = page.getByRole('heading',{name:'Nova meta',exact:true}).locator('..');
+    await create.getByText('Adicionar meta',{exact:true}).click();
+    await label('Nome da meta',create).fill(name);
+    await label('Descrição',create).fill(description);
+    await label('Prazo',create).fill('2027-06-30');
+    await label('Mostrar no mural dos sonhos',create).check();
+    await button('Criar meta',create).click();
+    await page.locator('.dream-board').getByText(name,{exact:true}).waitFor();
+  }
+
+  await enter('a','Clara',['Metas e sonhos','Carreira e estudos','Vida saudável','Finanças','Família']);
+  await visit('agenda');
+  await page.locator('.agenda-timeline').getByText('Rotina da manhã',{exact:true}).waitFor();
+  await capture('01-agenda-preenchida');
+  await button('Mês',page.locator('.agenda-overview')).click();
+  assert.ok(await page.locator('.agenda-period button').count() >= 28);
+  await capture('01-agenda-mes');
+
+  await button('Menu').click();
+  await capture('02-menu-areas');
+  await label('Pesquisar área').fill('biblioteca');
+  assert.equal(await page.locator('#module-menu a:visible').count(),1);
+  await capture('02-menu-pesquisa');
+  await label('Pesquisar área').fill('sem resultado fictício');
+  await page.getByText('Nenhuma área corresponde à pesquisa.').waitFor();
+  await capture('02-menu-vazio');
+  await page.keyboard.press('Escape');
+
+  await visit('metas');
+  await createGoal('Minha casa','Planejar um espaço acolhedor.');
+  await createGoal('Minha saúde','Construir uma rotina de movimento.');
+  await createGoal('Minha formação','Concluir um curso de fotografia.');
+  await page.reload();
+  await visit('metas');
+  await capture('03-metas-mural');
+  const firstGoal = page.getByRole('heading',{name:'Minha casa',exact:true}).locator('..');
+  const editor = firstGoal.getByText('Editar meta',{exact:true});
+  await editor.click();
+  await label('Nome da meta',firstGoal).waitFor();
+  await capture('03-metas-edicao',firstGoal);
+
+  await visit('evolucao');
+  await capture('04-evolucao-preenchida');
+  await button('Mês',page.locator('.evolution-period')).click();
+  assert.equal(await button('Mês',page.locator('.evolution-period')).getAttribute('aria-pressed'),'true');
+  await capture('04-evolucao-mensal');
+  await page.getByRole('link',{name:'Abrir meu Pote das Conquistas',exact:true}).click();
+  await page.locator('#view[data-route=conquistas] .achievement-feature').waitFor();
+  await capture('05-pote-preenchido');
+  await button('Abrir meu pote').click();
+  assert.equal(await page.evaluate(() => document.activeElement.textContent),'Memórias guardadas');
+  await capture('05-pote-memorias',page.getByRole('heading',{name:'Memórias guardadas',exact:true}));
+
+  await accountAction(page,'Sair');
+  await enter('b','Lia',['Metas e sonhos']);
+  for (const [route,file] of [['agenda','01-agenda-vazia'],['metas','03-metas-vazia'],['evolucao','04-evolucao-vazia'],['conquistas','05-pote-vazio']]) {
+    await visit(route);
+    await capture(file);
+  }
+  await page.setViewportSize({width:320,height:640});
+  for (const route of ['agenda','metas','evolucao','conquistas']) {
+    await visit(route);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+  assert.deepEqual(await page.locator('.tab-bar a').evaluateAll(links => links.map(link => link.hash)),
+    ['#inicio','#agenda','#aurora','#evolucao']);
+  await writeFile(resolve(output,'MANIFESTO.json'),JSON.stringify({commit,viewport:[390,844],captured},null,2) + '\n');
+} finally {
+  await browser.close();
+}

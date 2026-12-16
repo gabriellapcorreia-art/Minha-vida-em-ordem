@@ -1,7 +1,10 @@
+import { periodSwitch } from '../ui.js';
+import { icon } from '../icons.js';
+import { jarIllustration } from '../modules/conquistas.js';
 import { habitScheduled } from './habit-schedule.js';
 import { dayInZone, nextDay } from '../domain.js';
 import { goalProgress } from './rules.js';
-import { card, list, el, select, editor, entry, fromStore } from './fields.js';
+import { card, list, el, entry, fromStore } from './fields.js';
 
 export function periodStart(today, period) {
   if (period === 'dia') return today;
@@ -169,24 +172,31 @@ export async function evolution(ctx) {
     });
     const metric = (name, rows, count) => card(name, el('p', rows.length ? count(rows) : 'Sem registro no período.'));
     const trajectory = [];
+    const featured = [];
     if (ctx.enabledModules.includes('habitos')) {
       const recorded = habit.concluido + habit.nao_concluido + habit.nao_registrado;
       const progress = el('progress');
       progress.max = recorded || 1;
       progress.value = habit.concluido;
       progress.setAttribute('aria-label','Hábitos realizados no período');
+      if (recorded) trajectory.push(el('p',Math.round(100 * habit.concluido / recorded) + '%','journey-value'));
       trajectory.push(el('p',recorded ? habit.concluido + ' de ' + recorded + ' ocorrências acompanhadas marcadas como realizadas' :
         'Ainda não há ocorrências de hábitos neste período.'),...(recorded ? [progress] : []));
     }
     if (ctx.enabledModules.includes('conquistas')) {
       const link = el('a','Abrir meu Pote das Conquistas','home-shortcut');
       link.href = '#conquistas';
-      trajectory.push(el('p',grat.length + ' conquista(s) no período'),link);
+      const pot = card('Pote das Conquistas',jarIllustration(grat),
+        el('p',grat.length === 1 ? '1 conquista no período' : grat.length ? grat.length + ' conquistas no período' : 'Um espaço para guardar o que merece ser lembrado.'),
+        link);
+      pot.classList.add('achievement-feature','evolution-pot');
+      link.prepend(icon('conquista'));
+      featured.push(pot);
     }
-    const highlights = card('Minha trajetória',...trajectory);
-    highlights.classList.add('goal-journey');
+    const highlights = card('Minha constância',...trajectory);
+    highlights.classList.add('goal-journey','goal-journey-editorial');
     summaries.replaceChildren(
-      ...(trajectory.length ? [highlights] : []),
+      ...(trajectory.length ? [highlights] : []),...featured,
 
       card('Período anterior comparável', el('p', prior.start + ' a ' + prior.end),
         ...comparisonLines(report,ctx.enabledModules).map(line => el('p',line))),
@@ -220,6 +230,9 @@ export async function evolution(ctx) {
     );
   }
   draw('semana');
-  return [card('Período do balanço', editor(select('Período', 'period', { dia: 'Dia', semana: 'Semana', mes: 'Mês', trimestre: 'Trimestre', ano: 'Ano' }),
-    'Atualizar balanço', { period: 'semana' }, data => draw(data.period))), summaries];
+  const {group} = periodSwitch([['dia','Dia'],['semana','Semana'],['mes','Mês'],['trimestre','Trimestre'],['ano','Ano']],
+    'Período do balanço','semana',draw);
+  const controls = card('Período do balanço',group);
+  controls.classList.add('evolution-period');
+  return [controls, summaries];
 }

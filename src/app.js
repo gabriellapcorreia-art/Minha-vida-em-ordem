@@ -127,7 +127,8 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     const today = dayInZone(new Date(), zone);
     const heading = el('header', null, 'hero');
     const displayName = personal.nickname || profile.nome_exibicao;
-    const headingText = route === 'inicio' && displayName ? 'Olá, ' + displayName : route === 'inicio' && personal.configured ? 'Seu dia' : route === 'habitos' ? 'Meus rituais' : label;
+    const captions = {agenda:'Minha agenda',metas:'Minha melhor versão',evolucao:'Minha evolução'};
+    const headingText = route === 'inicio' && displayName ? 'Olá, ' + displayName : route === 'inicio' && personal.configured ? 'Seu dia' : route === 'habitos' ? 'Meus rituais' : labels[route] || captions[route] || label;
     const title = el('h1', headingText);
     title.tabIndex = -1;
     heading.append(title);
@@ -150,6 +151,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
         heading.append(alerts);
       }
     }
+    if (route === 'metas') heading.append(el('p','A vida que sonho começa hoje.','context-date'));
     if (route === 'habitos') heading.append(el('p','Pequenas escolhas, grandes mudanças.','context-date'));
     if (route === 'aurora') {
       heading.classList.add('assistant-heading');
@@ -159,7 +161,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       heading.append(el('p','Sua assistente pessoal · local','assistant-mode'));
     }
     appNav.select(route);
-    const reference = ['inicio','aurora','habitos','checklists'].includes(route) || route === 'personalizar' && !personal.configured;
+    const reference = ['inicio','aurora','habitos','checklists','agenda','metas','evolucao','conquistas'].includes(route) || route === 'personalizar' && !personal.configured;
     workspace.classList.toggle('reference-workspace',reference);
     document.body.classList.toggle('reference-active',reference);
     document.body.classList.toggle('first-onboarding',setupRequired);

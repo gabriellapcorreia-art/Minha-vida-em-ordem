@@ -6,9 +6,9 @@ const primary = [
 ];
 const sections = [
   ['Minha organização','habitos checklists lembretes compras casa'],
-  ['Minha evolução','metas projetos estudos biblioteca conquistas desejos viagens'],
-  ['Meu bem-estar','saude fitness beleza pessoal espiritualidade'],
-  ['Minha vida pessoal','financeiro filhos relacionamentos documentos personalizar perfil aurora-config backup notas'],
+  ['Meu bem-estar','saude fitness beleza pessoal'],
+  ['Minha evolução','metas projetos estudos biblioteca conquistas financeiro'],
+  ['Minha vida pessoal','filhos casa espiritualidade relacionamentos viagens desejos documentos personalizar perfil aurora-config backup notas'],
 ];
 function addIcon(node,key) {
   const graphic = el('span',null,'app-icon');
@@ -66,7 +66,9 @@ export function appNavigation(root) {
       const field = el('input');
       field.type = 'search';
       field.setAttribute('aria-label','Pesquisar área');
-      field.placeholder = 'Pesquisar área';
+      field.placeholder = 'Encontrar uma área…';
+      const search = el('div',null,'menu-search');
+      search.append(icon('buscar'),field);
       const empty = el('p','Nenhuma área corresponde à pesquisa.','muted');
       empty.hidden = true;
       field.oninput = () => {
@@ -82,7 +84,7 @@ export function appNavigation(root) {
         }
         empty.hidden = matched > 0;
       };
-      panel.replaceChildren(el('h2','Meu Universo'),field,empty,...[...groups]
+      panel.replaceChildren(el('h2','Meu Universo'),search,empty,...[...groups]
         .filter(([,items]) => items.length).map(([name,items]) => {
           const section = el('section',null,'menu-group');
           const grid = el('div',null,'menu-grid');

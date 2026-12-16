@@ -1,6 +1,7 @@
 import { projectedAgenda } from '../planner/agenda-rules.js';
 import { dayInZone, localDateTime } from '../domain.js';
-import { card, el, form } from '../ui.js';
+import { icon } from '../icons.js';
+import { card, el, form, periodSwitch } from '../ui.js';
 
 const options = [['dia','Dia'],['semana','Semana'],['mes','Mês'],['ano','Ano']];
 const iso = date => date.toISOString().slice(0,10);
@@ -38,7 +39,11 @@ export function agendaOverview(items,today,zone,assistant = 'Aurora',rules = [],
   const recorded = mapEvents(items);
   let events = recorded;
   let requested = 0;
-  const tabs = el('div',null,'segmented');
+  const tabs = periodSwitch(options,'Visualização da agenda',period,key => {
+    period = key;
+    anchor = selected;
+    refresh();
+  });
   const periodLabel = el('p',null,'period-label');
   periodLabel.setAttribute('aria-live','polite');
   const calendar = el('div',null,'agenda-period');
@@ -51,8 +56,7 @@ export function agendaOverview(items,today,zone,assistant = 'Aurora',rules = [],
     result.onclick = action;
     return result;
   };
-  const switches = options.map(([key,label]) => button(label,() => { period = key; anchor = selected; refresh(); }));
-  tabs.append(...switches);
+
   const change = direction => {
     const [start,end] = bounds(anchor,period);
     anchor = direction === 1 ? move(end,1) : move(start,-1);
@@ -60,9 +64,16 @@ export function agendaOverview(items,today,zone,assistant = 'Aurora',rules = [],
     refresh();
   };
   const controls = el('div',null,'period-controls');
-  controls.append(button('Anterior',() => change(-1)),periodLabel,button('Próximo',() => change(1)));
+  const arrow = (label,direction) => {
+    const control = button(label,() => change(direction));
+    control.setAttribute('aria-label',label);
+    control.replaceChildren(icon(direction < 0 ? 'anterior' : 'proximo'));
+    return control;
+  };
+  controls.append(arrow('Anterior',-1),periodLabel,arrow('Próximo',1));
   function draw() {
-    switches.forEach((node,index) => node.setAttribute('aria-pressed',String(options[index][0] === period)));
+    tabs.select(period);
+    calendar.dataset.period = period;
     calendar.replaceChildren();
     const [start,end] = bounds(anchor,period);
     periodLabel.textContent = start === end ? dateFormat.format(dateAt(start)) : dateFormat.format(dateAt(start)) + ' – ' + dateFormat.format(dateAt(end)) + ' · ' + start.slice(0,4);
@@ -78,13 +89,20 @@ export function agendaOverview(items,today,zone,assistant = 'Aurora',rules = [],
     } else if (period !== 'dia') {
       for (let day = start; day <= end; day = move(day,1)) {
         const count = events.get(day)?.length ?? 0;
-        const entry = button((period === 'semana' ? weekday.format(dateAt(day)) + ' ' : '') + Number(day.slice(-2)),() => {
+        const entry = button('',() => {
           selected = day; draw();
           calendar.querySelector('[aria-pressed=true]')?.focus();
         });
-        entry.setAttribute('aria-label',dateFormat.format(dateAt(day)) + (count ? ', ' + count + ' compromisso(s)' : ''));
+        if (period === 'semana') entry.append(el('span',weekday.format(dateAt(day)).replace('.',''),'agenda-weekday'));
+        entry.append(el('strong',String(Number(day.slice(-2)))));
+        entry.setAttribute('aria-label',dateFormat.format(dateAt(day)) + (count ? ', ' + count + (count === 1 ? ' compromisso' : ' compromissos') : ''));
+        if (day === today) entry.setAttribute('aria-current','date');
         entry.setAttribute('aria-pressed',String(day === selected));
-        if (count) entry.append(el('span','•','agenda-dot'));
+        if (count) {
+          const dot = el('span',null,'agenda-dot');
+          dot.setAttribute('aria-hidden','true');
+          entry.append(dot);
+        }
         calendar.append(entry);
       }
     }
@@ -93,8 +111,12 @@ export function agendaOverview(items,today,zone,assistant = 'Aurora',rules = [],
       const item = el('li');
       const color = Object.hasOwn(preferences.colors ?? {},row.categoria) && preferences.colors[row.categoria];
       if (typeof color === 'string' && /^#[\da-f]{6}$/i.test(color)) item.style.setProperty('--category-color',color);
-      item.append(el('time',row.dia_inteiro ? 'Dia inteiro' : localDateTime(row.inicio,zone).slice(11)),
-        el('span',row.titulo),...(row.categoria ? [el('small',row.categoria)] : []));
+      const time = el('time',row.dia_inteiro ? 'Dia inteiro' : localDateTime(row.inicio,zone).slice(11));
+      time.dateTime = row.inicio;
+      const content = el('div',null,'agenda-event-content');
+      content.append(el('strong',row.titulo),...(row.categoria ? [el('small',row.categoria)] : []));
+      if (row.local) content.append(el('small',row.local));
+      item.append(time,content);
       return item;
     }) : [el('li','Sem compromissos registrados em ' + dateFormat.format(dateAt(selected)) + '.','muted')]));
   }
@@ -121,6 +143,8 @@ export function agendaOverview(items,today,zone,assistant = 'Aurora',rules = [],
   refresh();
   const link = el('a','Planejar com ' + assistant);
   link.href = '#aurora';
+  link.classList.add('button-link','planning-cta');
+  link.prepend(icon('aurora'));
   const categories = [...new Set([...items,...rules].map(row => row.categoria ?? row.category)
     .filter(value => typeof value === 'string' && value && value.length <= 80))].sort((a,b) => a.localeCompare(b,'pt-BR'));
   const panel = el('details');
@@ -145,5 +169,7 @@ export function agendaOverview(items,today,zone,assistant = 'Aurora',rules = [],
     sync();
     panel.append(el('summary','Cores das categorias'),editor);
   }
-  return card('Seu calendário',tabs,controls,calendar,results,link,...(panel.childElementCount ? [panel] : []));
+  const overview = card('Seu calendário',tabs.group,controls,calendar,results,link,...(panel.childElementCount ? [panel] : []));
+  overview.classList.add('agenda-overview');
+  return overview;
 }

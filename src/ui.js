@@ -55,6 +55,33 @@ export function edit(title, content) {
   return node;
 }
 
+export function actionCard(title, action, content) {
+  const section = card(title, edit(action, content));
+  section.classList.add('action-card');
+  return section;
+}
+
+export function periodSwitch(options, label, initial, onChange) {
+  const group = el('div',null,'segmented');
+  group.setAttribute('role','group');
+  group.setAttribute('aria-label',label);
+  const buttons = new Map(options.map(([value,title]) => {
+    const button = el('button',title,'quiet');
+    button.type = 'button';
+    button.onclick = () => {
+      select(value);
+      onChange(value);
+    };
+    group.append(button);
+    return [value,button];
+  }));
+  function select(value) {
+    for (const [key,button] of buttons) button.setAttribute('aria-pressed',String(key === value));
+  }
+  select(initial);
+  return {group,select};
+}
+
 export function values(node, fields) {
   for (const [name, value] of Object.entries(fields)) {
     const input = node.elements.namedItem(name);

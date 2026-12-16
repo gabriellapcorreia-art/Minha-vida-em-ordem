@@ -1,4 +1,6 @@
 const paths = {
+  buscar:'M15 15l5 5 M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0', anterior:'M15 5l-7 7 7 7', proximo:'M9 5l7 7-7 7',
+  conquista:'M8 3h8l1 3h2v13c0 1-1 2-2 2H7c-1 0-2-1-2-2V6h2z M5 6h14 M12 9l1 3 3 1-3 1-1 3-1-3-3-1 3-1z',
   inicio:'M3 10l9-7 9 7v10H3z M9 20v-7h6v7',
   agenda:'M4 6h16v15H4z M4 10h16 M8 3v5 M16 3v5',
   aurora:'M12 2c0 6 4 10 10 10-6 0-10 4-10 10 0-6-4-10-10-10 6 0 10-4 10-10z',

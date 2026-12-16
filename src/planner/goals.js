@@ -1,3 +1,5 @@
+import { icon } from '../icons.js';
+import { actionCard } from '../ui.js';
 import { UserError } from '../errors.js';
 import { goalModes, goalStates, goalProgress, number } from './rules.js';
 import { card, el, list, line, area, editor, editForm, select, multiSelect, options, entry, required, text, fromStore } from './fields.js';
@@ -85,7 +87,8 @@ export async function goals(ctx) {
     else await planner.save('goals',fields,undefined,validate);
     await saved('Meta salva.');
   }
-  return [...goalOverview(ctx,goals,covers),card('Minhas metas', list(goals, 'Nenhuma meta cadastrada.', row => {
+  const create = actionCard('Nova meta','Adicionar meta',editor(fields(), 'Criar meta', { horizon: 'livre' }, (data, form) => save(data, undefined, form)));
+  return [...goalOverview(ctx,goals,covers),create,card('Minhas metas', list(goals, 'Nenhuma meta cadastrada.', row => {
     const node = entry(row.name);
     const { value, target, unit } = goalProgress(row, { logs, tasks, records, habits, workouts, today });
     node.append(el('p', goalStates[row.state] + ' · ' + (value === null ? 'Ative Fitness para acompanhar' : target ? value + ' de ' + target + ' ' + unit : 'Sem tarefas no projeto')),
@@ -146,7 +149,7 @@ export async function goals(ctx) {
         }), history);
     }
     return node;
-  })), card('Nova meta', editor(fields(), 'Criar meta', { horizon: 'livre' }, (data, form) => save(data, undefined, form)))];
+  }))];
 }
 
 
@@ -165,13 +168,17 @@ function goalOverview(ctx,goals,covers) {
   meter.value = completed;
   meter.setAttribute('aria-label','Metas concluídas na jornada anual');
   const journey = card('Minha jornada · ' + year,
+    ...(total ? [el('p',Math.round(completed / total * 100) + '%','journey-value')] : []),
     el('p',total ? completed + ' de ' + total + ' concluídas · ' + active + ' ativas' : 'Nenhuma meta atribuída a este ano.'),
     ...(total ? [meter] : []),el('small','Inclui metas não arquivadas com prazo no ano, ou criadas no ano quando não têm prazo.'));
-  journey.classList.add('goal-journey');
+  journey.classList.add('goal-journey','goal-journey-editorial');
   const board = el('div',null,'dream-board');
   for (const row of goals.filter(item => item.dreamBoard && item.state !== 'arquivada')) {
     const tile = el('article',null,'dream-tile');
     const cover = covers.get(row.dreamPhoto);
+    const symbol = el('div',null,'dream-symbol');
+    symbol.append(icon('aurora'));
+    tile.append(symbol);
     if (cover) {
       const image = el('img');
       image.alt = '';
@@ -180,11 +187,13 @@ function goalOverview(ctx,goals,covers) {
       void ctx.store.workspaceDocumentUrl(cover.attachment).then(url => {
         if (url && image.isConnected) image.src = url;
       }).catch(() => {});
-      tile.append(image);
+      tile.prepend(image);
     }
     tile.append(el('p',row.name,'dream-title'),...(row.description ? [el('p',row.description)] : []));
     board.append(tile);
   }
-  return [journey,card('Meu mural dos sonhos',board.childElementCount ? board :
-    el('p','Escolha quais metas mostrar no mural ao criá-las ou editá-las.','muted'))];
+  const mural = card('Meu mural dos sonhos',board.childElementCount ? board :
+    el('p','Escolha quais metas mostrar no mural ao criá-las ou editá-las.','muted'));
+  mural.classList.add('dream-feature');
+  return [journey,mural];
 }

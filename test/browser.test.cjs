@@ -66,10 +66,12 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   await calendar.getByRole('button',{name:'Semana',exact:true}).click();
   assert.equal(await calendar.locator('.agenda-period button').count(),7);
 
+  await page.getByText('Criar compromisso',{exact:true}).click();
   await page.getByLabel('Título').fill('Consulta fictícia');
   await page.getByRole('button', { name: 'Adicionar compromisso' }).click();
   await page.getByRole('heading', { name: 'Consulta fictícia' }).waitFor();
   const newEvent = page.getByRole('heading', { name: 'Novo compromisso' }).locator('..');
+  await newEvent.getByText('Criar compromisso',{exact:true}).click();
   await newEvent.getByLabel('Título').fill('Dia de planejamento');
   await newEvent.getByLabel('Dia inteiro').check();
   assert.equal(await newEvent.getByLabel('Hora de início').isVisible(), false);
@@ -116,6 +118,7 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   await navigate('conquistas', 'Memórias guardadas');
   await page.getByRole('button',{name:'Abrir meu pote'}).click();
   assert.ok(await page.getByRole('heading',{name:'Memórias guardadas',exact:true}).evaluate(node => node === document.activeElement));
+  await page.getByText('Registrar conquista',{exact:true}).click();
   await page.getByLabel('Título').fill('Uma vitória');
   await page.getByLabel('Foto').setInputFiles(image);
   await page.getByRole('button', { name: 'Guardar conquista' }).click();
