@@ -344,6 +344,11 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await heading('Estudos por semana').waitFor();
   await heading('Projetos no período').waitFor();
   await nav('inicio', 'Captura rápida');
+  const water = box('Hidratação');
+  await water.getByLabel('Quantidade de água (ml)').fill('275');
+  await click('Registrar água',water);
+  await page.locator('#status').getByText('Hidratação registrada.',{exact:true}).waitFor();
+
   await page.getByText('Ideias e reflexões',{exact:true}).click();
   await page.getByRole('link',{name:'Abrir registro pessoal',exact:true}).waitFor();
   await field('Intenção da manhã').fill('Intenção fictícia');

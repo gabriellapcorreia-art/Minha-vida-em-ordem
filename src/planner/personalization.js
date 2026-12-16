@@ -49,7 +49,12 @@ export function personalization(ctx) {
         ctx.configureModule(key, { label: data.label, index: Number(data.position) - 1 })));
       const hide = el('button', 'Ocultar área', 'quiet');
       hide.onclick = () => run(hide, () => ctx.configureModule(key, { enabled: false }));
-      node.append(hide);
+      const isFavorite = profile.favorites?.includes(key);
+      const favorite = el('button',isFavorite ? 'Remover dos favoritos' : 'Favoritar área','quiet');
+      favorite.type = 'button';
+      favorite.setAttribute('aria-pressed',String(Boolean(isFavorite)));
+      favorite.onclick = () => run(favorite,() => ctx.toggleFavorite(key));
+      node.append(favorite,hide);
       return node;
     })), card('Área personalizada', editor(line('Nome da nova área', 'name', 'text', 'required maxlength="80"'),
       'Criar área', {}, data => ctx.addArea(data.name))));

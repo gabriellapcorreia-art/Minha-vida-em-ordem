@@ -70,7 +70,7 @@ export async function agenda(ctx) {
   });
   const ordered = [...items].sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio));
   return [
-    agendaOverview(ordered,today,zone,ctx.personal?.assistant),
+    agendaOverview(ordered,today,zone,ctx.personal?.assistant,rules),
     card('Compromissos', list(ordered.filter(row => !row.arquivado), 'Sua agenda está vazia.', row => {
       const node = entry(row.titulo);
       const start = dateTime(row.inicio, zone, row.dia_inteiro);

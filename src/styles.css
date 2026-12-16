@@ -251,9 +251,6 @@ a, button, summary { text-underline-offset: .22em; }
 .quick-capture h2 { font-size: 1.25rem; }
 .quick-capture form { display: flex; align-items: flex-end; gap: .45rem; }
 .quick-capture form label { flex: 1; font-size: .82rem; }
-.water-tally { display: flex; flex-wrap: wrap; gap: .4rem; margin-block: .6rem; }
-.drop { display: inline-block; width: .75rem; height: .75rem; border: 1px solid var(--accent); border-radius: 60% 50% 70% 10%; transform: rotate(135deg); }
-.drop.filled { background: var(--accent); }
 .home-more summary { min-height: 44px; padding: .6rem .3rem; color: var(--accent); cursor: pointer; }
 .home-more .card + .card { margin-block-start: .7rem; }
 
@@ -391,3 +388,12 @@ input, textarea, select, button { border-radius: var(--radius-control); }
   background: var(--accent); color: var(--on-accent);
 }
 .assistant-heading .assistant-mode { margin: 0; font-size: .82rem; }
+.water-glass {
+  position: relative; width: 2.5rem; height: 3rem; overflow: hidden; margin-block: var(--space-2);
+  border: 2px solid var(--accent); border-radius: .3rem .3rem .7rem .7rem; background: var(--bg);
+}
+.water-glass span { position: absolute; inset: auto 0 0; height: var(--water-level,0%); background: var(--accent); opacity: .55; }
+.water-entry { gap: var(--space-1); }
+.water-entry label { font-size: .8rem; }
+.water-entry input { font-size: 1rem; }
+.water-entry button { font-size: .8rem; padding-inline: .45rem; }

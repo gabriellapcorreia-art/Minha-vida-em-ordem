@@ -1,9 +1,9 @@
 import { habitSummary } from '../planner/evolution.js';
 import { materializeAgenda } from '../planner/agenda-rules.js';
 import { habitReminderOccurs } from '../planner/habit-reminders.js';
-import { aurora } from './aurora.js';
+import { aurora, executeCommand } from './aurora.js';
 import { run } from '../ui.js';
-import { area, editor, entry } from '../planner/fields.js';
+import { area, editor, entry, line } from '../planner/fields.js';
 import { agendaReminder, reminderPending, seriesReminderOccurrences } from '../planner/reminder-rules.js';
 import { dayInZone, localDateTime } from '../domain.js';
 import { el, card, list } from '../ui.js';
@@ -30,9 +30,16 @@ export async function home(ctx) {
     return link;
   };
   const order = ctx.enabledModules;
-  summaries.sort((a,b) => order.indexOf(a[2]) - order.indexOf(b[2]));
+  summaries.sort((a,b) => order.indexOf(a[2]) - order.indexOf(b[2])); 
+  const favorites = ctx.personal?.favorites ?? [];
+  if (favorites.length) {
+    for (const route of order.filter(key => favorites.includes(key)).slice(0,6)) {
+      const label = ctx.moduleLabels[route] || ctx.moduleCatalog.get(route);
+      if (label) grid.append(shortcut(label,route));
+    }
+  }
   for (const [label, detail, route] of summaries) {
-    if (!ctx.enabledModules.includes(route)) continue;
+    if (favorites.length || !ctx.enabledModules.includes(route)) continue;
     const link = shortcut(label,route);
     link.append(el('small',detail));
     grid.append(link);
@@ -109,11 +116,20 @@ export async function home(ctx) {
     if (running('fitness')) {
       const todayWater = hydration.filter(row => row.date === today && !row.archived);
       const amount = todayWater.reduce((sum,row) => sum + row.volume,0);
-      const tally = el('div',null,'water-tally');
-      tally.setAttribute('aria-hidden','true');
-      const drops = Math.min(todayWater.length,8);
-      for (let number = 0; number < (drops || 1); number++) tally.append(el('span','',drops ? 'drop filled' : 'drop'));
-      details.append(card('Hidratação',tally,el('p',amount ? amount + ' ml registrados hoje' : 'Sem registro hoje'),shortcut('Ver hidratação','fitness')));
+      const glass = el('div',null,'water-glass');
+      glass.setAttribute('aria-hidden','true');
+      const band = el('span');
+      band.style.setProperty('--water-level',Math.min(todayWater.length,8) * 12.5 + '%');
+      glass.append(band);
+      const addWater = editor(line('Quantidade de água (ml)','volume','number','required min="1" max="10000" step="1"'),
+        'Registrar água',{volume:250},async data => {
+          const notice = await executeCommand(ctx,'registrar hidratação ' + data.volume + ' ml');
+          await ctx.saved(notice);
+        });
+      addWater.classList.add('water-entry');
+      details.append(card('Hidratação',glass,el('p',amount ? amount + ' ml registrados hoje' : 'Sem registro hoje'),
+        addWater,shortcut('Ver hidratação','fitness')));
+
     }
     if (running('checklists')) details.append(card('Checklists',el('p',checklist ? checklist + ' itens avulsos marcados' : 'Sem itens avulsos marcados hoje'),
       shortcut('Abrir checklists','checklists')));

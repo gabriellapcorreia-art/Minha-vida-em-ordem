@@ -58,15 +58,15 @@ export function appNavigation(root) {
     return node;
   }
   return {
-    rebuild(routes) {
+    rebuild(routes,favorites = []) {
       toggle(false);
       tabs.replaceChildren(...primary.filter(([key]) => routes.has(key))
         .map(([key,label,icon]) => link(key,key === 'inicio' && routes.get(key).label === 'Visão geral' ? label : routes.get(key).label,icon)),menu);
-      const groups = new Map(sections.map(([name]) => [name,[]]));
+      const groups = new Map([['Favoritos',[]],...sections.map(([name]) => [name,[]])]);
       groups.set('Minhas áreas',[]);
       for (const [key,{label}] of routes) {
         if (primary.some(([route]) => route === key)) continue;
-        const category = sections.find(([,keys]) => keys.split(' ').includes(key))?.[0] ?? 'Minhas áreas';
+        const category = favorites.includes(key) ? 'Favoritos' : sections.find(([,keys]) => keys.split(' ').includes(key))?.[0] ?? 'Minhas áreas';
         groups.get(category).push(link(key,label,iconByRoute[key] ?? '◇'));
       }
       const field = el('input');

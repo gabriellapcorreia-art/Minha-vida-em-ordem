@@ -105,6 +105,14 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
   await page.getByLabel('Espécie',{exact:true}).fill('Espécie fictícia');
   await button('Adicionar item').click();
   await heading('Animal fictício').waitFor();
+  await nav('personalizar');
+  await card('Cuidados de animais').getByRole('button',{name:'Favoritar área'}).click();
+  await card('Cuidados de animais').getByRole('button',{name:'Remover dos favoritos'}).waitFor();
+  await nav('inicio');
+  await page.locator('#view').getByRole('link',{name:'Cuidados de animais',exact:true}).waitFor();
+  await page.reload();
+  await page.locator('#view').getByRole('link',{name:'Cuidados de animais',exact:true}).waitFor();
+
   await button('Sair').click();
 
   await login('b');

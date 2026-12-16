@@ -1,3 +1,4 @@
+import { projectedAgenda } from '../planner/agenda-rules.js';
 import { dayInZone, localDateTime } from '../domain.js';
 import { card, el } from '../ui.js';
 
@@ -19,17 +20,24 @@ function bounds(day,period) {
   }
   return [day,day];
 }
-export function agendaOverview(items,today,zone,assistant = 'Aurora') {
+export function agendaOverview(items,today,zone,assistant = 'Aurora',rules = []) {
   let anchor = today;
   let selected = today;
   let period = 'semana';
-  const events = new Map();
-  for (const row of items) {
-    if (row.arquivado || row.status === 'cancelado') continue;
-    const day = dayInZone(new Date(row.inicio),zone);
-    if (!events.has(day)) events.set(day,[]);
-    events.get(day).push(row);
-  }
+  const mapEvents = rows => {
+    const grouped = new Map();
+    for (const row of rows) {
+      if (row.arquivado || row.status === 'cancelado') continue;
+      const day = dayInZone(new Date(row.inicio),zone);
+      if (!grouped.has(day)) grouped.set(day,[]);
+      grouped.get(day).push(row);
+    }
+    for (const entries of grouped.values()) entries.sort((a,b) => Date.parse(a.inicio) - Date.parse(b.inicio));
+    return grouped;
+  };
+  const recorded = mapEvents(items);
+  let events = recorded;
+  let requested = 0;
   const tabs = el('div',null,'segmented');
   const periodLabel = el('p',null,'period-label');
   periodLabel.setAttribute('aria-live','polite');
@@ -43,13 +51,13 @@ export function agendaOverview(items,today,zone,assistant = 'Aurora') {
     result.onclick = action;
     return result;
   };
-  const switches = options.map(([key,label]) => button(label,() => { period = key; anchor = selected; draw(); }));
+  const switches = options.map(([key,label]) => button(label,() => { period = key; anchor = selected; refresh(); }));
   tabs.append(...switches);
   const change = direction => {
     const [start,end] = bounds(anchor,period);
     anchor = direction === 1 ? move(end,1) : move(start,-1);
     selected = anchor;
-    draw();
+    refresh();
   };
   const controls = el('div',null,'period-controls');
   controls.append(button('Anterior',() => change(-1)),periodLabel,button('Próximo',() => change(1)));
@@ -64,7 +72,7 @@ export function agendaOverview(items,today,zone,assistant = 'Aurora') {
         const first = iso(new Date(Date.UTC(Number(start.slice(0,4)),month,1,12)));
         const count = [...events].filter(([day]) => day.startsWith(first.slice(0,7))).reduce((sum,[,rows]) => sum + rows.length,0);
         calendar.append(button(monthFormat.format(dateAt(first)) + (count ? ' · ' + count : ''),() => {
-          period = 'mes'; anchor = first; selected = first; draw();
+          period = 'mes'; anchor = first; selected = first; refresh();
         }));
       }
     } else if (period !== 'dia') {
@@ -88,7 +96,27 @@ export function agendaOverview(items,today,zone,assistant = 'Aurora') {
       return item;
     }) : [el('li','Sem compromissos registrados em ' + dateFormat.format(dateAt(selected)) + '.','muted')]));
   }
-  draw();
+  function refresh() {
+    const generation = ++requested;
+    events = recorded;
+    draw();
+    if (!rules.length) return;
+    const [start,end] = bounds(anchor,period);
+    const from = start < today ? today : start;
+    if (from > end) return;
+    void projectedAgenda(rules,items,from,end).then(rows => {
+      if (generation !== requested) return;
+      const focusedLabel = calendar.contains(document.activeElement)
+        ? document.activeElement.getAttribute('aria-label') : null;
+      events = mapEvents(rows);
+      draw();
+      if (focusedLabel) [...calendar.querySelectorAll('button')]
+        .find(entry => entry.getAttribute('aria-label') === focusedLabel)?.focus({preventScroll:true});
+    }).catch(() => {
+      if (generation === requested) periodLabel.textContent += ' · Projeção indisponível';
+    });
+  }
+  refresh();
   const link = el('a','Planejar com ' + assistant);
   link.href = '#aurora';
   return card('Seu calendário',tabs,controls,calendar,results,link);

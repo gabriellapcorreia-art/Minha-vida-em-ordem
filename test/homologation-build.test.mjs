@@ -17,6 +17,12 @@ test('pacote de homologação rejeita chaves administrativas e exclui arquivos d
   const out = await buildHomologation({out:join(dir,'static'),url:'https://ficticio.supabase.co',key:'sb_publishable_teste',version:'v1'});
   const files = await readdir(out,{recursive:true});
   assert.ok(files.includes('_headers'));
+  for (const font of ['playfairdisplay','plusjakartasans']) {
+    const data = await readFile(join(out,'public/fonts',font + '.woff2'));
+    assert.equal(data.subarray(0,4).toString(),'wOF2');
+    assert.match(await readFile(join(out,'public/fonts',font + '-OFL.txt'),'utf8'),/SIL OPEN FONT LICENSE/i);
+  }
+
   assert.ok(!files.some(path => /(^|\/)(?:\.env|deployment\.js|client\.js|fake-supabase\.mjs)$/.test(path)));
   const config = await readFile(join(out,'src/bootstrap.js'),'utf8');
   assert.ok(config.includes('https://ficticio.supabase.co'));

@@ -47,7 +47,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
 
   function rebuildNavigation() {
     routes = personalRoutes(available, personal, custom, labels);
-    appNav.rebuild(routes);
+    appNav.rebuild(routes,personal.favorites ?? []);
     byId('account-profile').hidden = !routes.has('perfil');
   }
   rebuildNavigation();
@@ -160,7 +160,8 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       if (!Object.hasOwn(palettes, fields.palette) || !Object.hasOwn(themes, fields.theme) ||
           !Object.hasOwn(styles, fields.style) || !Object.hasOwn(activity, fields.proactivity)) throw new UserError('Confira as opções de personalização.');
       const previous = (await activePlanner.list('experience'))[0];
-      const result = await activePlanner.save('experience', { ...fields, enabled: allowed }, previous?.id, (row, tables) => {
+      const favorites = [...new Set(fields.favorites ?? previous?.favorites ?? [])].filter(key => allowed.includes(key));
+      const result = await activePlanner.save('experience', { ...fields, enabled: allowed, favorites }, previous?.id, (row, tables) => {
         if (tables('experience').some(other => other.id !== row.id)) throw new UserError('As preferências mudaram em outra aba. Atualize.');
       });
       assertCurrent();
@@ -212,6 +213,12 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       userId, pushKey, personal, conversation, moduleCatalog: catalog, moduleLabels: labels, saveExperience, configureModule: planner && configureModule, addArea,
       availableModules: [...available.keys()],
       store: activeStore, planner, profile, zone, today, date: selectedDate && selectedDate <= today ? selectedDate : today, highlight, enabledModules: [...routes.keys()],
+      toggleFavorite: key => {
+        const favorites = new Set(personal.favorites ?? []);
+        if (favorites.has(key)) favorites.delete(key);
+        else favorites.add(key);
+        return saveExperience({...personal,favorites:[...favorites]});
+      },
       clearNotice: () => { if (stillHere()) say(); },
       saved: (notice, id) => stillHere() && render(notice, id, true),
       dateChanged: day => {
