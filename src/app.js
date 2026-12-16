@@ -100,6 +100,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     conversation.length = 0;
     byId('account-profile').textContent = 'Meu perfil';
     view.replaceChildren();
+    delete view.dataset.route;
     applyProfile();
   }
 
