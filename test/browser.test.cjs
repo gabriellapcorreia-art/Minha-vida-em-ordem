@@ -58,6 +58,14 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'escuro');
 
   await navigate('agenda', 'Novo compromisso');
+  const calendar = page.getByRole('heading',{name:'Seu calendário',exact:true}).locator('..');
+  await calendar.getByRole('button',{name:'Ano',exact:true}).click();
+  assert.equal(await calendar.locator('.agenda-period button').count(),12);
+  await calendar.locator('.agenda-period button').first().click();
+  assert.equal(await calendar.getByRole('button',{name:'Mês',exact:true}).getAttribute('aria-pressed'),'true');
+  await calendar.getByRole('button',{name:'Semana',exact:true}).click();
+  assert.equal(await calendar.locator('.agenda-period button').count(),7);
+
   await page.getByLabel('Título').fill('Consulta fictícia');
   await page.getByRole('button', { name: 'Adicionar compromisso' }).click();
   await page.getByRole('heading', { name: 'Consulta fictícia' }).waitFor();

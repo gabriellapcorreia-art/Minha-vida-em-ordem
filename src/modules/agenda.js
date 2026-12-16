@@ -1,3 +1,4 @@
+import { agendaOverview } from './agenda-overview.js';
 import { agendaRule, agendaRulePatch, materializeAgenda, recentAgendaRules, validateAgendaRuleCreation, adoptFiniteSeries } from '../planner/agenda-rules.js';
 import { seriesUpdates } from '../planner/agenda-series.js';
 import { UserError } from '../errors.js';
@@ -69,6 +70,7 @@ export async function agenda(ctx) {
   });
   const ordered = [...items].sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio));
   return [
+    agendaOverview(ordered,today,zone,ctx.personal?.assistant),
     card('Compromissos', list(ordered.filter(row => !row.arquivado), 'Sua agenda está vazia.', row => {
       const node = entry(row.titulo);
       const start = dateTime(row.inicio, zone, row.dia_inteiro);

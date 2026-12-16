@@ -496,3 +496,12 @@ Próximo ponto exato após autorização da fundadora: executar o item 1 de **Co
 - Validação local do refinamento com 274 testes. A regressão de personalização também confirmou o foco após fechar o Menu com Escape e a ausência de mensagens ao trocar de conta. A galeria de 12 telas foi capturada em 1170 × 2532 pixels.
 
 Checkpoint de código `5c86a9c` aprovado com **274 testes** e integração HTTPS completa no Chromium com Supabase descartável. O CI verificou login e sessão, cache e troca de versão, sincronização offline, CRUD, isolamento e fotos privadas. A próxima verificação depende da autorização para preparar o ambiente privado e executar o roteiro físico no Safari. [GitHub Actions](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/49657799966)
+
+## Direção Lifestyle Premium
+
+O relatório e o código anteriores foram recuperados em `2338d3b` e `5c86a9c`, com 274 testes no checkpoint. A direção criativa e a matriz dos 16 conceitos estão em [Direção criativa](docs/DIRECAO-CRIATIVA-2027.md).
+
+- Bloco A implementou símbolo, cores, fontes locais OFL, ícones distribuídos e destaque da Aurora na barra. Os componentes restantes do sistema visual acompanham seus módulos.
+- Bloco B implementou boas-vindas e configuração em cinco etapas, com campos opcionais e os controles de personalização existentes. O Início ganhou intenção editorial, avatar por iniciais e indicador de hábitos baseado nos registros. O fluxo autenticado existente continua por senha. Recuperação de acesso e confirmações por operação em conversa ficam pendentes.
+- Bloco C iniciou Meu Universo com busca e calendário de Agenda em quatro períodos sobre os registros disponíveis. Favoritos, cores editáveis por categoria, constância de hábitos, rituais e atalhos configuráveis de hidratação ficam pendentes.
+- Próximo ponto exato. Retomar no calendário de Agenda para validar a leitura de eventos recorrentes fora da janela materializada e implementar cores por categoria. Depois concluir rituais e hidratação no Bloco C antes do mural e do Pote no Bloco D. Os conceitos D a H aguardam implementação específica e revisão visual, embora recebam a base tipográfica e de componentes já aplicada.

@@ -127,6 +127,19 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     if (route === 'inicio') {
       const day = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: zone }).format(new Date());
       heading.prepend(el('p', day));
+      if (displayName) {
+        const initials = displayName.trim().split(/\s+/).slice(0,2).map(part => [...part][0]).join('').toUpperCase();
+        const avatar = el('span',initials,'home-avatar');
+        avatar.setAttribute('aria-hidden','true');
+        heading.append(avatar);
+      }
+    }
+    if (route === 'aurora') {
+      heading.classList.add('assistant-heading');
+      const symbol = el('span',null,'brand-mark assistant-avatar');
+      symbol.setAttribute('aria-hidden','true');
+      heading.prepend(symbol);
+      heading.append(el('p','Assistente local','assistant-mode'));
     }
     appNav.select(route);
     view.dataset.route = route;

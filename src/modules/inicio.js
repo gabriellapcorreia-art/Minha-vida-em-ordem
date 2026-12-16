@@ -94,10 +94,14 @@ export async function home(ctx) {
     if (running('habitos')) {
       const habitsToday = habitSummary(habits,records,today,today,zone);
       const scheduled = habitsToday.concluido + habitsToday.nao_concluido + habitsToday.nao_registrado;
-      const gauge = el('progress');
-      gauge.max = scheduled || 1;
-      gauge.value = habitsToday.concluido;
+      const gauge = el('div',null,'habit-ring');
+      gauge.setAttribute('role','progressbar');
       gauge.setAttribute('aria-label','Hábitos concluídos hoje');
+      gauge.setAttribute('aria-valuemax',String(scheduled || 1));
+      gauge.setAttribute('aria-valuenow',String(habitsToday.concluido));
+      gauge.style.setProperty('--progress',Math.round(habitsToday.concluido / (scheduled || 1) * 100) + '%');
+      gauge.append(el('span',String(habitsToday.concluido)));
+
       details.append(card('Hábitos',el('p',scheduled ? habitsToday.concluido + ' de ' + scheduled + ' concluídos' : 'Sem hábitos programados hoje'),
         ...(scheduled ? [gauge,el('p',habitsToday.nao_registrado + ' sem registro · ' + habitsToday.nao_concluido + ' não realizados','muted')] : []),
         shortcut('Ver hábitos','habitos')));
@@ -115,7 +119,7 @@ export async function home(ctx) {
       shortcut('Abrir checklists','checklists')));
     if (running('metas')) details.append(card('Progresso',el('p',goals.filter(row => row.state === 'ativa').length + ' metas ativas · ' +
       goals.filter(row => row.state === 'concluida').length + ' concluídas'),shortcut('Ver metas','metas')));
-    if (running('lembretes')) details.append(card('Lembretes do dia',el('p',activeReminders.length ? activeReminders.length + ' lembretes para hoje' : 'Sem lembretes pendentes')));
+    if (running('lembretes')) details.append(card('Lembretes do dia',el('p',activeReminders.length ? activeReminders.length + ' lembretes para hoje' : 'Sem lembretes pendentes'),shortcut('Abrir lembretes','lembretes')));
     const celebrations = wins.filter(row => !row.arquivado && row.data_conquista === today);
     if (celebrations.length) details.append(card('Conquistas de hoje', textualList(celebrations, '', row => '✦ ' + row.titulo)));
     const captured = list(inbox, 'Nenhuma ideia ou tarefa avulsa capturada.', row => {

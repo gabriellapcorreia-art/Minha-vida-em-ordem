@@ -1,0 +1,95 @@
+import { dayInZone, localDateTime } from '../domain.js';
+import { card, el } from '../ui.js';
+
+const options = [['dia','Dia'],['semana','Semana'],['mes','Mês'],['ano','Ano']];
+const iso = date => date.toISOString().slice(0,10);
+const dateAt = day => new Date(day + 'T12:00:00Z');
+const move = (day,amount) => {
+  const date = dateAt(day);
+  date.setUTCDate(date.getUTCDate() + amount);
+  return iso(date);
+};
+function bounds(day,period) {
+  const date = dateAt(day);
+  if (period === 'ano') return [day.slice(0,4) + '-01-01',day.slice(0,4) + '-12-31'];
+  if (period === 'mes') return [day.slice(0,7) + '-01',iso(new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,0,12)))];
+  if (period === 'semana') {
+    const start = move(day,-((date.getUTCDay() + 6) % 7));
+    return [start,move(start,6)];
+  }
+  return [day,day];
+}
+export function agendaOverview(items,today,zone,assistant = 'Aurora') {
+  let anchor = today;
+  let selected = today;
+  let period = 'semana';
+  const events = new Map();
+  for (const row of items) {
+    if (row.arquivado || row.status === 'cancelado') continue;
+    const day = dayInZone(new Date(row.inicio),zone);
+    if (!events.has(day)) events.set(day,[]);
+    events.get(day).push(row);
+  }
+  const tabs = el('div',null,'segmented');
+  const periodLabel = el('p',null,'period-label');
+  periodLabel.setAttribute('aria-live','polite');
+  const calendar = el('div',null,'agenda-period');
+  const results = el('ul',null,'agenda-timeline');
+  const dateFormat = new Intl.DateTimeFormat('pt-BR',{timeZone:'UTC',day:'numeric',month:'short'});
+  const weekday = new Intl.DateTimeFormat('pt-BR',{timeZone:'UTC',weekday:'short'});
+  const button = (label,action) => {
+    const result = el('button',label,'quiet');
+    result.type = 'button';
+    result.onclick = action;
+    return result;
+  };
+  const switches = options.map(([key,label]) => button(label,() => { period = key; anchor = selected; draw(); }));
+  tabs.append(...switches);
+  const change = direction => {
+    const [start,end] = bounds(anchor,period);
+    anchor = direction === 1 ? move(end,1) : move(start,-1);
+    selected = anchor;
+    draw();
+  };
+  const controls = el('div',null,'period-controls');
+  controls.append(button('Anterior',() => change(-1)),periodLabel,button('Próximo',() => change(1)));
+  function draw() {
+    switches.forEach((node,index) => node.setAttribute('aria-pressed',String(options[index][0] === period)));
+    calendar.replaceChildren();
+    const [start,end] = bounds(anchor,period);
+    periodLabel.textContent = start === end ? dateFormat.format(dateAt(start)) : dateFormat.format(dateAt(start)) + ' – ' + dateFormat.format(dateAt(end)) + ' · ' + start.slice(0,4);
+    if (period === 'ano') {
+      const monthFormat = new Intl.DateTimeFormat('pt-BR',{timeZone:'UTC',month:'short'});
+      for (let month = 0; month < 12; month++) {
+        const first = iso(new Date(Date.UTC(Number(start.slice(0,4)),month,1,12)));
+        const count = [...events].filter(([day]) => day.startsWith(first.slice(0,7))).reduce((sum,[,rows]) => sum + rows.length,0);
+        calendar.append(button(monthFormat.format(dateAt(first)) + (count ? ' · ' + count : ''),() => {
+          period = 'mes'; anchor = first; selected = first; draw();
+        }));
+      }
+    } else if (period !== 'dia') {
+      for (let day = start; day <= end; day = move(day,1)) {
+        const count = events.get(day)?.length ?? 0;
+        const entry = button((period === 'semana' ? weekday.format(dateAt(day)) + ' ' : '') + Number(day.slice(-2)),() => {
+          selected = day; draw();
+          calendar.querySelector('[aria-pressed=true]')?.focus();
+        });
+        entry.setAttribute('aria-label',dateFormat.format(dateAt(day)) + (count ? ', ' + count + ' compromisso(s)' : ''));
+        entry.setAttribute('aria-pressed',String(day === selected));
+        if (count) entry.append(el('span','•','agenda-dot'));
+        calendar.append(entry);
+      }
+    }
+    const rows = events.get(selected) ?? [];
+    results.replaceChildren(...(rows.length ? rows.map(row => {
+      const item = el('li');
+      item.append(el('time',row.dia_inteiro ? 'Dia inteiro' : localDateTime(row.inicio,zone).slice(11)),
+        el('span',row.titulo),...(row.categoria ? [el('small',row.categoria)] : []));
+      return item;
+    }) : [el('li','Sem compromissos registrados em ' + dateFormat.format(dateAt(selected)) + '.','muted')]));
+  }
+  draw();
+  const link = el('a','Planejar com ' + assistant);
+  link.href = '#aurora';
+  return card('Seu calendário',tabs,controls,calendar,results,link);
+}

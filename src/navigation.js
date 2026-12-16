@@ -4,10 +4,10 @@ const primary = [
   ['inicio','Início','⌂'], ['agenda','Agenda','▦'], ['aurora','Aurora','✦'], ['evolucao','Evolução',''],
 ];
 const sections = [
-  ['Dia a dia','habitos checklists lembretes compras casa beleza'],
-  ['Planos e projetos','metas projetos estudos biblioteca conquistas desejos viagens'],
-  ['Vida pessoal','financeiro filhos saude fitness pessoal espiritualidade relacionamentos documentos'],
-  ['Preferências','personalizar perfil aurora-config backup notas'],
+  ['Minha organização','habitos checklists lembretes compras casa'],
+  ['Minha evolução','metas projetos estudos biblioteca conquistas desejos viagens'],
+  ['Meu bem-estar','saude fitness beleza pessoal espiritualidade'],
+  ['Minha vida pessoal','financeiro filhos relacionamentos documentos personalizar perfil aurora-config backup notas'],
 ];
 const iconByRoute = {
   habitos:'✓', checklists:'☷', lembretes:'◷', compras:'⊞', casa:'⌂', beleza:'✧',
@@ -35,7 +35,12 @@ export function appNavigation(root) {
     if (!open && restoreFocus) menu.focus({preventScroll:true});
     panel.hidden = !open;
     menu.setAttribute('aria-expanded',String(open));
-    if (open) panel.querySelector('a')?.focus();
+    if (open) {
+      const field = panel.querySelector('input');
+      field.value = '';
+      field.dispatchEvent(new Event('input'));
+      panel.querySelector('a')?.focus();
+    }
   }
   menu.onclick = () => toggle(panel.hidden,!panel.hidden);
   root.addEventListener('keydown',event => {
@@ -64,7 +69,26 @@ export function appNavigation(root) {
         const category = sections.find(([,keys]) => keys.split(' ').includes(key))?.[0] ?? 'Minhas áreas';
         groups.get(category).push(link(key,label,iconByRoute[key] ?? '◇'));
       }
-      panel.replaceChildren(el('h2','Todas as áreas'),...[...groups]
+      const field = el('input');
+      field.type = 'search';
+      field.setAttribute('aria-label','Pesquisar área');
+      field.placeholder = 'Pesquisar área';
+      const empty = el('p','Nenhuma área corresponde à pesquisa.','muted');
+      empty.hidden = true;
+      field.oninput = () => {
+        const search = field.value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
+        let matched = 0;
+        for (const category of panel.querySelectorAll('.menu-group')) {
+          const links = [...category.querySelectorAll('a')];
+          for (const link of links) {
+            link.hidden = !link.textContent.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().includes(search);
+            if (!link.hidden) matched++;
+          }
+          category.hidden = links.every(link => link.hidden);
+        }
+        empty.hidden = matched > 0;
+      };
+      panel.replaceChildren(el('h2','Meu Universo'),field,empty,...[...groups]
         .filter(([,items]) => items.length).map(([name,items]) => {
           const section = el('section',null,'menu-group');
           const grid = el('div',null,'menu-grid');

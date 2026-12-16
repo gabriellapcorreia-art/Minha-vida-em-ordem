@@ -95,6 +95,8 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
   assert.equal(await menu.getAttribute('aria-expanded'),'false');
   assert.ok(await menu.evaluate(node => node === document.activeElement));
   await menu.click();
+  await page.getByLabel('Pesquisar área').fill('cuidados');
+  assert.equal(await page.locator('#module-menu a:visible').count(),1);
   await page.getByRole('link',{name:'Cuidados de animais',exact:true}).click();
   await page.getByLabel('Nome do campo').fill('Espécie');
   await button('Adicionar campo').click();

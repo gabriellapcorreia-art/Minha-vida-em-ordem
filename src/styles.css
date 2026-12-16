@@ -371,3 +371,23 @@ input, textarea, select, button { border-radius: var(--radius-control); }
 .agenda-timeline li { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: baseline; padding: var(--space-2) 0; }
 .agenda-timeline time { font-weight: 700; color: var(--accent); }
 .agenda-timeline small { background: var(--soft); padding-inline: var(--space-2); border-radius: var(--radius-control); }
+#view[data-route=inicio] > .hero { position: relative; padding-inline-end: 4.75rem; }
+.home-avatar {
+  position: absolute; inset: auto var(--space-4) var(--space-4) auto;
+  width: 2.65rem; height: 2.65rem; display: grid; place-items: center;
+  border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 700;
+}
+.habit-ring {
+  width: 3.4rem; aspect-ratio: 1; border-radius: 50%; padding: .35rem;
+  background: conic-gradient(var(--accent) var(--progress,0%), var(--soft) 0); margin-block: var(--space-2);
+}
+.habit-ring span {
+  background: var(--paper); width: 100%; height: 100%; display: grid; place-items: center;
+  border-radius: 50%; font-weight: 700;
+}
+.assistant-heading { display: grid; grid-template-columns: auto 1fr; column-gap: var(--space-3); align-items: center; }
+.assistant-heading .assistant-avatar {
+  grid-row: span 2; width: 2.9rem; height: 2.9rem; border: .5rem solid transparent; border-radius: 50%;
+  background: var(--accent); color: var(--on-accent);
+}
+.assistant-heading .assistant-mode { margin: 0; font-size: .82rem; }
