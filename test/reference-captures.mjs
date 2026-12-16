@@ -90,7 +90,8 @@ try {
   await capture('02-aurora','aurora');
   await visit('inicio');
   await page.getByText('500 ml registrados hoje',{exact:true}).waitFor();
-  assert.equal(await page.locator('#view form:visible').count(),0);
+  assert.ok(await page.locator('#view form').evaluateAll(forms => forms.length > 0 &&
+    forms.every(form => form.closest('details:not([open])'))));
   await capture('01-inicio','inicio');
   await visit('habitos');
   await capture('04-habitos-e-rotinas','habitos');

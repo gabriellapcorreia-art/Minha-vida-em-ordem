@@ -348,7 +348,8 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await heading('Estudos por semana').waitFor();
   await heading('Projetos no período').waitFor();
   await nav('inicio', 'Hidratação');
-  assert.equal(await page.locator('#view form:visible').count(),0);
+  assert.ok(await page.locator('#view form').evaluateAll(forms => forms.length > 0 &&
+    forms.every(form => form.closest('details:not([open])'))));
   const water = box('Hidratação');
   await water.getByText('Adicionar água',{exact:true}).click();
   await water.getByLabel('Quantidade de água (ml)').fill('275');
