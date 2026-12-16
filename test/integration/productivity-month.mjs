@@ -125,7 +125,7 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   assert.match(quarter, /120 min.*1 conquista.*1 livro/);
   const report = await applyPlan(context(month + '30', second, otherStore), { type: 'balanco', period: 'mensal' });
   assert.match(report, /120 min.*1 conquista.*1 livro/);
-  assert.match(report, /1 lançamento\(s\) de progresso.*1 tarefa\(s\) concluída\(s\)/);
+  assert.match(report, /1 lançamento de progresso.*1 tarefa concluída/);
   const monthRows = (await otherStore.list('conquistas')).filter(row => row.data_conquista?.startsWith(month));
   assert.equal(monthRows.length, 1);
   assert.equal(monthRows[0].titulo, 'Prova revisada');
@@ -162,7 +162,7 @@ export async function verifyProductivityMonth(first, second, store, otherStore) 
   for (const period of ['diário','semanal','mensal','trimestral','anual']) {
     const day = month + '30';
     const report = await applyPlan(context(day,second,otherStore),{type:'balanco',period:period.normalize('NFD').replace(/\p{M}/gu,'')});
-    assert.match(report,/registro\(s\) de carreira/);
+    assert.match(report,/registros? de carreira/);
     assert.match(report,/Carreira no período anterior:/);
     assert.doesNotMatch(report,/infinito|NaN|crescimento/i);
   }

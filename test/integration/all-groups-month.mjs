@@ -25,7 +25,7 @@ export async function verifyAllGroupsMonth(first,second,stranger,core,otherStore
   assert.match(await summary('24','semanal'),/200 ml registrados/);
   const monthly = await summary('31','mensal');
   assert.match(monthly,/600 ml registrados/);
-  assert.match(monthly,/2 lançamento\(s\) de progresso/);
+  assert.match(monthly,/2 lançamentos de progresso/);
   assert.ok((await second.list('diario')).some(row => row.note === 'Texto fictício conjunto'));
   assert.ok((await core.list('conquistas')).some(row => row.titulo === 'Marco fictício integrado'));
 
