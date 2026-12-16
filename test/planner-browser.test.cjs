@@ -30,7 +30,10 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   const click = (name, target = page) => target.getByRole('button', { name, exact: true }).click();
   const nav = async (route, ready) => {
     await openArea(page,route);
-    await heading(ready).waitFor();
+    const view = page.locator('#view[data-route="' + route + '"]');
+    await view.waitFor();
+    await view.locator('[aria-busy=true]').waitFor({state:'detached'});
+    await view.getByRole('heading',{name:ready,exact:true}).waitFor();
     const layout = await page.locator('nav').evaluate(node => ({height:node.clientHeight, viewport:innerHeight,
       wide:document.documentElement.scrollWidth > innerWidth}));
     assert.ok(layout.height <= layout.viewport * .28);
