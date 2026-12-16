@@ -11,6 +11,7 @@ on:
       - 'test/preview.mjs'
       - 'test/*.test.cjs'
       - 'test/navigation.cjs'
+      - 'test/reference-captures.mjs'
       - 'public/**'
       - 'src/**'
   workflow_dispatch:

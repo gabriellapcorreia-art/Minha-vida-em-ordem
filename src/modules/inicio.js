@@ -98,8 +98,6 @@ export async function home(ctx) {
     if (running('agenda')) details.append(dailyTile('Agenda de hoje','agenda',textualList(todayEvents.slice(0,5),
       'Sem compromisso registrado para hoje.',row => (row.dia_inteiro ? 'Dia inteiro' : localDateTime(row.inicio,zone).slice(11)) + ' · ' + row.titulo),
       shortcut('Ver agenda','agenda')));
-    if (running('projetos')) details.append(dailyTile('Prioridades','metas',textualList(priorities,
-      'Nenhuma tarefa com prazo até hoje.',row => row.name + ' · ' + row.deadline),shortcut('Ver projetos','projetos')));
     if (running('habitos')) {
       const habitsToday = habitSummary(habits,records,today,today,zone);
       const scheduled = habitsToday.concluido + habitsToday.nao_concluido + habitsToday.nao_registrado;
@@ -111,6 +109,8 @@ export async function home(ctx) {
     if (running('fitness')) {
       details.append(waterTile(ctx,hydration));
     }
+    if (running('projetos')) details.append(dailyTile('Prioridades','metas',textualList(priorities,
+      'Nenhuma tarefa com prazo até hoje.',row => row.name + ' · ' + row.deadline),shortcut('Ver projetos','projetos')));
     if (running('checklists')) details.append(card('Checklists',el('p',checklist ? checklist + ' itens avulsos marcados' : 'Sem itens avulsos marcados hoje'),
       shortcut('Abrir checklists','checklists')));
     if (running('metas')) details.append(card('Progresso',el('p',goals.filter(row => row.state === 'ativa').length + ' metas ativas · ' +

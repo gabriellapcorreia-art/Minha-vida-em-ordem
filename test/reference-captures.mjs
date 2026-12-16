@@ -58,6 +58,7 @@ try {
   await button('Próxima etapa').click();
   await button('Fitness').click();
   await button('Evolução').click();
+  await page.locator('.module-picker').evaluate(node => { node.scrollTop = 0; });
   await capture('03-personalizacao','personalizar');
   await button('Próxima etapa').click();
   await page.getByLabel('Paleta').selectOption('rose');
@@ -68,11 +69,12 @@ try {
   await page.locator('.chat-reference').waitFor();
 
   await visit('habitos');
+  const habitForm = page.getByRole('heading',{name:'Novo hábito',exact:true}).locator('..');
   for (const [name,period,marked] of [['Alongar ao acordar','manha',true],['Ler 10 páginas','tarde',true],['Desligar telas','noite',false]]) {
-    await page.getByText('Adicionar hábito',{exact:true}).click();
-    await label('Nome').fill(name);
-    await page.getByLabel('Período').selectOption(period);
-    await button('Criar hábito').click();
+    await habitForm.getByText('Adicionar hábito',{exact:true}).click();
+    await habitForm.getByLabel('Nome',{exact:true}).fill(name);
+    await habitForm.getByLabel('Período').selectOption(period);
+    await habitForm.getByRole('button',{name:'Criar hábito',exact:true}).click();
     await label(name).waitFor();
     if (marked) await label(name).check();
   }

@@ -92,7 +92,9 @@ export async function habits(ctx) {
   }
   const hydration = ctx.planner && ctx.enabledModules.includes('fitness')
     ? [waterTile(ctx,await ctx.planner.list('hidratacao'))] : [];
-  return [progress,sections,constancy(rows,registrations,date,today,zone,dateChanged),...hydration,
+  const overview = el('div',null,'ritual-bento');
+  overview.append(progress,...hydration);
+  return [overview,sections,constancy(rows,registrations,date,today,zone,dateChanged),
     card('Novo hábito',edit('Adicionar hábito',editor())),card('Histórico diário',history),card('Hábitos inativos',archived)];
 }
 
