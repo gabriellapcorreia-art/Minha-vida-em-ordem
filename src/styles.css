@@ -881,6 +881,7 @@ input, textarea, select, button { border-radius: var(--radius-control); }
 .agenda-overview .agenda-period button[aria-pressed=true] { color: var(--on-accent); background: var(--accent); }
 .agenda-overview .agenda-period button[aria-current=date]:not([aria-pressed=true]) { border-color: var(--accent); }
 .agenda-overview .agenda-weekday { font-size: .68rem; text-transform: capitalize; }
+.agenda-overview .agenda-month-weekday { color: var(--muted); text-align: center; font-size: .68rem; }
 .agenda-overview .agenda-dot { width: .3rem; height: .3rem; background: currentColor; border-radius: 50%; color: inherit; }
 .agenda-overview .agenda-timeline { display: grid; gap: .4rem; margin: .85rem 0; }
 .agenda-overview .agenda-timeline li {

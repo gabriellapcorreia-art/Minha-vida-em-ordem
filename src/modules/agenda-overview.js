@@ -87,6 +87,17 @@ export function agendaOverview(items,today,zone,assistant = 'Aurora',rules = [],
         }));
       }
     } else if (period !== 'dia') {
+      if (period === 'mes') {
+        for (const label of ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom']) {
+          calendar.append(el('span',label,'agenda-month-weekday'));
+        }
+        const offset = (dateAt(start).getUTCDay() + 6) % 7;
+        for (let blank = 0; blank < offset; blank++) {
+          const gap = el('span');
+          gap.setAttribute('aria-hidden','true');
+          calendar.append(gap);
+        }
+      }
       for (let day = start; day <= end; day = move(day,1)) {
         const count = events.get(day)?.length ?? 0;
         const entry = button('',() => {

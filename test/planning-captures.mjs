@@ -97,6 +97,8 @@ try {
   await capture('01-agenda-preenchida');
   await button('Mês',page.locator('.agenda-overview')).click();
   assert.ok(await page.locator('.agenda-period button').count() >= 28);
+  assert.equal(await page.locator('.agenda-month-weekday').count(),7);
+  assert.equal(await page.locator('.agenda-period > span[aria-hidden=true]').count(),4);
   await capture('01-agenda-mes');
 
   await button('Menu').click();
