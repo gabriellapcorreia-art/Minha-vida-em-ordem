@@ -64,7 +64,7 @@ export async function verifyLifeMonth(first, second, stranger, core, otherStore)
   }
   const balanceCtx = context('31',second,otherStore);
   const summary = await applyPlan(balanceCtx,interpretPlan('Balanço mensal'));
-  assert.match(summary,/1 dia\(s\) com treino realizado/);
+  assert.match(summary,/1 dia com treino realizado/);
   assert.match(summary,/Atividade Física no período anterior: sem registros/);
 
   for (const [kind,id] of [['dependentes',child.id],['documentos',document.id],['movimentacoes',expense.id],
