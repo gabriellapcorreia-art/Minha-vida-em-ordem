@@ -441,3 +441,8 @@ input, textarea, select, button { border-radius: var(--radius-control); }
 .dream-title { padding-block-start: var(--space-3); font-weight: 700; }
 .dream-tile img { width: 100%; aspect-ratio: 4/3; object-fit: cover; }
 .dream-tile img:not([src]) { display: none; }
+.finance-balance .finance-amounts > p:first-child { font: 600 clamp(1.2rem,4.7vw,1.65rem) var(--type-editorial); }
+.finance-distribution { display: grid; gap: var(--space-2); }
+.finance-distribution p { margin-block-end: .25rem; }
+.finance-distribution meter { width: 100%; }
+.goal-journey a { color: var(--on-accent); }

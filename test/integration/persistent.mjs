@@ -1082,6 +1082,11 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await budgets.getByRole('heading',{name:'Orçamento móvel fictício',exact:true}).waitFor();
     assert.equal((await otherDevice.list('orcamentos')).find(row => row.name === 'Orçamento móvel fictício').value,90);
     await page.getByText(/Saldo das contas cadastradas.*120,00/).waitFor();
+    await page.getByRole('button',{name:'Ocultar valores do painel',exact:true}).click();
+    await page.getByText(/Saldo das contas cadastradas.*120,00/).waitFor({state:'hidden'});
+    await page.getByRole('button',{name:'Mostrar valores do painel',exact:true}).click();
+    await page.getByText(/Saldo das contas cadastradas.*120,00/).waitFor();
+
     const secondBank = await otherDevice.save('saldos',{name:'Conta móvel destino',scope:'pessoal',date:baseDay,value:30});
     const recurring = await otherDevice.save('contas',{name:'Assinatura móvel fictícia',scope:'pessoal',due:baseDay,
       value:10,type:'assinatura',recurring:'mensal',status:'previsto'});

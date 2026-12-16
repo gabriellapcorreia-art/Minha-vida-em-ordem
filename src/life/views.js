@@ -7,7 +7,7 @@ import { hairCare, nextRoutine, routineToday } from './recurrence.js';
 import { bowelView } from './bowel.js';
 import { UserError } from '../errors.js';
 import { parseStatement, statementStatus, statementCandidates, statementLink, validateStatement } from './statements.js';
-import { cashProjection, availableCash, invoiceBreakdown, categoryBudget } from './finance.js';
+import { cashProjection, availableCash, invoiceBreakdown, categoryBudget, financeDay, financeOccurrences } from './finance.js';
 import { el, card, list, run } from '../ui.js';
 import { area, line, entry, editor, editForm, select } from '../planner/fields.js';
 import { wishForecast, prepareWishShopping, prepareProductRestock, celebrateEntry } from '../planner/wellbeing.js';
@@ -358,19 +358,60 @@ export function lifeView(group) {
         invoices:datasets.faturas,cards:datasets.cartoes,banks:datasets.saldos,transfers:datasets.transferencias,billAdjustments:datasets.ajustescontas};
       const balance = el('p');
       const accountBalances = el('ul');
+      const movements = el('p');
+      const distribution = el('div',null,'finance-distribution');
+      const amounts = el('div',null,'finance-amounts');
+      amounts.append(balance,movements,accountBalances);
+      const privacy = el('button','Ocultar valores do painel','quiet');
+      privacy.type = 'button';
+      privacy.setAttribute('aria-pressed','false');
+      privacy.onclick = () => {
+        amounts.hidden = !amounts.hidden;
+        distribution.hidden = amounts.hidden;
+        preview.hidden = amounts.hidden;
+        privacy.setAttribute('aria-pressed',String(amounts.hidden));
+        privacy.textContent = amounts.hidden ? 'Mostrar valores do painel' : 'Ocultar valores do painel';
+      };
+      const dashboard = card('Posição de caixa',amounts,privacy);
+      dashboard.classList.add('goal-journey','finance-balance');
+
       function update(month,scope = 'pessoal') {
         const { actual, expected, total } = cashProjection(financeData,month,scope);
         const cash = availableCash(financeData,ctx.today,scope,true);
         balance.textContent = cash.accounts ? 'Saldo das contas cadastradas: ' + currency(cash.amount) +
           (cash.unlinked ? ' · ' + cash.unlinked + ' movimento(s) efetivo(s) sem conta cadastrada' : '') : 'Sem saldo bancário informado.';
         accountBalances.replaceChildren(...cash.balances.map(row => el('li',row.name + ' · ' + currency(row.amount))));
+        const paid = financeOccurrences(financeData,month + '-01',financeDay(month,31),scope)
+          .filter(row => row.status === 'realizado');
+        const income = paid.reduce((sum,row) => sum + Math.max(0,row.amount),0);
+        const outgoing = new Map();
+        for (const {row,amount} of paid) {
+          if (amount >= 0) continue;
+          const label = row.category || row.categoria || 'Sem categoria';
+          outgoing.set(label,(outgoing.get(label) ?? 0) - amount);
+        }
+        const expenses = [...outgoing].sort((a,b) => b[1] - a[1]);
+        const totalExpenses = expenses.reduce((sum,[,amount]) => sum + amount,0);
+        movements.textContent = paid.length ? 'Entradas ' + currency(income) + ' · Saídas ' + currency(totalExpenses) :
+          'Sem movimentações realizadas no mês selecionado.';
+        distribution.replaceChildren(el('h3','Distribuição das saídas realizadas'),
+          ...expenses.map(([label,amount]) => {
+            const item = el('div');
+            const meter = el('meter');
+            meter.max = totalExpenses;
+            meter.value = amount;
+            meter.setAttribute('aria-label',label);
+            item.append(el('p',label + ' · ' + currency(amount)),meter);
+            return item;
+          }),...(expenses.length ? [] : [el('p','Sem saídas realizadas neste mês.','muted')]));
+
 
         preview.textContent = 'Realizado: ' + currency(actual) + ' · A realizar: ' + currency(expected) + ' · Projeção: ' + currency(total);
       }
       update(ctx.today.slice(0, 7));
-      result.push(card('Previsão mensal', editor(line('Mês da previsão', 'month', 'month', 'required') +
+      result.unshift(dashboard,card('Previsão mensal', editor(line('Mês da previsão', 'month', 'month', 'required') +
         select('Esfera da previsão','scope',{pessoal:'Pessoal',empresarial:'Empresarial'}), 'Consultar previsão',
-        { month: ctx.today.slice(0, 7),scope:'pessoal' }, data => update(data.month,data.scope)), preview,balance,accountBalances));
+        { month: ctx.today.slice(0, 7),scope:'pessoal' }, data => update(data.month,data.scope)),preview,distribution));
     }
     if (group === 'fitness') {
       const performance = el('div');
