@@ -16,8 +16,10 @@ export function appIcon(size) {
   const stride = size * 3 + 1;
   const png = Buffer.alloc(stride * size);
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const star = (Math.abs(x / size - .5) ** .72 + Math.abs(y / size - .5) ** .72) < .42;
-    png.set(star ? [255,249,251] : [104,53,85], y * stride + 1 + x * 3);
+    const star = (cx,cy,radius) =>
+      (Math.abs(x / size - cx) / radius) ** .75 + (Math.abs(y / size - cy) / radius) ** .75 <= 1;
+    const color = star(.43,.55,.25) ? [252,246,241] : star(.70,.31,.12) ? [232,205,194] : [98,56,88];
+    png.set(color,y * stride + 1 + x * 3);
   }
   return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]), chunk('IHDR', header),
     chunk('IDAT', deflateSync(png)), chunk('IEND', Buffer.alloc(0))]);

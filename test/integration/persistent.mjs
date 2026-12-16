@@ -1204,7 +1204,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
       const cache = await caches.open('mvo-shell-offline-teste-1');
       return (await cache.keys()).map(request => new URL(request.url).pathname);
     });
-    assert.deepEqual(resources.sort(),['/offline.html','/src/errors.js','/src/styles.css','/src/planner/encrypted-backup.js',
+    assert.deepEqual(resources.sort(),['/fonts/playfairdisplay.woff2','/fonts/plusjakartasans.woff2','/offline.html','/src/errors.js','/src/styles.css','/src/planner/encrypted-backup.js',
       '/src/planner/encrypted-queue.js','/src/planner/offline-screen.js','/src/planner/offline-vault.js'].sort());
     await page.context().setOffline(true);
     await page.reload();

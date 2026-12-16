@@ -7,7 +7,7 @@ export const themes = { automatico: 'Automático', claro: 'Claro', escuro: 'Escu
 export const styles = { direto: 'Direto', acolhedor: 'Acolhedor', detalhado: 'Detalhado' };
 export const activity = { desligada: 'Desligada', discreta: 'Discreta', ativa: 'Ativa' };
 export const starter = ['agenda', 'habitos', 'checklists', 'projetos', 'lembretes', 'perfil'];
-export const neutral = { nickname: '', assistant: 'Minha assistente', palette: 'neutra', theme: 'automatico',
+export const neutral = { nickname: '', assistant: 'Aurora', palette: 'neutra', theme: 'automatico',
   style: 'direto', proactivity: 'desligada', missing: '', configured: false };
 
 export function labelFor(key, registry, overrides, assistant) {

@@ -6,7 +6,7 @@ import { disposableBackend } from './disposable-proxy.mjs';
 import { appIcon } from '../server/app-icon.mjs';
 
 const root = new URL('../', import.meta.url);
-const types = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', webmanifest: 'application/manifest+json', png: 'image/png' };
+const types = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', webmanifest: 'application/manifest+json', png: 'image/png', woff2: 'font/woff2' };
 const backend = disposableBackend(process.env);
 const pwa = "import { registerPwa } from './planner/pwa.js';\nvoid registerPwa().catch(() => {});\n";
 const pushKey = /^[A-Za-z0-9_-]{87}$/.test(process.env.MVO_PREVIEW_VAPID_PUBLIC ?? '') ? process.env.MVO_PREVIEW_VAPID_PUBLIC : null;
@@ -39,13 +39,16 @@ const handler = async (request, response) => {
       "default-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'");
     const isIndex = path === '/' || path === '/index.html';
     let body;
+    const font = /^\/fonts\/(playfairdisplay|plusjakartasans)\.woff2$/.test(path);
     if (packageRoot) {
       const file = isIndex ? 'index.html' : path.slice(1);
-      if (!/^(?:(?:src\/(?:(?:modules|planner|life)\/)?[a-z-]+|offline|mvo-sw|manifest|icon-(?:192|512)|(?:591\.)?supabase)\.(?:html|js|css|webmanifest|png)|index\.html)$/.test(file)) {
+      if (!font && !/^(?:(?:src\/(?:(?:modules|planner|life)\/)?[a-z-]+|offline|mvo-sw|manifest|icon-(?:192|512)|(?:591\.)?supabase)\.(?:html|js|css|webmanifest|png)|index\.html)$/.test(file)) {
         response.writeHead(404).end();
         return;
       }
       body = await readFile(resolve(packageRoot,file));
+    } else if (font) {
+      body = await readFile(new URL('public' + path,root));
     } else if (isIndex) {
       body = (await readFile(new URL('index.html', root), 'utf8'))
         .replace('</head>', '<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"></head>')

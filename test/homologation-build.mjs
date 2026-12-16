@@ -75,9 +75,15 @@ void registerPwa().catch(() => {});
   await emit('manifest.webmanifest',await read('public/manifest.webmanifest'));
   const paths = ['/offline.html','/src/styles.css','/src/planner/offline-screen.js','/src/planner/offline-vault.js',
     '/src/planner/encrypted-queue.js','/src/planner/encrypted-backup.js','/src/errors.js'];
+  for (const font of ['playfairdisplay','plusjakartasans']) {
+    for (const suffix of ['.woff2','-OFL.txt']) await emit('fonts/' + font + suffix,await read('public/fonts/' + font + suffix));
+    paths.push('/fonts/' + font + '.woff2');
+  }
   const shell = await Promise.all(paths.map(async path => {
     const type = path.endsWith('.html') ? 'text/html' : path.endsWith('.css') ? 'text/css' : 'text/javascript';
-    const body = await readFile(resolve(output,path.slice(1)),'utf8');
+    const bytes = await readFile(resolve(output,path.slice(1)));
+    if (path.endsWith('.woff2')) return {path,type:'font/woff2',base64:bytes.toString('base64')};
+    const body = bytes.toString('utf8');
     return {path,type,body};
   }));
   const worker = (await read('public/mvo-sw.js')).toString()

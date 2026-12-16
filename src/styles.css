@@ -285,3 +285,48 @@ a, button, summary { text-underline-offset: .22em; }
 .module-menu {
   width: min(calc(100% - max(.5rem,env(safe-area-inset-left)) - max(.5rem,env(safe-area-inset-right))),42rem);
 }
+
+/* Lifestyle Premium */
+@font-face {
+  font-family: 'Playfair Display'; src: url('/fonts/playfairdisplay.woff2') format('woff2');
+  font-weight: 400 800; font-display: swap;
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans'; src: url('/fonts/plusjakartasans.woff2') format('woff2');
+  font-weight: 400 800; font-display: swap;
+}
+:root {
+  --type-editorial: 'Playfair Display', Georgia, serif;
+  --type-interface: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --space-1: .25rem; --space-2: .5rem; --space-3: .75rem; --space-4: 1rem; --space-6: 1.5rem;
+  --radius-card: 1.25rem; --radius-control: .875rem;
+  --brand-amora: #623858; --brand-lavanda: #96749F; --brand-rose: #C58F9C; --brand-nude: #E8CDC2; --brand-perola: #FCF6F1;
+  font-family: var(--type-interface);
+}
+:root:not([data-theme=escuro]):not([data-palette]),
+:root[data-palette=rose]:not([data-theme=escuro]) {
+  --bg: var(--brand-perola); --paper: #fff; --ink: #391f32; --muted: #79566F;
+  --line: #E8D8E1; --accent: var(--brand-amora); --on-accent: #fff;
+  --soft: #EEE1E8; --hero: #f3e2e7;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme=automatico][data-palette=rose], :root[data-theme=automatico]:not([data-palette]) {
+    --bg: #20151e; --paper: #2c1e2a; --ink: #fdf0f6; --muted: #d6b9cd;
+    --line: #604058; --accent: #f3bbd5; --on-accent: #3a2134; --soft: #41283b; --hero: #4a2b42;
+  }
+}
+h1, h2, h3, .brand, .day-thought { font-family: var(--type-editorial); }
+.card { border-radius: var(--radius-card); }
+input, textarea, select, button { border-radius: var(--radius-control); }
+.brand { display: inline-flex; align-items: center; gap: var(--space-2); }
+.brand-mark { position: relative; display: inline-block; width: 1.45em; height: 1.5em; flex: none; color: var(--accent); }
+.brand-mark::before, .brand-mark::after {
+  content: ''; position: absolute; background: currentColor;
+  clip-path: polygon(50% 0,62% 37%,100% 50%,62% 63%,50% 100%,38% 63%,0 50%,38% 37%);
+}
+.brand-mark::before { width: 75%; height: 75%; left: 0; bottom: 0; }
+.brand-mark::after { width: 38%; height: 38%; right: 0; top: 0; }
+.tab-bar [href="#aurora"] .app-icon {
+  display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 50%;
+  color: var(--on-accent); background: var(--accent); margin-top: -.5rem;
+}
