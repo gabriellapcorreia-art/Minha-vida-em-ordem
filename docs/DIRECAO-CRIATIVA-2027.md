@@ -28,3 +28,11 @@ Rosé & Amora usa Amora #623858, Lavanda #96749F, Rosé #C58F9C, Nude #E8CDC2, P
 | 16 Demais áreas e configurações | G | Projetos, Casa, Espiritualidade, Emocional, Relações, Viagens, Desejos, Compras, Documentos e áreas próprias com componentes comuns |
 
 O bloco H combina revisão visual pela fundadora, testes estreitos e em paisagem, teclado e VoiceOver em iPhone, desempenho, offline, persistência, erros, segurança e isolamento. Avaliar capturas da implementação com dados fictícios. A aprovação visual permanece separada da regressão funcional. Publicação e provisionamento dependem de autorização expressa.
+
+## Conferência com o Manual Visual 1.0
+
+O PDF de 20 páginas foi usado como referência complementar. As fontes de produção substituem as fontes ilustrativas do PDF. A identidade, os textos de boas-vindas e a ordem da barra inferior correspondem ao manual. O login continua visível na própria tela para preservar o fluxo de autenticação existente. A recuperação por link requer um fluxo autorizado próprio.
+
+No Início, intenção e captura da Aurora ficam acima dos cartões rotineiros. Os atalhos de água usam a quantidade escolhida pela cliente. A interface usa totais efetivos e mantém uma referência distinta para dias sem registro. O mockup prevê proporções ilustrativas que só devem aparecer quando houver dados e critério de cálculo. No Menu, as categorias do manual aceitam áreas personalizadas, pesquisa e favoritos.
+
+Em Metas, o cartão anual Amora e o mural passam à frente dos detalhes de edição. A jornada informa o denominador aplicado, e cada foto vem de uma imagem privada já cadastrada em Documentos. O Pote preserva os papéis vinculados a conquistas reais. Evolução adiciona um resumo de trajetória com acesso ao Pote. As capturas são da aplicação com dados fictícios. Aprovação visual e conferência do Safari físico continuam pendentes.

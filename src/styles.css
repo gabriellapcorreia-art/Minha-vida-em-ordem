@@ -437,7 +437,7 @@ input, textarea, select, button { border-radius: var(--radius-control); }
 .goal-journey small { display: block; }
 .dream-board { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,8.25rem),1fr)); gap: var(--space-3); }
 .dream-tile { background: var(--soft); border-radius: var(--radius-control); overflow: hidden; }
-.dream-tile h3, .dream-tile p { padding-inline: var(--space-3); }
-.dream-tile h3 { padding-block: var(--space-3); }
+.dream-tile p { padding-inline: var(--space-3); }
+.dream-title { padding-block-start: var(--space-3); font-weight: 700; }
 .dream-tile img { width: 100%; aspect-ratio: 4/3; object-fit: cover; }
 .dream-tile img:not([src]) { display: none; }

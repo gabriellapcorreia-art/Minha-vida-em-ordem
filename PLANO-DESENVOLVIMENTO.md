@@ -507,3 +507,9 @@ O relatório e o código anteriores foram recuperados em `2338d3b` e `5c86a9c`, 
 - Próximo ponto exato. Retomar em `src/modules/inicio.js` para salvar os atalhos de água por conta e em `src/modules/habitos.js` para revisar a apresentação das fases do hábito. Depois concluir o painel anual e o mural no Bloco D. Os conceitos D a H aguardam implementação específica e revisão visual, embora recebam a base tipográfica e de componentes já aplicada.
 
 - O calendário de constância apresenta semana e mês usando os registros existentes, e o Pote recebeu ilustração com papéis de conquistas efetivas. A animação respeita a configuração da conta e movimento reduzido. O mural dos sonhos e o painel anual de metas seguem pendentes no Bloco D.
+
+### Retomada com o Manual Visual 1.0
+
+- Recuperados os atalhos de água configuráveis por titular, já exercitados pelo teste de personalização da execução interrompida. O checkpoint remoto anterior de rituais passou no Supabase descartável.
+- Bloco D. Painel anual de Metas com contagens verificáveis, mural opcional com fotos do acervo privado e resumo de trajetória em Evolução com acesso ao Pote. As telas foram comparadas ao Manual Visual, conforme [a direção criativa](docs/DIRECAO-CRIATIVA-2027.md).
+- Próximo ponto exato. Exercitar a imagem do mural com duas contas autenticadas em `test/integration/persistent.mjs`, conferindo seleção, substituição, remoção, arquivo e restauração cifrada. Depois retomar o Bloco E na Central financeira para o cartão de saldo com ocultação e a distribuição de despesas. A abertura no Safari físico e o ambiente persistente aguardam autorização.

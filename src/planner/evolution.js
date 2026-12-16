@@ -167,7 +167,26 @@ export async function evolution(ctx) {
       return li;
     });
     const metric = (name, rows, count) => card(name, el('p', rows.length ? count(rows) : 'Sem registro no período.'));
+    const trajectory = [];
+    if (ctx.enabledModules.includes('habitos')) {
+      const recorded = habit.concluido + habit.nao_concluido + habit.nao_registrado;
+      const progress = el('progress');
+      progress.max = recorded || 1;
+      progress.value = habit.concluido;
+      progress.setAttribute('aria-label','Hábitos realizados no período');
+      trajectory.push(el('p',recorded ? habit.concluido + ' de ' + recorded + ' ocorrências acompanhadas marcadas como realizadas' :
+        'Ainda não há ocorrências de hábitos neste período.'),...(recorded ? [progress] : []));
+    }
+    if (ctx.enabledModules.includes('conquistas')) {
+      const link = el('a','Abrir meu Pote das Conquistas','home-shortcut');
+      link.href = '#conquistas';
+      trajectory.push(el('p',grat.length + ' conquista(s) no período'),link);
+    }
+    const highlights = card('Minha trajetória',...trajectory);
+    highlights.classList.add('goal-journey');
     summaries.replaceChildren(
+      ...(trajectory.length ? [highlights] : []),
+
       card('Período anterior comparável', el('p', prior.start + ' a ' + prior.end),
         ...comparisonLines(report,ctx.enabledModules).map(line => el('p',line))),
       ...(ctx.enabledModules.includes('estudos') ? [card('Carreira e estudos no período',

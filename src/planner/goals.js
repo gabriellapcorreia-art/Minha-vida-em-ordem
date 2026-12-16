@@ -34,6 +34,9 @@ export async function goals(ctx) {
     planner.list('goals'), planner.list('progress'), planner.list('projects'), planner.list('tasks'),
     fromStore(ctx, 'habitos', 'habitos'), fromStore(ctx, 'habitos_registros', 'habitos'), ctx.enabledModules.includes('fitness') ? planner.list('treinos') : undefined,
   ]);
+  const documents = ctx.enabledModules.includes('documentos') && ctx.planner.canRestoreLegacy
+    ? (await planner.list('documentos')).filter(row => !row.archived && /[.](jpg|png)$/i.test(row.attachment ?? '')) : [];
+  const covers = new Map(documents.map(row => [row.id,row]));
   const activeHabits = options(habits, 'nome');
   const modes = Object.fromEntries(Object.entries(goalModes).filter(([mode]) =>
     mode === 'projetos' ? ctx.enabledModules.includes('projetos') :
@@ -44,7 +47,9 @@ export async function goals(ctx) {
     select('Meta maior', 'parentGoal', options(goals.filter(goal => goal.id !== item.id)), 'Sem meta maior') + select('Cálculo', 'mode', item.mode === 'treinos' ? {...modes,treinos:goalModes.treinos} : modes) +
     line('Alvo numérico', 'target', 'number', 'min="0.01" step="any"') + line('Unidade', 'unit', 'text') +
     multiSelect('Projetos vinculados', 'projects', options(projects)) +
-    select('Situação da meta', 'state', goalStates);
+    select('Situação da meta', 'state', goalStates) +
+    '<label><input type="checkbox" name="dreamBoard"> Mostrar no mural dos sonhos</label>' +
+    (covers.size ? select('Foto privada do mural', 'dreamPhoto', options(documents), 'Sem foto') : '');
   async function save(data, row, node) {
     const linkedProjects = new FormData(node).getAll('projects');
     if (data.mode === 'projetos' && !linkedProjects.length) throw new UserError('Vincule um projeto para calcular por tarefas.');
@@ -57,9 +62,16 @@ export async function goals(ctx) {
       target, unit: data.mode === 'manual' ? '%' : text(data.unit), projects: linkedProjects,
       state: data.state, horizon: data.horizon, parentGoal: data.parentGoal, habits: row?.habits ?? [], createdDay: row?.createdDay ?? today,
     };
+    fields.dreamBoard = Boolean(data.dreamBoard);
+    if (data.dreamPhoto !== undefined) {
+      if (data.dreamPhoto && !covers.has(data.dreamPhoto)) throw new UserError('A foto escolhida está indisponível.');
+      fields.dreamPhoto = data.dreamPhoto || null;
+    }
     if (data.state === 'concluida' && row?.state !== data.state) fields.completedDay = today;
     const validate = (candidate, list) => {
       const all = new Map(list('goals').map(goal => [goal.id,goal]));
+      if (fields.dreamPhoto && !list('documentos').some(doc => doc.id === fields.dreamPhoto && !doc.archived &&
+        /[.](jpg|png)$/i.test(doc.attachment ?? ''))) throw new UserError('A foto escolhida está indisponível.');
       if (linkedProjects.some(id => !list('projects').some(project => project.id === id))) throw new UserError('Um projeto vinculado está indisponível.');
       const history = new Set([candidate.id]);
       let parent = candidate.parentGoal;
@@ -73,7 +85,7 @@ export async function goals(ctx) {
     else await planner.save('goals',fields,undefined,validate);
     await saved('Meta salva.');
   }
-  return [card('Minhas metas', list(goals, 'Nenhuma meta cadastrada.', row => {
+  return [...goalOverview(ctx,goals,covers),card('Minhas metas', list(goals, 'Nenhuma meta cadastrada.', row => {
     const node = entry(row.name);
     const { value, target, unit } = goalProgress(row, { logs, tasks, records, habits, workouts, today });
     node.append(el('p', goalStates[row.state] + ' · ' + (value === null ? 'Ative Fitness para acompanhar' : target ? value + ' de ' + target + ' ' + unit : 'Sem tarefas no projeto')),
@@ -135,4 +147,44 @@ export async function goals(ctx) {
     }
     return node;
   })), card('Nova meta', editor(fields(), 'Criar meta', { horizon: 'livre' }, (data, form) => save(data, undefined, form)))];
+}
+
+
+export function goalYearSummary(rows,year,today) {
+  const scoped = rows.filter(row => row.state !== 'arquivada' && (row.deadline || row.createdDay || '').slice(0,4) === year);
+  const completed = scoped.filter(row => row.state === 'concluida' &&
+    row.completedDay >= year + '-01-01' && row.completedDay <= today && row.completedDay <= year + '-12-31').length;
+  return {total:scoped.length,completed,active:scoped.filter(row => row.state === 'ativa').length};
+}
+
+function goalOverview(ctx,goals,covers) {
+  const year = ctx.today.slice(0,4);
+  const {total,completed,active} = goalYearSummary(goals,year,ctx.today);
+  const meter = el('progress');
+  meter.max = total || 1;
+  meter.value = completed;
+  meter.setAttribute('aria-label','Metas concluídas na jornada anual');
+  const journey = card('Minha jornada · ' + year,
+    el('p',total ? completed + ' de ' + total + ' concluídas · ' + active + ' ativas' : 'Nenhuma meta atribuída a este ano.'),
+    ...(total ? [meter] : []),el('small','Inclui metas não arquivadas com prazo no ano, ou criadas no ano quando não têm prazo.'));
+  journey.classList.add('goal-journey');
+  const board = el('div',null,'dream-board');
+  for (const row of goals.filter(item => item.dreamBoard && item.state !== 'arquivada')) {
+    const tile = el('article',null,'dream-tile');
+    const cover = covers.get(row.dreamPhoto);
+    if (cover) {
+      const image = el('img');
+      image.alt = '';
+      image.loading = 'lazy';
+      image.referrerPolicy = 'no-referrer';
+      void ctx.store.workspaceDocumentUrl(cover.attachment).then(url => {
+        if (url && image.isConnected) image.src = url;
+      }).catch(() => {});
+      tile.append(image);
+    }
+    tile.append(el('p',row.name,'dream-title'),...(row.description ? [el('p',row.description)] : []));
+    board.append(tile);
+  }
+  return [journey,card('Meu mural dos sonhos',board.childElementCount ? board :
+    el('p','Escolha quais metas mostrar no mural ao criá-las ou editá-las.','muted'))];
 }

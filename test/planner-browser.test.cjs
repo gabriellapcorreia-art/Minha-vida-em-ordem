@@ -96,9 +96,11 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
 
   await nav('metas', 'Nova meta');
   await field('Nome da meta').fill('Entregar feira');
+  await field('Mostrar no mural dos sonhos').check();
   await page.getByLabel('Cálculo').selectOption('projetos');
   await page.getByLabel('Projetos vinculados').selectOption({ label: 'Projeto Feira' });
   await click('Criar meta');
+  await box('Meu mural dos sonhos').getByText('Entregar feira',{exact:true}).waitFor();
   await box('Entregar feira').getByText(/0 de 1 tarefas/).waitFor();
   await nav('projetos', 'Novo projeto');
   await box('Reservar espaço').getByText('Editar tarefa', { exact: true }).click();

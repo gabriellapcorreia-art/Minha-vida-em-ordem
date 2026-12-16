@@ -72,3 +72,17 @@ test('biblioteca calcula percentual e restringe referências a HTTP(S)', () => {
   assert.throws(() => safeLink('javascript:alert(1)'), /HTTP/);
   assert.throws(() => safeLink('https://a:b@example.invalid'), /HTTP/);
 });
+
+
+test('jornada anual usa prazo ou criação e exige data de conclusão no período',async () => {
+  const { goalYearSummary } = await import('../src/planner/goals.js');
+  const rows = [
+    {deadline:'2027-10-01',createdDay:'2026-11-01',state:'ativa'},
+    {createdDay:'2027-01-03',completedDay:'2027-02-01',state:'concluida'},
+    {deadline:'2027-11-02',completedDay:'2027-12-01',state:'concluida'},
+    {createdDay:'2027-02-01',state:'concluida'},
+    {deadline:'2027-10-01',state:'arquivada'},
+    {deadline:'2028-10-01',createdDay:'2027-02-01',state:'ativa'},
+  ];
+  assert.deepEqual(goalYearSummary(rows,'2027','2027-06-01'),{total:4,completed:1,active:1});
+});
