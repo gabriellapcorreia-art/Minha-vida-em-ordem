@@ -290,12 +290,14 @@ export function aurora(ctx, { quick = false } = {}) {
     const actions = el('div',null,'chat-actions');
     actions.append(confirm,discard);
     const suggestions = el('div',null,'chat-suggestions');
-    for (const prompt of ['Resumo de hoje','Como foi essa semana?','Como corrigir um registro?']) {
+    suggestions.setAttribute('aria-label','Sugestões de conversa');
+    const prompts = ['Resumo de hoje','Como foi essa semana?'];
+    if (ctx.enabledModules.includes('fitness')) prompts.push('Bebi 250 ml de água');
+    for (const prompt of prompts) {
       const suggestion = el('button',prompt,'quiet');
       suggestion.type = 'button';
       suggestion.onclick = () => {
-        editor.elements.comando.value = prompt.startsWith('Como corrigir') ? 'corrigir ' : prompt;
-        if (prompt.startsWith('Como corrigir')) help.open = true;
+        editor.elements.comando.value = prompt;
         editor.elements.comando.focus();
       };
       suggestions.append(suggestion);
@@ -305,10 +307,13 @@ export function aurora(ctx, { quick = false } = {}) {
 
     help.append(el('p','Informe qual registro e o que deve mudar. Exemplo: “corrigir hidratação: 250 ml para 300 ml”. Para reverter um lote, abra o histórico de operações.'));
     const tools = el('details',null,'chat-tools');
-    tools.append(el('summary','Mais opções'),suggestions,undo,help,button,history,settings,
+    tools.append(el('summary','Mais opções'),undo,help,button,history,settings,
       ...(ctx.planner.canCommitMixed && ctx.userId ? [queueCard(ctx)] : []));
     const chat = el('section',null,'chat-card chat-reference');
-    chat.append(el('h2','Comandos da ' + name),transcript,actions,tools,editor);
+    chat.append(el('h2','Comandos da ' + name),transcript,suggestions,actions,tools,editor);
+    const syncSuggestions = () => { suggestions.hidden = turns.length > 0; };
+    syncSuggestions();
+    editor.addEventListener('submit',syncSuggestions);
 
     return chat;
   }

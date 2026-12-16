@@ -131,6 +131,11 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     const title = el('h1', headingText);
     title.tabIndex = -1;
     heading.append(title);
+    const accountTrigger = sessionSettings.querySelector('summary');
+    accountTrigger.textContent = route === 'inicio' && displayName
+      ? displayName.trim().split(/\s+/).slice(0,2).map(part => [...part][0]).join('').toUpperCase() : '';
+    accountTrigger.classList.toggle('has-initials',Boolean(accountTrigger.textContent));
+    if (!accountTrigger.textContent) accountTrigger.append(icon('perfil'));
     if (route === 'inicio') {
       const day = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: zone }).format(new Date());
       const hour = Number(new Intl.DateTimeFormat('pt-BR',{timeZone:zone,hour:'numeric',hourCycle:'h23'}).format(new Date()));
@@ -143,12 +148,6 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
         alerts.setAttribute('aria-label','Notificações e lembretes');
         alerts.append(icon('lembretes'));
         heading.append(alerts);
-      }
-      if (displayName) {
-        const initials = displayName.trim().split(/\s+/).slice(0,2).map(part => [...part][0]).join('').toUpperCase();
-        const avatar = el('span',initials,'home-avatar');
-        avatar.setAttribute('aria-hidden','true');
-        heading.append(avatar);
       }
     }
     if (route === 'habitos') heading.append(el('p','Pequenas escolhas, grandes mudanças.','context-date'));

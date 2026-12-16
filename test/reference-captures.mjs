@@ -40,6 +40,7 @@ try {
     assert.equal(await page.locator('#view').getAttribute('data-route'),route);
     assert.equal(await page.locator('.tab-bar [href="#aurora"] svg').isVisible(),route !== 'personalizar');
     assert.equal(await page.locator('.module-menu').isVisible(),false);
+    if (route !== 'personalizar') assert.deepEqual(await page.locator('.tab-bar a').evaluateAll(links => links.map(link => link.hash)),['#inicio','#agenda','#aurora','#evolucao']);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.evaluate(async () => {
       await document.fonts.ready;
@@ -60,6 +61,7 @@ try {
   async function configure(name) {
   if (name) await label('Nome ou apelido').fill(name);
   if (!name) await capture('03-personalizacao-vazia','personalizar');
+  if (name) await capture('03-personalizacao-01-nome','personalizar');
   await button('Próxima etapa').click();
   await button('Minha rotina').click();
   await button('Vida saudável').click();
@@ -71,8 +73,11 @@ try {
   await button('Próxima etapa').click();
   await page.getByLabel('Paleta').selectOption('rose');
   await page.getByLabel('Tema').selectOption('claro');
+  if (name) await capture('03-personalizacao-03-aparencia','personalizar');
   await button('Próxima etapa').click();
+  if (name) await capture('03-personalizacao-04-assistente','personalizar');
   await button('Próxima etapa').click();
+  if (name) await capture('03-personalizacao-05-preferencias','personalizar');
   await button('Continuar para minha página').click();
   await page.locator('.chat-reference').waitFor();
   }
@@ -123,17 +128,23 @@ try {
   await page.getByText('1.000 ml / 2.000 ml',{exact:true}).waitFor();
   const period = page.locator('.ritual-period[data-period=tarde]');
   await period.locator(':scope > summary').click();
+  await capture('04-rituais-expandido','habitos');
   await label('Estudo').check();
   await label('Leitura').check();
   await visit('inicio');
   await page.getByText('1.000 ml / 2.000 ml',{exact:true}).waitFor();
   await capture('01-inicio-preenchido','inicio');
+  await page.locator('#session-settings > summary').click();
+  await capture('01-inicio-menu-da-conta','inicio');
   await accountAction(page,'Sair');
   await enter('b');
   await configure('');
   await visit('inicio');
   await visit('aurora');
   await capture('02-aurora-vazia','aurora');
+  await button('Resumo de hoje').click();
+  assert.equal(await label('Comando').inputValue(),'Resumo de hoje');
+  await capture('02-aurora-sugestao-selecionada','aurora');
   await visit('inicio');
   await page.getByText('Sem compromisso registrado para hoje.',{exact:true}).waitFor();
   await capture('01-inicio-vazio','inicio');

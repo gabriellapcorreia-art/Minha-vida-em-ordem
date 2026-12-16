@@ -4,14 +4,14 @@ import { line, select, area, editor, editForm, entry } from './fields.js';
 import { activity, fixedRoutes, palettes, starter, styles, themes } from './experience.js';
 
 const lifeGroups = [
-  ['Minha rotina','agenda',['agenda','habitos','checklists','lembretes','casa','compras']],
+  ['Minha rotina','agenda',['habitos','checklists','lembretes','casa','compras']],
   ['Autocuidado','beleza',['beleza','pessoal']],
   ['Finanças','financeiro',['financeiro']],
   ['Carreira e estudos','estudos',['estudos','biblioteca']],
   ['Família','filhos',['filhos','relacionamentos']],
   ['Vida saudável','fitness',['fitness','saude']],
   ['Espiritualidade','espiritualidade',['espiritualidade']],
-  ['Metas e sonhos','metas',['metas','projetos','evolucao','conquistas','viagens']],
+  ['Metas e sonhos','metas',['metas','projetos','conquistas','viagens']],
 ];
 
 function groupPicker(catalog, chosen) {
@@ -23,10 +23,13 @@ function groupPicker(catalog, chosen) {
     if (!modules.length) continue;
     const tile = el('button',null,'manual-life-tile');
     tile.type = 'button';
-    tile.append(icon(symbol),el('span',label));
+    const badge = el('span',null,'life-selection');
+    badge.setAttribute('aria-hidden','true');
+    tile.append(icon(symbol),el('span',label),badge);
     const refresh = () => {
       const selected = modules.filter(key => chosen.has(key)).length;
       tile.setAttribute('aria-pressed',selected === modules.length ? 'true' : selected ? 'mixed' : 'false');
+      badge.replaceChildren(...(selected === modules.length ? [icon('habitos')] : []));
     };
     tile.onclick = () => {
       const remove = tile.getAttribute('aria-pressed') === 'true';
@@ -113,9 +116,9 @@ function configureSteps(form,grid) {
   const stepFields = [
     ['Como podemos chamar você?',[el('p','Vamos organizar seus dias do seu jeito. Comece pelo nome que você prefere.','muted'),control('nickname')]],
     ['O que você deseja transformar?',[el('p','Escolha suas áreas.','muted'),grid]],
-    ['Aparência',[control('palette'),control('theme')]],
-    ['Sua assistente',[control('assistant'),control('style')]],
-    ['Preferências',[control('proactivity'),control('missing')]],
+    ['Aparência',[el('p','Escolha a paleta e a aparência que fazem você se sentir em casa.','muted'),control('palette'),control('theme')]],
+    ['Sua assistente',[el('p','Dê um nome à sua assistente e escolha como deseja conversar.','muted'),control('assistant'),control('style')]],
+    ['Preferências',[el('p','Ajuste quando deseja receber sugestões e conte se está sentindo falta de alguma área.','muted'),control('proactivity'),control('missing')]],
   ];
   const stage = stepFields.map(([title,children]) => {
     const section = el('fieldset',null,'onboarding-step');

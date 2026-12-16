@@ -80,6 +80,15 @@ export async function habits(ctx) {
   const counts = habitSummary(rows,registrations,date,date,zone);
   const total = counts.concluido + counts.nao_concluido + counts.nao_registrado;
   const calls = el('div',null,'ritual-actions');
+  if (!active.length) {
+    const createHabit = el('button','Criar meu primeiro hábito','quiet');
+    createHabit.type = 'button';
+    createHabit.onclick = () => {
+      habitCreator.open = true;
+      habitCreator.querySelector('input').focus();
+    };
+    calls.append(createHabit);
+  }
   if (ctx.enabledModules.includes('checklists')) {
     const link = el('a','Abrir checklists','home-shortcut');
     link.href = '#checklists';
@@ -116,9 +125,10 @@ export async function habits(ctx) {
     ? [waterTile(ctx,await ctx.planner.list('hidratacao'))] : [];
   const overview = el('div',null,'ritual-bento');
   overview.append(progress,sections,...hydration);
+  const habitCreator = edit('Adicionar hábito',editor());
   calls.append(edit('Escolher outra data',picker));
   return [overview,calls,constancy(rows,registrations,date,today,zone,dateChanged),
-    card('Novo hábito',edit('Adicionar hábito',editor())),card('Histórico diário',history),card('Hábitos inativos',archived)];
+    card('Novo hábito',habitCreator),card('Histórico diário',history),card('Hábitos inativos',archived)];
 }
 
 

@@ -1,12 +1,12 @@
 import { UserError } from '../errors.js';
 import { normalize } from '../domain.js';
 
-export const fixedRoutes = ['inicio', 'aurora', 'personalizar'];
+export const fixedRoutes = ['inicio', 'agenda', 'aurora', 'evolucao', 'personalizar'];
 export const palettes = { neutra: 'Neutra', rose: 'Rosé & Amora', oceano: 'Oceano', bosque: 'Bosque' };
 export const themes = { automatico: 'Automático', claro: 'Claro', escuro: 'Escuro' };
 export const styles = { direto: 'Direto', acolhedor: 'Acolhedor', detalhado: 'Detalhado' };
 export const activity = { desligada: 'Desligada', discreta: 'Discreta', ativa: 'Ativa' };
-export const starter = ['agenda', 'habitos', 'checklists', 'projetos', 'lembretes', 'perfil'];
+export const starter = ['habitos', 'checklists', 'projetos', 'lembretes', 'perfil'];
 export const neutral = { nickname: '', assistant: 'Aurora', palette: 'neutra', theme: 'automatico',
   style: 'direto', proactivity: 'desligada', missing: '', configured: false };
 

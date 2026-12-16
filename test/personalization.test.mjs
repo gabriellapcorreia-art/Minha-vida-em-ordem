@@ -8,11 +8,12 @@ import { createPlanner } from '../src/planner/store.js';
 
 test('rotas selecionam somente áreas disponíveis e preservam a ordem e os rótulos', async () => {
   const available = new Map([['inicio',{ label:'Início' }],['aurora',{ label:'Assistente' }],
+    ['agenda',{ label:'Agenda' }],['evolucao',{ label:'Evolução' }],
     ['filhos',{ label:'Filhos' }],['financeiro',{ label:'Finanças' }]]);
   const custom = new Map([['area-id',{ label:'Animais' }]]);
   const profile = { ...neutral, configured: true, assistant: 'Cora', enabled: ['area-id','financeiro','ausente'] };
   const routes = personalRoutes(available, profile, custom, { financeiro: 'Controle' });
-  assert.deepEqual([...routes.keys()], ['inicio','aurora','area-id','financeiro']);
+  assert.deepEqual([...routes.keys()], ['inicio','agenda','aurora','evolucao','area-id','financeiro']);
   assert.equal(routes.get('financeiro').label, 'Controle');
   assert.equal(routes.get('aurora').label, 'Cora');
   const commands = [];

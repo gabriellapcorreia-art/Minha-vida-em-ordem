@@ -2,7 +2,7 @@ import { habitSummary } from '../planner/evolution.js';
 import { materializeAgenda } from '../planner/agenda-rules.js';
 import { habitReminderOccurs } from '../planner/habit-reminders.js';
 import { aurora } from './aurora.js';
-import { dailyTile, waterProgress } from './daily-widgets.js';
+import { dailyProgress, dailyTile, waterProgress } from './daily-widgets.js';
 import { icon } from '../icons.js';
 import { run } from '../ui.js';
 import { area, editor, entry } from '../planner/fields.js';
@@ -96,10 +96,11 @@ export async function home(ctx) {
     });
     const details = el('div',null,'grid daily-grid');
     const metrics = el('div',null,'manual-home-metrics');
-    const metric = (name,route,symbol,value) => {
+    const metric = (name,route,symbol,value,graphic) => {
       const link = shortcut(name,route);
-      link.prepend(icon(symbol));
-      link.append(el('span',value));
+      const title = el('strong',name);
+      title.prepend(icon(symbol));
+      link.replaceChildren(title,el('span',value),graphic);
       metrics.append(link);
     };
     const running = ctx.enabledModules.includes.bind(ctx.enabledModules);
@@ -121,10 +122,16 @@ export async function home(ctx) {
     if (running('habitos')) {
       const habitsToday = habitSummary(habits,records,today,today,zone);
       const scheduled = habitsToday.concluido + habitsToday.nao_concluido + habitsToday.nao_registrado;
-      metric('Hábitos','habitos','habitos',scheduled ? habitsToday.concluido + '/' + scheduled : 'Sem programação');
+      metric('Hábitos','habitos','habitos',scheduled ? habitsToday.concluido + '/' + scheduled + ' concluídos' : 'Sem programação',
+        dailyProgress(habitsToday.concluido,scheduled,'Hábitos concluídos hoje'));
     }
     if (running('fitness')) {
-      metric('Água',running('habitos') ? 'habitos' : 'fitness','agua',waterProgress(ctx,hydration).label);
+      const water = waterProgress(ctx,hydration);
+      const fill = el('progress');
+      fill.max = water.goal || 1000;
+      fill.value = Math.min(water.amount,fill.max);
+      fill.setAttribute('aria-label',water.goal ? 'Progresso da meta de água' : 'Volume de água em escala de 1 litro');
+      metric('Água',running('habitos') ? 'habitos' : 'fitness','agua',water.label,fill);
     }
     if (running('projetos')) details.append(dailyTile('Prioridades','metas',textualList(priorities,
       'Nenhuma tarefa com prazo até hoje.',row => row.name + ' · ' + row.deadline),shortcut('Ver projetos','projetos')));
@@ -145,7 +152,8 @@ export async function home(ctx) {
       item.append(el('p', row.kind === 'ideia' ? 'Ideia' : 'Tarefa'), button);
       return item;
     });
-    const thought = el('blockquote',phrase,'day-thought');
+    const thought = el('blockquote',null,'day-thought');
+    thought.append(el('p',phrase,'day-phrase'));
     thought.prepend(el('span','Intenção do dia','day-kicker'));
     thought.setAttribute('aria-label','Frase do dia');
     const more = el('details',null,'home-more');
