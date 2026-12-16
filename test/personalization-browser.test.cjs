@@ -1,4 +1,4 @@
-const { openArea } = require('./navigation.cjs');
+const { openArea, accountAction } = require('./navigation.cjs');
 const { chromium } = require('playwright');
 const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
@@ -76,7 +76,7 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
   await page.getByText('Captura rápida',{exact:true}).filter({visible:true}).click();
   await page.getByLabel('Captura rápida por texto ou ditado').fill('registrar despesa 21 reais: Material fictício');
   await button('Registrar').click();
-  await page.getByText('1 alteração(ões) realizada(s).', { exact:true }).waitFor();
+  await page.getByText('1 alteração realizada.', { exact:true }).waitFor();
   assert.equal(await button('Confirmar e executar lote').isVisible(),false);
   await nav('aurora');
   await command('ocultar Central financeira');
@@ -114,7 +114,7 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
   await page.reload();
   await page.locator('#view').getByRole('link',{name:'Cuidados de animais',exact:true}).waitFor();
 
-  await button('Sair').click();
+  await accountAction(page,'Sair');
 
   await login('b');
   await setup('Perfil B','Nina','rose','claro','acolhedor','discreta',['Filhos','Saúde']);
@@ -136,7 +136,7 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
   await family.getByLabel('Espaço individual').selectOption({label:'Dependente fictício dois'});
   await button('Adicionar registro',family).click();
   await family.getByRole('heading',{name:'Dependente fictício dois',exact:true}).waitFor();
-  await button('Sair').click();
+  await accountAction(page,'Sair');
 
   await login('c');
   await setup('Perfil C','Sol','bosque','automatico','detalhado','ativa',['Estudos','Biblioteca','Fitness']);
@@ -154,7 +154,7 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
 
   assert.equal(await page.locator('html').getAttribute('data-palette'),'bosque');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
-  await button('Sair').click();
+  await accountAction(page,'Sair');
   await login('a');
   await page.getByRole('link',{name:'Íris',exact:true}).waitFor();
   await nav('financeiro');

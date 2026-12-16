@@ -11,11 +11,14 @@
 <body>
   <header class="masthead">
     <a class="brand" href="#inicio"><span class="brand-mark" aria-hidden="true"></span> <span id="brand-name">Minha Vida em Ordem</span></a>
-    <div id="account" hidden>
+    <details id="session-settings" open>
+      <summary aria-label="Configurações da conta"></summary>
+      <div id="account" hidden>
       <a href="#perfil" id="account-profile">Meu perfil</a>
       <button type="button" id="sync-workspace" hidden>Atualizar dados</button>
       <button id="logout" type="button" class="quiet">Sair</button>
-    </div>
+      </div>
+    </details>
   </header>
   <main id="main">
     <p id="status" role="status">Verificando sua sessão…</p>

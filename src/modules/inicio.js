@@ -17,7 +17,7 @@ export async function home(ctx) {
   const [events, habits, purchases, records] = await Promise.all([
     read('agenda', 'agenda'), read('habitos', 'habitos'), read('compras', 'compras'), read('habitos', 'habitos_registros'),
   ]);
-  const todayEvents = events.filter(row => dayInZone(new Date(row.inicio), zone) === today && row.status !== 'cancelado' && !row.arquivado);
+  const todayEvents = events.filter(row => dayInZone(new Date(row.inicio), zone) === today && row.status !== 'cancelado' && !row.arquivado).sort((left,right) => Date.parse(left.inicio) - Date.parse(right.inicio));
   const completed = new Set(records.filter(row => row.data === today && row.status === 'concluido').map(row => row.habito_id));
   const summaries = [
     ['Agenda', todayEvents.length + ' compromisso(s) com início hoje', 'agenda'],
@@ -95,9 +95,18 @@ export async function home(ctx) {
     });
     const details = el('div',null,'grid daily-grid');
     const running = ctx.enabledModules.includes.bind(ctx.enabledModules);
-    if (running('agenda')) details.append(dailyTile('Agenda de hoje','agenda',textualList(todayEvents.slice(0,5),
-      'Sem compromisso registrado para hoje.',row => (row.dia_inteiro ? 'Dia inteiro' : localDateTime(row.inicio,zone).slice(11)) + ' · ' + row.titulo),
-      shortcut('Ver agenda','agenda')));
+    if (running('agenda')) {
+      const todayAgenda = list(todayEvents.slice(0,5),'Sem compromisso registrado para hoje.',row => {
+        const li = el('li',null,'agenda-preview-row');
+        const time = el('time',row.dia_inteiro ? 'Dia inteiro' : localDateTime(row.inicio,zone).slice(11));
+        const event = el('div');
+        event.append(el('strong',row.titulo));
+        if (row.categoria) event.append(el('small',row.categoria));
+        li.append(time,event);
+        return li;
+      });
+      details.append(dailyTile('Agenda de hoje','agenda',todayAgenda,shortcut('Ver agenda','agenda')));
+    }
     if (running('habitos')) {
       const habitsToday = habitSummary(habits,records,today,today,zone);
       const scheduled = habitsToday.concluido + habitsToday.nao_concluido + habitsToday.nao_registrado;

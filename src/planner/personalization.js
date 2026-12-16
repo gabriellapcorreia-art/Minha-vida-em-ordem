@@ -106,7 +106,7 @@ function configureSteps(form,grid) {
   const skip = el('button','Pular por agora','quiet');
   const next = el('button','Próxima etapa');
   for (const button of [back,skip,next]) button.type = 'button';
-  controls.append(back,skip,next,submit);
+  controls.append(next,submit,back,skip);
   form.append(status,meter,...stage,controls);
   let index = 0;
   function show(step,focus = true) {

@@ -1,4 +1,4 @@
-const { openArea } = require('./navigation.cjs');
+const { openArea, accountAction } = require('./navigation.cjs');
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
@@ -91,6 +91,7 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   await page.getByRole('button', { name: 'Criar hábito' }).click();
   await page.getByLabel('Leitura', { exact: true }).check();
   await page.getByRole('heading', { name: 'Leitura', exact: true }).waitFor();
+  await page.getByText('Ações do hábito',{exact:true}).click();
   await page.getByText('Mudar situação do dia', { exact: true }).click();
   await page.getByLabel('Situação diária').selectOption('nao_programado');
   await page.getByRole('button', { name: 'Salvar situação' }).click();
@@ -133,7 +134,7 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   await page.getByText('Conquista guardada no pote.', { exact: true }).waitFor();
   assert.equal(await page.getByRole('img', { name: 'Foto da conquista Uma vitória' }).count(), 0);
   await page.getByRole('heading', { name: 'Uma vitória' }).waitFor();
-  await page.getByRole('button', { name: 'Sair' }).click();
+  await accountAction(page,'Sair');
   await page.getByRole('button', { name: 'Entrar' }).waitFor();
   assert.equal(await page.locator('#view').textContent(), '');
   await login('b', 'teste');

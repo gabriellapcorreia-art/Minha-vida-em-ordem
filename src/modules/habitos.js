@@ -58,7 +58,10 @@ export async function habits(ctx) {
       await db.record(row.id, date, checked ? 'concluido' : 'nao_concluido');
       await saved('Checklist atualizado.');
     }), el('p', [statusLabels[status], periods[row.periodo], row.horario?.slice(0, 5), row.categoria].filter(Boolean).join(' · '), 'muted'),
-    edit('Mudar situação do dia', editorStatus), edit('Editar hábito', editor(row)));
+    );
+    const actions = el('div',null,'habit-actions');
+    actions.append(edit('Mudar situação do dia',editorStatus),edit('Editar hábito',editor(row)));
+    node.append(edit('Ações do hábito',actions));
     return node;
   };
   const history = list(newest(registrations, 'data'), 'Ainda não há registros.', row => {

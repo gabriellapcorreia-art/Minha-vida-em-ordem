@@ -26,6 +26,8 @@ export function interpretPlan(input) {
   return null;
 }
 
+const quantity = (value,singular,plural) => value + ' ' + (value === 1 ? singular : plural);
+
 export async function applyPlan(ctx, action, confirmed = false) {
   if (!ctx.planner) throw new UserError('Comando indisponível nesta configuração.');
   if (action.confirm && !confirmed) throw new UserError('Confirme a operação antes de salvar.');
@@ -53,19 +55,19 @@ export async function applyPlan(ctx, action, confirmed = false) {
     const water = hydration.filter(row => !row.archived && between(row.date)).reduce((s, row) => s + row.volume, 0);
     const winsCount = productivity.wins;
     const { style } = personalContext({ personal: ctx.personal, preferences: (await ctx.planner.list('auroraPreferences'))[0] });
-    const summary = (observed.length ? done + ' hábito(s) concluído(s) · ' + missed + ' não realizado(s)' : 'Hábitos sem registro') +
-      ' · ' + minutes + ' min de estudo registrados · ' + water + ' ml registrados · ' + winsCount + ' conquista(s)' +
+    const summary = (observed.length ? quantity(done,'hábito concluído','hábitos concluídos') + ' · ' + quantity(missed,'não realizado','não realizados') : 'Hábitos sem registro') +
+      ' · ' + minutes + ' min de estudo registrados · ' + water + ' ml registrados · ' + quantity(winsCount,'conquista','conquistas') +
       (ctx.enabledModules.includes('biblioteca') ? ' · ' +
-        productivity.books + ' livro(s) concluído(s)' : '') +
-      (definitions.length ? ' · ' + schedule.nao_registrado + ' ocorrência(s) sem registro · ' + schedule.nao_programado + ' fora da programação' : '') +
-      (ctx.enabledModules.includes('metas') ? ' · ' + productivity.achieved + ' meta(s) concluída(s) · ' +
-        productivity.progress + ' lançamento(s) de progresso' : '') +
-      (ctx.enabledModules.includes('projetos') ? ' · ' + productivity.projects + ' projeto(s) concluído(s) · ' +
-        productivity.tasks + ' tarefa(s) concluída(s)' + (productivity.overdue ?
-          ' · ' + productivity.overdue + ' tarefa(s) em atraso no fim do período. Revise prioridades e dependências antes de reagendar.' : '') : '') +
-      (ctx.enabledModules.includes('estudos') ? ' · ' + productivity.career + ' registro(s) de carreira · ' +
-        productivity.missed + ' dia(s) sem estudo informado(s)' : '') +
-      (ctx.enabledModules.includes('fitness') ? (productivity.training ? ' · ' + productivity.trainingDays + ' dia(s) com treino realizado' : ' · Atividade Física sem registro no período') : '') +
+        quantity(productivity.books,'livro concluído','livros concluídos') : '') +
+      (definitions.length ? ' · ' + quantity(schedule.nao_registrado,'ocorrência sem registro','ocorrências sem registro') + ' · ' + schedule.nao_programado + ' fora da programação' : '') +
+      (ctx.enabledModules.includes('metas') ? ' · ' + quantity(productivity.achieved,'meta concluída','metas concluídas') + ' · ' +
+        quantity(productivity.progress,'lançamento de progresso','lançamentos de progresso') : '') +
+      (ctx.enabledModules.includes('projetos') ? ' · ' + quantity(productivity.projects,'projeto concluído','projetos concluídos') + ' · ' +
+        quantity(productivity.tasks,'tarefa concluída','tarefas concluídas') + (productivity.overdue ?
+          ' · ' + quantity(productivity.overdue,'tarefa em atraso','tarefas em atraso') + ' no fim do período. Revise prioridades e dependências antes de reagendar.' : '') : '') +
+      (ctx.enabledModules.includes('estudos') ? ' · ' + quantity(productivity.career,'registro de carreira','registros de carreira') + ' · ' +
+        quantity(productivity.missed,'dia sem estudo informado','dias sem estudo informados') : '') +
+      (ctx.enabledModules.includes('fitness') ? (productivity.training ? ' · ' + quantity(productivity.trainingDays,'dia com treino realizado','dias com treino realizado') : ' · Atividade Física sem registro no período') : '') +
       comparisonLines(report,ctx.enabledModules).map(line => ' · ' + line).join('');
     if (action.previousDay) return end + ' · ' + summary;
     if (style === 'acolhedor') return 'Veja como foi o período. ' + summary;
@@ -89,10 +91,10 @@ export async function applyPlan(ctx, action, confirmed = false) {
     const habits = ctx.enabledModules.includes('habitos') ? await ctx.store.list('habitos_registros') : [];
     const recorded = habits.filter(row => row.data === ctx.today);
     const water = hydration.filter(row => row.date === ctx.today && !row.archived).reduce((n, row) => n + row.volume, 0);
-    return [today.length + ' compromisso(s) hoje', water + ' ml registrados',
-      ...(ctx.enabledModules.includes('habitos') ? [recorded.length ? recorded.filter(row => row.status === 'concluido').length + ' hábito(s) concluído(s)' : 'Hábitos sem registro'] : []),
-      ...(ctx.enabledModules.includes('checklists') ? [checked + ' item(ns) marcado(s)'] : []),
-      ...(ctx.enabledModules.includes('lembretes') ? [pending.length + ' lembrete(s) pendente(s)'] : []),
+    return [quantity(today.length,'compromisso','compromissos') + ' hoje', water + ' ml registrados',
+      ...(ctx.enabledModules.includes('habitos') ? [recorded.length ? quantity(recorded.filter(row => row.status === 'concluido').length,'hábito concluído','hábitos concluídos') : 'Hábitos sem registro'] : []),
+      ...(ctx.enabledModules.includes('checklists') ? [quantity(checked,'item marcado','itens marcados')] : []),
+      ...(ctx.enabledModules.includes('lembretes') ? [quantity(pending.length,'lembrete pendente','lembretes pendentes')] : []),
     ].join(' · ') + '.';
   }
   if (action.type !== 'registrar_reflexao' || !ctx.enabledModules.includes('pessoal')) throw new UserError('Comando indisponível.');

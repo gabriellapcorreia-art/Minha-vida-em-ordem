@@ -1,3 +1,4 @@
+import { icon } from './icons.js';
 import { appNavigation } from './navigation.js';
 import { removeOfflineVault, revokeOfflineVaultForAccount } from './planner/offline-vault.js';
 import { UserError } from './errors.js';
@@ -35,6 +36,8 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
   };
   const workspace = byId('workspace');
   const account = byId('account');
+  const sessionSettings = byId('session-settings');
+  sessionSettings.querySelector('summary').append(icon('perfil'));
   const view = byId('view');
   const available = new Map([...modules].filter(([key, module]) => product.enabledModules.includes(key) && (!module.isolated || plannerStorage || plannerRepository)));
   const appNav = appNavigation(byId('navigation'));
@@ -91,7 +94,9 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     selectedDate = undefined;
     account.hidden = true;
     workspace.hidden = true;
-    document.body.classList.remove('reference-active');
+    document.body.classList.remove('reference-active','first-onboarding');
+    byId('navigation').hidden = false;
+    sessionSettings.open = true;
     conversation.length = 0;
     byId('account-profile').textContent = 'Meu perfil';
     view.replaceChildren();
@@ -121,13 +126,21 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     const today = dayInZone(new Date(), zone);
     const heading = el('header', null, 'hero');
     const displayName = personal.nickname || profile.nome_exibicao;
-    const headingText = route === 'inicio' && displayName ? 'Olá, ' + displayName : label;
+    const headingText = route === 'inicio' && displayName ? 'Olá, ' + displayName : route === 'habitos' ? 'Meus rituais' : label;
     const title = el('h1', headingText);
     title.tabIndex = -1;
     heading.append(title);
     if (route === 'inicio') {
       const day = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: zone }).format(new Date());
-      heading.prepend(el('p', day));
+      const hour = Number(new Intl.DateTimeFormat('pt-BR',{timeZone:zone,hour:'numeric',hourCycle:'h23'}).format(new Date()));
+      heading.prepend(el('p',(hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite') + ' · ' + day,'context-date'));
+      if (routes.has('lembretes')) {
+        const alerts = el('a',null,'context-alerts');
+        alerts.href = '#lembretes';
+        alerts.setAttribute('aria-label','Notificações e lembretes');
+        alerts.append(icon('lembretes'));
+        heading.append(alerts);
+      }
       if (displayName) {
         const initials = displayName.trim().split(/\s+/).slice(0,2).map(part => [...part][0]).join('').toUpperCase();
         const avatar = el('span',initials,'home-avatar');
@@ -146,6 +159,9 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     const reference = ['inicio','aurora','habitos','checklists'].includes(route) || route === 'personalizar' && !personal.configured;
     workspace.classList.toggle('reference-workspace',reference);
     document.body.classList.toggle('reference-active',reference);
+    document.body.classList.toggle('first-onboarding',setupRequired);
+    byId('navigation').hidden = setupRequired;
+    sessionSettings.open = !reference;
     view.dataset.route = route;
     const body = el('div', null, 'stack');
     body.setAttribute('aria-busy', 'true');

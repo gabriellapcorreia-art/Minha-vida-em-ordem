@@ -523,3 +523,50 @@ input, textarea, select, button { border-radius: var(--radius-control); }
 .onboarding-reference .module-picker { max-block-size: min(34dvh,20rem); }
 .onboarding-actions { gap: .3rem; }
 .onboarding-actions button { padding-inline: .6rem; font-size: .85rem; }
+
+/* Refinamento das quatro referências */
+#session-settings > summary { display: none; }
+.reference-active .masthead { height: 0; padding: 0; border: 0; position: relative; z-index: 6; }
+.reference-active .masthead .brand { display: none; }
+.reference-active #session-settings { position: absolute; top: max(.55rem,env(safe-area-inset-top)); right: max(1rem,env(safe-area-inset-right)); }
+.reference-active #session-settings > summary,
+.context-alerts { display: grid; place-items: center; min-width: 44px; height: 44px; border-radius: 50%;
+  color: var(--accent); background: var(--soft); list-style: none; }
+#session-settings > summary::-webkit-details-marker { display: none; }
+.reference-active #session-settings[open] #account { position: absolute; right: 0; top: 3rem; min-width: 10rem;
+  background: var(--paper); padding: .7rem; border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: 0 5px 20px var(--shadow); display: grid; }
+.reference-active #account a, .reference-workspace a { text-decoration: none; }
+.reference-active #main { padding-top: max(1rem,env(safe-area-inset-top)); }
+.reference-workspace #view > .hero { padding-inline-end: 3.3rem; }
+.reference-workspace #view[data-route=inicio] > .hero { padding-inline-end: 6.45rem; }
+.reference-workspace .home-avatar { right: 3.25rem; bottom: .35rem; }
+.context-alerts { position: absolute; top: -.45rem; right: 3.25rem; }
+.context-date { line-height: 1.4; }
+.first-onboarding .workspace { padding-bottom: max(1rem,env(safe-area-inset-bottom)); }
+.first-onboarding #view > .hero { padding-block: .35rem; }
+.first-onboarding .onboarding-reference .module-picker { max-block-size: min(44dvh,25rem); }
+.first-onboarding .onboarding-actions { display: flex; flex-wrap: wrap; }
+.first-onboarding .onboarding-actions button:not(.quiet) { flex: 1 0 100%; }
+.first-onboarding .onboarding-actions .quiet { background: transparent; border-color: transparent; }
+.bento-dashboard .day-thought { position: relative; overflow: hidden; padding-inline-end: 3rem; }
+.bento-dashboard .day-thought::after { content: ''; position: absolute; pointer-events: none; inset: auto -.9rem -2.5rem auto; width: 7rem; aspect-ratio: 1; border: 1px solid currentColor; border-radius: 50%; opacity: .23; box-shadow: 0 0 0 .8rem color-mix(in srgb,currentColor 22%,transparent); }
+.bento-assist { background: linear-gradient(120deg,var(--soft),var(--paper)); border: 1px solid var(--line); padding: 1rem; }
+.bento-assist > svg { width: 2rem; height: 2rem; padding: .35rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+.agenda-preview-row { display: grid; grid-template-columns: auto 1fr; gap: .7rem; align-items: start; padding: .55rem 0; }
+.agenda-preview-row time { color: var(--accent); background: var(--soft); border-radius: .45rem; padding: .24rem .4rem; font-weight: 700; font-size: .78rem; font-variant-numeric: tabular-nums; }
+.agenda-preview-row small { display: block; color: var(--muted); font-size: .75rem; }
+.water-glass { border-width: 1.5px; background: linear-gradient(90deg,var(--paper),var(--soft),var(--paper)); border-radius: .38rem .38rem .75rem .75rem; }
+.water-glass span { border-radius: 35% 30% 0 0 / 10% 13% 0 0; }
+.habit-ring { padding: .28rem; }
+.chat-reference .chat-saved { display: flex; align-items: center; gap: .5rem; border-inline-start: 0; background: var(--soft); }
+.chat-saved svg { color: var(--accent); width: 1.15rem; }
+.chat-reference .chat-summary { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; background: transparent; border: 0; padding: 0; }
+.chat-metric { display: inline-block; background: var(--paper); border: 1px solid var(--line); border-radius: .7rem; padding: .4rem .65rem; font-size: .78rem; }
+.chat-reference .chat-composer { box-shadow: 0 6px 22px var(--shadow); }
+.ritual-groups .entry { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .1rem .5rem; align-items: center; }
+.ritual-groups .entry > p { grid-column: 1; font-size: .75rem; margin-block: 0; }
+.ritual-groups .entry > details { grid-row: 1 / span 2; grid-column: 2; }
+.ritual-groups .entry > details[open] { grid-row: auto; grid-column: 1 / -1; }
+.ritual-groups .entry > details summary { font-size: .75rem; }
+.constancy-grid button { border-color: transparent; border-radius: .6rem; background: var(--bg); }
+.constancy-grid button[aria-current=date] { border-color: var(--accent); }

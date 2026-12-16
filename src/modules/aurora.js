@@ -57,10 +57,23 @@ export function aurora(ctx, { quick = false } = {}) {
   const latest = el('div',null,'chat-turn');
   const turns = ctx.conversation ?? [];
   let currentTurn;
+  function renderAnswer(node,text,summary = false,saved = false) {
+    if (summary) {
+      node.classList.add('chat-summary');
+      const parts = text.split(' · ');
+      node.replaceChildren(...parts.map(part => el('span',part,'chat-metric')));
+    } else if (saved) {
+      node.replaceChildren(icon('habitos'),el('span',text));
+    } else node.textContent = text;
+  }
   function pastMessage(turn) {
     const group = el('div',null,'chat-turn');
     group.append(el('p',turn.prompt,'chat-user'));
-    if (turn.answer) group.append(el('p',turn.answer,turn.saved ? 'chat-answer chat-saved' : 'chat-answer'));
+    if (turn.answer) {
+      const answer = el('p',null,turn.saved ? 'chat-answer chat-saved' : 'chat-answer');
+      renderAnswer(answer,turn.answer,turn.summary,turn.saved);
+      group.append(answer);
+    }
     return group;
   }
   if (!quick) {
@@ -70,7 +83,7 @@ export function aurora(ctx, { quick = false } = {}) {
     transcript.append(historyMessages,latest);
     const observer = new MutationObserver(() => {
       if (!currentTurn) return;
-      currentTurn.answer = reply.textContent;
+      currentTurn.answer = reply.classList.contains('chat-summary') ? [...reply.children].map(node => node.textContent).join(' · ') : reply.textContent;
       if (reply.isConnected) reply.scrollIntoView({block:'nearest'});
     });
     observer.observe(reply,{childList:true,subtree:true,characterData:true});
@@ -78,7 +91,7 @@ export function aurora(ctx, { quick = false } = {}) {
   function beginTurn(prompt) {
     if (quick) return;
     if (currentTurn) {
-      currentTurn.answer = reply.textContent;
+      currentTurn.answer = reply.classList.contains('chat-summary') ? [...reply.children].map(node => node.textContent).join(' · ') : reply.textContent;
       historyMessages.append(pastMessage(currentTurn));
     }
     currentTurn = {prompt};
@@ -88,7 +101,7 @@ export function aurora(ctx, { quick = false } = {}) {
       historyMessages.firstElementChild?.remove();
     }
     latest.replaceChildren(el('p',prompt,'chat-user'),reply);
-    reply.classList.remove('chat-saved');
+    reply.classList.remove('chat-saved','chat-summary');
     reply.textContent = 'Processando…';
   }
   function showCommit(result) {
@@ -124,7 +137,8 @@ export function aurora(ctx, { quick = false } = {}) {
       if (!result.duplicate) continuity.remember(pending.batch);
       if (pending.batch.bookContext) lastBook = { id: pending.batch.bookContext, at: Date.now() };
       if (pending.batch.checklistContext) lastChecklist = { name: pending.batch.checklistContext, at: Date.now() };
-      reply.textContent = result.duplicate ? 'Lote já executado.' : [result.applied && result.applied + ' alteração(ões) realizada(s).', ...(result.reads ?? [])].filter(Boolean).join('\n');
+      reply.textContent = result.duplicate ? 'Lote já executado.' : [result.applied && (result.applied === 1 ? '1 alteração realizada.' : result.applied + ' alterações realizadas.'), ...(result.reads ?? [])].filter(Boolean).join('\n');
+      if (!quick && result.applied && !result.duplicate) renderAnswer(reply,reply.textContent,false,true);
     } else if (pending.agenda) reply.textContent = await applyAgendaChange(ctx, pending.agenda);
     else reply.textContent = await applyPlan(ctx, pending, true);
     resetConfirmation();
@@ -180,7 +194,8 @@ export function aurora(ctx, { quick = false } = {}) {
           if (batch.bookContext) lastBook = { id: batch.bookContext, at: Date.now() };
           if (batch.checklistContext) lastChecklist = { name: batch.checklistContext, at: Date.now() };
           reply.textContent = supported?.type === 'hydration' && !data.comando.includes(';') && result.applied === 1 ? 'Hidratação registrada.' :
-            [result.applied && result.applied + ' alteração(ões) realizada(s).', ...(result.reads ?? [])].filter(Boolean).join('\n');
+            [result.applied && (result.applied === 1 ? '1 alteração realizada.' : result.applied + ' alterações realizadas.'), ...(result.reads ?? [])].filter(Boolean).join('\n');
+          if (!quick && result.applied && !result.duplicate) renderAnswer(reply,reply.textContent,false,true);
         }
         node.reset();
         return;
@@ -193,8 +208,15 @@ export function aurora(ctx, { quick = false } = {}) {
         reply.textContent = 'Confirme para guardar o texto como reflexão privada no diário.';
       } else {
         reply.textContent = action ? await applyPlan(ctx,action) : await executeCommand(commandContext,data.comando);
+        if (!quick && ['resumo_hoje','balanco'].includes(action?.type)) {
+          currentTurn.summary = true;
+          renderAnswer(reply,reply.textContent,true);
+        }
         if (!action && ['Hidratação registrada.','Item adicionado à lista.','Hábito registrado no checklist de hoje.',
-          'Compromisso adicionado à agenda.'].includes(reply.textContent)) showCommit({applied:1});
+          'Compromisso adicionado à agenda.'].includes(reply.textContent)) {
+          showCommit({applied:1});
+          if (!quick) renderAnswer(reply,reply.textContent,false,true);
+        }
       }
       node.reset();
     } catch (error) {

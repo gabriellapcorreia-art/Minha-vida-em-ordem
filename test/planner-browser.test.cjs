@@ -1,4 +1,4 @@
-const { openArea } = require('./navigation.cjs');
+const { openArea, accountAction } = require('./navigation.cjs');
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
@@ -238,7 +238,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await page.getByText('Hidratação registrada.', { exact: true }).waitFor();
   await field('Comando').fill('corrigir para 275 ml');
   await click('Enviar');
-  await page.getByText('1 alteração(ões) realizada(s).', { exact: true }).waitFor();
+  await page.getByText('1 alteração realizada.', { exact: true }).waitFor();
   await nav('fitness', 'Acompanhamento');
   await page.getByText(/275 ml hoje/).waitFor();
 
@@ -381,7 +381,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await nav('aurora', 'Comandos da Aurora');
   await field('Comando').fill('registrar hidratação 180 ml; registrar despesa 33 reais: Material de teste');
   await click('Enviar');
-  await page.getByText('2 alteração(ões) realizada(s).', { exact: true }).waitFor();
+  await page.getByText('2 alterações realizadas.', { exact: true }).waitFor();
   await nav('aurora-config', 'Histórico de lotes');
   await page.getByRole('listitem').filter({ hasText: '2 alteração(ões)' }).getByRole('button', { name: 'Desfazer lote', exact: true }).click();
   await page.getByText('Lote desfeito.', { exact: true }).waitFor();
@@ -398,7 +398,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await nav('biblioteca', 'Nova referência');
   await page.reload();
   await heading('Livro Fictício').waitFor();
-  await click('Sair');
+  await accountAction(page,'Sair');
   await login('b');
   await nav('biblioteca', 'Nova referência');
   assert.equal(await heading('Livro Fictício').count(), 0);

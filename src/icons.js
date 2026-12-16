@@ -12,6 +12,13 @@ const paths = {
   estudos:'M3 5c5-2 8 0 9 2 1-2 4-4 9-2v14c-4-1-7 0-9 2-2-2-5-3-9-2z M12 7v14',
   metas:'M12 21a9 9 0 100-18 9 9 0 000 18z M12 16a4 4 0 100-8 4 4 0 000 8z',
   fitness:'M3 9v6 M21 9v6 M6 7v10 M18 7v10 M6 12h12',
+  lembretes:'M5 17h14l-2-3V9a5 5 0 00-10 0v5z M10 21h4',
+  projetos:'M3 6h7l2 3h9v11H3z', biblioteca:'M4 4h4v16H4z M10 4h4v16h-4z M16 5l3-1 3 15-3 1z',
+  compras:'M5 8h14l2 13H3z M9 10V6a3 3 0 016 0v4',
+  filhos:'M12 20s-8-5-8-11a4 4 0 018-1 4 4 0 018 1c0 6-8 11-8 11z',
+  beleza:'M12 3v18 M3 12h18 M6 6l12 12 M18 6L6 18', casa:'M3 10l9-7 9 7v10H3z M9 20v-7h6v7',
+  documentos:'M6 3h8l4 4v14H6z M14 3v5h4 M9 12h6 M9 16h6',
+  conquistas:'M6 4h12v5a6 6 0 01-12 0z M12 15v5 M8 20h8 M6 6H3v2a4 4 0 004 4 M18 6h3v2a4 4 0 01-4 4',
   outros:'M4 12l8-8 8 8-8 8z',
 };
 export function icon(name) {

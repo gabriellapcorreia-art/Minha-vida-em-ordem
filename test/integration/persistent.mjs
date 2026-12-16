@@ -1,4 +1,4 @@
-import { openArea } from '../navigation.cjs';
+import { openArea, accountAction } from '../navigation.cjs';
 import { workspaceDocumentStage } from '../../src/planner/document-restore.js';
 import { restoreDocument, sealDocument } from '../../src/planner/backup-parts.js';
 import { readFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -774,7 +774,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     assert.equal(scope,origin + '/');
     const [settings] = await otherDevice.list('experience');
     await otherDevice.save('experience', { nickname: 'Perfil sincronizado', enabled:[...new Set([...settings.enabled,'filhos','fitness','documentos','pessoal','compras','desejos'])] }, settings.id);
-    await page.getByRole('button', { name: 'Atualizar dados' }).click();
+    await accountAction(page,'Atualizar dados');
     await page.getByText('Dados sincronizados.', { exact: true }).waitFor();
     await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
     const navigation = await page.locator('nav').evaluate(node => ({height:node.clientHeight,viewport:innerHeight,
@@ -833,7 +833,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     const plannedExpense = await otherDevice.save('movimentacoes',{name:'Despesa escolar móvel fictícia',date:todayMobile,
       type:'despesa',value:12,scope:'pessoal',status:'previsto'});
     const reserve = await otherDevice.save('reservas',{name:'Reserva familiar móvel fictícia',type:'reserva',scope:'pessoal'});
-    await page.getByRole('button',{name:'Atualizar dados'}).click();
+    await accountAction(page,'Atualizar dados');
     await page.getByText('Dados sincronizados.',{exact:true}).waitFor();
     const cases = [
       ['escolar','document','documentos:' + schoolDoc.id],
@@ -1090,7 +1090,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     const secondBank = await otherDevice.save('saldos',{name:'Conta móvel destino',scope:'pessoal',date:baseDay,value:30});
     const recurring = await otherDevice.save('contas',{name:'Assinatura móvel fictícia',scope:'pessoal',due:baseDay,
       value:10,type:'assinatura',recurring:'mensal',status:'previsto'});
-    await page.getByRole('button',{name:'Atualizar dados',exact:true}).click();
+    await accountAction(page,'Atualizar dados');
     await page.getByText('Dados sincronizados.',{exact:true}).waitFor();
     const transferCard = page.getByRole('heading',{name:'Transferências entre contas',exact:true}).locator('..');
     const transferForm = transferCard.locator(':scope > details');
@@ -1257,7 +1257,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await offline.getByRole('button',{name:'Confirmar envio',exact:true}).click();
     await offline.getByText('1 alteração(ões) sincronizada(s).',{exact:true}).waitFor();
     assert.equal((await otherDevice.list('projects')).filter(row => row.name === 'Rascunho após abertura offline fictícia').length,1);
-    await page.locator('#logout').click();
+    await accountAction(page,'Sair');
     await page.getByLabel('E-mail').waitFor();
     assert.equal(await page.evaluate(() => localStorage.getItem('mvo-offline-vault-v1')),null);
     console.log('Abertura offline: cópia cifrada, rascunho, sincronização e revogação local na saída.');

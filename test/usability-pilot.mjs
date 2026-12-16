@@ -47,12 +47,12 @@ try {
     await page.getByText('Captura rápida',{exact:true}).filter({visible:true}).click();
     await type(field('Captura rápida por texto ou ditado'), 'registrar despesa 25 reais: caderno');
     await button('Registrar').click();
-    await page.getByText('1 alteração(ões) realizada(s).', { exact: true }).waitFor();
+    await page.getByText('1 alteração realizada.', { exact: true }).waitFor();
   });
   await task('lote_em_duas_areas', async () => {
     await type(field('Captura rápida por texto ou ditado'), 'registrar hidratacao 250 ml; registrar despesa 12 reais: livro');
     await button('Registrar').click();
-    await page.getByText('2 alteração(ões) realizada(s).', { exact: true }).waitFor();
+    await page.getByText('2 alterações realizadas.', { exact: true }).waitFor();
   });
   await task('area_e_campo', async () => {
     await nav('personalizar');
@@ -69,7 +69,7 @@ try {
     await type(field('Captura rápida por texto ou ditado'), 'planejar autocuidado: pausa amanhã às 20h semanalmente');
     await button('Registrar').click();
     await button('Confirmar e executar lote').click();
-    await page.getByText('2 alteração(ões) realizada(s).', { exact: true }).waitFor();
+    await page.getByText('2 alterações realizadas.', { exact: true }).waitFor();
   });
   await task('consulta', async () => {
     await nav('aurora');
@@ -82,7 +82,7 @@ try {
     await page.getByText('Captura rápida',{exact:true}).filter({visible:true}).click();
     await type(field('Captura rápida por texto ou ditado'), 'lembrete: separar caderno hoje às 20h');
     await button('Registrar').click();
-    await page.getByText('1 alteração(ões) realizada(s).', { exact: true }).waitFor();
+    await page.getByText('1 alteração realizada.', { exact: true }).waitFor();
     await nav('lembretes');
     await heading('separar caderno').waitFor();
   });

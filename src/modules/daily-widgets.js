@@ -8,9 +8,10 @@ export function waterTile(ctx,hydration) {
   const todayWater = hydration.filter(row => row.date === today && !row.archived);
   const amount = todayWater.reduce((sum,row) => sum + row.volume,0);
   const glass = el('div',null,'water-glass');
+  glass.title = 'Escala visual até 1 litro, sem meta automática';
   glass.setAttribute('aria-hidden','true');
   const band = el('span');
-  band.style.setProperty('--water-level',Math.min(todayWater.length,8) * 12.5 + '%');
+  band.style.setProperty('--water-level',Math.min(amount,1000) / 10 + '%');
   glass.append(band);
   const addWater = editor(line('Quantidade de água (ml)','volume','number','required min="1" max="10000" step="1"'),
     'Registrar água',{volume:250},async data => {
@@ -19,7 +20,7 @@ export function waterTile(ctx,hydration) {
     });
   addWater.classList.add('water-entry');
   const presets = el('div',null,'water-shortcuts');
-  for (const value of (ctx.personal?.waterShortcuts ?? []).slice(0,3)) {
+  for (const value of (ctx.personal?.waterShortcuts?.length ? ctx.personal.waterShortcuts : [150,250,500]).slice(0,3)) {
     if (!Number.isInteger(value) || value < 1 || value > 10000) continue;
     const button = el('button','+' + value + ' ml','quiet');
     button.type = 'button';
