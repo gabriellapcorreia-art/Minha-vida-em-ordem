@@ -1,3 +1,4 @@
+import { dailyProgress, waterTile } from './daily-widgets.js';
 import { habitSummary, periodStart } from '../planner/evolution.js';
 import { habitScheduled, newHabitSchedule } from '../planner/habit-schedule.js';
 import { dayInZone } from '../domain.js';
@@ -45,7 +46,7 @@ export async function habits(ctx) {
   picker.elements.dia.max = today;
   const registered = new Map(statuses.map(row => [row.habito_id, row.status]));
   const names = new Map(rows.map(row => [row.id, row.nome]));
-  const current = list(active, 'Adicione um hábito para montar seu checklist.', row => {
+  const renderHabit = row => {
     const status = registered.get(row.id) ?? (habitScheduled(row, date, zone) ? 'nao_registrado' : 'nao_programado');
     const node = entry();
     const editorStatus = values(form('<label>Situação diária<select name="status">' + statusOptions + '</select></label>',
@@ -59,7 +60,7 @@ export async function habits(ctx) {
     }), el('p', [statusLabels[status], periods[row.periodo], row.horario?.slice(0, 5), row.categoria].filter(Boolean).join(' · '), 'muted'),
     edit('Mudar situação do dia', editorStatus), edit('Editar hábito', editor(row)));
     return node;
-  });
+  };
   const history = list(newest(registrations, 'data'), 'Ainda não há registros.', row => {
     const node = entry(names.get(row.habito_id) ?? 'Hábito');
     node.append(el('p', brDay(row.data) + ' · ' + statusLabels[row.status]));
@@ -71,8 +72,28 @@ export async function habits(ctx) {
     node.append(edit('Reativar ou editar hábito', editor(row)));
     return node;
   });
-  return [card('Checklist de ' + brDay(date), picker, current), constancy(rows,registrations,date,today,zone,dateChanged), card('Novo hábito', editor()),
-    card('Histórico diário', history), card('Hábitos inativos', archived)];
+  const counts = habitSummary(rows,registrations,date,date,zone);
+  const total = counts.concluido + counts.nao_concluido + counts.nao_registrado;
+  const calls = el('div',null,'ritual-actions');
+  if (ctx.enabledModules.includes('checklists')) {
+    const link = el('a','Abrir checklists','home-shortcut');
+    link.href = '#checklists';
+    calls.append(link);
+  }
+  const progress = card('Checklist de ' + brDay(date),dailyProgress(counts.concluido,total,'Hábitos concluídos no dia'),
+    el('p',total ? counts.concluido + ' realizados · ' + counts.nao_registrado + ' sem registro' : 'Sem hábitos programados neste dia.'),
+    calls,edit('Escolher outra data',picker));
+  progress.classList.add('ritual-overview');
+  const sections = el('div',null,'ritual-groups');
+  for (const [key,label] of Object.entries(periods)) {
+    const entries = active.filter(row => (Object.hasOwn(periods,row.periodo) ? row.periodo : 'livre') === key);
+    if (!entries.length) continue;
+    sections.append(card(key === 'tarde' ? 'Durante o dia' : label,list(entries,'',renderHabit)));
+  }
+  const hydration = ctx.planner && ctx.enabledModules.includes('fitness')
+    ? [waterTile(ctx,await ctx.planner.list('hidratacao'))] : [];
+  return [progress,sections,constancy(rows,registrations,date,today,zone,dateChanged),...hydration,
+    card('Novo hábito',edit('Adicionar hábito',editor())),card('Histórico diário',history),card('Hábitos inativos',archived)];
 }
 
 

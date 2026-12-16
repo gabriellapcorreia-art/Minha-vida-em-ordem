@@ -86,6 +86,7 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   assert.equal(await constancy.locator('.constancy-grid button').count(),7);
   await constancy.getByRole('button',{name:'Mês',exact:true}).click();
   assert.ok(await constancy.locator('.constancy-grid button').count() >= 28);
+  await page.getByText('Adicionar hábito',{exact:true}).click();
   await page.getByLabel('Nome', { exact: true }).fill('Leitura');
   await page.getByRole('button', { name: 'Criar hábito' }).click();
   await page.getByLabel('Leitura', { exact: true }).check();

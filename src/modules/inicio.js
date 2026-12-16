@@ -1,9 +1,11 @@
 import { habitSummary } from '../planner/evolution.js';
 import { materializeAgenda } from '../planner/agenda-rules.js';
 import { habitReminderOccurs } from '../planner/habit-reminders.js';
-import { aurora, executeCommand } from './aurora.js';
+import { aurora } from './aurora.js';
+import { dailyProgress, dailyTile, waterTile } from './daily-widgets.js';
+import { icon } from '../icons.js';
 import { run } from '../ui.js';
-import { area, editor, entry, line } from '../planner/fields.js';
+import { area, editor, entry } from '../planner/fields.js';
 import { agendaReminder, reminderPending, seriesReminderOccurrences } from '../planner/reminder-rules.js';
 import { dayInZone, localDateTime } from '../domain.js';
 import { el, card, list } from '../ui.js';
@@ -93,55 +95,21 @@ export async function home(ctx) {
     });
     const details = el('div',null,'grid daily-grid');
     const running = ctx.enabledModules.includes.bind(ctx.enabledModules);
-    if (running('agenda')) details.append(card('Agenda de hoje',textualList(todayEvents.slice(0,5),
+    if (running('agenda')) details.append(dailyTile('Agenda de hoje','agenda',textualList(todayEvents.slice(0,5),
       'Sem compromisso registrado para hoje.',row => (row.dia_inteiro ? 'Dia inteiro' : localDateTime(row.inicio,zone).slice(11)) + ' · ' + row.titulo),
       shortcut('Ver agenda','agenda')));
-    if (running('projetos')) details.append(card('Prioridades',textualList(priorities,
+    if (running('projetos')) details.append(dailyTile('Prioridades','metas',textualList(priorities,
       'Nenhuma tarefa com prazo até hoje.',row => row.name + ' · ' + row.deadline),shortcut('Ver projetos','projetos')));
     if (running('habitos')) {
       const habitsToday = habitSummary(habits,records,today,today,zone);
       const scheduled = habitsToday.concluido + habitsToday.nao_concluido + habitsToday.nao_registrado;
-      const gauge = el('div',null,'habit-ring');
-      gauge.setAttribute('role','progressbar');
-      gauge.setAttribute('aria-label','Hábitos concluídos hoje');
-      gauge.setAttribute('aria-valuemax',String(scheduled || 1));
-      gauge.setAttribute('aria-valuenow',String(habitsToday.concluido));
-      gauge.style.setProperty('--progress',Math.round(habitsToday.concluido / (scheduled || 1) * 100) + '%');
-      gauge.append(el('span',String(habitsToday.concluido)));
-
-      details.append(card('Hábitos',el('p',scheduled ? habitsToday.concluido + ' de ' + scheduled + ' concluídos' : 'Sem hábitos programados hoje'),
+      const gauge = dailyProgress(habitsToday.concluido,scheduled,'Hábitos concluídos hoje');
+      details.append(dailyTile('Hábitos','habitos',el('p',scheduled ? habitsToday.concluido + ' de ' + scheduled + ' concluídos' : 'Sem hábitos programados hoje'),
         ...(scheduled ? [gauge,el('p',habitsToday.nao_registrado + ' sem registro · ' + habitsToday.nao_concluido + ' não realizados','muted')] : []),
         shortcut('Ver hábitos','habitos')));
     }
     if (running('fitness')) {
-      const todayWater = hydration.filter(row => row.date === today && !row.archived);
-      const amount = todayWater.reduce((sum,row) => sum + row.volume,0);
-      const glass = el('div',null,'water-glass');
-      glass.setAttribute('aria-hidden','true');
-      const band = el('span');
-      band.style.setProperty('--water-level',Math.min(todayWater.length,8) * 12.5 + '%');
-      glass.append(band);
-      const addWater = editor(line('Quantidade de água (ml)','volume','number','required min="1" max="10000" step="1"'),
-        'Registrar água',{volume:250},async data => {
-          const notice = await executeCommand(ctx,'registrar hidratação ' + data.volume + ' ml');
-          await ctx.saved(notice);
-        });
-      addWater.classList.add('water-entry');
-      const presets = el('div',null,'water-shortcuts');
-      for (const value of (ctx.personal?.waterShortcuts ?? []).slice(0,3)) {
-        if (!Number.isInteger(value) || value < 1 || value > 10000) continue;
-        const button = el('button','+' + value + ' ml','quiet');
-        button.type = 'button';
-        button.onclick = () => {
-          if (addWater.querySelector('button').disabled) return;
-          addWater.elements.volume.value = value;
-          addWater.requestSubmit();
-        };
-        presets.append(button);
-      }
-      details.append(card('Hidratação',glass,el('p',amount ? amount + ' ml registrados hoje' : 'Sem registro hoje'),
-        ...(presets.childElementCount ? [presets] : []),addWater,shortcut('Ver hidratação','fitness')));
-
+      details.append(waterTile(ctx,hydration));
     }
     if (running('checklists')) details.append(card('Checklists',el('p',checklist ? checklist + ' itens avulsos marcados' : 'Sem itens avulsos marcados hoje'),
       shortcut('Abrir checklists','checklists')));
@@ -166,7 +134,16 @@ export async function home(ctx) {
     const more = el('details',null,'home-more');
     more.append(el('summary','Ideias e reflexões'),card('Ideias e tarefas capturadas',captured),
       card('Ritual matinal',editRitual('morning','Intenção da manhã')),card('Reflexão noturna',editRitual('night','Reflexão da noite')));
-    return [thought,aurora(ctx,{quick:true}),details,grid,more];
+    const assist = shortcut('Conversar com ' + (ctx.personal?.assistant || 'Aurora'),'aurora');
+    assist.classList.add('bento-assist');
+    assist.prepend(icon('aurora'));
+    assist.append(el('small','Organize seu dia por texto ou ditado.'));
+    const quickEntry = el('details',null,'dashboard-action');
+    quickEntry.append(el('summary','Captura rápida'),aurora(ctx,{quick:true}));
+    const dashboard = el('section',null,'bento-dashboard');
+    dashboard.setAttribute('aria-label','Visão do dia');
+    dashboard.append(thought,assist,details,grid,quickEntry,more);
+    return dashboard;
   }
   return grid.childElementCount ? grid : el('p', 'Nenhum módulo adicional disponível.', 'muted');
 }

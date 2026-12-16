@@ -71,7 +71,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
 
   function applyProfile() {
     document.documentElement.dataset.theme = personal.configured ? personal.theme : profile.tema;
-    document.documentElement.dataset.palette = store ? personal.palette : 'rose';
+    document.documentElement.dataset.palette = store && !setupRequired ? personal.palette : 'rose';
     byId('account-profile').textContent = personal.nickname || profile.nome_exibicao || 'Meu perfil';
   }
 
@@ -91,6 +91,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     selectedDate = undefined;
     account.hidden = true;
     workspace.hidden = true;
+    document.body.classList.remove('reference-active');
     conversation.length = 0;
     byId('account-profile').textContent = 'Meu perfil';
     view.replaceChildren();
@@ -142,6 +143,9 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       heading.append(el('p','Assistente local','assistant-mode'));
     }
     appNav.select(route);
+    const reference = ['inicio','aurora','habitos','checklists'].includes(route) || route === 'personalizar' && !personal.configured;
+    workspace.classList.toggle('reference-workspace',reference);
+    document.body.classList.toggle('reference-active',reference);
     view.dataset.route = route;
     const body = el('div', null, 'stack');
     body.setAttribute('aria-busy', 'true');

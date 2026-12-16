@@ -75,8 +75,11 @@ export async function checklists(ctx) {
   ritualMeter.setAttribute('aria-label','Progresso da rotina selecionada');
   const daily = card('Rotina de ' + brDay(date),el('p',checkboxes.length
     ? checked + ' de ' + checkboxes.length + ' itens marcados' : 'Sem itens programados neste dia.'),
-    ...(checkboxes.length ? [ritualMeter] : []),dateForm);
+    ...(checkboxes.length ? [ritualMeter] : []));
   daily.classList.add('ritual-feature');
+  const dateAction = el('details');
+  dateAction.append(el('summary','Escolher outra data'),dateForm);
+  daily.append(dateAction);
   const source = new Map([
     ...habits.filter(row => row.ativo !== false).map(row => ['habit:' + row.id, 'Hábito · ' + row.nome]),
     ...agenda.map(row => ['event:' + row.id, 'Agenda · ' + row.titulo]),
@@ -131,11 +134,12 @@ export async function checklists(ctx) {
         });
       }));
   });
-  return [daily, routine, card('Nova lista personalizada',
-    editor(line('Nome da lista', 'name', 'text', 'required maxlength="100"'), 'Criar lista', {}, async data => {
-      await planner.save('checklists', { name: required(data.name) });
-      await saved('Lista criada.');
-    })), ...customCards, card('Checklists arquivados', list(lists.filter(row => row.archived), 'Nenhuma lista arquivada.', row => {
+  const creation = el('details');
+  creation.append(el('summary','Adicionar lista'),editor(line('Nome da lista','name','text','required maxlength="100"'),'Criar lista',{},async data => {
+    await planner.save('checklists',{name:required(data.name)});
+    await saved('Lista criada.');
+  }));
+  return [daily,routine,card('Nova lista personalizada',creation), ...customCards, card('Checklists arquivados', list(lists.filter(row => row.archived), 'Nenhuma lista arquivada.', row => {
       const node = entry(row.name);
       node.append(editForm('Reativar lista', '', 'Reativar', {}, async () => {
         await planner.save('checklists', { archived: false }, row.id);

@@ -254,13 +254,6 @@ a, button, summary { text-underline-offset: .22em; }
 .home-more summary { min-height: 44px; padding: .6rem .3rem; color: var(--accent); cursor: pointer; }
 .home-more .card + .card { margin-block-start: .7rem; }
 
-.tab-bar a[href="#evolucao"] .app-icon { font-size: 0; display: grid; place-items: center; block-size: 1.4rem; }
-.tab-bar a[href="#evolucao"] .app-icon::before {
-  content: ""; inline-size: 1.15rem; block-size: 1.05rem;
-  background: linear-gradient(currentColor,currentColor) left bottom / 24% 38% no-repeat,
-    linear-gradient(currentColor,currentColor) center bottom / 24% 68% no-repeat,
-    linear-gradient(currentColor,currentColor) right bottom / 24% 100% no-repeat;
-}
 .quick-capture form label { font-size: 0; gap: 0; }
 .quick-capture form input { font-size: 1rem; }
 .quick-capture .aurora-reply:empty { display: none; }
@@ -446,3 +439,72 @@ input, textarea, select, button { border-radius: var(--radius-control); }
 .finance-distribution p { margin-block-end: .25rem; }
 .finance-distribution meter { width: 100%; }
 .goal-journey a { color: var(--on-accent); }
+
+/* Telas de referência do Manual Visual */
+.reference-icon {
+  width: 1.25rem; height: 1.25rem; flex: none;
+  fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
+.app-icon { display: inline-grid; place-items: center; min-height: 1.25rem; }
+.reference-active .masthead { padding-block-end: .35rem; gap: .4rem; }
+.reference-active .brand { font-size: clamp(.9rem,3.8vw,1.2rem); }
+.reference-active #account { gap: .25rem; }
+.reference-active #account-profile, .reference-active #logout { font-size: .8rem; padding-inline: .4rem; }
+.reference-active #account-profile { display: inline-flex; align-items: center; min-height: 44px; }
+.reference-workspace #view > .hero {
+  margin-block-end: .6rem; border: 0; background: transparent; box-shadow: none;
+  padding: .6rem .1rem;
+}
+.reference-workspace #view > .hero h1 { font-size: clamp(1.8rem,7.4vw,2.65rem); }
+.reference-workspace #view[data-route=inicio] > .hero { padding-inline-end: 3.4rem; }
+.reference-workspace .home-avatar { inset-inline-end: .3rem; inset-block-end: .7rem; }
+.bento-dashboard { display: grid; gap: .65rem; }
+.bento-dashboard .day-thought { margin: 0; }
+.bento-assist {
+  display: grid; grid-template-columns: auto 1fr; column-gap: .65rem; align-items: center;
+  padding: .85rem; border-radius: var(--radius-card); background: var(--soft); color: var(--accent);
+  text-decoration: none; font-weight: 700;
+}
+.bento-assist > svg { grid-row: span 2; width: 1.65rem; height: 1.65rem; }
+.bento-assist small { grid-column: 2; color: var(--muted); font-weight: 400; }
+.daily-tile h2 { display: flex; align-items: center; gap: .35rem; }
+.daily-tile h2 svg { color: var(--accent); }
+.bento-dashboard .daily-grid > .card:first-child { grid-column: 1 / -1; }
+.bento-dashboard .daily-grid > .card { box-shadow: none; }
+.bento-dashboard .entries > li { background: transparent; padding-inline: 0; }
+.water-measurement { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.water-measurement .water-glass { flex: none; height: 2rem; width: 1.65rem; margin: 0; }
+.dashboard-action > summary, .reference-workspace summary { min-height: 44px; display: list-item; padding-block: .6rem; }
+.dashboard-action > summary { color: var(--accent); cursor: pointer; }
+.chat-reference { padding-inline: .2rem; }
+.chat-reference .chat-thread { gap: .8rem; }
+.chat-reference .chat-answer { background: var(--paper); border: 1px solid var(--line); }
+.chat-reference .chat-saved { border-inline-start: 3px solid var(--accent); }
+.chat-tools, .chat-suggestions { margin-block: .65rem; }
+.chat-tools > summary { color: var(--muted); }
+.chat-reference .chat-composer { align-items: center; padding: .35rem; }
+.chat-reference .chat-composer label { font-size: 0; gap: 0; }
+.chat-reference .chat-composer button {
+  width: 44px; height: 44px; flex: none; padding: 0; display: grid; place-items: center; border-radius: 50%;
+}
+.chat-reference .chat-composer input { border: 0; }
+.onboarding-reference { background: transparent; box-shadow: none; border: 0; padding: .4rem .1rem; }
+.onboarding-reference .onboarding-step { border: 0; padding: .3rem 0; }
+.onboarding-reference legend { padding: 0; font: 600 clamp(1.55rem,6.3vw,2.2rem) var(--type-editorial); }
+.onboarding-reference .module-picker { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .55rem; }
+.onboarding-reference .onboarding-tile {
+  display: grid; justify-self: stretch; grid-template-columns: 1fr auto; align-items: center; text-align: start;
+  gap: .4rem; min-height: 68px; padding: .55rem; background: var(--paper); color: var(--ink);
+}
+.onboarding-reference .onboarding-tile span { grid-column: 1 / -1; font-size: .83rem; overflow-wrap: anywhere; }
+.onboarding-reference .onboarding-tile svg { grid-row: 1; color: var(--accent); }
+.onboarding-reference .onboarding-tile[aria-pressed=true] { background: var(--soft); border-color: var(--accent); }
+.onboarding-actions { padding-block: .5rem; }
+.ritual-overview { background: var(--soft); }
+.ritual-overview .habit-ring { margin-block: .45rem; width: 4rem; }
+.ritual-groups { display: grid; gap: .65rem; }
+.ritual-groups:empty { display: none; }
+.ritual-groups .card { box-shadow: none; }
+.ritual-groups .entry { background: transparent; padding-inline: 0; border-block-end: 1px solid var(--line); border-radius: 0; }
+.ritual-groups .entry:last-child { border-block-end: 0; }
+.onboarding-reference .module-picker { max-block-size: min(43dvh,25rem); overflow-y: auto; padding: .25rem; overscroll-behavior: contain; }

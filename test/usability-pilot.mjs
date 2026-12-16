@@ -44,6 +44,7 @@ try {
   });
   await task('despesa_por_texto', async () => {
     await nav('inicio');
+    await page.getByText('Captura rápida',{exact:true}).filter({visible:true}).click();
     await type(field('Captura rápida por texto ou ditado'), 'registrar despesa 25 reais: caderno');
     await button('Registrar').click();
     await page.getByText('1 alteração(ões) realizada(s).', { exact: true }).waitFor();
@@ -64,6 +65,7 @@ try {
   });
   await task('rotina_aprovada', async () => {
     await nav('inicio');
+    await page.getByText('Captura rápida',{exact:true}).filter({visible:true}).click();
     await type(field('Captura rápida por texto ou ditado'), 'planejar autocuidado: pausa amanhã às 20h semanalmente');
     await button('Registrar').click();
     await button('Confirmar e executar lote').click();
@@ -77,6 +79,7 @@ try {
   });
   await task('lembrete', async () => {
     await nav('inicio');
+    await page.getByText('Captura rápida',{exact:true}).filter({visible:true}).click();
     await type(field('Captura rápida por texto ou ditado'), 'lembrete: separar caderno hoje às 20h');
     await button('Registrar').click();
     await page.getByText('1 alteração(ões) realizada(s).', { exact: true }).waitFor();
@@ -97,6 +100,7 @@ try {
     await nav('agenda');
     await heading('Compromissos').waitFor();
     await nav('inicio');
+    await page.getByText('Captura rápida',{exact:true}).filter({visible:true}).click();
     await heading('Olá, Perfil fictício').waitFor();
   });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);

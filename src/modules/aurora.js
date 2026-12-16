@@ -1,3 +1,4 @@
+import { icon } from '../icons.js';
 import { conversationContext } from '../planner/conversation-context.js';
 import { UserError } from '../errors.js';
 import { queueCard } from '../planner/queue-view.js';
@@ -59,7 +60,7 @@ export function aurora(ctx, { quick = false } = {}) {
   function pastMessage(turn) {
     const group = el('div',null,'chat-turn');
     group.append(el('p',turn.prompt,'chat-user'));
-    if (turn.answer) group.append(el('p',turn.answer,'chat-answer'));
+    if (turn.answer) group.append(el('p',turn.answer,turn.saved ? 'chat-answer chat-saved' : 'chat-answer'));
     return group;
   }
   if (!quick) {
@@ -87,7 +88,13 @@ export function aurora(ctx, { quick = false } = {}) {
       historyMessages.firstElementChild?.remove();
     }
     latest.replaceChildren(el('p',prompt,'chat-user'),reply);
+    reply.classList.remove('chat-saved');
     reply.textContent = 'Processando…';
+  }
+  function showCommit(result) {
+    if (quick || !result.applied || result.duplicate) return;
+    reply.classList.add('chat-saved');
+    if (currentTurn) currentTurn.saved = true;
   }
   let pending;
   let lastChecklist;
@@ -113,6 +120,7 @@ export function aurora(ctx, { quick = false } = {}) {
     if (!pending) return;
     if (pending.batch) {
       const result = await executeBatch(ctx.planner, pending.batch, true);
+      showCommit(result);
       if (!result.duplicate) continuity.remember(pending.batch);
       if (pending.batch.bookContext) lastBook = { id: pending.batch.bookContext, at: Date.now() };
       if (pending.batch.checklistContext) lastChecklist = { name: pending.batch.checklistContext, at: Date.now() };
@@ -167,6 +175,7 @@ export function aurora(ctx, { quick = false } = {}) {
           reply.textContent = 'Revise o lote antes de executar\n' + [...batch.steps, ...(batch.reads ?? [])].map(step => '• ' + step).join('\n');
         } else {
           const result = await executeBatch(ctx.planner, batch);
+          showCommit(result);
           if (!result.duplicate) continuity.remember(batch);
           if (batch.bookContext) lastBook = { id: batch.bookContext, at: Date.now() };
           if (batch.checklistContext) lastChecklist = { name: batch.checklistContext, at: Date.now() };
@@ -182,7 +191,11 @@ export function aurora(ctx, { quick = false } = {}) {
         confirm.hidden = false;
         discard.hidden = false;
         reply.textContent = 'Confirme para guardar o texto como reflexão privada no diário.';
-      } else reply.textContent = action ? await applyPlan(ctx, action) : await executeCommand(commandContext, data.comando);
+      } else {
+        reply.textContent = action ? await applyPlan(ctx,action) : await executeCommand(commandContext,data.comando);
+        if (!action && ['Hidratação registrada.','Item adicionado à lista.','Hábito registrado no checklist de hoje.',
+          'Compromisso adicionado à agenda.'].includes(reply.textContent)) showCommit({applied:1});
+      }
       node.reset();
     } catch (error) {
       if (!quick) reply.textContent = error instanceof UserError ? error.message : 'Não consegui concluir. Tente novamente.';
@@ -198,6 +211,9 @@ export function aurora(ctx, { quick = false } = {}) {
     return capture;
   }
   editor.classList.add('chat-composer');
+  const send = editor.querySelector('button');
+  send.setAttribute('aria-label','Enviar');
+  send.replaceChildren(icon('enviar'));
   editor.elements.comando.placeholder = 'Escreva ou dite sua mensagem';
   const history = el('div');
   if (ctx.planner) {
@@ -242,12 +258,15 @@ export function aurora(ctx, { quick = false } = {}) {
     undo.href = '#aurora-config';
     suggestions.append(undo);
     help.append(el('p','Informe qual registro e o que deve mudar. Exemplo: “corrigir hidratação: 250 ml para 300 ml”. Para reverter um lote, abra o histórico de operações.'));
-    const chat = card('Comandos da ' + name, transcript, actions, suggestions, editor,
-      el('p',name + ' interpreta comandos por regras locais. A integração com IA generativa está pendente.','muted'),
-      help, button, history, settings,
+    const tools = el('details',null,'chat-tools');
+    tools.append(el('summary','Ajuda e ferramentas da Aurora'),help,button,history,settings,
       ...(ctx.planner.canCommitMixed && ctx.userId ? [queueCard(ctx)] : []));
-    chat.classList.add('chat-card');
+    const chat = el('section',null,'chat-card chat-reference');
+    chat.append(el('h2','Comandos da ' + name),transcript,actions,suggestions,tools,editor);
+
     return chat;
   }
-  return card('Comandos da Aurora',transcript,editor,el('p','Experimente “adicionar café à lista de compras” ou “marcar dentista amanhã às 14h”.','muted'));
+  const chat = el('section',null,'chat-card chat-reference');
+  chat.append(el('h2','Comandos da Aurora'),transcript,editor);
+  return chat;
 }

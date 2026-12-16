@@ -45,6 +45,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   }
   await login('a');
   await nav('habitos', 'Novo hábito');
+  await page.getByText('Adicionar hábito',{exact:true}).click();
   await field('Nome').fill('Alongamento');
   await click('Criar hábito');
   await field('Alongamento').waitFor();
@@ -57,6 +58,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await page.getByText('Hábito atualizado.', { exact: true }).waitFor();
   await page.getByRole('checkbox', { name: /^Rotina na agenda/ }).check();
   await page.getByText('Compromisso atualizado.', { exact: true }).waitFor();
+  await page.getByText('Adicionar lista',{exact:true}).click();
   await field('Nome da lista').fill('Rotina pessoal');
   await click('Criar lista');
   await heading('Rotina pessoal').waitFor();
@@ -345,8 +347,10 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await page.getByText(/sem registro · .* não programado/).waitFor();
   await heading('Estudos por semana').waitFor();
   await heading('Projetos no período').waitFor();
-  await nav('inicio', 'Captura rápida');
+  await nav('inicio', 'Hidratação');
+  assert.equal(await page.locator('#view form:visible').count(),0);
   const water = box('Hidratação');
+  await water.getByText('Adicionar água',{exact:true}).click();
   await water.getByLabel('Quantidade de água (ml)').fill('275');
   await click('Registrar água',water);
   await page.locator('#status').getByText('Hidratação registrada.',{exact:true}).waitFor();

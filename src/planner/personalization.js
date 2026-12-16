@@ -1,3 +1,4 @@
+import { icon } from '../icons.js';
 import { el, card, run, list, required } from '../ui.js';
 import { line, select, area, editor, editForm, entry } from './fields.js';
 import { activity, fixedRoutes, palettes, starter, styles, themes } from './experience.js';
@@ -8,13 +9,14 @@ export function personalization(ctx) {
   const grid = el('div', null, 'grid module-picker');
   for (const [key, name] of ctx.moduleCatalog) {
     if (fixedRoutes.includes(key)) continue;
-    const section = el('section', null, 'entry');
+    const section = profile.configured ? el('section',null,'entry') : null;
     const title = ctx.moduleLabels[key] || name;
     const toggle = el('button', '', 'quiet');
     toggle.type = 'button';
     toggle.setAttribute('aria-label', title);
     const state = () => {
-      toggle.textContent = chosen.has(key) ? '✓ Selecionado' : '+ Adicionar';
+      if (section) toggle.textContent = chosen.has(key) ? 'Selecionado' : 'Adicionar';
+      else toggle.replaceChildren(icon(key),el('span',title),...(chosen.has(key) ? [icon('habitos')] : []));
       toggle.setAttribute('aria-pressed', String(chosen.has(key)));
     };
     toggle.onclick = () => {
@@ -23,8 +25,9 @@ export function personalization(ctx) {
       state();
     };
     state();
-    section.append(el('h3', title), toggle);
-    grid.append(section);
+    if (section) section.append(el('h3',title),toggle);
+    else toggle.classList.add('onboarding-tile');
+    grid.append(section ?? toggle);
   }
   const identity = editor(
     line('Nome ou apelido', 'nickname', 'text', 'maxlength="60"') +
@@ -37,9 +40,15 @@ export function personalization(ctx) {
     }, !profile.configured));
   const missing = identity.elements.missing.closest('label');
   identity.insertBefore(grid, missing);
-  if (!profile.configured) configureSteps(identity,grid);
+  if (!profile.configured) {
+    grid.setAttribute('role','group');
+    grid.setAttribute('aria-label','Áreas disponíveis');
+    grid.tabIndex = 0;
+    configureSteps(identity,grid);
+  }
   const groups = [card(profile.configured ? 'Sua experiência' : 'Comece pelo que faz sentido para você',
-    el('p', 'Selecione as áreas que quer ver. Você pode mudar de ideia depois.'), identity)];
+    identity)];
+  if (!profile.configured) groups[0].classList.add('onboarding-reference');
   if (profile.configured) {
     if (profile.enabled.includes('fitness')) {
       const presets = profile.waterShortcuts ?? [];
@@ -74,7 +83,7 @@ function configureSteps(form,grid) {
   const control = name => form.elements.namedItem(name).closest('label');
   const stepFields = [
     ['Seu nome',[control('nickname')]],
-    ['Áreas da sua vida',[grid]],
+    ['O que você deseja transformar?',[el('p','Escolha suas áreas. Você pode mudar de ideia depois.','muted'),grid]],
     ['Aparência',[control('palette'),control('theme')]],
     ['Sua assistente',[control('assistant'),control('style')]],
     ['Preferências',[control('proactivity'),control('missing')]],

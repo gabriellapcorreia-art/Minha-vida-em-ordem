@@ -517,3 +517,9 @@ O relatório e o código anteriores foram recuperados em `2338d3b` e `5c86a9c`, 
 Checkpoint `aa6eabc` aprovado com **275 testes** e integração HTTPS com Supabase descartável. O mural abriu a imagem do acervo privado e a desvinculação preservou o arquivo. O controle de Finanças ocultou e restaurou os valores do painel. A galeria contém 16 capturas reais em 1170 × 2532, com dados fictícios. [GitHub Actions](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/49797214842)
 
 Próxima sessão: em `src/life/views.js`, adicionar atalhos a receitas, despesas, cartões e dívidas, reaproveitando os painéis existentes. Depois abrir a carteira de Saúde do Bloco E. A cobertura específica de substituição e restauração de vínculos fotográficos do mural pode ser ampliada no cenário autenticado.
+
+### Revisão estrutural em quatro telas
+
+A auditoria da galeria e o escopo comparado com o Manual Visual 1.0 estão em [Auditoria de quatro telas](docs/AUDITORIA-QUATRO-TELAS.md). Início teve composição bento e formulários de captura e água recolhidos em ações. Aurora passou a usar histórico em tela, compositor com envio por ícone, confirmação de registros aplicados e ferramentas auxiliares recolhidas. O onboarding mantém cinco etapas com cartões que são inteiramente selecionáveis. Hábitos e rotinas priorizam ritmo do dia, indicador, marcações, constância e hidratação. As rotas e ações de edição permanecem disponíveis.
+
+As capturas devem ser geradas a partir de uma extração limpa do commit de código, com `test/reference-captures.mjs` e manifesto contendo os hashes dos PNGs. A próxima etapa é receber aprovação visual expressa para as quatro telas. A validação física de teclado, ditado e VoiceOver continua pendente no iPhone.

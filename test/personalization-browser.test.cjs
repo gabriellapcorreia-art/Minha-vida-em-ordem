@@ -73,6 +73,7 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
   assert.equal(await page.locator('html').getAttribute('data-palette'),'oceano');
   await nav('inicio');
   await heading('Olá, Perfil A').waitFor();
+  await page.getByText('Captura rápida',{exact:true}).filter({visible:true}).click();
   await page.getByLabel('Captura rápida por texto ou ditado').fill('registrar despesa 21 reais: Material fictício');
   await button('Registrar').click();
   await page.getByText('1 alteração(ões) realizada(s).', { exact:true }).waitFor();
