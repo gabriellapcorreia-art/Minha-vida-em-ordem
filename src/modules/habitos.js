@@ -1,3 +1,4 @@
+import { habitSummary, periodStart } from '../planner/evolution.js';
 import { habitScheduled, newHabitSchedule } from '../planner/habit-schedule.js';
 import { dayInZone } from '../domain.js';
 import { UserError } from '../errors.js';
@@ -70,6 +71,52 @@ export async function habits(ctx) {
     node.append(edit('Reativar ou editar hábito', editor(row)));
     return node;
   });
-  return [card('Checklist de ' + brDay(date), picker, current), card('Novo hábito', editor()),
+  return [card('Checklist de ' + brDay(date), picker, current), constancy(rows,registrations,date,today,zone,dateChanged), card('Novo hábito', editor()),
     card('Histórico diário', history), card('Hábitos inativos', archived)];
+}
+
+
+function constancy(habits,registrations,selected,today,zone,onDate) {
+  const choices = el('div',null,'segmented');
+  const grid = el('div',null,'constancy-grid');
+  const caption = el('p',null,'muted');
+  caption.setAttribute('aria-live','polite');
+  const dateLabel = new Intl.DateTimeFormat('pt-BR',{timeZone:'UTC',dateStyle:'short'});
+  const buttons = new Map();
+  for (const [period,title] of [['semana','Semana'],['mes','Mês']]) {
+    const button = el('button',title,'quiet');
+    button.type = 'button';
+    button.onclick = () => show(period);
+    choices.append(button);
+    buttons.set(period,button);
+  }
+  function show(period) {
+    for (const [key,button] of buttons) button.setAttribute('aria-pressed',String(key === period));
+    const start = periodStart(selected,period);
+    const cursor = new Date(start + 'T12:00:00Z');
+    const end = new Date(cursor);
+    if (period === 'semana') end.setUTCDate(end.getUTCDate() + 6);
+    else end.setUTCMonth(end.getUTCMonth() + 1,0);
+    const last = [today,end.toISOString().slice(0,10)].sort()[0];
+    const summary = habitSummary(habits,registrations,start,last,zone);
+    caption.textContent = summary.concluido + ' realizados · ' + summary.nao_concluido + ' não realizados · ' +
+      summary.nao_registrado + ' sem registro · ' + summary.nao_programado + ' fora da programação';
+    grid.replaceChildren();
+    for (;cursor <= end;cursor.setUTCDate(cursor.getUTCDate() + 1)) {
+      const day = cursor.toISOString().slice(0,10);
+      const button = el('button',String(cursor.getUTCDate()),'quiet');
+      button.type = 'button';
+      button.disabled = day > today;
+      const stats = day > today ? null : habitSummary(habits,registrations,day,day,zone);
+      const description = stats ? ', ' + stats.concluido + ' realizados, ' + stats.nao_concluido +
+        ' não realizados, ' + stats.nao_registrado + ' sem registro e ' + stats.nao_programado + ' fora da programação' : ', data futura';
+      button.setAttribute('aria-label',dateLabel.format(cursor) + description);
+      if (day === selected) button.setAttribute('aria-current','date');
+      if (stats?.concluido) button.classList.add('day-with-record');
+      button.onclick = () => onDate(day);
+      grid.append(button);
+    }
+  }
+  show('semana');
+  return card('Calendário de constância',choices,grid,caption);
 }

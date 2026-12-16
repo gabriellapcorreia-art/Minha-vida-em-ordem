@@ -82,6 +82,10 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   await allDay.getByText('Cancelado', { exact: false }).filter({ visible: true }).first().waitFor();
 
   await navigate('habitos', 'Novo hábito');
+  const constancy = page.getByRole('heading',{name:'Calendário de constância',exact:true}).locator('..');
+  assert.equal(await constancy.locator('.constancy-grid button').count(),7);
+  await constancy.getByRole('button',{name:'Mês',exact:true}).click();
+  assert.ok(await constancy.locator('.constancy-grid button').count() >= 28);
   await page.getByLabel('Nome', { exact: true }).fill('Leitura');
   await page.getByRole('button', { name: 'Criar hábito' }).click();
   await page.getByLabel('Leitura', { exact: true }).check();
@@ -107,6 +111,8 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   await page.getByText('Lista atualizada.', { exact: true }).waitFor();
 
   await navigate('conquistas', 'Memórias guardadas');
+  await page.getByRole('button',{name:'Abrir meu pote'}).click();
+  assert.ok(await page.getByRole('heading',{name:'Memórias guardadas',exact:true}).evaluate(node => node === document.activeElement));
   await page.getByLabel('Título').fill('Uma vitória');
   await page.getByLabel('Foto').setInputFiles(image);
   await page.getByRole('button', { name: 'Guardar conquista' }).click();

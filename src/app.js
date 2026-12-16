@@ -71,7 +71,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
 
   function applyProfile() {
     document.documentElement.dataset.theme = personal.configured ? personal.theme : profile.tema;
-    document.documentElement.dataset.palette = personal.palette;
+    document.documentElement.dataset.palette = store ? personal.palette : 'rose';
     byId('account-profile').textContent = personal.nickname || profile.nome_exibicao || 'Meu perfil';
   }
 
@@ -161,7 +161,8 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
           !Object.hasOwn(styles, fields.style) || !Object.hasOwn(activity, fields.proactivity)) throw new UserError('Confira as opções de personalização.');
       const previous = (await activePlanner.list('experience'))[0];
       const favorites = [...new Set(fields.favorites ?? previous?.favorites ?? [])].filter(key => allowed.includes(key));
-      const result = await activePlanner.save('experience', { ...fields, enabled: allowed, favorites }, previous?.id, (row, tables) => {
+      const agendaColors = fields.agendaColors ?? previous?.agendaColors ?? {};
+      const result = await activePlanner.save('experience', { ...fields, enabled: allowed, favorites, agendaColors }, previous?.id, (row, tables) => {
         if (tables('experience').some(other => other.id !== row.id)) throw new UserError('As preferências mudaram em outra aba. Atualize.');
       });
       assertCurrent();
@@ -218,6 +219,10 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
         if (favorites.has(key)) favorites.delete(key);
         else favorites.add(key);
         return saveExperience({...personal,favorites:[...favorites]});
+      },
+      setAgendaColor: (category,color) => {
+        if (!personal.configured || !/^#[\da-f]{6}$/i.test(color) || !category || category.length > 80) throw new UserError('Confira a categoria e a cor.');
+        return saveExperience({...personal,agendaColors:{...personal.agendaColors,[category]:color}});
       },
       clearNotice: () => { if (stillHere()) say(); },
       saved: (notice, id) => stillHere() && render(notice, id, true),

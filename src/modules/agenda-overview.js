@@ -1,6 +1,6 @@
 import { projectedAgenda } from '../planner/agenda-rules.js';
 import { dayInZone, localDateTime } from '../domain.js';
-import { card, el } from '../ui.js';
+import { card, el, form } from '../ui.js';
 
 const options = [['dia','Dia'],['semana','Semana'],['mes','Mês'],['ano','Ano']];
 const iso = date => date.toISOString().slice(0,10);
@@ -20,7 +20,7 @@ function bounds(day,period) {
   }
   return [day,day];
 }
-export function agendaOverview(items,today,zone,assistant = 'Aurora',rules = []) {
+export function agendaOverview(items,today,zone,assistant = 'Aurora',rules = [],preferences = {}) {
   let anchor = today;
   let selected = today;
   let period = 'semana';
@@ -91,6 +91,8 @@ export function agendaOverview(items,today,zone,assistant = 'Aurora',rules = [])
     const rows = events.get(selected) ?? [];
     results.replaceChildren(...(rows.length ? rows.map(row => {
       const item = el('li');
+      const color = Object.hasOwn(preferences.colors ?? {},row.categoria) && preferences.colors[row.categoria];
+      if (typeof color === 'string' && /^#[\da-f]{6}$/i.test(color)) item.style.setProperty('--category-color',color);
       item.append(el('time',row.dia_inteiro ? 'Dia inteiro' : localDateTime(row.inicio,zone).slice(11)),
         el('span',row.titulo),...(row.categoria ? [el('small',row.categoria)] : []));
       return item;
@@ -119,5 +121,29 @@ export function agendaOverview(items,today,zone,assistant = 'Aurora',rules = [])
   refresh();
   const link = el('a','Planejar com ' + assistant);
   link.href = '#aurora';
-  return card('Seu calendário',tabs,controls,calendar,results,link);
+  const categories = [...new Set([...items,...rules].map(row => row.categoria ?? row.category)
+    .filter(value => typeof value === 'string' && value && value.length <= 80))].sort((a,b) => a.localeCompare(b,'pt-BR'));
+  const panel = el('details');
+  if (preferences.save && categories.length) {
+    const select = el('select');
+    select.name = 'category';
+    const label = el('label','Categoria da Agenda');
+    label.append(select);
+    for (const value of categories) {
+      const option = el('option',value);
+      option.value = value;
+      select.append(option);
+    }
+    const editor = form('<label>Cor da categoria<input type="color" name="color" value="#623858"></label>',
+      'Salvar cor',data => preferences.save(data.category,data.color));
+    const sync = () => {
+      const color = Object.hasOwn(preferences.colors ?? {},select.value) && preferences.colors[select.value];
+      editor.elements.color.value = typeof color === 'string' && /^#[\da-f]{6}$/i.test(color) ? color : '#623858';
+    };
+    select.onchange = sync;
+    editor.prepend(label);
+    sync();
+    panel.append(el('summary','Cores das categorias'),editor);
+  }
+  return card('Seu calendário',tabs,controls,calendar,results,link,...(panel.childElementCount ? [panel] : []));
 }
