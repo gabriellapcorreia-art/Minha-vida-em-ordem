@@ -1,0 +1,5 @@
+# Auditoria visual e telas de referência
+
+A branch remota estava no relatório `4169ee9`. A galeria chamada Manual v1 foi inspecionada quadro a quadro. As telas autenticadas mostram a barra inferior, com variações por módulos habilitados e estado do Menu. Boas-vindas não apresenta navegação autenticada. Há galerias anteriores com apresentação legada. O ZIP Manual v1 não incorporava SHA nem manifesto de origem, e seu diretório era reutilizado durante a geração incremental. Por isso, a procedência exata de cada imagem anterior não pode ser comprovada.
+
+A divergência estrutural estava no código: Início exibia captura e hidratação como formulários, Aurora ainda aparecia dentro de um cartão de comandos, as áreas do onboarding eram cartões com botão interno e Hábitos iniciava por um seletor de data. A nova revisão usa como referência as páginas 4, 5, 6 e 9 do Manual Visual 1.0. Esta revisão cobre apenas Início, Aurora, personalização inicial e hábitos e rotinas. A expansão depende da aprovação expressa da fundadora.

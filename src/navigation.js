@@ -1,7 +1,8 @@
+import { icon } from './icons.js';
 import { el } from './ui.js';
 
 const primary = [
-  ['inicio','Início','⌂'], ['agenda','Agenda','▦'], ['aurora','Aurora','✦'], ['evolucao','Evolução',''],
+  ['inicio','Início'], ['agenda','Agenda'], ['aurora','Aurora'], ['evolucao','Evolução'],
 ];
 const sections = [
   ['Minha organização','habitos checklists lembretes compras casa'],
@@ -9,17 +10,10 @@ const sections = [
   ['Meu bem-estar','saude fitness beleza pessoal espiritualidade'],
   ['Minha vida pessoal','financeiro filhos relacionamentos documentos personalizar perfil aurora-config backup notas'],
 ];
-const iconByRoute = {
-  habitos:'✓', checklists:'☷', lembretes:'◷', compras:'⊞', casa:'⌂', beleza:'✧',
-  metas:'◎', projetos:'◇', estudos:'▤', biblioteca:'▥', conquistas:'✦', desejos:'♡', viagens:'»',
-  financeiro:'$', filhos:'♡', saude:'+', fitness:'×', pessoal:'◇', espiritualidade:'✧',
-  relacionamentos:'♡', documentos:'▤', personalizar:'◈', perfil:'◉', backup:'⇩',
-};
-
-function addIcon(node,symbol) {
-  const icon = el('span',symbol,'app-icon');
-  icon.setAttribute('aria-hidden','true');
-  node.prepend(icon);
+function addIcon(node,key) {
+  const graphic = el('span',null,'app-icon');
+  graphic.append(icon(key));
+  node.prepend(graphic);
 }
 
 export function appNavigation(root) {
@@ -30,7 +24,7 @@ export function appNavigation(root) {
   const menu = el('button','Menu','tab-menu');
   menu.type = 'button';
   menu.setAttribute('aria-controls',panel.id);
-  addIcon(menu,'☷');
+  addIcon(menu,'menu');
   function toggle(open, restoreFocus = false) {
     if (!open && restoreFocus) menu.focus({preventScroll:true});
     panel.hidden = !open;
@@ -50,10 +44,10 @@ export function appNavigation(root) {
     if (event.relatedTarget && !root.contains(event.relatedTarget)) toggle(false);
   });
   root.replaceChildren(panel,tabs);
-  function link(key,label,icon) {
+  function link(key,label) {
     const node = el('a',label);
     node.href = '#' + key;
-    addIcon(node,icon);
+    addIcon(node,key);
     node.addEventListener('click',() => toggle(false));
     return node;
   }
@@ -61,13 +55,13 @@ export function appNavigation(root) {
     rebuild(routes,favorites = []) {
       toggle(false);
       tabs.replaceChildren(...primary.filter(([key]) => routes.has(key))
-        .map(([key,label,icon]) => link(key,key === 'inicio' && routes.get(key).label === 'Visão geral' ? label : routes.get(key).label,icon)),menu);
+        .map(([key,label]) => link(key,key === 'inicio' && routes.get(key).label === 'Visão geral' ? label : routes.get(key).label)),menu);
       const groups = new Map([['Favoritos',[]],...sections.map(([name]) => [name,[]])]);
       groups.set('Minhas áreas',[]);
       for (const [key,{label}] of routes) {
         if (primary.some(([route]) => route === key)) continue;
         const category = favorites.includes(key) ? 'Favoritos' : sections.find(([,keys]) => keys.split(' ').includes(key))?.[0] ?? 'Minhas áreas';
-        groups.get(category).push(link(key,label,iconByRoute[key] ?? '◇'));
+        groups.get(category).push(link(key,label));
       }
       const field = el('input');
       field.type = 'search';
