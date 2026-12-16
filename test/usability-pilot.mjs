@@ -101,7 +101,7 @@ try {
     await heading('Compromissos').waitFor();
     await nav('inicio');
     await page.getByText('Captura rápida',{exact:true}).filter({visible:true}).click();
-    await heading('Olá, Perfil fictício').waitFor();
+    await heading(/Bo[ma] (dia|tarde|noite), Perfil fictício!/).waitFor();
   });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   console.log(JSON.stringify(times));

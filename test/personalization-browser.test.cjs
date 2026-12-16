@@ -72,7 +72,7 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
   await page.getByText(/min de estudo registrados/).waitFor();
   assert.equal(await page.locator('html').getAttribute('data-palette'),'oceano');
   await nav('inicio');
-  await heading('Olá, Perfil A').waitFor();
+  await heading(/Bo[ma] (dia|tarde|noite), Perfil A!/).waitFor();
   await page.getByText('Captura rápida',{exact:true}).filter({visible:true}).click();
   await page.getByLabel('Captura rápida por texto ou ditado').fill('registrar despesa 21 reais: Material fictício');
   await button('Registrar').click();

@@ -83,7 +83,9 @@ export async function habits(ctx) {
     link.href = '#checklists';
     calls.append(link);
   }
-  const progress = card('Checklist de ' + brDay(date),dailyProgress(counts.concluido,total,'Hábitos concluídos no dia'),
+  const progressLabel = total ? Math.round(100 * counts.concluido / total) + '% · ' + counts.concluido + ' de ' + total + ' hábitos' : 'Progresso do dia';
+  const progress = card(progressLabel,
+    el('p','Checklist de ' + brDay(date)),dailyProgress(counts.concluido,total,'Hábitos concluídos no dia'),
     el('p',total ? counts.concluido + ' realizados · ' + counts.nao_registrado + ' sem registro' : 'Sem hábitos programados neste dia.'),
     calls,edit('Escolher outra data',picker));
   progress.classList.add('ritual-overview');
@@ -91,13 +93,17 @@ export async function habits(ctx) {
   for (const [key,label] of Object.entries(periods)) {
     const entries = active.filter(row => (Object.hasOwn(periods,row.periodo) ? row.periodo : 'livre') === key);
     if (!entries.length) continue;
-    sections.append(card(key === 'tarde' ? 'Durante o dia' : label,list(entries,'',renderHabit)));
+    const eligible = entries.filter(row => registered.has(row.id) || habitScheduled(row,date,zone));
+    const done = eligible.filter(row => registered.get(row.id) === 'concluido').length;
+    const period = card(key === 'tarde' ? 'Durante o dia' : label,list(entries,'',renderHabit));
+    if (eligible.length) period.querySelector('h2').append(el('span',done + '/' + eligible.length,'ritual-period-count'));
+    sections.append(period);
   }
   const hydration = ctx.planner && ctx.enabledModules.includes('fitness')
     ? [waterTile(ctx,await ctx.planner.list('hidratacao'))] : [];
   const overview = el('div',null,'ritual-bento');
-  overview.append(progress,...hydration);
-  return [overview,sections,constancy(rows,registrations,date,today,zone,dateChanged),
+  overview.append(progress,sections,...hydration);
+  return [overview,constancy(rows,registrations,date,today,zone,dateChanged),
     card('Novo hábito',edit('Adicionar hábito',editor())),card('Histórico diário',history),card('Hábitos inativos',archived)];
 }
 

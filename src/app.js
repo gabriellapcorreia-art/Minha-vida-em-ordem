@@ -133,7 +133,9 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     if (route === 'inicio') {
       const day = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: zone }).format(new Date());
       const hour = Number(new Intl.DateTimeFormat('pt-BR',{timeZone:zone,hour:'numeric',hourCycle:'h23'}).format(new Date()));
-      heading.prepend(el('p',(hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite') + ' · ' + day,'context-date'));
+      const greeting = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
+      if (displayName) title.textContent = greeting + ', ' + displayName + '!';
+      heading.append(el('p',day.charAt(0).toUpperCase() + day.slice(1),'context-date'));
       if (routes.has('lembretes')) {
         const alerts = el('a',null,'context-alerts');
         alerts.href = '#lembretes';
@@ -153,7 +155,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       const symbol = el('span',null,'brand-mark assistant-avatar');
       symbol.setAttribute('aria-hidden','true');
       heading.prepend(symbol);
-      heading.append(el('p','Assistente local','assistant-mode'));
+      heading.append(el('p','Sua assistente pessoal · local','assistant-mode'));
     }
     appNav.select(route);
     const reference = ['inicio','aurora','habitos','checklists'].includes(route) || route === 'personalizar' && !personal.configured;

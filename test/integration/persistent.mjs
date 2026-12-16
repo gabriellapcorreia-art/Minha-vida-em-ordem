@@ -766,7 +766,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await page.getByLabel('Senha').fill(account.password);
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
     await openArea(page,'inicio');
-    await page.getByRole('heading', { name: 'Olá, Perfil fictício' }).waitFor({ timeout: 10000 });
+    await page.getByRole('heading', { name: /Bo[ma] (dia|tarde|noite), Perfil fictício!/ }).waitFor({ timeout: 10000 });
     const ready = await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration())?.active),
       undefined,{timeout:10000});
     await ready.dispose();
@@ -776,14 +776,14 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await otherDevice.save('experience', { nickname: 'Perfil sincronizado', enabled:[...new Set([...settings.enabled,'filhos','fitness','documentos','pessoal','compras','desejos'])] }, settings.id);
     await accountAction(page,'Atualizar dados');
     await page.getByText('Dados sincronizados.', { exact: true }).waitFor();
-    await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
+    await page.getByRole('heading', { name: /Bo[ma] (dia|tarde|noite), Perfil sincronizado!/ }).waitFor({ timeout: 10000 });
     const navigation = await page.locator('nav').evaluate(node => ({height:node.clientHeight,viewport:innerHeight,
       overflow:document.documentElement.scrollWidth > innerWidth}));
     assert.ok(navigation.height <= navigation.viewport * .28);
     assert.equal(navigation.overflow,false);
 
     await page.reload();
-    await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
+    await page.getByRole('heading', { name: /Bo[ma] (dia|tarde|noite), Perfil sincronizado!/ }).waitFor({ timeout: 10000 });
     const wishDay = dayInZone(new Date());
     const mobileBuy = {planner:otherDevice,store:otherStore,today:wishDay,zone:'America/Sao_Paulo',enabledModules:['compras','desejos','financeiro']};
     const mobileWish = await otherDevice.save('desejos',{name:'Compra móvel fictícia vinculada',state:'planejado',due:wishDay,value:24});
@@ -947,7 +947,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await page.getByText('Escolha sobre lembrete salva.', { exact: true }).waitFor({ timeout: 10000 });
 
     await openArea(page,'inicio');
-    await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
+    await page.getByRole('heading', { name: /Bo[ma] (dia|tarde|noite), Perfil sincronizado!/ }).waitFor({ timeout: 10000 });
     await openArea(page,'metas');
     const goal = page.getByRole('heading', { name: 'Progresso fictício', exact: true }).locator('..');
     await goal.getByText(/Original · substituído/).waitFor({ timeout: 10000 });
@@ -1223,7 +1223,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
 
 
     await openArea(page,'inicio');
-    await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
+    await page.getByRole('heading', { name: /Bo[ma] (dia|tarde|noite), Perfil sincronizado!/ }).waitFor({ timeout: 10000 });
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
     const resources = await page.evaluate(async () => {
       const cache = await caches.open('mvo-shell-offline-teste-1');
@@ -1249,7 +1249,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
 
     await page.context().setOffline(false);
     await page.reload();
-    await page.getByRole('heading', { name: 'Olá, Perfil sincronizado' }).waitFor({ timeout: 10000 });
+    await page.getByRole('heading', { name: /Bo[ma] (dia|tarde|noite), Perfil sincronizado!/ }).waitFor({ timeout: 10000 });
     await openArea(page,'aurora');
     await page.getByText('Ajuda e ferramentas da Aurora',{exact:true}).click();
     await unlockOffline(queuePassword);

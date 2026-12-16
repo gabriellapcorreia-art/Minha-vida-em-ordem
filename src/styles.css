@@ -469,7 +469,6 @@ input, textarea, select, button { border-radius: var(--radius-control); }
 .bento-assist small { grid-column: 2; color: var(--muted); font-weight: 400; }
 .daily-tile h2 { display: flex; align-items: center; gap: .35rem; }
 .daily-tile h2 svg { color: var(--accent); }
-.bento-dashboard .daily-grid > .card:first-child { grid-column: 1 / -1; }
 .bento-dashboard .daily-grid > .card { box-shadow: none; }
 .bento-dashboard .entries > li { background: transparent; padding-inline: 0; }
 .water-measurement { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
@@ -584,3 +583,80 @@ input, textarea, select, button { border-radius: var(--radius-control); }
 .first-onboarding .onboarding-reference progress::-webkit-progress-bar { background: var(--soft); }
 .first-onboarding .onboarding-reference progress::-webkit-progress-value { background: var(--accent); border-radius: 1rem; }
 .first-onboarding .onboarding-reference progress::-moz-progress-bar { background: var(--accent); }
+
+/* Manual Visual 1.0, páginas 4–6 e 9. A composição usa as cores da conta. */
+.reference-workspace #view[data-route=inicio] > .hero,
+.reference-workspace #view[data-route=habitos] > .hero { padding-block: 1rem .35rem; }
+.reference-workspace #view[data-route=inicio] > .hero h1,
+.reference-workspace #view[data-route=habitos] > .hero h1,
+.reference-workspace .assistant-heading h1 { color: var(--accent); font-weight: 500; }
+.reference-workspace #view[data-route=inicio] .context-date { margin: 1.25rem 0 0; font-size: .83rem; }
+.reference-workspace #view[data-route=inicio] .home-avatar { top: .25rem; bottom: auto; }
+.reference-workspace .bento-dashboard .day-thought {
+  display: flex; flex-direction: column; justify-content: start;
+  min-block-size: 7.25rem; gap: .4rem; padding: 1rem;
+  font: .9rem/1.5 var(--type-interface);
+}
+.reference-workspace .day-thought::after { display: none; }
+.reference-workspace .day-kicker { font-size: .88rem; letter-spacing: normal; }
+.reference-workspace .bento-assist {
+  min-block-size: 4.65rem; background: var(--paper); border: 0;
+  grid-template-columns: 1fr auto; gap: .12rem .7rem;
+}
+.reference-workspace .bento-assist > svg {
+  grid-column: 2; grid-row: 1 / 3; width: 1.2rem; height: 1.2rem;
+  padding: 0; background: none; color: var(--accent);
+}
+.reference-workspace .bento-assist small { grid-column: 1; }
+.bento-dashboard .daily-grid > .manual-home-agenda {
+  grid-column: 1 / -1; background: none; border: 0; padding: 0;
+}
+.manual-home-agenda h2 { color: var(--accent); font-weight: 500; }
+.manual-home-agenda .entries { gap: .45rem; }
+.manual-home-agenda .entries > .agenda-preview-row {
+  border: 0; border-radius: var(--radius-card); background: var(--paper); padding: .7rem .85rem;
+}
+.manual-home-agenda time { background: none; padding: 0; font-size: .9rem; }
+.bento-dashboard .manual-home-habits, .reference-workspace .bento-water { background: var(--soft); border: 0; }
+.manual-home-habits .habit-ring { width: 3.1rem; }
+.reference-workspace .home-shortcut { min-block-size: 44px; }
+.reference-workspace .chat-reference { padding-inline: 0; }
+.chat-reference .chat-user { background: var(--accent); color: var(--on-accent); }
+.chat-reference .chat-turn > p { border: 0; border-radius: var(--radius-card) !important; padding: .9rem 1rem; }
+.chat-reference .chat-answer:not(.chat-summary) { background: var(--paper); }
+.chat-reference .chat-turn > .chat-summary { padding-inline: 0; }
+.reference-workspace .assistant-heading .assistant-avatar { background: none; box-shadow: none; color: var(--accent); }
+.reference-workspace .chat-reference .chat-composer { box-shadow: none; }
+.first-onboarding #view[data-route=personalizar] { position: relative; }
+.first-onboarding #view[data-route=personalizar] > .hero {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); padding: 0;
+}
+.first-onboarding .onboarding-reference { padding-block-start: .85rem; }
+.first-onboarding .onboarding-reference .module-picker {
+  max-block-size: min(23rem,54dvh); gap: .55rem; padding: .2rem;
+}
+.first-onboarding .onboarding-reference .onboarding-tile {
+  min-block-size: 4.65rem; padding: .65rem .75rem; background: var(--soft);
+  border: 1px solid transparent; border-radius: .85rem;
+}
+.first-onboarding .onboarding-reference .onboarding-tile[aria-pressed=true] { border-color: var(--accent); }
+.first-onboarding .onboarding-reference form > [role=status] {
+  font-size: .77rem; text-transform: uppercase; font-weight: 700; color: var(--accent);
+}
+.first-onboarding .onboarding-actions button:not(.quiet) { min-block-size: 3rem; text-align: start; }
+.ritual-bento { grid-template-columns: minmax(0,1fr); }
+.ritual-bento .ritual-overview { background: var(--accent); color: var(--on-accent); border: 0; }
+.ritual-overview h2 { font: 700 1.08rem var(--type-interface); }
+.ritual-overview a, .ritual-overview summary { color: inherit; }
+.ritual-overview label { color: var(--on-accent); }
+.ritual-overview { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; column-gap: .75rem; }
+.ritual-overview > * { grid-column: 1; }
+.ritual-overview .habit-ring { grid-column: 2; grid-row: 1 / span 3; margin: 0; color: var(--ink); }
+.ritual-overview > details[open] { grid-column: 1 / -1; }
+.ritual-overview .ritual-actions:empty { display: none; }
+.ritual-period-count { margin-inline-start: .55rem; font-size: .85em; }
+.ritual-groups .card { border: 0; padding: .65rem .85rem; }
+.ritual-groups h2 { font: 700 1rem var(--type-interface); color: var(--accent); margin-block-end: .25rem; }
+.ritual-bento .bento-water .water-measurement .water-glass { height: 3.45rem; width: 2.2rem; }
+.reference-workspace .water-glass { background: color-mix(in srgb,var(--soft) 75%,var(--accent)); border: 0; border-radius: .55rem; }
+.reference-workspace .water-glass span { border-radius: .3rem; }

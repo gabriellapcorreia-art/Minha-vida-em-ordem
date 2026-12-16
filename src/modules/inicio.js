@@ -105,15 +105,19 @@ export async function home(ctx) {
         li.append(time,event);
         return li;
       });
-      details.append(dailyTile('Agenda de hoje','agenda',todayAgenda,shortcut('Ver agenda','agenda')));
+      const agenda = card('Meu dia',todayAgenda,shortcut('Ver agenda','agenda'));
+      agenda.classList.add('manual-home-agenda');
+      details.append(agenda);
     }
     if (running('habitos')) {
       const habitsToday = habitSummary(habits,records,today,today,zone);
       const scheduled = habitsToday.concluido + habitsToday.nao_concluido + habitsToday.nao_registrado;
       const gauge = dailyProgress(habitsToday.concluido,scheduled,'Hábitos concluídos hoje');
-      details.append(dailyTile('Hábitos','habitos',el('p',scheduled ? habitsToday.concluido + ' de ' + scheduled + ' concluídos' : 'Sem hábitos programados hoje'),
+      const habitTile = dailyTile('Hábitos','habitos',el('p',scheduled ? habitsToday.concluido + ' de ' + scheduled + ' concluídos' : 'Sem hábitos programados hoje'),
         ...(scheduled ? [gauge,el('p',habitsToday.nao_registrado + ' sem registro · ' + habitsToday.nao_concluido + ' não realizados','muted')] : []),
-        shortcut('Ver hábitos','habitos')));
+        shortcut('Ver hábitos','habitos'));
+      habitTile.classList.add('manual-home-habits');
+      details.append(habitTile);
     }
     if (running('fitness')) {
       details.append(waterTile(ctx,hydration));
