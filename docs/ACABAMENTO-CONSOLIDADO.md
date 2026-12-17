@@ -23,3 +23,15 @@ Os painéis anteriores de Finanças, Saúde, Carreira, Projetos, Metas, Evoluç�
 A persistência, a assinatura de fotos privadas, o isolamento, os backups, o funcionamento offline e os comandos da Aurora continuam nos caminhos existentes. O envio de uma capa usa a validação vigente de conteúdo e tamanho para imagens vinculadas a documentos. Como a imagem fica no registro privado existente, continua sujeita ao limite agregado do acervo de registros. Isso deve ser considerado antes de ampliar o limite por arquivo.
 
 A galeria foi gerada com contas fictícias em Chromium. A validação física em iPhone, Safari e VoiceOver e a aprovação visual permanecem pendentes. Nenhuma publicação ou homologação é autorizada por este registro.
+
+## Retomada após o checkpoint 382d4b2
+
+O checkpoint anterior preservou as capas privadas, as amostras de paleta, a hierarquia de Estudos, os gráficos de Fitness e os filtros do acervo. A execução 49974470218 passou no GitHub Actions, incluindo Supabase descartável.
+
+Nesta retomada, a Agenda ganhou criação rápida com a data selecionada e marcas de categoria. O Meu Universo destaca favoritos e permite limpar a busca vazia. A Evolução mostra até sete dias de constância dentro do recorte. O Pote ganhou acabamento de vidro e papel dobrado. Hidratação usa animação suave que respeita a preferência de movimento reduzido. Projetos indicam tarefas concluídas e a próxima tarefa por prazo.
+
+Na Saúde, os filtros separam consultas, exames, vacinas, retornos, check-ups, ginecologia, medicamentos, suplementos e prescrições. O CSV de conciliação financeira abre sob demanda. Na Família, os cartões abrem o espaço correspondente, com resumo por área. Conquista familiar é uma categoria do registro existente e aparece no Potinho quando registrada. Viagens aceita uma foto vinculada ao acervo privado.
+
+A fila anterior permanece como referência. Os itens acima avançaram ou foram entregues dentro dos fluxos descritos. Ainda faltam a padronização integral de linguagem e datas, formatos dedicados para todas as áreas secundárias, o acabamento completo de finanças, autocuidado, roteiros, Casa, desejos e carreira, a ficha familiar com abas por domínio e a avaliação visual do mural no estilo vision board. O acervo privado, backup e sincronização mantêm as regras existentes. O iPhone físico, Safari e VoiceOver ainda exigem validação.
+
+Próximo ponto de retomada. Registrar a avaliação da galeria. A homologação final e a disponibilização para uso pessoal em 1º de janeiro de 2027 dependem de aprovação visual e validação física.

@@ -66,6 +66,7 @@ try {
         cuidados:[{id:'rotina',name:'Skincare da manhã',date:'2027-01-08',time:'07:30',type:'skincare_dia',status:'previsto'},
           {id:'rotina-2',name:'Hidratação capilar',date:'2027-01-08',time:'19:30',type:'hidratacao',status:'previsto'}],
         projects:[{id:'pr',name:'Cantinho de leitura',state:'em_andamento'}],
+        tasks:[{id:'tp1',project:'pr',name:'Escolher luminária',state:'aberta',deadline:'2027-01-11',priority:'normal'},{id:'tp2',project:'pr',name:'Medir a estante',state:'concluida',priority:'normal'}],
         courses:[{id:'curso',name:'Design editorial'}],
         subjects:[{id:'disc',name:'Tipografia',course:'curso'}],
         topics:[{id:'tema',name:'Hierarquia visual',subject:'disc',done:true},{id:'aula',name:'Contraste e escala',subject:'disc',parentTopic:'tema',studyItem:'aula',done:false}],
@@ -77,10 +78,11 @@ try {
         ],
         dependentes:[{id:'m',name:'Mila Fictícia',relation:'Filha',birthday:'2017-04-17'},{id:'l',name:'Léo Fictício',relation:'Filho'}],
         familia:[{id:'comp',name:'Aula de música',child:'dependentes:m',type:'extra',date:'2027-01-12',time:'16:00',status:'previsto'},
-          {id:'memoria',name:'Passeio nas montanhas',child:'dependentes:l',type:'memoria',date:'2027-01-07',status:'realizado',photo:'documentos:paisagem'}],
+          {id:'memoria',name:'Passeio nas montanhas',child:'dependentes:l',type:'memoria',date:'2027-01-07',status:'realizado',photo:'documentos:paisagem'},
+          {id:'marco',name:'Primeira apresentação de música',child:'dependentes:m',type:'conquista',date:'2027-01-06',status:'realizado'}],
         documentos:[{id:'paisagem',name:'Paisagem da viagem',person:'Família fictícia',category:'Memórias',date:'2027-01-07',...(image ? {image} : {})}],
         desejos:[{id:'desejo',name:'Quadro de paisagem',category:'Casa',value:180,state:'planejado',priority:'normal',photo:'documentos:paisagem'}],
-        destinos:[{id:'destino',name:'Fim de semana nas montanhas',budget:1650,status:'previsto'}],
+        destinos:[{id:'destino',name:'Fim de semana nas montanhas',city:'Montanhas de demonstração',photo:'documentos:paisagem',budget:1650,state:'planejado'}],
         roteiros:[],
         ambientes:[{id:'sala',name:'Sala de leitura'}],
         tarefasdomesticas:[{id:'c1',name:'Organizar a estante',room:'ambientes:sala',date:'2027-01-08',status:'previsto'}],
@@ -141,6 +143,16 @@ try {
         await capture('fitness-medidas-interno','Comparar períodos de treino');
       }
       if (name === 'estudos' && owner === 'a') await capture('estudos-hierarquia-interno','Organização de estudos');
+      if (name === 'saude' && owner === 'a') {
+        const access = page.getByRole('heading',{name:'Consultas, exames e retornos',exact:true}).locator('..');
+        await access.getByRole('button',{name:'Consultas',exact:true}).click();
+        await capture('saude-consultas-interno','Consultas, exames e retornos');
+      }
+      if (name === 'familia' && owner === 'a') {
+        await page.getByRole('button',{name:'Abrir espaço de Mila Fictícia',exact:true}).click();
+        await page.getByRole('heading',{name:'Primeira apresentação de música',exact:true}).waitFor();
+        await capture('familia-ficha-interno','Rotina, escola e desenvolvimento');
+      }
       if (internals[name]) {
         const [action,heading] = internals[name];
         const panel = page.getByRole('heading',{name:heading,exact:true}).locator('..');

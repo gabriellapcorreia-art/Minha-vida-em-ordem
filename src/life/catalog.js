@@ -73,6 +73,7 @@ export const groups = {
     entities: {
       destinos: ['Destinos desejados e viagens', {
         city: input('Destino', 'text', true), date: input('Ida', 'date'), end: input('Volta', 'date'),
+        photo:reference('Foto privada do destino',['documentos']),
         state: choice('Etapa', { desejado: 'Desejada', planejado: 'Planejada', reservado: 'Reservada', realizado: 'Realizada', cancelado: 'Cancelada' }),
         budget: input('Orçamento (R$)', 'money'), goal:reference('Meta vinculada',['metas']), ...notes,
       }],
@@ -127,7 +128,7 @@ export const groups = {
       dependentes: ['Espaços individuais', { relation:input('Vínculo familiar'), birthday:input('Data de nascimento (opcional)','date'), photo:reference('Foto privada do espaço',['documentos']), ...notes }],
       familia: ['Rotina, escola e desenvolvimento', {
         child: reference('Espaço individual', ['dependentes']),
-        type: choice('Tipo de registro', { escolar: 'Rotina escolar', extra: 'Atividade extracurricular', compromisso: 'Compromisso', vitamina: 'Vitamina registrada', despesa: 'Despesa', previdencia: 'Previdência', desenvolvimento: 'Desenvolvimento', conexao: 'Momento de conexão', tarefa:'Tarefa', saude:'Acompanhamento de saúde', leitura:'Leitura', memoria:'Memória', passeio:'Passeio', tradicao:'Tradição' }),
+        type: choice('Tipo de registro', { escolar: 'Rotina escolar', extra: 'Atividade extracurricular', compromisso: 'Compromisso', vitamina: 'Vitamina registrada', despesa: 'Despesa', previdencia: 'Previdência', desenvolvimento: 'Desenvolvimento', conexao: 'Momento de conexão', tarefa:'Tarefa', saude:'Acompanhamento de saúde', leitura:'Leitura', memoria:'Memória', conquista:'Conquista familiar', passeio:'Passeio', tradicao:'Tradição' }),
         date, time: input('Hora (opcional)', 'time'), recurring: routine, status:choice('Situação',{...status.options,arquivado:'Arquivado'}), finance: reference('Despesa ou reserva vinculada', ['movimentacoes', 'reservas']),
         habit:input('Hábito privado associado'), health:reference('Registro de saúde existente',['atendimentos','tratamentos','sintomas']),
         document: reference('Documento privado associado', ['documentos']), photo:reference('Foto privada associada',['documentos']), ...notes,

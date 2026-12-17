@@ -1,4 +1,4 @@
-import { editorialCard, statTiles } from '../life/highlights.js';
+import { editorialCard, statTiles, localDay } from '../life/highlights.js';
 import { actionCard } from '../ui.js';
 import { UserError } from '../errors.js';
 import { saveSyncedTask, taskTime } from './task-agenda.js';
@@ -35,9 +35,21 @@ export async function projects(ctx) {
     const node = entry(project.name);
     const activeTasks = tasks.filter(task => task.project === project.id);
     const planned = activeTasks.filter(task => !['arquivada', 'cancelada'].includes(task.state));
+    const done = planned.filter(task => task.state === 'concluida').length;
+    const next = [...planned].filter(task => ['aberta','em_andamento'].includes(task.state))
+      .sort((a,b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'))[0];
+    node.classList.add('project-progress-card');
+    if (planned.length) {
+      const progress = el('progress');
+      progress.max = planned.length;
+      progress.value = done;
+      progress.setAttribute('aria-label','Tarefas concluídas em ' + project.name);
+      node.append(progress);
+    }
+    if (next) node.append(el('p','Próxima tarefa: ' + next.name + (next.deadline ? ' · ' + localDay(next.deadline) : ''),'project-next'));
     const cost = planned.reduce((sum, task) => sum + (task.cost ?? 0), 0);
-    node.append(el('p', [priorities[project.priority], project.owner, project.deadline, project.description].filter(Boolean).join(' · ')),
-      el('p', planned.filter(task => task.state === 'concluida').length + '/' + planned.length + ' tarefas concluídas · ' +
+    node.append(el('p', [priorities[project.priority], project.owner, localDay(project.deadline), project.description].filter(Boolean).join(' · ')),
+      el('p', done + '/' + planned.length + ' tarefas concluídas · ' +
         money(cost) + (project.budget == null ? ' previsto' : ' de ' + money(project.budget))),
       editForm('Editar projeto', projectFields, 'Salvar projeto', project, data => saveProject(data, project)));
     const spend = expenses.filter(row => row.project === 'projetos:' + project.id && row.type === 'despesa' && row.status === 'realizado');
@@ -61,7 +73,7 @@ export async function projects(ctx) {
     node.append(list(activeTasks, 'Nenhuma tarefa neste projeto.', task => {
       const li = entry(task.name);
       const linked = activeTasks.filter(item => dependencies(task).includes(item.id)).map(item => item.name);
-      li.append(el('p', [taskStates[task.state], priorities[task.priority], task.owner, task.deadline, task.description,
+      li.append(el('p', [taskStates[task.state], priorities[task.priority], task.owner, localDay(task.deadline), task.description,
         linked.length && 'Depende de ' + linked.join(', ')].filter(Boolean).join(' · ')),
       editForm('Editar tarefa', taskFields(task), 'Salvar tarefa',
         { ...task, agendaTime: taskTime(task, agenda.find(row => row.id === task.id), zone), dependencies: dependencies(task) },

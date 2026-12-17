@@ -182,6 +182,27 @@ export async function evolution(ctx) {
       if (recorded) trajectory.push(el('p',Math.round(100 * habit.concluido / recorded) + '%','journey-value'));
       trajectory.push(el('p',recorded ? habit.concluido + ' de ' + recorded + ' ocorrências acompanhadas marcadas como realizadas' :
         'Ainda não há ocorrências de hábitos neste período.'),...(recorded ? [progress] : []));
+      if (recorded && period !== 'dia') {
+        const graph = el('ol',null,'constancy-chart');
+        graph.setAttribute('aria-label','Constância nos últimos sete dias do período');
+        const date = new Date(today + 'T12:00Z');
+        date.setUTCDate(date.getUTCDate()-6);
+        for (let day = date.toISOString().slice(0,10); day <= today; day = nextDay(day)) {
+          if (day < start) continue;
+          const daily = habitSummary(habits,records,day,day,zone);
+          const scheduled = daily.concluido + daily.nao_concluido + daily.nao_registrado;
+          const item = el('li',null,'constancy-column');
+          const rail = el('span',null,'constancy-rail');
+          const bar = el('span');
+          bar.style.setProperty('--bar-height',(scheduled ? 100 * daily.concluido / scheduled : 0) + '%');
+          rail.append(bar);
+          const dayNumber = day.slice(-2);
+          item.setAttribute('aria-label',dayNumber + ': ' + (scheduled ? daily.concluido + ' de ' + scheduled + ' realizados' : 'sem hábitos programados'));
+          item.append(rail,el('span',dayNumber));
+          graph.append(item);
+        }
+        trajectory.push(graph);
+      }
     }
     if (ctx.enabledModules.includes('conquistas')) {
       const link = el('a','Abrir meu Pote das Conquistas','home-shortcut');

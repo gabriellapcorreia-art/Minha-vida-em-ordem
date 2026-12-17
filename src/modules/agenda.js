@@ -69,9 +69,17 @@ export async function agenda(ctx) {
     await saved('Compromisso atualizado.');
   });
   const ordered = [...items].sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio));
+  const createForm = editor();
+  const create = actionCard('Novo compromisso','Criar compromisso',createForm);
+  const openCreate = date => {
+    createForm.elements.inicio.value = date;
+    create.querySelector('details').open = true;
+    createForm.elements.titulo.focus();
+  };
   return [
-    agendaOverview(ordered,today,zone,ctx.personal?.assistant,rules,{colors:ctx.personal?.agendaColors,save:ctx.personal?.configured ? ctx.setAgendaColor : null}),
-    actionCard('Novo compromisso','Criar compromisso',editor()),
+    agendaOverview(ordered,today,zone,ctx.personal?.assistant,rules,{colors:ctx.personal?.agendaColors,
+      save:ctx.personal?.configured ? ctx.setAgendaColor : null,create:openCreate}),
+    create,
     card('Compromissos', list(ordered.filter(row => !row.arquivado), 'Sua agenda está vazia.', row => {
       const node = entry(row.titulo);
       const start = dateTime(row.inicio, zone, row.dia_inteiro);

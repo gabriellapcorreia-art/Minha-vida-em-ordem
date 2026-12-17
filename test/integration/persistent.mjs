@@ -1070,6 +1070,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await bankCard.getByRole('heading',{name:'Conta móvel fictícia',exact:true}).waitFor();
     assert.equal((await otherDevice.list('saldos')).find(row => row.name === 'Conta móvel fictícia').value,120);
     const statement = page.getByRole('heading',{name:'Conciliação de extratos',exact:true}).locator('..');
+    await statement.getByText('Importar um extrato',{exact:true}).click();
     await statement.locator('select[name=bank]').selectOption({label:'Conta móvel fictícia'});
     await statement.locator('input[name=file]').setInputFiles({name:'extrato-ficticio.csv',mimeType:'text/csv',
       buffer:Buffer.from('data;descricao;valor;id\n2027-02-10;Linha móvel fictícia;-10,50;movel-001')});

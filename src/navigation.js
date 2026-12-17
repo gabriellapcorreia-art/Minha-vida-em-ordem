@@ -69,7 +69,12 @@ export function appNavigation(root) {
       field.placeholder = 'Encontrar uma área…';
       const search = el('div',null,'menu-search');
       search.append(icon('buscar'),field);
-      const empty = el('p','Nenhuma área corresponde à pesquisa.','muted');
+      const empty = el('div',null,'menu-empty');
+      empty.append(icon('buscar'),el('p','Nenhuma área corresponde à pesquisa.'));
+      const clear = el('button','Limpar busca','quiet');
+      clear.type = 'button';
+      clear.onclick = () => { field.value = ''; field.dispatchEvent(new Event('input')); field.focus(); };
+      empty.append(clear);
       empty.hidden = true;
       field.oninput = () => {
         const search = field.value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
@@ -88,6 +93,14 @@ export function appNavigation(root) {
         .filter(([,items]) => items.length).map(([name,items]) => {
           const section = el('section',null,'menu-group');
           const grid = el('div',null,'menu-grid');
+          if (name === 'Favoritos') {
+            section.classList.add('menu-favorites');
+            for (const item of items) {
+              const star = icon('favorito');
+              star.classList.add('favorite-mark');
+              item.append(star);
+            }
+          }
           grid.append(...items);
           section.append(el('h3',name),grid);
           return section;

@@ -1085,3 +1085,52 @@ input, textarea, select, button { border-radius: var(--radius-control); }
 .social-date time { display: block; color: var(--accent); font-weight: 700; font-size: .78rem; }
 @media (max-width: 350px) { .life-gallery { grid-template-columns: 1fr; } }
 .assistant-style-preview { margin: .3rem 0 .55rem; padding: .6rem .7rem; background: var(--soft); color: var(--ink); border-radius: .7rem; font-size: .83rem; }
+
+/* Ações e detalhes de acabamento. */
+.agenda-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .45rem; }
+.agenda-actions > :is(button,a) {
+  width: 100%; min-height: 44px; display: inline-flex; gap: .35rem;
+  justify-content: center; align-items: center; text-align: center; padding: .45rem; font-size: .8rem;
+}
+.agenda-category { display: inline-flex; align-items: center; gap: .35rem; }
+.agenda-category::before {
+  content: ''; inline-size: .48rem; block-size: .48rem; flex: none;
+  border-radius: 50%; background: var(--category-color, var(--accent)); outline: 1px solid var(--line);
+}
+.menu-favorites .menu-grid a { background: var(--soft); position: relative; }
+.menu-favorites .favorite-mark { position: absolute; top: .3rem; right: .3rem; color: var(--accent); }
+.menu-empty { display: grid; justify-items: center; text-align: center; padding: 1.25rem .6rem; }
+.menu-empty[hidden] { display: none; }
+.menu-empty > svg { width: 1.8rem; height: 1.8rem; color: var(--accent); }
+.menu-empty button { justify-self: center; }
+.project-next { border-inline-start: 2px solid var(--accent); padding-inline-start: .55rem; font-size: .85rem; }
+.family-roster > li { padding: 0; overflow: hidden; }
+.family-roster .family-open { display: grid; justify-items: center; width: 100%; padding: .55rem .35rem; gap: .2rem; border: 0; }
+.achievement-feature .achievement-jar {
+  border-color: color-mix(in srgb,var(--accent) 46%,var(--paper));
+  background: linear-gradient(100deg,var(--paper),transparent 21%,var(--paper) 25%,var(--soft) 70%,var(--paper));
+  box-shadow: inset .11rem 0 .25rem var(--paper),0 .35rem 1rem var(--shadow);
+}
+.jar-note { position: relative; clip-path: polygon(0 0,72% 0,100% 28%,100% 100%,0 100%); }
+.jar-note::after { content: ''; position: absolute; inset: 0 0 auto auto; width: 30%; height: 36%; background: color-mix(in srgb,var(--paper) 65%,transparent); }
+.water-glass { overflow: hidden; }
+.water-glass::after {
+  content: ''; position: absolute; inset: .3rem auto .3rem .38rem; width: .14rem;
+  background: var(--paper); border-radius: 50%; opacity: .68; pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .water-glass span { animation: water-rise .38s ease-out; transform-origin: bottom; }
+}
+@keyframes water-rise { from { transform: scaleY(.15); } to { transform: scaleY(1); } }
+progress { appearance: none; border: 0; height: .48rem; overflow: hidden; border-radius: 1rem; background: var(--line); }
+progress::-webkit-progress-bar { background: var(--line); }
+progress::-webkit-progress-value { background: var(--accent); border-radius: 1rem; }
+progress::-moz-progress-bar { background: var(--accent); border-radius: 1rem; }
+.goal-journey progress::-webkit-progress-value { background: var(--on-accent); }
+.goal-journey progress::-moz-progress-bar { background: var(--on-accent); }
+.health-filters button { min-height: 44px; min-width: 5rem; font-size: .78rem; }
+.constancy-chart { list-style: none; display: grid; grid-template-columns: repeat(auto-fit,minmax(1.3rem,1fr)); padding: 0; gap: .33rem; margin: .2rem 0 0; }
+.constancy-column { display: grid; justify-items: center; gap: .16rem; font-size: .65rem; }
+.constancy-rail { width: 65%; max-width: 1.8rem; height: 1.75rem; position: relative; overflow: hidden; border-radius: .4rem; background: color-mix(in srgb,var(--on-accent) 18%,transparent); }
+.constancy-rail > span { position: absolute; inset: auto 0 0; height: var(--bar-height); border-radius: inherit; background: var(--on-accent); }
+.reference-workspace .bento-dashboard .day-thought::after { display: block; opacity: .12; }

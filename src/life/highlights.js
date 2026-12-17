@@ -38,7 +38,7 @@ function dateFeature(row,empty) {
   return detail;
 }
 
-export function lifeHighlight(group,data,today,ctx,canonical) {
+export function lifeHighlight(group,data,today,ctx,canonical,openFamilyMember) {
   if (group === 'saude') return editorialCard('Carteira de saúde','saude',
     dateFeature(upcoming(data.atendimentos,today),'Organize consultas e retornos e acompanhe seus registros privados.'),
     statTiles([['Atendimentos',present(data.atendimentos).length],['Orientações registradas',present(data.tratamentos).length]]));
@@ -71,12 +71,17 @@ export function lifeHighlight(group,data,today,ctx,canonical) {
       const avatar = el('span',[...member.name.trim()][0]?.toLocaleUpperCase('pt-BR') || '','family-initial');
       avatar.setAttribute('aria-hidden','true');
       const cover = privateCover(ctx,canonical.get(member.photo),'Foto de ' + member.name);
-      node.append(cover ?? avatar,el('strong',member.name),el('small',[member.relation,ageOn(member.birthday,today)].filter(Boolean).join(' · ') || 'Espaço individual'));
+      const open = el('button',null,'quiet family-open');
+      open.type = 'button';
+      open.setAttribute('aria-label','Abrir espaço de ' + member.name);
+      open.onclick = () => openFamilyMember('dependentes:' + member.id);
+      open.append(cover ?? avatar,el('strong',member.name),el('small',[member.relation,ageOn(member.birthday,today)].filter(Boolean).join(' · ') || 'Espaço individual'));
+      node.append(open);
       roster.append(node);
     }
     const adventures = el('details',null,'family-adventures');
     const albums = el('ul',null,'family-album');
-    for (const row of present(data.familia).filter(row => ['memoria','conexao','passeio','tradicao'].includes(row.type))) {
+    for (const row of present(data.familia).filter(row => ['memoria','conexao','passeio','tradicao','conquista'].includes(row.type))) {
       const entry = el('li');
       const cover = privateCover(ctx,canonical.get(row.photo),'Memória de ' + row.name);
       if (cover) entry.append(cover);

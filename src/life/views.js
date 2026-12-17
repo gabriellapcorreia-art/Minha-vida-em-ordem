@@ -71,6 +71,7 @@ export function lifeView(group) {
       }
       await ctx.saved('Registro salvo.');
     }
+    let selectFamilyMember;
     function section(kind, label, fields) {
       const rows = datasets[kind];
       const compactGallery = ['destinos','desejos','produtos'].includes(kind);
@@ -318,25 +319,59 @@ export function lifeView(group) {
         const panes = new Map(partitions.map(child => {
           const pane = el('section');
           const member = canonical.get(child);
-          pane.append(el('h3',member?.name ?? 'Sem espaço vinculado'),
-            recordsList(rows.filter(row => (row.child || '') === child)));
+          const items = rows.filter(row => (row.child || '') === child);
+          const heading = el('h3',member?.name ?? 'Sem espaço vinculado');
+          heading.tabIndex = -1;
+          pane.append(heading);
+          if (member) {
+            const groups = [
+              ['Escola e atividades',['escolar','extra','tarefa','leitura']],
+              ['Saúde',['saude','vitamina']],
+              ['Finanças',['despesa','previdencia']],
+              ['Memórias e conquistas',['memoria','passeio','conexao','tradicao','conquista']],
+            ];
+            const highlights = groups.map(([label,types]) => [label,items.filter(row => types.includes(row.type) &&
+              !row.archived && !['arquivado','cancelado'].includes(row.status)).length]);
+            if (highlights.some(([,count]) => count)) pane.append(statTiles(highlights));
+          }
+          pane.append(recordsList(items));
           spaces.append(pane);
           return [child,pane];
         }));
+        const show = value => {
+          for (const [child,pane] of panes) pane.hidden = value !== 'todos' && value !== child;
+        };
         const filters = periodSwitch([['todos','Todos'],...partitions.map(child => [child,canonical.get(child)?.name ?? 'Sem espaço'])],
-          'Espaços da família','todos',value => {
-            for (const [child,pane] of panes) pane.hidden = value !== 'todos' && value !== child;
-          });
+          'Espaços da família','todos',show);
+        selectFamilyMember = id => {
+          if (!panes.has(id)) return;
+          filters.select(id);
+          show(id);
+          panes.get(id).querySelector('h3').focus();
+        };
         entries = [filters.group,spaces];
-      } else if (group === 'saude' && ['atendimentos','tratamentos'].includes(kind) && rows.length) {
-        entries = [...new Set(rows.map(row => row.specialty || 'Sem especialidade'))].flatMap(specialty =>
-          [el('h3',specialty),recordsList(rows.filter(row => (row.specialty || 'Sem especialidade') === specialty))]);
+      } else if (group === 'saude' && ['atendimentos','tratamentos'].includes(kind)) {
+        const listPanel = el('div');
+        const show = value => {
+          const selected = rows.filter(row => value === 'todos' || row.type === value);
+          const specialties = [...new Set(selected.map(row => row.specialty || 'Sem especialidade'))];
+          listPanel.replaceChildren(...(specialties.length ? specialties.flatMap(specialty =>
+            [el('h3',specialty),recordsList(selected.filter(row => (row.specialty || 'Sem especialidade') === specialty))]) :
+            [el('p','Ainda não há registros nesta categoria.','muted')]));
+        };
+        const types = kind === 'atendimentos' ?
+          [['consulta','Consultas'],['exame','Exames'],['vacina','Vacinas'],['retorno','Retornos'],['checkup','Check-ups'],['ginecologia','Ginecologia']] :
+          [['medicamento','Medicamentos'],['suplemento','Suplementos'],['prescricao','Prescrições']];
+        const filters = periodSwitch([['todos','Todos'],...types],'Categoria do histórico de saúde','todos',show);
+        filters.group.classList.add('health-filters');
+        show('todos');
+        entries = [filters.group,listPanel];
       } else entries = [recordsList(rows)];
       const panel = card(label, ...entries, editForm('Novo registro', markup(fields, kind), 'Adicionar registro', { date: ctx.today }, data => save(kind, data)));
       panel.classList.add('life-records','life-panel-' + kind);
       return panel;
     }
-    const highlight = lifeHighlight(group,datasets,ctx.today,ctx,canonical);
+    const highlight = lifeHighlight(group,datasets,ctx.today,ctx,canonical,id => selectFamilyMember?.(id));
     const result = highlight ? [highlight] : [];
     if (group === 'beleza') {
       const today = routineToday(datasets.cuidados,ctx.today);
@@ -381,7 +416,7 @@ export function lifeView(group) {
         return node;
       });
       result.push(card('Conciliação de extratos',el('p','Cole até 100 linhas de um CSV com cabeçalho data;descricao;valor;id. Valores negativos indicam saída.'),
-        editor(select('Conta do extrato','bank',new Map(datasets.saldos.map(row => ['saldos:' + row.id,row.name]))) +
+        edit('Importar um extrato',editor(select('Conta do extrato','bank',new Map(datasets.saldos.map(row => ['saldos:' + row.id,row.name]))) +
           line('Arquivo CSV (opcional)','file','file','accept=".csv,text/csv"') + area('Conteúdo do CSV','csv'),'Importar e conferir',{},async data => {
             if (data.file?.size > 32768) throw new UserError('CSV maior que o limite de importação.');
             const rows = parseStatement(data.file?.size ? await data.file.text() : data.csv,data.bank);
@@ -389,7 +424,7 @@ export function lifeView(group) {
               kind:'extratos',id:crypto.randomUUID(),before:null,fields,validate:validateStatement,
             })));
             await ctx.saved('Extrato importado. Confira os vínculos.');
-          }),reconcile));
+          })),reconcile));
     }
 
     if (group === 'saude') {

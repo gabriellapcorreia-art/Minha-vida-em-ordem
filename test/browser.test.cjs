@@ -68,7 +68,9 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   await calendar.getByRole('button',{name:'Semana',exact:true}).click();
   assert.equal(await calendar.locator('.agenda-period button').count(),7);
 
-  await page.getByText('Criar compromisso',{exact:true}).click();
+  const selectedDay = await calendar.locator('.agenda-period button[aria-pressed=true] strong').textContent();
+  await calendar.getByRole('button',{name:'Adicionar à agenda',exact:true}).click();
+  assert.equal(Number((await page.getByLabel('Início',{exact:true}).inputValue()).slice(-2)),Number(selectedDay));
   await page.getByLabel('Título').fill('Consulta fictícia');
   await page.getByRole('button', { name: 'Adicionar compromisso' }).click();
   await page.getByRole('heading', { name: 'Consulta fictícia' }).waitFor();

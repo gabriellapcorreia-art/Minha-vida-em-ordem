@@ -3,6 +3,15 @@ import { dayInZone, localDateTime } from '../domain.js';
 import { icon } from '../icons.js';
 import { card, el, form, periodSwitch } from '../ui.js';
 
+const categoryColors = ['#623858','#96749f','#ad6178','#276660','#83512d','#325a84'];
+const categoryColor = (category,choices) => {
+  const preferred = Object.hasOwn(choices ?? {},category) && choices[category];
+  if (typeof preferred === 'string' && /^#[\da-f]{6}$/i.test(preferred)) return preferred;
+  let index = 0;
+  for (const character of String(category ?? '')) index = (index * 31 + character.codePointAt(0)) % categoryColors.length;
+  return categoryColors[index];
+};
+
 const options = [['dia','Dia'],['semana','Semana'],['mes','Mês'],['ano','Ano']];
 const iso = date => date.toISOString().slice(0,10);
 const dateAt = day => new Date(day + 'T12:00:00Z');
@@ -120,12 +129,11 @@ export function agendaOverview(items,today,zone,assistant = 'Aurora',rules = [],
     const rows = events.get(selected) ?? [];
     results.replaceChildren(...(rows.length ? rows.map(row => {
       const item = el('li');
-      const color = Object.hasOwn(preferences.colors ?? {},row.categoria) && preferences.colors[row.categoria];
-      if (typeof color === 'string' && /^#[\da-f]{6}$/i.test(color)) item.style.setProperty('--category-color',color);
+      item.style.setProperty('--category-color',categoryColor(row.categoria,preferences.colors));
       const time = el('time',row.dia_inteiro ? 'Dia inteiro' : localDateTime(row.inicio,zone).slice(11));
       time.dateTime = row.inicio;
       const content = el('div',null,'agenda-event-content');
-      content.append(el('strong',row.titulo),...(row.categoria ? [el('small',row.categoria)] : []));
+      content.append(el('strong',row.titulo),...(row.categoria ? [el('small',row.categoria,'agenda-category')] : []));
       if (row.local) content.append(el('small',row.local));
       item.append(time,content);
       return item;
@@ -172,15 +180,21 @@ export function agendaOverview(items,today,zone,assistant = 'Aurora',rules = [],
     const editor = form('<label>Cor da categoria<input type="color" name="color" value="#623858"></label>',
       'Salvar cor',data => preferences.save(data.category,data.color));
     const sync = () => {
-      const color = Object.hasOwn(preferences.colors ?? {},select.value) && preferences.colors[select.value];
-      editor.elements.color.value = typeof color === 'string' && /^#[\da-f]{6}$/i.test(color) ? color : '#623858';
+      editor.elements.color.value = categoryColor(select.value,preferences.colors);
     };
     select.onchange = sync;
     editor.prepend(label);
     sync();
     panel.append(el('summary','Cores das categorias'),editor);
   }
-  const overview = card('Seu calendário',tabs.group,controls,calendar,results,link,...(panel.childElementCount ? [panel] : []));
+  const actions = el('div',null,'agenda-actions');
+  if (preferences.create) {
+    const add = button('Adicionar à agenda',() => preferences.create(selected));
+    add.prepend(icon('adicionar'));
+    actions.append(add);
+  }
+  actions.append(link);
+  const overview = card('Seu calendário',tabs.group,controls,calendar,results,actions,...(panel.childElementCount ? [panel] : []));
   overview.classList.add('agenda-overview');
   return overview;
 }
