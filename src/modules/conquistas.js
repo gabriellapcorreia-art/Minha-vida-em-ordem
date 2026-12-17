@@ -65,15 +65,19 @@ export async function achievements(ctx) {
   const weekAnchor = new Date(today + 'T12:00Z');
   weekAnchor.setUTCDate(weekAnchor.getUTCDate() - (weekAnchor.getUTCDay() + 6) % 7);
   const weekStart = weekAnchor.toISOString().slice(0,10);
+  let currentSelection = [];
   function draw(period = '', weekly = false) {
     const candidates = weekly ? rows.filter(row => row.data_conquista >= weekStart && row.data_conquista <= today) : rows;
     const { selection, categories } = achievementRetrospective(candidates, period);
+    currentSelection = selection;
     const summary = el('ul');
     for (const [label, count] of categories) summary.append(el('li', label + ' · ' + count));
     memories.replaceChildren(el('p', countText(selection.length,'conquista registrada','conquistas registradas')), ...(categories.length ? [summary] : []),
       list(newest(selection, 'data_conquista'),
       period || weekly ? 'Nenhuma conquista no período.' : 'Guarde sua primeira conquista.', row => {
       const node = entry();
+      node.id = 'conquista-' + row.id;
+      node.tabIndex = -1;
       if (effects && row.id === ctx.highlight) {
         node.classList.add('celebrate');
         const paper = el('span', null, 'pote-papel');
@@ -116,8 +120,15 @@ export async function achievements(ctx) {
     heading.tabIndex = -1;
     heading.focus();
   };
+  const surprise = el('button','Revisitar uma conquista','quiet');
+  surprise.type = 'button';
+  surprise.onclick = () => {
+    if (!currentSelection.length) draw();
+    const row = currentSelection[Math.floor(Math.random() * currentSelection.length)];
+    if (row) document.getElementById('conquista-' + row.id)?.focus();
+  };
   const pot = card('Sua coleção',illustration,
-    el('p',visible.length ? visible.length + (visible.length === 1 ? ' conquista guardada' : ' conquistas guardadas') : 'Guarde uma lembrança que você quer revisitar.'),open);
+    el('p',visible.length ? visible.length + (visible.length === 1 ? ' conquista guardada' : ' conquistas guardadas') : 'Guarde uma lembrança que você quer revisitar.'),open,...(visible.length ? [surprise] : []));
   pot.classList.add('achievement-feature');
   return [pot, actionCard('Nova conquista','Registrar conquista',editor()), memoriesCard, actionCard('Celebração do pote','Preferências de animação',settings),
     ...(capable ? [card('Conquistas arquivadas', list(rows.filter(row => row.arquivado), 'Nenhuma conquista arquivada.', row => {

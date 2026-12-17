@@ -29,3 +29,13 @@ A matriz distingue funcionalidade implementada, cobertura automatizada e aprova�
 4. Liberar dados pessoais somente após os testes de sessão, privacidade, restauração e sincronização no aparelho.
 
 Para o Planejamento 2027, consulte o quadro de compatibilidade e o ponto de retomada na [fila de acabamento](ACABAMENTO-CONSOLIDADO.md#retomada-após-ed73194--65f3ea6). O plano pessoal definitivo e a homologação permanecem pendentes.
+
+### Planejamento 2027 após 24b54ac
+
+| Área | Implementação desta rodada | Validação e próxima etapa |
+|---|---|---|
+| Rotinas | Três versões por dia, preferências por tipo de dia e dispensa sem apagar marcações | Exercitar troca no iPhone e integrar escolha a lotes e consultas da Aurora |
+| Metas e projetos | Tipos de prazo, condições descritivas, indicação estratégica, aviso por limite e passo concreto | Validar dependências condicionais executáveis e a revisão mensal |
+| Organização mental | Três prioridades de tarefas, área, urgência e importância em capturas | Rever fluxo completo de reprogramação e vinculação entre módulos |
+| Desenvolvimento pessoal | Escalas autodeclaradas, evidências e comparação por dimensão | Validar periodicidade, navegação e leitura no iPhone |
+| Evolução e Pote | Dispensas, reflexão da semana e lembrança aleatória | Continuar acabamento visual e comprovar redução de movimento no aparelho |

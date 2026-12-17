@@ -228,3 +228,30 @@ test('versões por tipo de dia não apagam realização nem confundem dispensa c
   assert.deepEqual(report,{concluido:0,nao_concluido:0,nao_programado:0,nao_registrado:0,dispensado:1});
   assert.equal(habitSummary([{id:'a'}],[{habito_id:'a',data:day,status:'concluido'}],day,day,'America/Sao_Paulo',{rows,today:day}).concluido,1);
 });
+
+test('prazo condicional não vira data fixa e avaliação compara só a mesma dimensão',async () => {
+  const {deadlineFields} = await import('../src/planner/deadline-options.js');
+  const {assessmentComparison} = await import('../src/planner/self-assessment.js');
+  assert.throws(() => deadlineFields({deadlineKind:'condicional',deadline:'2027-01-10'}),/acontecimento/);
+  assert.equal(deadlineFields({deadlineKind:'condicional',deadline:'2027-01-10',deadlineCondition:'Após confirmação'}).deadline,'');
+  const item = {id:'3',dimension:'Autoconfiança',effective:'2027-03-01',rating:4};
+  assert.equal(assessmentComparison([
+    {id:'1',dimension:'Disciplina',effective:'2027-02-20',rating:8},
+    {id:'2',dimension:'Autoconfianca',effective:'2027-02-01',rating:3},item,
+  ],item).id,'2');
+});
+
+test('backup aceita versões e reflexões válidas sem aceitar propriedades internas arbitrárias',async () => {
+  const {readBackup,mergeBackup} = await import('../src/planner/backup.js');
+  const owner = 'conta-ficticia';
+  const settings = {id:crypto.randomUUID(),kind:'rotina-adaptavel',settings:{defaults:{util:'habitual'},
+    activities:{'habit:a':['completa']},holidays:[]}};
+  const day = {id:crypto.randomUUID(),date:'2027-01-01',adaptableRoutine:{version:'minima',excluded:['habit:a']},
+    weeklyReflection:{reflection:'Reflexão fictícia',next:''}};
+  const encode = rows => JSON.stringify({format:'mvo-planner',version:1,owner,records:{rituais:rows}});
+  const kinds = new Set(['rituais']);
+  const records = readBackup(encode([settings,day]),owner,kinds);
+  assert.equal(mergeBackup({rituais:[{...settings,id:crypto.randomUUID()}]},records).added,1);
+  assert.throws(() => readBackup(encode([{...day,adaptableRoutine:{version:'minima',excluded:['incorreto']}}]),owner,kinds));
+  assert.throws(() => readBackup(encode([settings,day]),'conta-diferente',kinds));
+});

@@ -6,7 +6,7 @@ import { habitScheduled } from './habit-schedule.js';
 import { countText, dayInZone, nextDay } from '../domain.js';
 import { localDay, statTiles } from '../life/highlights.js';
 import { goalProgress } from './rules.js';
-import { card, list, el, entry, fromStore } from './fields.js';
+import { area, card, editForm, list, el, entry, fromStore } from './fields.js';
 
 export function periodStart(today, period) {
   if (period === 'dia') return today;
@@ -263,6 +263,13 @@ export async function evolution(ctx) {
         ...(ctx.enabledModules.includes('habitos') ? [el('p',habit.nao_concluido + ' não realizados · ' +
           habit.nao_programado + ' não programados · ' + habit.nao_registrado + ' sem registro' +
           (habit.dispensado ? ' · ' + habit.dispensado + ' dispensados pela rotina' : ''),'muted')] : []));
+      const reflection = rituals.find(row => row.date === start)?.weeklyReflection;
+      overview.append(editForm('Minha reflexão da semana',area('O que quero lembrar?','reflection') +
+        area('O que quero priorizar na próxima semana?','next'),'Guardar reflexão',reflection ?? {},async data => {
+          await planner.saveDay(start,{weeklyReflection:{reflection:data.reflection.trim().slice(0,2000),
+            next:data.next.trim().slice(0,2000)}});
+          await ctx.saved('Reflexão guardada.');
+        }));
       overview.classList.add('weekly-review');
       const next = card('Na próxima semana',el('p',localDay(upcomingStart) + ' a ' + localDay(upcomingEnd),'muted'),
         list(priorities.slice(0,5),'Ainda não há compromissos ou prazos registrados para a próxima semana.',row => {

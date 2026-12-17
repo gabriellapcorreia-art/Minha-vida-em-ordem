@@ -1,3 +1,4 @@
+import { deadlineDescription, deadlineFields, deadlineOptions } from './deadline-options.js';
 import { editorialCard, statTiles, localDay } from '../life/highlights.js';
 import { actionCard, periodSwitch } from '../ui.js';
 import { UserError } from '../errors.js';
@@ -11,17 +12,32 @@ const amount = value => value === '' ? null : number(value);
 
 export async function projects(ctx) {
   const { planner, saved, zone, today } = ctx;
-  const [projects, tasks, agenda, expenses, documents] = await Promise.all([
+  const [projects, tasks, agenda, expenses, documents, rituals] = await Promise.all([
     planner.list('projects'), planner.list('tasks'), fromStore(ctx, 'agenda', 'agenda'),
     ctx.enabledModules.includes('financeiro') ? planner.list('movimentacoes') : [],
-    ctx.enabledModules.includes('documentos') ? planner.list('documentos') : [],
+    ctx.enabledModules.includes('documentos') ? planner.list('documentos') : [],planner.list('rituais'),
   ]);
+  const strategy = rituals.find(row => row.kind === 'estrategia-projetos');
+  const limit = strategy?.limit ?? 3;
+  const strategic = projects.filter(row => row.strategic && row.state === 'em_andamento');
+  const focus = strategic.find(row => row.id === strategy?.focus);
+  const strategyForm = editForm('Preferências dos projetos estratégicos',
+    line('Limite de projetos simultâneos','limit','number','min="1" max="30" required') +
+    select('Projeto prioritário','focus',options(strategic),'Sem projeto prioritário'),
+    'Salvar preferência estratégica',{limit,focus:strategy?.focus},async data => {
+      if (data.focus && !strategic.some(row => row.id === data.focus)) throw new UserError('Escolha um projeto estratégico em execução.');
+      const id = strategy?.id ?? crypto.randomUUID();
+      await planner.commitAurora(crypto.randomUUID(),[{kind:'rituais',id,identity:{kind:'estrategia-projetos'},before:strategy ?? null,
+        fields:{id,kind:'estrategia-projetos',limit:number(data.limit,{min:1,max:30,integer:true}),focus:data.focus}}]);
+      await saved('Preferência estratégica salva.');
+    });
   const projectFields = line('Nome do projeto', 'name', 'text', 'required maxlength="150"') + area('Descrição', 'description') +
     select('Etapa', 'state', projectStates) + select('Prioridade', 'priority', priorities) +
-    line('Responsável (apelido)', 'owner', 'text', 'maxlength="80"') + line('Prazo do projeto', 'deadline', 'date') +
+    line('Responsável (apelido)', 'owner', 'text', 'maxlength="80"') + line('Prazo do projeto', 'deadline', 'date') + deadlineOptions() +
+    '<label><input type="checkbox" name="strategic"> Projeto estratégico</label>' + line('Próximo passo concreto','nextAction','text','maxlength="150"') +
     line('Orçamento (R$)', 'budget', 'number', 'min="0" step="0.01"');
   async function saveProject(data, row) {
-    const fields = {...data,name:required(data.name),owner:text(data.owner),budget:amount(data.budget)};
+    const fields = {...data,...deadlineFields(data),strategic:Boolean(data.strategic),name:required(data.name),owner:text(data.owner),budget:amount(data.budget)};
     const validate = (project,list) => {
       if (project.state === 'concluido' && list('tasks').some(task => task.project === project.id &&
           ['aberta','em_andamento'].includes(task.state))) throw new UserError('Conclua ou reorganize as tarefas abertas primeiro.');
@@ -46,9 +62,10 @@ export async function projects(ctx) {
       progress.setAttribute('aria-label','Tarefas concluídas em ' + project.name);
       node.append(progress);
     }
-    if (next) node.append(el('p','Próxima tarefa: ' + next.name + (next.deadline ? ' · ' + localDay(next.deadline) : ''),'project-next'));
+    if (project.nextAction) node.append(el('p','Próximo passo: ' + project.nextAction,'project-next'));
+    else if (next) node.append(el('p','Próxima tarefa: ' + next.name + (next.deadline ? ' · ' + localDay(next.deadline) : ''),'project-next'));
     const cost = planned.reduce((sum, task) => sum + (task.cost ?? 0), 0);
-    node.append(el('p', [priorities[project.priority], project.owner, localDay(project.deadline), project.description].filter(Boolean).join(' · ')),
+    node.append(el('p', [priorities[project.priority], project.owner, deadlineDescription(project), project.description].filter(Boolean).join(' · ')),
       el('p', done + '/' + planned.length + ' tarefas concluídas · ' +
         money(cost) + (project.budget == null ? ' previsto' : ' de ' + money(project.budget))),
       editForm('Editar projeto', projectFields, 'Salvar projeto', project, data => saveProject(data, project)));
@@ -87,6 +104,9 @@ export async function projects(ctx) {
     ['Em execução',projects.filter(row => row.state === 'em_andamento').length],
     ['Ideias anotadas',projects.filter(row => row.state === 'ideia').length],
   ]));
+  overview.append(el('p',strategic.length + ' em execução · limite escolhido: ' + limit),
+    ...(focus ? [el('p','Projeto prioritário: ' + focus.name)] : []),
+    ...(strategic.length > limit ? [el('p','Há mais projetos em execução do que o limite escolhido. Considere pausar um.')]: []),strategyForm);
   const phases = Object.entries(projectStates).map(([key,label]) => {
     const matching = projects.filter(row => row.state === key);
     return {key,count:matching.length,panel:card(label,list(matching,'Nenhum projeto nesta etapa.',renderProject))};

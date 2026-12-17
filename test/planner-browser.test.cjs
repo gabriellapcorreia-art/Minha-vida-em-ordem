@@ -75,6 +75,17 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await click('Adicionar à lista', personal);
   await field('Separar materiais', personal).check();
   await page.getByText('Checklist atualizado.', { exact: true }).waitFor();
+  const versions = box('Versão da rotina');
+  await versions.getByText('Organizar uma atividade por versão',{exact:true}).click();
+  await versions.getByLabel('Atividade',{exact:true}).selectOption({label:'Alongamento'});
+  await versions.getByLabel('Incluir na versão mínima',{exact:true}).uncheck();
+  await click('Salvar versões da atividade',versions);
+  await page.getByText('Preferências da rotina salvas.',{exact:true}).waitFor();
+  await versions.getByLabel('Versão deste dia',{exact:true}).selectOption('minima');
+  await click('Usar versão',versions);
+  await page.getByText('Versão do dia atualizada.',{exact:false}).waitFor();
+  assert.equal(await field('Alongamento',page.locator('.ritual-periods')).isChecked(),true);
+  assert.equal(await page.getByRole('checkbox',{name:/^Rotina na agenda/}).isChecked(),true);
 
   await nav('projetos', 'Novo projeto');
   await page.getByText('Adicionar projeto',{exact:true}).click();

@@ -5,7 +5,7 @@ import { aurora } from './aurora.js';
 import { dailyProgress, dailyTile, waterProgress } from './daily-widgets.js';
 import { icon } from '../icons.js';
 import { run } from '../ui.js';
-import { area, editor, entry } from '../planner/fields.js';
+import { area, editForm, editor, entry, options, select } from '../planner/fields.js';
 import { agendaReminder, reminderPending, seriesReminderOccurrences } from '../planner/reminder-rules.js';
 import { countText, dayInZone, localDateTime } from '../domain.js';
 import { el, card, list } from '../ui.js';
@@ -71,9 +71,21 @@ export async function home(ctx) {
       await ctx.planner.saveDay(today, { [key]: data[key].trim() });
       await ctx.saved('Registro do dia salvo.');
     });
-    const priorities = tasks.filter(row => row.deadline && row.deadline <= today &&
+    const openTasks = tasks.filter(row => !['concluida','cancelada','arquivada'].includes(row.state));
+    const choices = options(openTasks);
+    const dailyPicks = (now?.priorityTasks ?? []).map(id => openTasks.find(row => row.id === id)).filter(Boolean);
+    const suggested = tasks.filter(row => row.deadline && row.deadline <= today &&
       !['concluida','cancelada','arquivada'].includes(row.state))
-      .sort((a, b) => Number(b.priority === 'alta') - Number(a.priority === 'alta') || a.deadline.localeCompare(b.deadline)).slice(0, 5);
+      .sort((a, b) => Number(b.priority === 'alta') - Number(a.priority === 'alta') || a.deadline.localeCompare(b.deadline)).slice(0,3);
+    const priorities = now?.priorityTasks ? dailyPicks : suggested;
+    const pickPriority = choices.size ? editForm('Escolher prioridades de hoje',
+      [1,2,3].map(index => select('Prioridade ' + index,'priority' + index,choices,'Sem prioridade')).join(''),
+      'Guardar prioridades',Object.fromEntries([1,2,3].map((index,offset) => ['priority' + index,now?.priorityTasks?.[offset]])),
+      async data => {
+        const selected = [...new Set([data.priority1,data.priority2,data.priority3].filter(id => choices.has(id)))];
+        await ctx.planner.saveDay(today,{priorityTasks:selected});
+        await ctx.saved('Prioridades guardadas.');
+      }) : null;
     const manual = new Set(lists.filter(row => row.kind === 'manual' && !row.archived && checklistLists.some(list => list.id === row.list && !list.archived)).map(row => row.id));
     const checklist = marks.filter(row => row.date === today && row.done && manual.has(row.item)).length;
     const textualList = (rows, empty, text) => list(rows, empty, row => {
@@ -134,7 +146,8 @@ export async function home(ctx) {
       metric('Água',running('habitos') ? 'habitos' : 'fitness','agua',water.label,fill);
     }
     if (running('projetos')) details.append(dailyTile('Prioridades','metas',textualList(priorities,
-      'Nenhuma tarefa com prazo até hoje.',row => row.name + ' · ' + row.deadline),shortcut('Ver projetos','projetos')));
+      'Nenhuma tarefa escolhida para hoje.',row => [row.name,row.deadline].filter(Boolean).join(' · ')),
+      ...(pickPriority ? [pickPriority] : []),shortcut('Ver projetos','projetos')));
     if (running('checklists')) details.append(card('Checklists',el('p',checklist ? checklist + ' itens avulsos marcados' : 'Sem itens avulsos marcados hoje'),
       shortcut('Abrir checklists','checklists')));
     if (running('metas')) details.append(card('Progresso',el('p',goals.filter(row => row.state === 'ativa').length + ' metas ativas · ' +
@@ -149,7 +162,16 @@ export async function home(ctx) {
         await ctx.planner.save('personalInbox', { done: !row.done }, row.id);
         await ctx.saved('Captura atualizada.');
       });
-      item.append(el('p', row.kind === 'ideia' ? 'Ideia' : 'Tarefa'), button);
+      const areas = new Map([...ctx.moduleCatalog].filter(([key]) => ctx.enabledModules.includes(key)));
+      item.append(el('p',[row.kind === 'ideia' ? 'Ideia' : 'Tarefa',areas.get(row.area)].filter(Boolean).join(' · ')),button);
+      if (areas.size) item.append(editForm('Organizar captura',
+        select('Área da vida','area',areas,'Sem área') + select('Urgência','urgency',{baixa:'Pode esperar',alta:'Urgente'},'Sem avaliação') +
+        select('Importância','importance',{baixa:'Secundária',alta:'Importante'},'Sem avaliação'),
+        'Salvar organização',row,async data => {
+          await ctx.planner.save('personalInbox',{area:areas.has(data.area) ? data.area : '',
+            urgency:data.urgency,importance:data.importance},row.id);
+          await ctx.saved('Captura organizada.');
+        }));
       return item;
     });
     const thought = el('blockquote',null,'day-thought');

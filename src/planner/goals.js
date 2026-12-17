@@ -1,3 +1,4 @@
+import { deadlineDescription, deadlineFields, deadlineOptions } from './deadline-options.js';
 import { attachmentField, newPrivateDocument } from './private-attachments.js';
 import { lifeFields } from '../life/operations.js';
 import { localDay, privateCover } from '../life/highlights.js';
@@ -56,7 +57,7 @@ export async function goals(ctx) {
       (planner.canRestoreLegacy ? attachmentField('dreamFile','Enviar foto privada',true) : line('Enviar foto PNG ou JPEG (até 256 KB)','dreamFile','file','accept="image/png,image/jpeg"'));
   };
   const fields = (item = {}) => line('Nome da meta', 'name', 'text', 'required maxlength="150"') + area('Descrição', 'description') +
-    line('Prazo', 'deadline', 'date') + select('Horizonte da meta', 'horizon', horizons) +
+    line('Prazo', 'deadline', 'date') + deadlineOptions() + select('Horizonte da meta', 'horizon', horizons) +
     select('Meta maior', 'parentGoal', options(goals.filter(goal => goal.id !== item.id)), 'Sem meta maior') + select('Cálculo', 'mode', item.mode === 'treinos' ? {...modes,treinos:goalModes.treinos} : modes) +
     line('Alvo numérico', 'target', 'number', 'min="0.01" step="any"') + line('Unidade', 'unit', 'text') +
     multiSelect('Projetos vinculados', 'projects', options(projects)) +
@@ -71,7 +72,7 @@ export async function goals(ctx) {
       throw new UserError('Crie outra meta para trocar o tipo de cálculo sem perder o histórico.');
     }
     const fields = {
-      name: required(data.name), description: text(data.description), deadline: data.deadline, mode: data.mode,
+      name: required(data.name), description: text(data.description), ...deadlineFields(data), mode: data.mode,
       target, unit: data.mode === 'manual' ? '%' : text(data.unit), projects: linkedProjects,
       state: data.state, horizon: data.horizon, parentGoal: data.parentGoal, habits: row?.habits ?? [], createdDay: row?.createdDay ?? today,
     };
@@ -116,6 +117,8 @@ export async function goals(ctx) {
     const { value, target, unit } = goalProgress(row, { logs, tasks, records, habits, workouts, today });
     node.append(el('p', goalStates[row.state] + ' · ' + (value === null ? 'Ative Fitness para acompanhar' : target ? value + ' de ' + target + ' ' + unit : 'Sem tarefas no projeto')),
       el('p', row.description));
+    const deadline = deadlineDescription(row);
+    if (deadline) node.append(el('p',deadline));
     if (row.horizon && row.horizon !== 'livre') node.append(el('p', horizons[row.horizon]));
     const parent = goals.find(goal => goal.id === row.parentGoal);
     if (parent) node.append(el('p', 'Etapa de ' + parent.name));

@@ -1,3 +1,4 @@
+import { selfAssessment } from "../planner/self-assessment.js";
 import { careCalendar } from './care-calendar.js';
 import { attachmentField, newPrivateDocument, stagePrivateAttachment } from '../planner/private-attachments.js';
 import { ageOn, editorialCard, lifeHighlight, localDay, privateCover, statTiles } from './highlights.js';
@@ -487,6 +488,7 @@ export function lifeView(group) {
     }
     const highlight = lifeHighlight(group,datasets,ctx.today,ctx,canonical,id => selectFamilyMember?.(id));
     const result = highlight ? [highlight] : [];
+    if (group === 'pessoal') result.push(await selfAssessment(ctx));
     if (group === 'beleza') {
       const products = new Map(datasets.produtos.map(row => ['produtos:' + row.id,row]));
       function careActions(row,day,completed) {

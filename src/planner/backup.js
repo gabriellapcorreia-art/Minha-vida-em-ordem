@@ -12,7 +12,11 @@ function naturalKey(kind, row) {
   if (kind === 'moduleLabels') return row.module;
   if (kind === 'auroraPreferences') return 'preferencias';
   if (kind === 'auroraAlerts') return row.window;
-  if (kind === 'rituais') return row.date;
+  if (kind === 'rituais') {
+    if (['rotina-adaptavel','estrategia-projetos'].includes(row.kind)) return row.kind;
+    if (row.kind === 'autoavaliacao') return 'autoavaliacao:' + row.effective + ':' + row.dimensionKey;
+    return row.date;
+  }
   if (kind === 'reminders' && row.source) return row.source;
   if (kind === 'readingGoals') return row.month || String(row.year);
   if (kind === 'faturas') return row.card && row.month ? row.card + ':' + row.month : '';
@@ -49,6 +53,27 @@ function lifeAuditSnapshot(kind, row, key, value) {
     Object.hasOwn(value,name) && (typeof value[name] === 'string' || ['intervalDays','intensity'].includes(name) && Number.isInteger(value[name])));
 }
 
+function ritualObject(kind,row,key,value) {
+  if (kind !== 'rituais' || !value || Object.getPrototypeOf(value) !== Object.prototype) return false;
+  const exact = (item,expected) => item && Object.getPrototypeOf(item) === Object.prototype &&
+    Object.keys(item).length === expected.length && expected.every(name => Object.hasOwn(item,name));
+  const version = name => ['minima','habitual','completa'].includes(name);
+  const ref = input => typeof input === 'string' && /^(habit|care|manual):[a-z0-9-]{1,100}$/i.test(input);
+  if (key === 'weeklyReflection') return exact(value,['reflection','next']) &&
+    [value.reflection,value.next].every(input => typeof input === 'string' && input.length <= 2000);
+  if (key === 'adaptableRoutine') return exact(value,['version','excluded']) && version(value.version) &&
+    Array.isArray(value.excluded) && value.excluded.length <= 1000 && value.excluded.every(ref);
+  if (key !== 'settings' || row.kind !== 'rotina-adaptavel' || !exact(value,['defaults','activities','holidays'])) return false;
+  const plain = item => item && Object.getPrototypeOf(item) === Object.prototype;
+  return plain(value.defaults) && Object.entries(value.defaults).every(([name,entry]) =>
+    ['util','fim','feriado'].includes(name) && version(entry)) &&
+    plain(value.activities) && Object.keys(value.activities).length <= 1000 &&
+    Object.entries(value.activities).every(([name,entry]) => ref(name) &&
+      Array.isArray(entry) && entry.length <= 3 && entry.every(version)) &&
+    Array.isArray(value.holidays) && value.holidays.length <= 120 && value.holidays.every(day =>
+      typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day));
+}
+
 function sanitize(kind, row) {
   if (!row || Object.getPrototypeOf(row) !== Object.prototype) throw new UserError('Registro de backup inválido.');
   if (!['checklistMarks', 'reminderMarks'].includes(kind) && !idPattern.test(row.id ?? '')) {
@@ -58,7 +83,7 @@ function sanitize(kind, row) {
   for (const [key, value] of Object.entries(row)) {
     if (['__proto__', 'prototype', 'constructor'].includes(key) ||
         value && typeof value === 'object' && (!Array.isArray(value) || value.some(item => item != null && typeof item === 'object')) &&
-        !studyObject(kind,key,value) && !lifeAuditSnapshot(kind,row,key,value)) {
+        !studyObject(kind,key,value) && !lifeAuditSnapshot(kind,row,key,value) && !ritualObject(kind,row,key,value)) {
       throw new UserError('Formato interno do backup inválido.');
     }
     if (value && (templates[kind]?.[1]?.[key]?.type === 'url' || kind === 'books' && key === 'link')) safeLink(value);
