@@ -999,3 +999,57 @@ input, textarea, select, button { border-radius: var(--radius-control); }
 .bowel-timeline > .entries > li { display: flex; flex-wrap: wrap; align-items: center; gap: .22rem .4rem; }
 .bowel-timeline > .entries > li > h3 { flex: 0 0 auto; font: 700 .76rem var(--type-interface); margin: 0; }
 .bowel-timeline > .entries > li > details { flex-basis: 100%; }
+
+/* Acabamento compacto das áreas da vida. */
+.reference-workspace #view > .hero h1 { font-size: clamp(1.55rem,6.3vw,2.15rem); line-height: 1.14; }
+.reference-workspace .life-feature > h2,
+.reference-workspace .life-records > h2,
+.reference-workspace .finance-balance > h2 { font-size: clamp(1.07rem,4.3vw,1.35rem); }
+.reference-workspace .life-feature,.reference-workspace .life-records { padding: .8rem .85rem; }
+.reference-workspace .life-feature p,.reference-workspace .life-records p { margin-block: .28rem .45rem; }
+.life-records > .entries { gap: .35rem; }
+.finance-balance { position: relative; }
+.finance-balance .finance-eye {
+  position: absolute; inset: .65rem .65rem auto auto; width: 44px; min-height: 44px;
+  display: grid; place-items: center; padding: 0; border: 0; color: var(--on-accent); background: transparent;
+}
+.finance-balance .cash-value { font-size: clamp(1.65rem,7vw,2.45rem); margin-block: .25rem; }
+.finance-balance .life-stats dt { color: var(--muted); }
+.finance-balance .life-jumps { gap: .25rem; }
+.finance-balance .life-jumps .quiet { font-size: .75rem; padding-inline: .48rem; }
+.finance-balance .finance-amounts > details { margin-block: .35rem; }
+.bowel-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: .15rem; }
+.bowel-weekday { font-size: .64rem; color: var(--muted); text-align: center; }
+.bowel-grid button {
+  position: relative; display: grid; justify-items: center; align-content: center; width: 100%;
+  min-height: 44px; padding: .15rem 0; font-size: .72rem; border-radius: .55rem;
+}
+.bowel-grid button[aria-pressed=true] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.bowel-grid button[data-state=neutro] { color: var(--muted); background: var(--paper); }
+.bowel-character { display: block; width: 1.12rem; height: 1.12rem; flex: none; }
+.bowel-character-neutro { width: .35rem; height: .35rem; margin-block: .385rem; border: 1px solid currentColor; border-radius: 50%; }
+.bowel-body { fill: #dbadc0; stroke: #623858; stroke-width: 1.1; stroke-linejoin: round; }
+.bowel-character-dificuldade .bowel-body { fill: #e8cdc2; }
+.bowel-character-ausencia .bowel-body { fill: #dfd2e5; }
+.bowel-face { fill: none; stroke: #623858; stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; }
+.bowel-legend { padding: 0; list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: .22rem; margin: .5rem 0; }
+.bowel-legend li { display: flex; align-items: center; gap: .2rem; font-size: .7rem; }
+.bowel-day-detail { background: var(--paper); padding: .55rem .7rem; border-radius: .75rem; }
+.study-day-picker { display: flex; flex-wrap: wrap; gap: .3rem; padding: .35rem; min-width: 0; border: 1px solid var(--line); border-radius: .75rem; }
+.study-day-picker label { display: flex; align-items: center; min-height: 44px; padding: .2rem .4rem; border-radius: .6rem; background: var(--paper); }
+.study-day-picker label:has(:checked) { background: var(--soft); }
+.study-day-picker input { margin: 0; }
+.reading-shelf { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.reading-shelf .book-spine,.reading-shelf .private-cover { width: 100%; aspect-ratio: 2/3; object-fit: cover; }
+.private-cover:not([src]) { display: none; }
+.reading-filters button { font-size: .76rem; min-height: 44px; }
+.reading-rating { color: var(--accent); font-weight: 700; }
+.career-milestone { border-inline-start: 3px solid var(--accent); }
+.career-milestone time { color: var(--accent); font-weight: 700; font-size: .74rem; }
+.family-roster .private-cover { width: 2.6rem; aspect-ratio: 1; object-fit: cover; border-radius: 50%; }
+.family-album { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; padding: 0; list-style: none; }
+.family-album li { display: grid; gap: .2rem; background: var(--paper); padding: .5rem; border-radius: .75rem; overflow-wrap: anywhere; }
+.family-album .private-cover { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: .5rem; }
+.training-comparison { display: grid; gap: .25rem; }
+.training-comparison meter { width: 100%; }
+.bowel-grid button[data-state=futuro] { color: var(--muted); opacity: .55; }

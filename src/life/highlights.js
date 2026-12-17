@@ -38,7 +38,7 @@ function dateFeature(row,empty) {
   return detail;
 }
 
-export function lifeHighlight(group,data,today) {
+export function lifeHighlight(group,data,today,ctx,canonical) {
   if (group === 'saude') return editorialCard('Carteira de saúde','saude',
     dateFeature(upcoming(data.atendimentos,today),'Organize consultas e retornos e acompanhe seus registros privados.'),
     statTiles([['Atendimentos',present(data.atendimentos).length],['Orientações registradas',present(data.tratamentos).length]]));
@@ -70,11 +70,23 @@ export function lifeHighlight(group,data,today) {
       const node = el('li');
       const avatar = el('span',[...member.name.trim()][0]?.toLocaleUpperCase('pt-BR') || '','family-initial');
       avatar.setAttribute('aria-hidden','true');
-      node.append(avatar,el('strong',member.name),el('small',member.relation || 'Espaço individual'));
+      const cover = privateCover(ctx,canonical.get(member.photo),'Foto de ' + member.name);
+      node.append(cover ?? avatar,el('strong',member.name),el('small',[member.relation,ageOn(member.birthday,today)].filter(Boolean).join(' · ') || 'Espaço individual'));
       roster.append(node);
     }
+    const adventures = el('details',null,'family-adventures');
+    const albums = el('ul',null,'family-album');
+    for (const row of present(data.familia).filter(row => ['memoria','conexao','passeio','tradicao'].includes(row.type))) {
+      const entry = el('li');
+      const cover = privateCover(ctx,canonical.get(row.photo),'Memória de ' + row.name);
+      if (cover) entry.append(cover);
+      entry.append(el('strong',row.name),el('small',[canonical.get(row.child)?.name,localDay(row.date)].filter(Boolean).join(' · ')));
+      albums.append(entry);
+    }
+    adventures.append(el('summary','Potinho de Aventuras'),albums.childElementCount ? albums :
+      el('p','As memórias, passeios e momentos de conexão registrados na rotina aparecem aqui.'));
     return editorialCard('Universo da família','filhos',members.length ? roster : el('p','Crie um espaço individual para acompanhar a rotina de cada pessoa.','muted'),
-      dateFeature(upcoming(data.familia,today),'Nenhum compromisso familiar previsto.'));
+      dateFeature(upcoming(data.familia,today),'Nenhum compromisso familiar previsto.'),adventures);
   }
   if (group === 'pessoal') return editorialCard('Um encontro comigo','pessoal',
     el('p',data.diario.some(row => !row.archived && row.date === today) ? 'Você já reservou um momento para si hoje.' : 'Reserve um momento para registrar como você está se sentindo.'));
@@ -87,4 +99,26 @@ export function lifeHighlight(group,data,today) {
   if (group === 'desejos') return editorialCard('Minha wishlist','desejos',
     statTiles([['Desejados',data.desejos.filter(row => !row.archived && row.state === 'desejado').length],['Planejados',data.desejos.filter(row => !row.archived && row.state === 'planejado').length]]));
   return null;
+}
+
+export function privateCover(ctx, document, description) {
+  if (!document || document.archived) return null;
+  const authorizedPath = ctx.planner.canRestoreLegacy && /\.(?:jpg|png)$/i.test(document.attachment ?? '');
+  if (!document.image && !authorizedPath) return null;
+  const image = el('img',null,'private-cover');
+  image.alt = description;
+  image.loading = 'lazy';
+  image.referrerPolicy = 'no-referrer';
+  if (document.image) image.src = document.image;
+  else void ctx.store.workspaceDocumentUrl(document.attachment).then(url => {
+    if (image.isConnected && url) image.src = url;
+  }).catch(() => {});
+  return image;
+}
+
+function ageOn(birthday,today) {
+  if (!birthday || birthday > today) return '';
+  const years = Number(today.slice(0,4)) - Number(birthday.slice(0,4)) -
+    Number(today.slice(5) < birthday.slice(5));
+  return years + (years === 1 ? ' ano' : ' anos');
 }

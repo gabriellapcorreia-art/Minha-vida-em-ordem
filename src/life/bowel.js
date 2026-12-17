@@ -1,16 +1,31 @@
-import { editorialCard } from './highlights.js';
+import { periodSwitch } from '../ui.js';
+import { editorialCard, localDay, statTiles } from './highlights.js';
 import { UserError } from '../errors.js';
 import { nextDay, normalize } from '../domain.js';
 import { periodStart } from '../planner/evolution.js';
-import { editor, editForm, area, line, select, el, list, entry } from '../planner/fields.js';
+import { editor, editForm, area, line, select, el } from '../planner/fields.js';
 
-const appearance = {
-  normal:['💩🙂','Evacuação registrada'],
-  dificuldade:['💩😐','Evacuação com dificuldade'],
-  ausencia:['💩🙁','Sem evacuação confirmada'],
-  neutro:['○','Sem informação'],
-};
-const states = {normal:appearance.normal[1],dificuldade:appearance.dificuldade[1],ausencia:appearance.ausencia[1]};
+const states = { normal:'Evacuação registrada', dificuldade:'Evacuação com dificuldade', ausencia:'Sem evacuação confirmada' };
+const labels = {...states,neutro:'Sem informação'};
+
+function bowelCharacter(state) {
+  const namespace = 'http://www.w3.org/2000/svg';
+  const graphic = document.createElementNS(namespace,'svg');
+  graphic.setAttribute('viewBox','0 0 32 32');
+  graphic.setAttribute('aria-hidden','true');
+  graphic.classList.add('bowel-character','bowel-character-' + state);
+  const path = (data,style) => {
+    const node = document.createElementNS(namespace,'path');
+    node.setAttribute('d',data);
+    node.classList.add(style);
+    graphic.append(node);
+  };
+  if (state === 'neutro') return graphic;
+  path('M9 27c-7 0-8-8-3-10-2-4 2-7 6-7-1-3 3-4 5-7 0 3 5 4 5 8 4 0 6 3 5 6 5 2 4 10-3 10Z','bowel-body');
+  path(state === 'dificuldade' ? 'm10 16 3 2-3 1m12-3-3 2 3 1m-8 4h4' :
+    state === 'ausencia' ? 'M11 17v1m10-1v1m-8 6q3-4 6 0' : 'M11 16v1m10-1v1m-8 4q3 4 6 0','bowel-face');
+  return graphic;
+}
 const previous = day => new Date(Date.parse(day) - 86400000).toISOString().slice(0,10);
 const validDay = day => /^\d{4}-\d{2}-\d{2}$/.test(day ?? '') && Number.isFinite(Date.parse(day)) &&
   new Date(day).toISOString().slice(0,10) === day;
@@ -41,8 +56,10 @@ export function bowelSummary(rows,start,end) {
 }
 
 function summaryText(summary) {
-  return summary.daysWithEvents + ' dia(s) com evacuação · ' + summary.occurrences + ' ocorrência(s) · ' +
-    summary.absences + ' dia(s) sem evacuação confirmada · ' + summary.gaps + ' dia(s) sem informação';
+  const days = count => count + (count === 1 ? ' dia' : ' dias');
+  const events = summary.occurrences + (summary.occurrences === 1 ? ' ocorrência' : ' ocorrências');
+  return days(summary.daysWithEvents) + ' com evacuação · ' + events + ' · ' +
+    days(summary.absences) + ' sem evacuação confirmada · ' + days(summary.gaps) + ' sem informação';
 }
 
 function consecutive(rows,today) {
@@ -115,11 +132,11 @@ function concurrentSummary({hydration,workouts,uses,symptoms,meals},from,to) {
   const water = hydration.filter(inside).reduce((sum,row) => sum + (row.volume || 0),0);
   const records = [
     ...(water ? [water + ' ml de hidratação registrada'] : []),
-    [workouts.filter(row => inside(row) && row.status === 'realizado').length,'treino(s) realizado(s)'],
-    [uses.filter(row => inside(row) && row.outcome === 'utilizado').length,'utilização(ões) registrada(s) de medicamento ou suplemento'],
-    [symptoms.filter(row => inside(row) && row.type === 'sintoma').length,'registro(s) de sintomas'],
-    [meals.filter(inside).length,'registro(s) de alimentação'],
-  ].flatMap(value => Array.isArray(value) ? value[0] ? [value.join(' ')] : [] : [value]);
+    [workouts.filter(row => inside(row) && row.status === 'realizado').length,'treino realizado','treinos realizados'],
+    [uses.filter(row => inside(row) && row.outcome === 'utilizado').length,'utilização registrada de medicamento ou suplemento','utilizações registradas de medicamento ou suplemento'],
+    [symptoms.filter(row => inside(row) && row.type === 'sintoma').length,'registro de sintomas','registros de sintomas'],
+    [meals.filter(inside).length,'registro de alimentação','registros de alimentação'],
+  ].flatMap(value => Array.isArray(value) ? value[0] ? [value[0] + ' ' + value[value[0] === 1 ? 1 : 2]] : [] : [value]);
   return (records.length ? 'No mesmo período: ' + records.join(' · ') : 'Sem outros registros no período') +
     '. Os registros do mesmo período não estabelecem causa.';
 }
@@ -134,7 +151,11 @@ export async function prepareBowel(ctx, action, plan) {
     reply(concurrentSummary(await concurrentRecords(ctx),start,ctx.today));
     return;
   }
-  if (action.verb === 'streak') {reply(consecutive(rows,ctx.today) + ' dia(s) consecutivo(s) confirmados até hoje. Dias sem registro interrompem a sequência.');return;}
+  if (action.verb === 'streak') {
+    const count = consecutive(rows,ctx.today);
+    reply(count + (count === 1 ? ' dia consecutivo confirmado' : ' dias consecutivos confirmados') + ' até hoje. Dias sem registro interrompem a sequência.');
+    return;
+  }
   const day = action.relative === 'ontem' ? previous(ctx.today) : ctx.today;
   if (action.verb === 'lookup') {
     const matches = active(rows).filter(row => row.day === day);
@@ -177,26 +198,69 @@ export async function bowelView(ctx) {
     await ctx.planner.commitAurora(crypto.randomUUID(),changes);
     await ctx.saved('Registro intestinal salvo.');
   };
+  let referenceDay = ctx.today;
+  const periods = periodSwitch([['dia','Dia'],['semana','Semana'],['mes','Mês']],'Período do calendário intestinal','mes',
+    period => draw(referenceDay,period));
   function draw(day,period) {
     if (!validDay(day) || day > ctx.today) throw new UserError('Escolha uma data até hoje.');
+    referenceDay = day;
+    periods.select(period);
     const start = periodStart(day,period);
     const summary = bowelSummary(rows,start,day);
-    calendar.replaceChildren(el('p',summaryText(summary)),el('p',consecutive(rows,day) + ' dia(s) consecutivo(s) com ausência confirmada'),
-      list(summary.days,'',item => {
-        const node = entry(item.day);
-        const [icon,label] = appearance[item.state];
-        const symbol = el('span',icon,'bowel-icon bowel-' + item.state);
-        symbol.setAttribute('aria-hidden','true');
-        node.append(symbol,el('span',' ' + label + (item.count ? ' · ' + item.count : '')));
-        for (const row of item.records) node.append(editForm('Corrigir ocorrência' + (row.time ? ' às ' + row.time : ''),
-          fields,'Salvar correção intestinal',row,data => save(data,row)),
-          editForm('Arquivar ocorrência','','Confirmar arquivo intestinal',{},async () => {
-            await ctx.planner.commitAurora(crypto.randomUUID(),[bowelPatch({archived:true},row),correction(row,ctx.today)]);
-            await ctx.saved('Ocorrência arquivada.');
-          }));
-        return node;
-      }),
+    const grid = el('div',null,'bowel-grid');
+    grid.setAttribute('role','group');
+    grid.setAttribute('aria-label','Dias do calendário intestinal');
+    const detail = el('div',null,'bowel-day-detail');
+    const controls = new Map();
+    function show(item) {
+      for (const [date,button] of controls) button.setAttribute('aria-pressed',String(date === item.day));
+      detail.replaceChildren(el('strong',localDay(item.day)),
+        el('p',labels[item.state] + (item.count ? ' · ' + item.count : '')));
+      for (const row of item.records) detail.append(editForm('Corrigir ocorrência' + (row.time ? ' às ' + row.time : ''),
+        fields,'Salvar correção intestinal',row,data => save(data,row)),
+        editForm('Arquivar ocorrência','','Confirmar arquivo intestinal',{},async () => {
+          await ctx.planner.commitAurora(crypto.randomUUID(),[bowelPatch({archived:true},row),correction(row,ctx.today)]);
+          await ctx.saved('Ocorrência arquivada.');
+        }));
+    }
+    if (period !== 'dia') {
+      for (const label of ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom']) grid.append(el('span',label,'bowel-weekday'));
+      for (let offset = (new Date(start + 'T12:00Z').getUTCDay()+6)%7; offset > 0; offset--) grid.append(el('span'));
+    }
+    const visualDays = [...summary.days];
+    const cursor = new Date(day + 'T12:00Z');
+    const monthEnd = new Date(Date.UTC(cursor.getUTCFullYear(),cursor.getUTCMonth()+1,0,12)).toISOString().slice(0,10);
+    const weekEnd = new Date(Date.parse(start) + 6 * 86400000).toISOString().slice(0,10);
+    const end = period === 'mes' ? monthEnd : period === 'semana' ? weekEnd : day;
+    for (let date = nextDay(day); date <= end; date = nextDay(date)) {
+      visualDays.push({day:date,state:'futuro'});
+    }
+    for (const item of visualDays) {
+      const button = el('button',null,'quiet');
+      button.type = 'button';
+      button.dataset.state = item.state;
+      button.disabled = item.state === 'futuro';
+      button.setAttribute('aria-label',localDay(item.day) + ', ' + (button.disabled ? 'Fora do período consultado' : labels[item.state]));
+      button.append(el('span',String(Number(item.day.slice(-2)))));
+      if (!button.disabled) {
+        button.append(bowelCharacter(item.state));
+        button.onclick = () => show(item);
+        controls.set(item.day,button);
+      }
+      grid.append(button);
+    }
+    const legend = el('ul',null,'bowel-legend');
+    for (const [state,label] of Object.entries(labels)) {
+      const item = el('li');
+      item.append(bowelCharacter(state),el('span',label));
+      legend.append(item);
+    }
+    const streak = consecutive(rows,day);
+    calendar.replaceChildren(statTiles([['Dias com evacuação',summary.daysWithEvents],['Dias sem informação',summary.gaps]]),
+      periods.group,grid,legend,detail,
+      el('p',streak + (streak === 1 ? ' dia consecutivo' : ' dias consecutivos') + ' com ausência confirmada.','muted'),
       el('p',concurrentSummary(related,start,day)));
+    show(summary.days.at(-1));
   }
   draw(ctx.today,'mes');
   const [preferences] = await ctx.planner.list('experience');

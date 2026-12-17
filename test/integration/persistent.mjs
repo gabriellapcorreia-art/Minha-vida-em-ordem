@@ -985,11 +985,11 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await openArea(page,'estudos');
     await page.getByRole('heading', { name: 'Formação e carreira', exact: true }).waitFor({ timeout: 10000 });
     const weekCard = page.getByRole('heading',{name:'Plano semanal de estudos',exact:true}).locator('..');
-    const days = weekCard.getByLabel('Dias disponíveis (seg,ter,qua,qui,sex,sab,dom)',{exact:true});
+    const days = weekCard.getByRole('checkbox',{name:'Segunda',exact:true});
     const starts = weekCard.getByLabel('Início da disponibilidade',{exact:true});
     const ends = weekCard.getByLabel('Fim da disponibilidade',{exact:true});
     for (const [start,end] of [['08:00','09:00'],['18:00','20:00']]) {
-      await days.fill('seg');
+      await days.check();
       await starts.fill(start);
       await ends.fill(end);
       await weekCard.getByRole('button',{name:'Salvar disponibilidade',exact:true}).click();
@@ -1086,11 +1086,11 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await budgetForm.getByRole('button',{name:'Adicionar registro',exact:true}).click();
     await budgets.getByRole('heading',{name:'Orçamento móvel fictício',exact:true}).waitFor();
     assert.equal((await otherDevice.list('orcamentos')).find(row => row.name === 'Orçamento móvel fictício').value,90);
-    await page.getByText(/Saldo das contas cadastradas.*120,00/).waitFor();
+    await page.locator('.cash-value').filter({hasText:/120,00/}).waitFor();
     await page.getByRole('button',{name:'Ocultar valores do painel',exact:true}).click();
-    await page.getByText(/Saldo das contas cadastradas.*120,00/).waitFor({state:'hidden'});
+    await page.locator('.cash-value').filter({hasText:/120,00/}).waitFor({state:'hidden'});
     await page.getByRole('button',{name:'Mostrar valores do painel',exact:true}).click();
-    await page.getByText(/Saldo das contas cadastradas.*120,00/).waitFor();
+    await page.locator('.cash-value').filter({hasText:/120,00/}).waitFor();
 
     const secondBank = await otherDevice.save('saldos',{name:'Conta móvel destino',scope:'pessoal',date:baseDay,value:30});
     const recurring = await otherDevice.save('contas',{name:'Assinatura móvel fictícia',scope:'pessoal',due:baseDay,

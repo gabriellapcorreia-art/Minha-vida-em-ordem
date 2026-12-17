@@ -459,8 +459,8 @@ test('balanço intestinal cruza registros efetivos e conserva a distinção entr
   await planner.save('sintomas',{date:'2027-01-08',type:'sintoma'});
   await planner.save('refeicoes',{date:'2027-01-08',name:'Refeição fictícia'});
   const result = await executeBatch(planner,await prepareBatch(ctx,'Como está meu intestino neste mês?'));
-  assert.match(result.reads[1],/250 ml.*1 utilização.*1 registro\(s\) de sintomas.*1 registro\(s\) de alimentação.*não estabelecem causa/);
-  assert.doesNotMatch(result.reads[1],/treino\(s\) realizado/);
+  assert.match(result.reads[1],/250 ml.*1 utilização.*1 registro de sintomas.*1 registro de alimentação.*não estabelecem causa/);
+  assert.doesNotMatch(result.reads[1],/treinos? realizado/);
 });
 
 test('correção menstrual conserva a observação anterior em backup privado sem criar previsões', async () => {

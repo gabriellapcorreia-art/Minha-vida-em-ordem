@@ -1,4 +1,5 @@
-import { editorialCard, lifeHighlight, localDay } from './highlights.js';
+import { editorialCard, lifeHighlight, localDay, privateCover, statTiles } from './highlights.js';
+import { icon } from '../icons.js';
 import { tripSummary, tripSummaryLines } from './trip-summary.js';
 import { archivePrivateRecord } from './private-diary.js';
 import { prepareCareReplan, completeCare } from './care-replan.js';
@@ -9,7 +10,7 @@ import { bowelView } from './bowel.js';
 import { UserError } from '../errors.js';
 import { parseStatement, statementStatus, statementCandidates, statementLink, validateStatement } from './statements.js';
 import { cashProjection, availableCash, invoiceBreakdown, categoryBudget, financeDay, financeOccurrences } from './finance.js';
-import { el, card, list, run } from '../ui.js';
+import { el, card, list, run, edit, periodSwitch } from '../ui.js';
 import { area, line, entry, editor, editForm, select } from '../planner/fields.js';
 import { wishForecast, prepareWishShopping, prepareProductRestock, celebrateEntry } from '../planner/wellbeing.js';
 import { groups } from './catalog.js';
@@ -82,12 +83,10 @@ export function lifeView(group) {
             const display = key === 'habit' ? familyHabits.get(value) : key === 'restock' ? restockItems.get(value) : field.options?.[value] ?? (field.collections ? canonical.get(value)?.name : field.type === 'money' ? currency(cents(value)) : field.type === 'date' ? localDay(value) : value);
             if (display != null) node.append(el('p', field.label + ' · ' + display));
           }
-          const photo = row.image || (row.photo && canonical.get(row.photo)?.image);
-          if (photo) {
-            const image = el('img', null, 'photo');
-            image.src = photo;
-            image.alt = 'Foto vinculada a ' + row.name;
-            node.append(image);
+          const cover = privateCover(ctx,row.image ? row : canonical.get(row.photo),'Foto vinculada a ' + row.name);
+          if (cover) {
+            cover.classList.add('photo');
+            node.append(cover);
           }
           if (kind === 'documentos' && row.attachment && ctx.planner.canRestoreLegacy) {
             const button = el('button','Preparar acesso ao anexo','quiet');
@@ -112,6 +111,13 @@ export function lifeView(group) {
           if (kind === 'orcamentos') {
             const budget = categoryBudget({movements:datasets.movimentacoes,bills:datasets.contas,obligations:datasets.obrigacoes,
               invoices:datasets.faturas,cards:datasets.cartoes,billAdjustments:datasets.ajustescontas},row);
+            if (budget && budget.limit > 0) {
+              const progress = el('progress');
+              progress.max = budget.limit;
+              progress.value = Math.min(budget.limit,Math.max(0,budget.projected));
+              progress.setAttribute('aria-label','Projeção do orçamento de ' + row.name);
+              node.append(progress);
+            }
             if (budget) node.append(el('p','Realizado fora do cartão · ' + currency(budget.actual) + ' · Comprometido no cartão · ' +
               currency(budget.committed) + ' · Previsto fora do cartão · ' + currency(budget.expected) +
               ' · Estornos categorizados · ' + currency(budget.credits) + ' · Projeção da categoria · ' + currency(budget.projected) +
@@ -305,17 +311,33 @@ export function lifeView(group) {
       panel.classList.add('life-records');
       return panel;
     }
-    const highlight = lifeHighlight(group,datasets,ctx.today);
+    const highlight = lifeHighlight(group,datasets,ctx.today,ctx,canonical);
     const result = highlight ? [highlight] : [];
     if (group === 'beleza') {
       const today = routineToday(datasets.cuidados,ctx.today);
       const scheduledHair = datasets.cuidados.some(row => hairCare.has(row.type) && !['cancelado','arquivado'].includes(row.status) &&
         row.date <= ctx.today && (row.intervalDays || row.recurring && row.recurring !== 'nenhuma'));
-      result.push(editorialCard('Autocuidado de hoje','beleza',list(today,'Nenhuma etapa prevista para hoje.',row => {
-        const item = entry(row.name);
-        if (row.time) item.prepend(el('time',row.time,'care-time'));
-        return item;
-      },'entries care-timeline'),
+      const steps = el('div');
+      function show(period) {
+        const schedule = period === 'hoje' ? [[ctx.today,today]] : Array.from({length:7},(_,index) => {
+          const date = new Date(ctx.today + 'T12:00Z');
+          date.setUTCDate(date.getUTCDate()+index);
+          const day = date.toISOString().slice(0,10);
+          return [day,routineToday(datasets.cuidados,day)];
+        });
+        const rows = schedule.filter(([,items]) => items.length);
+        steps.replaceChildren(...(rows.length ? rows.flatMap(([day,items]) => [
+          ...(period === 'hoje' ? [] : [el('h3',localDay(day))]),
+          list(items,'',row => {
+            const item = entry(row.name);
+            if (row.time) item.prepend(el('time',row.time,'care-time'));
+            return item;
+          },'entries care-timeline'),
+        ]) : [el('p',period === 'hoje' ? 'Nenhuma etapa prevista para hoje.' : 'Nenhum cuidado previsto nos próximos sete dias.','muted')]));
+      }
+      show('hoje');
+      const switches = periodSwitch([['hoje','Hoje'],['semana','Próximos 7 dias']],'Calendário de autocuidado','hoje',show);
+      result.push(editorialCard('Autocuidado de hoje','beleza',switches.group,steps,
         ...(scheduledHair && !today.some(row => hairCare.has(row.type)) ? [el('p','Dia sem lavagem prevista no cronograma registrado.')] : [])));
     }
     if (group === 'financeiro') {
@@ -370,8 +392,10 @@ export function lifeView(group) {
       const movements = el('p');
       const distribution = el('div',null,'finance-distribution');
       const amounts = el('div',null,'finance-amounts');
-      amounts.append(balance,movements,accountBalances);
-      const privacy = el('button','Ocultar valores do painel','quiet');
+      amounts.append(balance,movements,edit('Ver saldos por conta',accountBalances));
+      const privacy = el('button',null,'quiet finance-eye');
+      privacy.append(icon('olho'));
+      privacy.setAttribute('aria-label','Ocultar valores do painel');
       privacy.type = 'button';
       privacy.setAttribute('aria-pressed','false');
       privacy.onclick = () => {
@@ -379,7 +403,7 @@ export function lifeView(group) {
         distribution.hidden = amounts.hidden;
         preview.hidden = amounts.hidden;
         privacy.setAttribute('aria-pressed',String(amounts.hidden));
-        privacy.textContent = amounts.hidden ? 'Mostrar valores do painel' : 'Ocultar valores do painel';
+        privacy.setAttribute('aria-label',amounts.hidden ? 'Mostrar valores do painel' : 'Ocultar valores do painel');
       };
       const dashboard = card('Posição de caixa',amounts,privacy);
       dashboard.classList.add('goal-journey','finance-balance');
@@ -387,8 +411,8 @@ export function lifeView(group) {
       function update(month,scope = 'pessoal') {
         const { actual, expected, total } = cashProjection(financeData,month,scope);
         const cash = availableCash(financeData,ctx.today,scope,true);
-        balance.textContent = cash.accounts ? 'Saldo das contas cadastradas: ' + currency(cash.amount) +
-          (cash.unlinked ? ' · ' + cash.unlinked + ' movimento(s) efetivo(s) sem conta cadastrada' : '') : 'Sem saldo bancário informado.';
+        balance.textContent = cash.accounts ? currency(cash.amount) : 'Sem saldo informado';
+        if (cash.unlinked) balance.title = cash.unlinked + (cash.unlinked === 1 ? ' movimento sem conta cadastrada' : ' movimentos sem conta cadastrada');
         accountBalances.replaceChildren(...cash.balances.map(row => el('li',row.name + ' · ' + currency(row.amount))));
         const paid = financeOccurrences(financeData,month + '-01',financeDay(month,31),scope)
           .filter(row => row.status === 'realizado');
@@ -401,8 +425,8 @@ export function lifeView(group) {
         }
         const expenses = [...outgoing].sort((a,b) => b[1] - a[1]);
         const totalExpenses = expenses.reduce((sum,[,amount]) => sum + amount,0);
-        movements.textContent = paid.length ? 'Entradas ' + currency(income) + ' · Saídas ' + currency(totalExpenses) :
-          'Sem movimentações realizadas no mês selecionado.';
+        movements.replaceChildren(paid.length ? statTiles([['Entradas',currency(income)],['Saídas',currency(totalExpenses)]]) :
+          el('p','Adicione uma movimentação para acompanhar o mês.'));
         distribution.replaceChildren(el('h3','Distribuição das saídas realizadas'),
           ...expenses.map(([label,amount]) => {
             const item = el('div');
@@ -418,20 +442,37 @@ export function lifeView(group) {
         preview.textContent = 'Realizado: ' + currency(actual) + ' · A realizar: ' + currency(expected) + ' · Projeção: ' + currency(total);
       }
       update(ctx.today.slice(0, 7));
-      result.unshift(dashboard,card('Previsão mensal', editor(line('Mês da previsão', 'month', 'month', 'required') +
+      result.unshift(dashboard,card('Previsão mensal',preview,distribution,edit('Mudar mês ou esfera',editor(line('Mês da previsão', 'month', 'month', 'required') +
         select('Esfera da previsão','scope',{pessoal:'Pessoal',empresarial:'Empresarial'}), 'Consultar previsão',
-        { month: ctx.today.slice(0, 7),scope:'pessoal' }, data => update(data.month,data.scope)),preview,distribution));
+        { month: ctx.today.slice(0, 7),scope:'pessoal' }, data => update(data.month,data.scope)))));
     }
     if (group === 'fitness') {
       const performance = el('div');
       performance.setAttribute('aria-live','polite');
-      const compare = period => performance.replaceChildren(...[
-        ...fitnessReport(fitnessSummary(datasets.treinos,ctx.today,period)),
-        ...fitnessMeasurements(datasets.treinos,datasets.exercicios,datasets.medidas,ctx.today,period),
-      ].map(text => el('p',text)));
+      const compare = period => {
+        const summary = fitnessSummary(datasets.treinos,ctx.today,period);
+        const bars = el('div',null,'training-comparison');
+        const max = Math.max(1,summary.current.done,summary.previous.done);
+        for (const [label,report] of [['Treinos realizados no período',summary.current],['Realizados no período anterior',summary.previous]]) {
+          const row = el('div');
+          row.append(el('p',label + ' · ' + (report.count ? report.done : 'Sem registro')));
+          if (report.count) {
+            const bar = el('meter');
+            bar.max = max;
+            bar.value = report.done;
+            bar.setAttribute('aria-label',label);
+            row.append(bar);
+          }
+          bars.append(row);
+        }
+        const details = el('div');
+        for (const line of [...fitnessReport(summary),
+          ...fitnessMeasurements(datasets.treinos,datasets.exercicios,datasets.medidas,ctx.today,period)]) details.append(el('p',line));
+        performance.replaceChildren(bars,edit('Ver medidas, cargas e detalhes',details));
+      };
       compare('semana');
-      result.push(card('Comparar períodos de treino',editor(select('Período','period',{semana:'Semana',mes:'Mês'}),
-        'Consultar comparação',{period:'semana'},data => compare(data.period)),performance));
+      const periods = periodSwitch([['semana','Semana'],['mes','Mês']],'Comparação de treinos','semana',compare);
+      result.push(card('Comparar períodos de treino',periods.group,performance));
       const meals = await ctx.planner.list('refeicoes');
       const todayMeals = meals.filter(row => row.date === ctx.today);
       const health = el('a','Abrir registros de alimentação');
@@ -476,8 +517,8 @@ export function lifeView(group) {
     const sections = new Map(Object.entries(definitions).filter(([kind]) => !['extratos','intestino'].includes(kind))
       .map(([kind,[label,fields]]) => [kind,section(kind,label,fields)]));
     const quickLinks = {
-      financeiro:[['Movimentações','movimentacoes'],['Cartões','cartoes'],['Orçamentos','orcamentos']],
-      saude:[['Consultas','atendimentos'],['Tratamentos','tratamentos'],['Sintomas','sintomas']],
+      financeiro:[['Movimentações','movimentacoes'],['Cartões','cartoes'],['Faturas','faturas'],['Orçamentos','orcamentos'],['Dívidas','obrigacoes'],['Reservas','reservas']],
+      saude:[['Consultas, exames e vacinas','atendimentos'],['Medicamentos e tratamentos','tratamentos'],['Sintomas','sintomas']],
       fitness:[['Treinos','treinos'],['Exercícios','exercicios'],['Medidas','medidas']],
       beleza:[['Rotinas','cuidados'],['Produtos','produtos']],
       filhos:[['Espaços individuais','dependentes'],['Rotina familiar','familia']],

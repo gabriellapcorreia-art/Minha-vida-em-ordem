@@ -174,8 +174,10 @@ export async function careerView(ctx) {
     }
     await ctx.saved('Registro de carreira salvo.');
   }
-  return editorialCard('Formação e carreira','estudos',list(rows, 'Adicione uma formação, uma oportunidade ou uma experiência.', row => {
+  return editorialCard('Formação e carreira','estudos',list([...rows].sort((a,b) => (b.date ?? '').localeCompare(a.date ?? '')), 'Adicione uma formação, uma oportunidade ou uma experiência.', row => {
     const node = entry(row.name);
+    node.classList.add('career-milestone');
+    if (row.date) node.prepend(el('time',localDay(row.date)));
     node.append(el('p', [types[row.type], states[row.state], row.organization, localDay(row.deadline)].filter(Boolean).join(' · ')),
       el('p', row.note), editForm('Editar carreira', form + parentField(row), 'Salvar carreira', row, data => save(data, row)));
     for (const [label,field,choices] of sources) {

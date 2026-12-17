@@ -124,7 +124,7 @@ export const groups = {
   filhos: {
     title: 'Filhos',
     entities: {
-      dependentes: ['Espaços individuais', { relation:input('Vínculo familiar'), ...notes }],
+      dependentes: ['Espaços individuais', { relation:input('Vínculo familiar'), birthday:input('Data de nascimento (opcional)','date'), photo:reference('Foto privada do espaço',['documentos']), ...notes }],
       familia: ['Rotina, escola e desenvolvimento', {
         child: reference('Espaço individual', ['dependentes']),
         type: choice('Tipo de registro', { escolar: 'Rotina escolar', extra: 'Atividade extracurricular', compromisso: 'Compromisso', vitamina: 'Vitamina registrada', despesa: 'Despesa', previdencia: 'Previdência', desenvolvimento: 'Desenvolvimento', conexao: 'Momento de conexão', tarefa:'Tarefa', saude:'Acompanhamento de saúde', leitura:'Leitura', memoria:'Memória', passeio:'Passeio', tradicao:'Tradição' }),
@@ -150,7 +150,7 @@ export const groups = {
     entities: {
       cuidados: ['Rotinas e procedimentos', { type: choice('Tipo', { hidratacao: 'Capilar · hidratação', nutricao: 'Capilar · nutrição', reconstrucao: 'Capilar · reconstrução', skincare: 'Skincare', skincare_dia:'Skincare diurno', skincare_noite:'Skincare noturno', banho: 'Banho premium', procedimento: 'Procedimento', acidificacao:'Capilar · acidificação', lamelar:'Capilar · água lamelar', lavagem:'Capilar · lavagem', unhas:'Unhas e cutículas', maos:'Mãos', pes:'Pés', labios:'Lábios', depilacao:'Depilação' }),
         date, recurring: routine, intervalDays:input('Intervalo em dias (opcional)','positive'), time:input('Horário opcional','time'), status, habit:input('Hábito vinculado'), product: reference('Produto vinculado', ['produtos']), ...notes }],
-      produtos: ['Produtos e reposição', { quantity: input('Quantidade disponível', 'integer'), minimum: input('Avisar reposição a partir de', 'integer'), due: input('Validade ou reposição', 'date'), ...notes }],
+      produtos: ['Produtos e reposição', { photo:reference('Foto privada do produto',['documentos']), quantity: input('Quantidade disponível', 'integer'), minimum: input('Avisar reposição a partir de', 'integer'), due: input('Validade ou reposição', 'date'), ...notes }],
     },
   },
   casa: {

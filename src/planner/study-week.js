@@ -275,10 +275,14 @@ export async function studyWeekView(ctx, topics, reminders) {
       await ctx.saved('Planejamento de Estudos aprovado.');
     }));
   });
-  const availability = editor(line('Dias disponíveis (seg,ter,qua,qui,sex,sab,dom)','days','text','required') +
+  const dayLabels = {seg:'Segunda',ter:'Terça',qua:'Quarta',qui:'Quinta',sex:'Sexta',sab:'Sábado',dom:'Domingo'};
+  const dayPicker = '<fieldset class="study-day-picker"><legend>Dias disponíveis</legend>' +
+    Object.entries(dayLabels).map(([key,label]) => '<label><input name="day_' + key + '" type="checkbox">' + label + '</label>').join('') + '</fieldset>';
+  const availability = editor(dayPicker +
     line('Início da disponibilidade','start','time','required') + line('Fim da disponibilidade','end','time','required'),
   'Salvar disponibilidade', {}, async data => {
-    const action = studyWeekCommand('disponibilidade de estudo: ' + data.days + ' | ' + data.start + ' | ' + data.end);
+    const selected = Object.keys(dayLabels).filter(day => data['day_' + day]);
+    const action = studyWeekCommand('disponibilidade de estudo: ' + selected.join(',') + ' | ' + data.start + ' | ' + data.end);
     if (!action) throw new UserError('Confira os dias e horários.');
     const plan = await run(action);
     await ctx.planner.commitAurora(plan.id,plan.changes);

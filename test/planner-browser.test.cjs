@@ -145,7 +145,8 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await click('Registrar sessão');
   await page.getByText(/30 min · 10 questões · 8 acertos · 2 erros/).waitFor();
   const studyWeek = box('Plano semanal de estudos');
-  await field('Dias disponíveis (seg,ter,qua,qui,sex,sab,dom)', studyWeek).fill('seg,qua');
+  await studyWeek.getByRole('checkbox',{name:'Segunda',exact:true}).check();
+  await studyWeek.getByRole('checkbox',{name:'Quarta',exact:true}).check();
   await field('Início da disponibilidade', studyWeek).fill('18:00');
   await field('Fim da disponibilidade', studyWeek).fill('20:00');
   await click('Salvar disponibilidade', studyWeek);
@@ -274,6 +275,11 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await click('Guardar registro intestinal',bowel);
   await page.getByText('Registro intestinal salvo.',{exact:true}).waitFor();
   await bowel.getByText(/Evacuação com dificuldade · 1/).waitFor();
+  assert.equal(await bowel.locator('.bowel-legend .bowel-character').count(),4);
+  assert.ok(await bowel.locator('.bowel-grid button[data-state=neutro]').count() > 0);
+  await click('Semana',bowel);
+  assert.equal(await bowel.getByRole('button',{name:'Semana',exact:true}).getAttribute('aria-pressed'),'true');
+  assert.ok(await bowel.locator('.bowel-grid button').count() <= 7);
   await bowel.getByText('Guia visual da escala de Bristol',{exact:true}).click();
   assert.equal(await bowel.locator('.bristol-scale li').count(),7);
   await bowel.getByText('7 · Líquido',{exact:true}).filter({visible:true}).waitFor();
@@ -283,7 +289,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await meals.getByLabel('Alimentos ou refeição',{exact:true}).fill('Arroz e feijão');
   await click('Adicionar registro',meals);
   await heading('Refeição fictícia').waitFor();
-  await bowel.getByText(/1 registro\(s\) de alimentação/).waitFor();
+  await bowel.getByText(/1 registro de alimentação/).waitFor();
   await bowel.getByText('Lembrete opcional',{exact:true}).click();
   await bowel.locator('select[name=frequency]').selectOption('diaria');
   await field('Hora do lembrete privado',bowel).fill('09:00');

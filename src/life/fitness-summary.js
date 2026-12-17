@@ -21,8 +21,9 @@ export function fitnessSummary(rows,today,period) {
 }
 
 export function fitnessReport(summary) {
-  const describe = value => value.planned + ' planejado(s) · ' + value.done + ' realizado(s) · ' +
-    value.cancelled + ' cancelado(s) · ' + value.missing + ' dia(s) sem registro';
+  const describe = value => value.planned + (value.planned === 1 ? ' planejado' : ' planejados') + ' · ' +
+    value.done + (value.done === 1 ? ' realizado' : ' realizados') + ' · ' + value.cancelled +
+    (value.cancelled === 1 ? ' cancelado' : ' cancelados') + ' · ' + value.missing + (value.missing === 1 ? ' dia sem registro' : ' dias sem registro');
   return ['Período atual · ' + describe(summary.current),
     'Período anterior comparável · ' + (summary.previous.count ? describe(summary.previous) : 'sem registros para comparação')];
 }

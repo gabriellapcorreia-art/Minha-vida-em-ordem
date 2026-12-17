@@ -46,6 +46,7 @@ try {
       const experience = [{id:'prefs',configured:true,nickname:owner === 'a' ? 'Clara' : 'Lia',assistant:'Aurora',
         palette:'rose',theme:'claro',style:'acolhedor',proactivity:'discreta',enabled}];
       const filled = {
+        orcamentos:[{id:'orc',name:'Alimentação',category:'Alimentação',scope:'pessoal',month:'2027-01',value:500}],
         saldos:[{id:'conta',name:'Conta do cotidiano',scope:'pessoal',value:3450,date:'2027-01-01',balanceType:'credor'}],
         movimentacoes:[
           {id:'m1',name:'Renda de janeiro',date:'2027-01-03',type:'receita',value:1500,status:'realizado',scope:'pessoal',bank:'saldos:conta'},
@@ -68,10 +69,10 @@ try {
         sessions:[{id:'estudo',day:'2027-01-07',kind:'novo',topic:'tema',minutes:95,questions:12,correct:9,wrong:3}],
         careerRecords:[{id:'carreira',name:'Curso de design editorial',type:'curso',state:'ativo',organization:'Ateliê fictício',date:'2027-01-05'}],
         books:[
-          {id:'livro1',name:'O mapa das pequenas coisas',author:'Marina Fictícia',kind:'livro',state:'leitura',pages:240,current:92},
+          {id:'livro1',name:'O mapa das pequenas coisas',author:'Marina Fictícia',kind:'livro',state:'leitura',pages:240,current:92,cover:'paisagem',rating:4.5},
           {id:'livro2',name:'Cadernos de inverno',author:'Clara Fictícia',kind:'livro',state:'leitura',pages:160,current:40},
         ],
-        dependentes:[{id:'m',name:'Mila Fictícia',relation:'Filha'},{id:'l',name:'Léo Fictício',relation:'Filho'}],
+        dependentes:[{id:'m',name:'Mila Fictícia',relation:'Filha',birthday:'2017-04-17'},{id:'l',name:'Léo Fictício',relation:'Filho'}],
         familia:[{id:'comp',name:'Aula de música',child:'dependentes:m',type:'extra',date:'2027-01-12',time:'16:00',status:'previsto'},
           {id:'memoria',name:'Passeio nas montanhas',child:'dependentes:l',type:'memoria',date:'2027-01-07',status:'realizado',photo:'documentos:paisagem'}],
         documentos:[{id:'paisagem',name:'Paisagem da viagem',person:'Família fictícia',category:'Memórias',date:'2027-01-07',...(image ? {image} : {})}],
@@ -122,6 +123,7 @@ try {
           img.alt === 'Foto vinculada a Quadro de paisagem' && img.naturalWidth > 0));
       }
       if (route === 'fitness') assert.equal(await page.locator('.training-week > li').count(),7);
+      if (owner === 'a' && image && route === 'biblioteca') await page.waitForFunction(() => [...document.images].some(img => img.alt.startsWith('Capa de ') && img.naturalWidth > 0));
       if (route === 'biblioteca') assert.equal(await page.locator('.reading-shelf > li').count(),owner === 'a' ? 2 : 0);
       await capture(name + '-' + state,target);
     }
