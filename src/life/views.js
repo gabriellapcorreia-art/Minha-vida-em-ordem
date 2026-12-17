@@ -389,10 +389,11 @@ export function lifeView(group) {
         invoices:datasets.faturas,cards:datasets.cartoes,banks:datasets.saldos,transfers:datasets.transferencias,billAdjustments:datasets.ajustescontas};
       const balance = el('p',null,'cash-value');
       const accountBalances = el('ul');
+      const balanceNote = el('small',null,'balance-note');
       const movements = el('p');
       const distribution = el('div',null,'finance-distribution');
       const amounts = el('div',null,'finance-amounts');
-      amounts.append(balance,movements,edit('Ver saldos por conta',accountBalances));
+      amounts.append(balance,balanceNote,movements,edit('Ver saldos por conta',accountBalances));
       const privacy = el('button',null,'quiet finance-eye');
       privacy.append(icon('olho'));
       privacy.setAttribute('aria-label','Ocultar valores do painel');
@@ -412,7 +413,8 @@ export function lifeView(group) {
         const { actual, expected, total } = cashProjection(financeData,month,scope);
         const cash = availableCash(financeData,ctx.today,scope,true);
         balance.textContent = cash.accounts ? currency(cash.amount) : 'Sem saldo informado';
-        if (cash.unlinked) balance.title = cash.unlinked + (cash.unlinked === 1 ? ' movimento sem conta cadastrada' : ' movimentos sem conta cadastrada');
+        balanceNote.hidden = !cash.unlinked;
+        balanceNote.textContent = cash.unlinked ? cash.unlinked + (cash.unlinked === 1 ? ' movimento sem conta cadastrada' : ' movimentos sem conta cadastrada') : '';
         accountBalances.replaceChildren(...cash.balances.map(row => el('li',row.name + ' · ' + currency(row.amount))));
         const paid = financeOccurrences(financeData,month + '-01',financeDay(month,31),scope)
           .filter(row => row.status === 'realizado');
