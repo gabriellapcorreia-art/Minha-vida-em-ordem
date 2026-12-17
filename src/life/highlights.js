@@ -101,7 +101,7 @@ export function lifeHighlight(group,data,today,ctx,canonical,openFamilyMember) {
     el('p',present(data.social).length ? 'Encontre suas datas especiais e memórias reunidas abaixo.' : 'Guarde uma data, uma história ou um próximo encontro.'));
   if (group === 'casa') return editorialCard('Meu lar, meu refúgio','casa',
     statTiles([['Ambientes',present(data.ambientes).length],['Tarefas previstas',present(data.tarefasdomesticas).filter(row => row.status === 'previsto').length]]));
-  if (group === 'desejos') return editorialCard('Minha wishlist','desejos',
+  if (group === 'desejos') return editorialCard('Minha lista de desejos','desejos',
     statTiles([['Desejados',data.desejos.filter(row => !row.archived && row.state === 'desejado').length],['Planejados',data.desejos.filter(row => !row.archived && row.state === 'planejado').length]]));
   return null;
 }

@@ -32,6 +32,7 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
     await page.getByRole('button', { name: 'Entrar' }).click();
   };
   assert.equal(await page.locator('#workspace').isVisible(), false);
+  await page.getByRole('link',{name:'Começar minha jornada',exact:true}).click();
   await login('a', 'inválida');
   await page.getByText('Não foi possível entrar.', { exact: false }).waitFor();
   await login('a', 'teste');

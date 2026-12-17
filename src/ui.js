@@ -10,6 +10,22 @@ export function el(tag, text, className) {
 export function form(markup, submit, action) {
   const node = el('form');
   node.innerHTML = markup;
+  for (const input of node.querySelectorAll('input[type=file]')) {
+    const shell = el('span',null,'file-picker');
+    const visible = el('span','Escolher arquivo','file-picker-action');
+    const selection = el('span','Nenhum arquivo selecionado','file-picker-value');
+    visible.setAttribute('aria-hidden','true');
+    selection.setAttribute('aria-hidden','true');
+    input.before(shell);
+    shell.append(input,visible,selection);
+    const refresh = () => {
+      const files = input.files;
+      selection.textContent = !files.length ? 'Nenhum arquivo selecionado' :
+        files.length === 1 ? files[0].name : files.length + ' arquivos selecionados';
+    };
+    input.addEventListener('change',refresh);
+    node.addEventListener('reset',() => queueMicrotask(refresh));
+  }
   const button = el('button', submit);
   node.append(button);
   node.addEventListener('submit', event => {

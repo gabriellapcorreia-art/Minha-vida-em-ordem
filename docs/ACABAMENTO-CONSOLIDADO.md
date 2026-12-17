@@ -61,3 +61,7 @@ O procedimento de ambiente privado e o roteiro físico continuam em [Homologaç�
 O cronograma de Autocuidado ganhou semana e mês navegáveis. Os dias exibem indicação de cuidados capilares e a seleção mostra tratamentos e produtos vinculados. O catálogo inclui categorias, quantidade, indicação de reposição e histórico derivado de ocorrências realizadas, sem criar outro registro de utilização. Conclusão e replanejamento continuam no fluxo existente que integra a Agenda e os Hábitos.
 
 O Diário agora abre com humor e escrita em destaque, título opcional e detalhes recolhidos. As entradas anteriores são reunidas por mês. Os registros continuam no mesmo acervo privado.
+
+A entrada instalada separa boas-vindas e login. Cadastro e recuperação continuam exclusivos da prévia descartável. O seletor de arquivo do app exibe rótulo e nome em português. A janela de arquivos e o formato visual do seletor nativo de datas dependem do navegador e entram no roteiro do Safari físico. Projetos ganhou filtros por etapa e a visão geral recolhe etapas vazias. A [proposta de retenção do acervo](RETENCAO-ACERVO-PRIVADO.md) registra inventário, recuperação, limites e exclusão autorizada, sem acionar remoções.
+
+Próxima retomada: aprofundar Finanças, Fitness, Estudos, Carreira, Aurora e os módulos secundários, com revisão por área em tela estreita e regressão dos vínculos. Permanecem o piloto visual e físico, o ensaio de e-mail e a configuração privada após autorização.

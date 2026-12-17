@@ -1198,3 +1198,18 @@ input[type=file]::file-selector-button {
 .diary-extra summary { cursor:pointer; color:var(--accent); padding:.5rem 0; }
 .diary-timeline > h3 { padding-inline-start:.75rem; margin-block:1rem .45rem; border-inline-start:2px solid var(--accent); }
 .diary-timeline > ul { padding-inline-start:.75rem; border-inline-start:1px solid var(--line); }
+
+.login.access-screen { grid-template-columns:minmax(0,1fr); max-width:29rem; }
+.login.access-screen .login-art { min-height:min(36rem,75svh); align-content:center; }
+.login.access-screen .login-content { min-height:21rem; }
+.login.access-screen #access-back { margin-bottom:.85rem; }
+.file-picker { position:relative; display:flex; align-items:center; gap:.5rem; min-height:2.75rem; min-width:0; color:var(--ink); }
+.file-picker input[type=file] { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.file-picker:focus-within { outline:2px solid var(--accent); outline-offset:2px; border-radius:.65rem; }
+.file-picker-action { padding:.45rem .6rem; border:1px solid var(--line); border-radius:.65rem; color:var(--accent); background:var(--soft); }
+.file-picker-value { min-width:0; overflow-wrap:anywhere; font-size:.8rem; color:var(--muted); }
+
+@media (prefers-reduced-motion:no-preference) {
+  .login.access-screen > :not([hidden]) { animation:access-appear .18s ease-out; }
+  @keyframes access-appear { from { opacity:0; transform:translateY(.3rem); } to { opacity:1; transform:none; } }
+}

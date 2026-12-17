@@ -764,6 +764,7 @@ async function verifyMobile(config, account, otherDevice, otherStore, stranger) 
       assert.equal(bytes.readUInt32BE(16),Number(icon.sizes.split('x')[0]));
     }
     assert.equal((await page.request.get(origin + '/src/deployment.js',{ignoreHTTPSErrors:true})).status(),404);
+    await page.getByRole('link',{name:'Começar minha jornada',exact:true}).click();
     await page.getByLabel('E-mail').fill(account.email);
     await page.getByLabel('Senha').fill(account.password);
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
@@ -1299,7 +1300,7 @@ async function verifyMobile(config, account, otherDevice, otherStore, stranger) 
     await reopened.goto(origin);
     await reopened.waitForFunction(async () => (await caches.keys()).includes('mvo-shell-offline-teste-2') &&
       !(await caches.keys()).includes('mvo-shell-offline-teste-1'));
-    await reopened.getByLabel('E-mail').waitFor();
+    await reopened.getByRole('link',{name:'Começar minha jornada',exact:true}).waitFor();
     console.log('Pacote HTTPS: manifesto, ícones, login, retomada de sessão e troca de versão do cache conferidos.');
 
 

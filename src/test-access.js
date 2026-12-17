@@ -13,15 +13,19 @@ export function testAccessPanel(auth, loginForm, say) {
   const controls = el('div',null,'test-access-links');
   const screen = el('div');
   const redirectTo = new URL(location.pathname,location.origin).href;
+  const loginHeading = loginForm.previousElementSibling;
   let mode;
 
   function show(next) {
     mode = next;
     loginForm.hidden = Boolean(mode);
+    loginHeading.hidden = Boolean(mode);
     controls.hidden = Boolean(mode);
     screen.replaceChildren();
+    loginForm.closest('section')?.setAttribute('aria-labelledby',mode ? 'test-access-heading' : 'access-heading');
     if (!mode) return;
     const title = el('h2',{signup:'Criar conta de teste',request:'Recuperar senha de teste',recover:'Escolher nova senha'}[mode]);
+    title.id = 'test-access-heading';
     const email = line('E-mail da conta','email','email','required autocomplete="email"');
     const password = line('Nova senha','password','password','required minlength="12" autocomplete="new-password"');
     const form = editor(mode === 'signup' ? email + password : mode === 'request' ? email : password,

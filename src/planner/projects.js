@@ -1,5 +1,5 @@
 import { editorialCard, statTiles, localDay } from '../life/highlights.js';
-import { actionCard } from '../ui.js';
+import { actionCard, periodSwitch } from '../ui.js';
 import { UserError } from '../errors.js';
 import { saveSyncedTask, taskTime } from './task-agenda.js';
 export { syncTaskEvent } from './task-agenda.js';
@@ -87,7 +87,18 @@ export async function projects(ctx) {
     ['Em execução',projects.filter(row => row.state === 'em_andamento').length],
     ['Ideias anotadas',projects.filter(row => row.state === 'ideia').length],
   ]));
+  const phases = Object.entries(projectStates).map(([key,label]) => {
+    const matching = projects.filter(row => row.state === key);
+    return {key,count:matching.length,panel:card(label,list(matching,'Nenhum projeto nesta etapa.',renderProject))};
+  });
+  const empty = el('p','Adicione o primeiro projeto para acompanhar suas ideias e próximos passos.','muted');
+  empty.hidden = projects.length > 0;
+  function show(state) {
+    for (const {key,count,panel} of phases) panel.hidden = state === 'todos' ? !count : key !== state;
+    empty.hidden = state !== 'todos' || projects.length > 0;
+  }
+  const filters = periodSwitch([['todos','Todas'],...Object.entries(projectStates)],'Etapas de projetos','todos',show);
+  show('todos');
   return [overview,actionCard('Novo projeto','Adicionar projeto',editor(projectFields, 'Criar projeto', { priority: 'normal' }, data => saveProject(data))),
-    ...Object.entries(projectStates).map(([key, label]) => card(label,
-      list(projects.filter(row => row.state === key), 'Nenhum projeto nesta etapa.', renderProject)))];
+    card('Etapas de projetos',filters.group,empty),...phases.map(({panel}) => panel)];
 }

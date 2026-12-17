@@ -25,15 +25,34 @@ function normalizeProfile(row) {
   return value;
 }
 
-export function mount(db, options = productDefaults, { plannerStorage, plannerRepository, onboarding = false, pushKey, testAccess = false } = {}) {
+export function mount(db, options = productDefaults, { plannerStorage, plannerRepository, onboarding = false, pushKey, testAccess = false, welcome = false } = {}) {
   const product = configureProduct(options);
   const byId = id => document.getElementById(id);
   const status = byId('status');
   const login = byId('login');
   const loginForm = byId('login-form');
-  login.querySelector('.button-link').onclick = event => {
+  const welcomeArt = login.querySelector('.login-art');
+  const welcomeAction = welcomeArt.querySelector('.button-link');
+  const accessContent = login.querySelector('.login-content');
+  const welcomeBack = byId('access-back');
+  function showWelcome(show) {
+    if (!welcome) return;
+    welcomeArt.hidden = !show;
+    accessContent.hidden = show;
+    welcomeBack.hidden = show;
+    login.classList.toggle('access-screen',true);
+    login.setAttribute('aria-labelledby',show ? 'login-title' : 'access-heading');
+  }
+  showWelcome(welcome);
+  welcomeAction.onclick = event => {
     event.preventDefault();
+    showWelcome(false);
     loginForm.elements.email.focus();
+  };
+  welcomeBack.onclick = () => {
+    access?.reset();
+    showWelcome(true);
+    welcomeAction.focus();
   };
   const workspace = byId('workspace');
   const account = byId('account');
@@ -363,11 +382,11 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       reset();
       requestedUserId = undefined;
       login.hidden = false;
-      if (access && nextId) access.recover(nextId);
+      if (access && nextId) { showWelcome(false); access.recover(nextId); }
       else setTimeout(() => void db.auth.signOut({scope:'local'}),0);
       return;
     }
-    if (_event === 'SIGNED_OUT') access?.reset();
+    if (_event === 'SIGNED_OUT') { access?.reset(); showWelcome(false); }
     if (_event === 'SIGNED_OUT' || userId && nextId !== userId) removeOfflineVault(localStorage);
     if (nextId) void revokeOfflineVaultForAccount(localStorage,nextId).catch(() => {});
     if (nextId && (nextId === userId || nextId === requestedUserId)) return;

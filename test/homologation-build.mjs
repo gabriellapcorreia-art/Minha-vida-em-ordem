@@ -64,7 +64,7 @@ import '/supabase.js';
 const backend = ${JSON.stringify(endpoint)};
 const db = globalThis.supabase.createClient(backend === '/backend' ? location.origin + backend : backend,
   ${JSON.stringify(anon)}, {auth:{detectSessionInUrl:false}});
-mount(db,undefined,{plannerRepository:supabaseRepository(db),onboarding:true,pushKey:${JSON.stringify(pushKey ?? null)}});
+mount(db,undefined,{plannerRepository:supabaseRepository(db),onboarding:true,welcome:true,pushKey:${JSON.stringify(pushKey ?? null)}});
 void registerPwa().catch(() => {});
 `);
   await emit('src/styles.css',await read('src/styles.css'));
