@@ -1,3 +1,4 @@
+import { routineCommand, prepareRoutine } from './routine-commands.js';
 import { normalizeSpokenMoney } from './spoken-money.js';
 import { renameCustomArea } from './custom-areas.js';
 import { datedSourceReminder } from './source-reminder.js';
@@ -29,6 +30,8 @@ const frequencies = { diariamente: 'diaria', semanalmente: 'semanal', mensalment
 
 export function parseOperation(text) {
   text = normalizeSpokenMoney(text);
+  const selection = routineCommand(text);
+  if (selection) return selection;
   const renameArea = /^renomear [áa]rea personalizada\s*:\s*([^|]+)\|\s*(.+)$/iu.exec(text);
   if (renameArea) return {type:'rename-custom-area',name:renameArea[1].trim(),replacement:renameArea[2].trim()};
   const celebration = /^celebrar di[áa]rio no pote\s*:\s*(.+)$/iu.exec(text);
@@ -103,12 +106,14 @@ function moduleEnabled(ctx, route) {
 }
 
 export async function prepareBatch(ctx, input) {
+  const careAndReading = /^j[áa] fiz (?:meu|minha) (.{1,120}?) e (li .+? p[áa]ginas?)[.!]?$/iu.exec(input.trim());
+  if (careAndReading) input = 'concluir autocuidado: ' + careAndReading[1] + '; ' + careAndReading[2] + ' hoje';
   const parts = input.split(/\s*;\s*|\n+/).map(part => part.trim()).filter(Boolean);
   if (!parts.length || parts.length > 8) throw new UserError('Envie de 1 a 8 operações separadas por ponto e vírgula.');
   if (new Set(parts.map(normalize)).size !== parts.length) throw new UserError('Há comandos repetidos na mesma mensagem.');
   const specs = parts.map(part => {
     const parsed = parseOperation(part);
-    if (['daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel','care-today','fitness-report','house-complete','care-edit','care-replan','finish-care','wish-forecast','wish-shopping','product-restock','document-reminder','diary-celebration','rename-custom-area'].includes(parsed?.type)) return parsed;
+    if (['routine-selection','routine-read','daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel','care-today','fitness-report','house-complete','care-edit','care-replan','finish-care','wish-forecast','wish-shopping','product-restock','document-reminder','diary-celebration','rename-custom-area'].includes(parsed?.type)) return parsed;
     const action = ctx.planner.canCommitMixed && legacyCommand(part, ctx.today);
     return action ? { type: 'legacy', action } : parsed;
   });
@@ -116,6 +121,10 @@ export async function prepareBatch(ctx, input) {
   const plan = { id: uuid(), requiresConfirmation: false, steps: [], changes: [], legacy: [] };
   for (const action of specs) {
     switch (action.type) {
+      case 'routine-selection':
+      case 'routine-read':
+        await prepareRoutine(ctx,action,plan);
+        break;
       case 'rename-custom-area': {
         const areas = (await ctx.planner.list('customAreas')).filter(row => normalize(row.name) === normalize(action.name));
         if (areas.length !== 1) throw new UserError('Identifique uma única área personalizada.');

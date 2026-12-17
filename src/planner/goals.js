@@ -1,3 +1,4 @@
+import { celebrateCompleted } from './achievement-commands.js';
 import { deadlineDescription, deadlineFields, deadlineOptions } from './deadline-options.js';
 import { attachmentField, newPrivateDocument } from './private-attachments.js';
 import { lifeFields } from '../life/operations.js';
@@ -174,6 +175,7 @@ export async function goals(ctx) {
           draw(data.start, data.end);
         }), history);
     }
+    node.append(...celebrateCompleted(ctx,'goals',row));
     return node;
   }))];
 }

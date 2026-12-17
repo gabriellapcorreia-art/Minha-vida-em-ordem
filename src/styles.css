@@ -1259,3 +1259,13 @@ input[type=file]::file-selector-button {
 .weekly-review .life-stats > div { min-width:0; }
 .weekly-review .life-compact-timeline > li { display:flex; flex-direction:column; gap:.14rem; }
 .weekly-review .life-compact-timeline a { display:flex; align-items:center; min-height:44px; overflow-wrap:anywhere; }
+
+.routine-choices { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.38rem; }
+.routine-choices .routine-choice { display:grid; justify-items:start; align-content:start; min-width:0; gap:.27rem; text-align:start; border:1px solid var(--line); border-radius:.8rem; padding:.65rem .42rem; min-height:5.3rem; background:var(--paper); }
+.routine-choices .routine-choice[aria-pressed=true] { background:var(--soft); border-color:var(--accent); }
+.routine-choice svg,.weekly-highlights svg { width:1.25rem; height:1.25rem; color:var(--accent); }
+.routine-choice small,.weekly-highlights small { color:var(--muted); display:block; }
+.routine-choice strong { font-size:.79rem; }
+.routine-choice small { font-size:.7rem; }
+.weekly-highlights { padding:0; margin:.6rem 0; list-style:none; }
+.weekly-highlights > li { display:grid; grid-template-columns:1.65rem minmax(0,1fr); gap:.3rem; padding:.45rem 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }

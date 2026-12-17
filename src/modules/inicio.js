@@ -1,3 +1,4 @@
+import { chooseRoutine, routineState } from '../planner/routine-versions.js';
 import { habitSummary } from '../planner/evolution.js';
 import { materializeAgenda } from '../planner/agenda-rules.js';
 import { habitReminderOccurs } from '../planner/habit-reminders.js';
@@ -99,7 +100,7 @@ export async function home(ctx) {
       ? seriesReminderOccurrences(row, events, today, zone) : [row]).filter(row => {
       if (row.source?.startsWith('habito:')) {
         const habit = habits.find(item => 'habito:' + item.id === row.source);
-        if (!habit || !habitReminderOccurs(row, habit, today, zone)) return false;
+        if (!habit || !habitReminderOccurs(row,habit,today,zone,date => routineState(chooseRoutine(rituals,date,today),'habit:' + habit.id) === 'dispensado')) return false;
       }
       if (!/^(tratamentos|atendimentos):/.test(row.source)) return reminderPending(agendaReminder(row, events, zone), today, reminderMarks);
       const source = medical.get(row.source);

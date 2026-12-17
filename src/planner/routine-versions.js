@@ -1,5 +1,7 @@
+import { run } from '../ui.js';
+import { icon } from '../icons.js';
 import { UserError } from '../errors.js';
-import { card, editor, editForm, line, select, area } from './fields.js';
+import { card, el, editForm, select, area } from './fields.js';
 
 export const routineVersions = { minima:'Mínima',habitual:'Habitual',completa:'Completa' };
 const dayTypes = { util:'Dias úteis',fim:'Finais de semana',feriado:'Feriados cadastrados' };
@@ -10,7 +12,7 @@ const validDay = day => /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.
 export function chooseRoutine(rows,date,today) {
   const saved = rows.find(row => row.date === date)?.adaptableRoutine;
   if (validVersion(saved?.version)) return saved;
-  if (date !== today) return {version:'completa',excluded:[]};
+  if (date < today) return {version:'completa',excluded:[]};
   const settings = rows.find(row => row.kind === 'rotina-adaptavel')?.settings;
   const weekday = new Date(date + 'T12:00Z').getUTCDay();
   const kind = settings?.holidays?.includes(date) ? 'feriado' : [0,6].includes(weekday) ? 'fim' : 'util';
@@ -32,12 +34,23 @@ export function routineVersionsView(ctx, rows, activities) {
   const settingsRow = rows.find(row => row.kind === 'rotina-adaptavel');
   const settings = settingsRow?.settings ?? {defaults:{},activities:{},holidays:[]};
   const current = chooseRoutine(rows,ctx.date,ctx.today);
-  const versionForm = editor(select('Versão deste dia','version',routineVersions),'Usar versão',{version:current.version},async data => {
-    if (!validVersion(data.version)) throw new UserError('Escolha uma versão da rotina.');
-    const fresh = (await ctx.planner.list('rituais')).find(row => row.kind === 'rotina-adaptavel')?.settings;
-    await ctx.planner.saveDay(ctx.date,{adaptableRoutine:routineSnapshot(fresh,data.version)});
-    await ctx.saved('Versão do dia atualizada. Os registros anteriores foram preservados.');
-  });
+  const versionForm = el('div',null,'routine-choices');
+  versionForm.setAttribute('role','group');
+  versionForm.setAttribute('aria-label','Versão desta rotina');
+  const visual = {minima:['habitos','Só o essencial'],habitual:['checklists','Meu ritmo de sempre'],completa:['metas','Com espaço para mais']};
+  for (const [version,label] of Object.entries(routineVersions)) {
+    const button = el('button',null,'quiet routine-choice');
+    button.type = 'button';
+    button.setAttribute('aria-label',label);
+    button.setAttribute('aria-pressed',String(version === current.version));
+    button.append(icon(visual[version][0]),el('strong',label),el('small',visual[version][1]));
+    button.onclick = () => run(button,async () => {
+      const fresh = (await ctx.planner.list('rituais')).find(row => row.kind === 'rotina-adaptavel')?.settings;
+      await ctx.planner.saveDay(ctx.date,{adaptableRoutine:routineSnapshot(fresh,version)});
+      await ctx.saved('Versão do dia atualizada. Os registros anteriores foram preservados.');
+    });
+    versionForm.append(button);
+  }
   const preferences = Object.entries(dayTypes).map(([key,label]) => select(label,key,routineVersions)).join('') +
     area('Feriados a considerar (AAAA-MM-DD, uma data por linha)','holidays');
   const save = async next => {
@@ -66,7 +79,7 @@ export function routineVersionsView(ctx, rows, activities) {
     reference.onchange = draw;
     draw();
   }
-  return card('Versão da rotina',versionForm,
+  return card('Versão da rotina',el('p','Ativa: ' + routineVersions[current.version],'muted'),versionForm,
     editForm('Preferências para cada tipo de dia',preferences,'Salvar preferências da rotina',
       {...Object.fromEntries(Object.keys(dayTypes).map(key => [key,settings.defaults[key] ?? 'completa'])),
         holidays:settings.holidays.join('\n')},async data => {

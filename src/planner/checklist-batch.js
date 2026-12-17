@@ -1,3 +1,4 @@
+import { chooseRoutine, routineState } from './routine-versions.js';
 import { habitScheduled } from './habit-schedule.js';
 import { dayInZone, normalize } from '../domain.js';
 import { UserError } from '../errors.js';
@@ -13,6 +14,8 @@ export async function prepareChecklistBatch(ctx, plan, { list, items = [], marks
     scoped('habitos') && (habitsOnly || items.some(row => row.kind === 'habit')) ? ctx.store.list('habitos_registros') : [],
     scoped('agenda') && items.some(row => row.kind === 'event') ? ctx.store.list('agenda') : [],
   ]);
+  const routines = await ctx.planner.list('rituais');
+  const selected = plan.routineSelections?.get(day) ?? chooseRoutine(routines,day,day);
   const habitItems = habitsOnly ? habits.map(row => ({ kind: 'habit', reference: row.id })) : items;
   const candidates = [];
   const seen = new Set();
@@ -37,6 +40,7 @@ export async function prepareChecklistBatch(ctx, plan, { list, items = [], marks
   if (target && !exclusions.length) exclusions = candidates.filter(row => normalize(row.name) === target.replace(/^(a|o|as|os) /, ''));
   if (except && exclusions.length !== 1) throw new UserError('Identifique uma única exceção entre os itens elegíveis. Nada foi gravado.');
   const open = candidates.filter(row => !exclusions.includes(row) && !row.mark?.done &&
+    (row.event || routineState(selected,row.item.kind + ':' + (row.item.reference ?? row.item.id),row.record?.status) !== 'dispensado') &&
     row.record?.status !== 'concluido' && row.event?.status !== 'concluido');
   if (open.some(row => row.habit || row.event) && !ctx.planner.canCommitMixed) {
     throw new UserError('Use a prévia autenticada para concluir itens vinculados no mesmo lote.');
@@ -61,6 +65,6 @@ export async function prepareChecklistBatch(ctx, plan, { list, items = [], marks
   }
   if (list && open.length) plan.checks.push({ kind: 'checklists', before: list });
   if (!open.length) (plan.reads ??= []).push('Nenhum item elegível em aberto.');
-  plan.steps.push('Concluir ' + open.length + ' item(ns)' + (list ? ' · ' + list.name : ' · hábitos') + (except ? ' · exceto ' + except : ''));
+  plan.steps.push('Concluir ' + open.length + (open.length === 1 ? ' item' : ' itens') + (list ? ' · ' + list.name : ' · hábitos') + (except ? ' · exceto ' + except : ''));
   if (list) plan.checklistContext = list.name;
 }

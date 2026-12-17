@@ -81,12 +81,12 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await versions.getByLabel('Incluir na versão mínima',{exact:true}).uncheck();
   await click('Salvar versões da atividade',versions);
   await page.getByText('Preferências da rotina salvas.',{exact:true}).waitFor();
-  await versions.locator('select[name=version]').selectOption('minima');
-  await click('Usar versão',versions);
+  await click('Mínima',versions);
   await page.getByText('Versão do dia atualizada.',{exact:false}).waitFor();
   assert.equal(await field('Alongamento',page.locator('.ritual-periods')).isChecked(),true);
   assert.equal(await page.getByRole('checkbox',{name:/^Rotina na agenda/}).isChecked(),true);
   if (process.env.MVO_ROTINA_CAPTURE) {
+    await page.locator('html').evaluate(node => { node.dataset.palette = 'rose'; node.dataset.theme = 'claro'; });
     await versions.scrollIntoViewIfNeeded();
     await page.screenshot({path:process.env.MVO_ROTINA_CAPTURE,animations:'disabled'});
   }

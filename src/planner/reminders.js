@@ -1,3 +1,4 @@
+import { chooseRoutine, routineState } from './routine-versions.js';
 import { datedSourceReminder, dueSource } from './source-reminder.js';
 import { materializeAgenda, recentAgendaRules } from './agenda-rules.js';
 import { habitReminderOccurs } from './habit-reminders.js';
@@ -41,6 +42,7 @@ export async function reminders(ctx) {
     }
   }
   const habits = ctx.enabledModules.includes('habitos') ? await ctx.store.list('habitos') : [];
+  const rituals = await planner.list('rituais');
   const choices = new Map([...origins].map(([key, row]) => [key, row.name]));
   const fields = line('Título do lembrete', 'name', 'text', 'required maxlength="150"') +
     select('Registro de origem', 'source', choices, 'Lembrete independente') +
@@ -51,7 +53,7 @@ export async function reminders(ctx) {
     if (dueSource(row.source)) return datedSourceReminder(row,origins.get(row.source),today);
     if (row.source?.startsWith('habito:')) {
       const habit = habits.find(item => 'habito:' + item.id === row.source);
-      return { ...row, archived: !habit || !habitReminderOccurs(row, habit, today, ctx.zone) };
+      return { ...row, archived: !habit || !habitReminderOccurs(row,habit,today,ctx.zone,date => routineState(chooseRoutine(rituals,date,today),'habit:' + habit.id) === 'dispensado') };
     }
     if (row.source?.startsWith('agenda:')) return agendaReminder(row, agenda, ctx.zone);
     if (!/^(atendimentos|tratamentos):/.test(row.source)) return row;

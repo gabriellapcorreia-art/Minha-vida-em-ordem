@@ -1,7 +1,10 @@
+import { editForm } from './fields.js';
 import { UserError } from '../errors.js';
 import { normalize } from '../domain.js';
 
 export function achievementCommand(text) {
+  const completed = /^celebrar\s+(meta|projeto)\s*:\s*(.+)$/iu.exec(text);
+  if (completed) return {type:'achievement',verb:'celebrar',parts:[completed[2].trim(),normalize(completed[1])]};
   const match = /^(registrar|corrigir|arquivar|reativar|consultar|vincular)\s+conquista\s*:\s*(.+)$/iu.exec(text);
   if (match) return { type: 'achievement', verb: normalize(match[1]), parts: match[2].split('|').map(item => item.trim()) };
   return null;
@@ -40,6 +43,28 @@ export async function prepareAchievement(ctx, action, plan) {
   }
   if (!ctx.planner.canCommitMixed) throw new UserError('Use a prévia autenticada para registrar conquistas pela Aurora.');
   if (!title || title.length > 150) throw new UserError('Informe um título válido.');
+  if (action.verb === 'celebrar') {
+    const kind = value === 'meta' ? 'goals' : 'projects';
+    const route = value === 'meta' ? 'metas' : 'projetos';
+    if (!ctx.enabledModules.includes(route)) throw new UserError('Ative a área que contém o registro original.');
+    const eligible = (await ctx.planner.list(kind)).filter(row =>
+      row.state === (kind === 'goals' ? 'concluida' : 'concluido') && normalize(row.name) === normalize(title));
+    if (eligible.length !== 1) throw new UserError('Identifique uma única meta ou projeto concluído.');
+    const [source] = eligible;
+    if (wins.some(row => row.id === source.id || row.vinculo_tipo === kind && row.vinculo_id === source.id)) {
+      (plan.reads ??= []).push('Já existe uma conquista vinculada a esse registro.');
+      return;
+    }
+    (plan.checks ??= []).push({kind,before:source});
+    plan.legacy.push({table:'conquistas',id:source.id,before:null,fields:{
+      titulo:source.name, categoria:value === 'meta' ? 'Meta' : 'Projeto',
+      data_conquista:source.completedDay && source.completedDay <= ctx.today ? source.completedDay : ctx.today,
+      vinculo_tipo:kind,vinculo_id:source.id,
+    }});
+    plan.requiresConfirmation = true;
+    plan.steps.push('Guardar no Pote a conclusão de ' + source.name);
+    return;
+  }
   const candidates = wins.filter(row => normalize(row.titulo) === normalize(title));
   let before = null;
   let fields;
@@ -70,4 +95,16 @@ export async function prepareAchievement(ctx, action, plan) {
     action: 'achievement_' + action.verb, target: id, date: new Date().toISOString(), effective: ctx.today,
   } });
   plan.steps.push(action.verb + ' conquista · ' + title);
+}
+
+
+export function celebrateCompleted(ctx,kind,row) {
+  if (!ctx.enabledModules.includes('conquistas') || !ctx.planner.canCommitMixed ||
+      row.state !== (kind === 'goals' ? 'concluida' : 'concluido')) return [];
+  return [editForm('Celebrar no Pote','','Confirmar conquista',{},async () => {
+    const plan = {changes:[],legacy:[],steps:[]};
+    await prepareAchievement(ctx,{verb:'celebrar',parts:[row.name,kind === 'goals' ? 'meta' : 'projeto']},plan);
+    if (plan.legacy.length) await ctx.planner.commitAurora(crypto.randomUUID(),plan.changes,plan.legacy,plan.checks);
+    await ctx.saved(plan.legacy.length ? 'Conquista guardada no Pote.' : plan.reads[0]);
+  })];
 }

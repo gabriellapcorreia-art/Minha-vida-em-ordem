@@ -8,14 +8,14 @@ const key = id => 'habito:' + id;
 const validTime = /^([01]\d|2[0-3]):[0-5]\d$/;
 const offset = (day, count) => new Date(Date.parse(day) + count * 86400000).toISOString().slice(0, 10);
 
-export function habitReminderOccurs(row, habit, day, zone) {
-  if (row.archived || day < row.date || row.habitMode === 'desligado' || habit.lembrete === false || !habitScheduled(habit, day, zone)) return false;
+export function habitReminderOccurs(row, habit, day, zone, waived = () => false) {
+  if (row.archived || day < row.date || row.habitMode === 'desligado' || habit.lembrete === false || waived(day) || !habitScheduled(habit, day, zone)) return false;
   if (row.habitMode === 'programados') return true;
   if (row.habitMode !== 'semanal') return false;
   const preceding = (new Date(day + 'T00:00Z').getUTCDay() + 6) % 7;
   for (let index = 1; index <= preceding; index++) {
     const earlier = offset(day, -index);
-    if (earlier >= row.date && habitScheduled(habit, earlier, zone)) return false;
+    if (earlier >= row.date && !waived(earlier) && habitScheduled(habit, earlier, zone)) return false;
   }
   return true;
 }

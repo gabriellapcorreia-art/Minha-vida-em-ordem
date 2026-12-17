@@ -255,3 +255,27 @@ test('backup aceita versões e reflexões válidas sem aceitar propriedades inte
   assert.throws(() => readBackup(encode([{...day,adaptableRoutine:{version:'minima',excluded:['incorreto']}}]),owner,kinds));
   assert.throws(() => readBackup(encode([settings,day]),'conta-diferente',kinds));
 });
+
+test('Aurora troca a versão hoje e amanhã, consulta pendências e não ignora a Agenda',async () => {
+  const {prepareBatch,executeBatch} = await import('../src/planner/aurora-executor.js');
+  const {createPlanner} = await import('../src/planner/store.js');
+  const storage = new Map();
+  const planner = createPlanner({getItem:key => storage.get(key),setItem:(key,val) => storage.set(key,val)},async () => 'ficticia');
+  const today = '2027-01-05';
+  const store = {list:async kind => kind === 'habitos' ? [{id:'h',nome:'Exercício fictício'}] :
+    kind === 'agenda' ? [{id:'a',titulo:'Consulta fictícia',inicio:today + 'T18:00:00Z',status:'agendado'}] : []};
+  const ctx = {planner,today,zone:'America/Sao_Paulo',store,enabledModules:['checklists','habitos','agenda']};
+  await planner.save('rituais',{kind:'rotina-adaptavel',settings:{defaults:{},holidays:[],activities:{'habit:h':['completa']}}});
+  for (const text of ['Hoje quero fazer apenas minha rotina mínima.','Amanhã quero seguir minha rotina completa.']) {
+    await executeBatch(planner,await prepareBatch(ctx,text));
+  }
+  const rows = await planner.list('rituais');
+  assert.equal(rows.find(row => row.date === today).adaptableRoutine.version,'minima');
+  assert.equal(rows.find(row => row.date === '2027-01-06').adaptableRoutine.version,'completa');
+  const query = await prepareBatch(ctx,'O que ainda preciso fazer hoje?');
+  assert.match(query.reads.join(' '),/Consulta fictícia/);
+  assert.doesNotMatch(query.reads.join(' '),/Exercício fictício/);
+  const preview = await prepareBatch(ctx,'Hoje não consegui fazer tudo. Reorganize minhas pendências.');
+  assert.equal(preview.changes.length,0);
+  assert.match(preview.reads.join(' '),/preservados/);
+});

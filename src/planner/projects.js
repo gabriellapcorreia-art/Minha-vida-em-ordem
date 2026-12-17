@@ -1,3 +1,4 @@
+import { celebrateCompleted } from './achievement-commands.js';
 import { deadlineDescription, deadlineFields, deadlineOptions } from './deadline-options.js';
 import { editorialCard, statTiles, localDay } from '../life/highlights.js';
 import { actionCard, periodSwitch } from '../ui.js';
@@ -98,6 +99,7 @@ export async function projects(ctx) {
       if (task.agendaPending) li.append(el('p', 'Sincronização pendente.', 'muted'));
       return li;
     }), editForm('Nova tarefa', taskFields(), 'Adicionar tarefa', { priority: 'normal' }, (data, form) => saveTask(data, undefined, form)));
+    node.append(...celebrateCompleted(ctx,'projects',project));
     return node;
   }
   const overview = editorialCard('Minhas ideias ganham vida','projetos',statTiles([

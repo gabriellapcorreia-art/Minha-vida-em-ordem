@@ -1,5 +1,5 @@
 import { chooseRoutine, routineState } from './routine-versions.js';
-import { periodSwitch } from '../ui.js';
+import { edit, periodSwitch } from '../ui.js';
 import { icon } from '../icons.js';
 import { jarIllustration } from '../modules/conquistas.js';
 import { habitScheduled } from './habit-schedule.js';
@@ -259,10 +259,26 @@ export async function evolution(ctx) {
         ...(workouts ? [['Dias com treino',productivity.trainingDays]] : []),
       ];
       const overview = card('Minha revisão semanal',el('p',localDay(start) + ' a ' + localDay(today),'muted'),
-        ...(tabs.length ? [statTiles(tabs)] : []),
+        ...(tabs.length ? [edit('Ver indicadores por área',statTiles(tabs))] : []),
         ...(ctx.enabledModules.includes('habitos') ? [el('p',habit.nao_concluido + ' não realizados · ' +
           habit.nao_programado + ' não programados · ' + habit.nao_registrado + ' sem registro' +
           (habit.dispensado ? ' · ' + habit.dispensado + ' dispensados pela rotina' : ''),'muted')] : []));
+      const highlights = el('ul',null,'weekly-highlights');
+      const highlight = (symbol,label,detail) => {
+        const item = el('li');
+        item.append(icon(symbol),el('div'));
+        item.lastElementChild.append(el('strong',label),el('small',detail));
+        highlights.append(item);
+      };
+      if (ctx.enabledModules.includes('conquistas')) {
+        const recordedWins = [...grat].sort((a,b) => b.data_conquista.localeCompare(a.data_conquista));
+        const recent = recordedWins[0];
+        highlight('conquista',recent?.titulo ?? 'Conquistas',recent ? localDay(recent.data_conquista) + ' · No seu pote' : 'Sem conquista registrada na semana');
+      }
+      if (ctx.enabledModules.includes('habitos')) highlight('habitos','Hábitos realizados',
+        countText(habit.concluido,'realizado','realizados') + ' na semana');
+      if (ctx.enabledModules.includes('estudos') && productivity.sessions) highlight('estudos','Tempo dedicado aos estudos',productivity.minutes + ' min registrados');
+      if (highlights.childElementCount) overview.insertBefore(highlights,overview.querySelector('details') ?? null);
       const reflection = rituals.find(row => row.date === start)?.weeklyReflection;
       overview.append(editForm('Minha reflexão da semana',area('O que quero lembrar?','reflection') +
         area('O que quero priorizar na próxima semana?','next'),'Guardar reflexão',reflection ?? {},async data => {
