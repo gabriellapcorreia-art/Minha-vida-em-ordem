@@ -106,10 +106,18 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await page.getByText('Adicionar meta',{exact:true}).click();
   await field('Nome da meta').fill('Entregar feira');
   await field('Mostrar no mural dos sonhos').check();
+  await field('Enviar foto PNG ou JPEG (até 256 KB)').setInputFiles({
+    name:'mural.png',mimeType:'image/png',
+    buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jQMcAAAAASUVORK5CYII=', 'base64'),
+  });
   await page.getByLabel('Cálculo').selectOption('projetos');
   await page.getByLabel('Projetos vinculados').selectOption({ label: 'Projeto Feira' });
   await click('Criar meta');
   await box('Meu mural dos sonhos').getByText('Entregar feira',{exact:true}).waitFor();
+  const mural = box('Meu mural dos sonhos');
+  await mural.locator('img[src^="data:image/png"]').waitFor();
+  await mural.getByRole('link',{name:'Entregar feira',exact:true}).click();
+  assert.match(await page.locator(':focus').getAttribute('id'),/^goal-detail-/);
   await box('Entregar feira').getByText(/0 de 1 tarefas/).waitFor();
   await nav('projetos', 'Novo projeto');
   await box('Reservar espaço').getByText('Editar tarefa', { exact: true }).click();

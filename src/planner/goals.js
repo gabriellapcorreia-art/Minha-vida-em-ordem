@@ -38,7 +38,8 @@ export async function goals(ctx) {
     planner.list('goals'), planner.list('progress'), planner.list('projects'), planner.list('tasks'),
     fromStore(ctx, 'habitos', 'habitos'), fromStore(ctx, 'habitos_registros', 'habitos'), ctx.enabledModules.includes('fitness') ? planner.list('treinos') : undefined,
   ]);
-  const documents = ctx.enabledModules.includes('documentos')
+  const canChoosePhoto = ctx.moduleCatalog.has('documentos');
+  const documents = canChoosePhoto
     ? (await planner.list('documentos')).filter(row => !row.archived && (row.image || /[.](jpg|png)$/i.test(row.attachment ?? ''))) : [];
   const covers = new Map(documents.map(row => [row.id,row]));
   const activeHabits = options(habits, 'nome');
@@ -46,7 +47,6 @@ export async function goals(ctx) {
     mode === 'projetos' ? ctx.enabledModules.includes('projetos') :
       mode === 'habitos' ? ctx.enabledModules.includes('habitos') : mode === 'treinos' ? ctx.enabledModules.includes('fitness') : true));
   const horizons = { livre: 'Sem período fixo', mensal: 'Mensal', trimestral: 'Trimestral', anual: 'Anual' };
-  const canChoosePhoto = ctx.enabledModules.includes('documentos');
   const photoFields = item => {
     if (!canChoosePhoto) return '';
     const choices = options(documents);

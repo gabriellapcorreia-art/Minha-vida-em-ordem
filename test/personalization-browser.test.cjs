@@ -146,6 +146,11 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
   await button('Abrir espaço de Dependente fictício dois').click();
   assert.equal(await button('Dependente fictício dois',spaces).getAttribute('aria-pressed'),'true');
   await routine.waitFor();
+  const individual = family.getByRole('group',{name:'Áreas de Dependente fictício dois'});
+  await button('Conquistas',individual).click();
+  assert.equal(await routine.isVisible(),false);
+  await button('Visão geral',individual).click();
+  await routine.waitFor();
   await accountAction(page,'Sair');
 
   await login('c');
