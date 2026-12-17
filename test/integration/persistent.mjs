@@ -736,6 +736,16 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const ritualSnapshot = JSON.stringify(await p1.exportBackup());
   assert.equal((await p2.restoreBackup(ritualSnapshot)).added,0);
   console.log('Versão da rotina e reflexão persistem em duas sessões, com isolamento e restauração idempotente.');
+  const origin = await p1.save('projects',{name:'Projeto fictício para celebrar',state:'concluido',completedDay:today});
+  const celebrationCtx = {planner:p1,store:core,today,zone:'America/Sao_Paulo',enabledModules:['projetos','conquistas']};
+  const celebration = await prepareBatch(celebrationCtx,'Celebrar projeto: Projeto fictício para celebrar');
+  assert.equal(celebration.requiresConfirmation,true);
+  assert.equal((await core.list('conquistas')).some(row => row.vinculo_id === origin.id),false);
+  await executeBatch(p1,celebration,true);
+  assert.equal((await otherStore.list('conquistas')).filter(row => row.vinculo_id === origin.id && row.vinculo_tipo === 'projects').length,1);
+  const replayCelebration = await prepareBatch(celebrationCtx,'Celebrar projeto: Projeto fictício para celebrar');
+  assert.equal(replayCelebration.legacy.length,0);
+
 
   console.log('Persistência, sessões, backup com foto, monitor sem app e prévia autenticada verificados.');
 }

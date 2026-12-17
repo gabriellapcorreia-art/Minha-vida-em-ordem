@@ -1,3 +1,4 @@
+import { conditionalDeadline } from './deadline-options.js';
 import { chooseRoutine, routineState } from './routine-versions.js';
 import { edit, periodSwitch } from '../ui.js';
 import { icon } from '../icons.js';
@@ -237,8 +238,10 @@ export async function evolution(ctx) {
         ...(ctx.enabledModules.includes('projetos') ? tasks.filter(row => ['aberta','em_andamento'].includes(row.state) && inNextWeek(row.deadline))
           .filter(row => !activeAgenda.some(event => event.id === row.id && inNextWeek(dateOf(event))))
           .map(row => ({title:row.name,day:row.deadline,type:'Tarefa',route:'projetos'})) : []),
-        ...(ctx.enabledModules.includes('metas') ? goals.filter(row => row.state === 'ativa' && inNextWeek(row.deadline))
-          .map(row => ({title:row.name,day:row.deadline,type:'Meta',route:'metas'})) : []),
+        ...(ctx.enabledModules.includes('metas') ? goals.filter(row => row.state === 'ativa')
+          .map(row => ({title:row.name,day:conditionalDeadline(row,tasks).date,type:'Meta',route:'metas'})).filter(row => inNextWeek(row.day)) : []),
+        ...(ctx.enabledModules.includes('projetos') ? projects.filter(row => row.state === 'em_andamento' && row.deadlineKind === 'condicional')
+          .map(row => ({title:row.name,day:conditionalDeadline(row,tasks).date,type:'Projeto',route:'projetos'})).filter(row => inNextWeek(row.day)) : []),
       ].sort((a,b) => a.day.localeCompare(b.day));
       const currentEvents = activeAgenda.filter(row => within(dateOf(row)));
       const wallet = bundles.find(([name]) => name === 'Central financeira')?.[1] ?? [];

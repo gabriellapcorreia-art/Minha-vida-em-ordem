@@ -1,3 +1,4 @@
+import { conditionalDeadline } from './deadline-options.js';
 import { routineCommand, prepareRoutine } from './routine-commands.js';
 import { normalizeSpokenMoney } from './spoken-money.js';
 import { renameCustomArea } from './custom-areas.js';
@@ -30,6 +31,7 @@ const frequencies = { diariamente: 'diaria', semanalmente: 'semanal', mensalment
 
 export function parseOperation(text) {
   text = normalizeSpokenMoney(text);
+  if (/^quais projetos (?:estao )?aguardando (?:condicoes|condicao)[?!.]?$/.test(normalize(text))) return {type:'waiting-projects'};
   const selection = routineCommand(text);
   if (selection) return selection;
   const renameArea = /^renomear [áa]rea personalizada\s*:\s*([^|]+)\|\s*(.+)$/iu.exec(text);
@@ -121,6 +123,15 @@ export async function prepareBatch(ctx, input) {
   const plan = { id: uuid(), requiresConfirmation: false, steps: [], changes: [], legacy: [] };
   for (const action of specs) {
     switch (action.type) {
+      case 'waiting-projects': {
+        moduleEnabled(ctx,'projetos');
+        const [projects,tasks] = await Promise.all([ctx.planner.list('projects'),ctx.planner.list('tasks')]);
+        const waiting = projects.filter(row => !['concluido','arquivado'].includes(row.state) && conditionalDeadline(row,tasks).waiting);
+        (plan.reads ??= []).push(waiting.length ? waiting.slice(0,8).map(row => row.name + ' · ' +
+          (conditionalDeadline(row,tasks).trigger || row.deadlineCondition || 'Condição ainda não confirmada')).join('\n') :
+          'Não há projetos com condições pendentes registradas.');
+        break;
+      }
       case 'routine-selection':
       case 'routine-read':
         await prepareRoutine(ctx,action,plan);

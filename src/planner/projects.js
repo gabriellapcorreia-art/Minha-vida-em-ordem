@@ -1,5 +1,6 @@
+import { periodStart } from './evolution.js';
 import { celebrateCompleted } from './achievement-commands.js';
-import { deadlineDescription, deadlineFields, deadlineOptions } from './deadline-options.js';
+import { deadlineDescription, deadlineFields, deadlineOptions, validateDeadlineTrigger } from './deadline-options.js';
 import { editorialCard, statTiles, localDay } from '../life/highlights.js';
 import { actionCard, periodSwitch } from '../ui.js';
 import { UserError } from '../errors.js';
@@ -32,14 +33,15 @@ export async function projects(ctx) {
         fields:{id,kind:'estrategia-projetos',limit:number(data.limit,{min:1,max:30,integer:true}),focus:data.focus}}]);
       await saved('Preferência estratégica salva.');
     });
-  const projectFields = line('Nome do projeto', 'name', 'text', 'required maxlength="150"') + area('Descrição', 'description') +
+  const projectFields = (row = {}) => line('Nome do projeto', 'name', 'text', 'required maxlength="150"') + area('Descrição', 'description') +
     select('Etapa', 'state', projectStates) + select('Prioridade', 'priority', priorities) +
-    line('Responsável (apelido)', 'owner', 'text', 'maxlength="80"') + line('Prazo do projeto', 'deadline', 'date') + deadlineOptions() +
+    line('Responsável (apelido)', 'owner', 'text', 'maxlength="80"') + line('Prazo do projeto', 'deadline', 'date') + deadlineOptions(tasks.filter(task => task.project !== row.id)) +
     '<label><input type="checkbox" name="strategic"> Projeto estratégico</label>' + line('Próximo passo concreto','nextAction','text','maxlength="150"') +
     line('Orçamento (R$)', 'budget', 'number', 'min="0" step="0.01"');
   async function saveProject(data, row) {
     const fields = {...data,...deadlineFields(data),strategic:Boolean(data.strategic),name:required(data.name),owner:text(data.owner),budget:amount(data.budget)};
     const validate = (project,list) => {
+      validateDeadlineTrigger(project,list('tasks'),project.id);
       if (project.state === 'concluido' && list('tasks').some(task => task.project === project.id &&
           ['aberta','em_andamento'].includes(task.state))) throw new UserError('Conclua ou reorganize as tarefas abertas primeiro.');
     };
@@ -66,10 +68,10 @@ export async function projects(ctx) {
     if (project.nextAction) node.append(el('p','Próximo passo: ' + project.nextAction,'project-next'));
     else if (next) node.append(el('p','Próxima tarefa: ' + next.name + (next.deadline ? ' · ' + localDay(next.deadline) : ''),'project-next'));
     const cost = planned.reduce((sum, task) => sum + (task.cost ?? 0), 0);
-    node.append(el('p', [priorities[project.priority], project.owner, deadlineDescription(project), project.description].filter(Boolean).join(' · ')),
+    node.append(el('p', [priorities[project.priority], project.owner, deadlineDescription(project,tasks), project.description].filter(Boolean).join(' · ')),
       el('p', done + '/' + planned.length + ' tarefas concluídas · ' +
         money(cost) + (project.budget == null ? ' previsto' : ' de ' + money(project.budget))),
-      editForm('Editar projeto', projectFields, 'Salvar projeto', project, data => saveProject(data, project)));
+      editForm('Editar projeto', projectFields(project), 'Salvar projeto', project, data => saveProject(data, project)));
     const spend = expenses.filter(row => row.project === 'projetos:' + project.id && row.type === 'despesa' && row.status === 'realizado');
     if (spend.length) node.append(el('p', 'Despesas realizadas vinculadas · ' + money(spend.reduce((sum, row) => sum + row.value, 0))));
     const refs = documents.filter(row => row.related === 'projetos:' + project.id);
@@ -99,6 +101,30 @@ export async function projects(ctx) {
       if (task.agendaPending) li.append(el('p', 'Sincronização pendente.', 'muted'));
       return li;
     }), editForm('Nova tarefa', taskFields(), 'Adicionar tarefa', { priority: 'normal' }, (data, form) => saveTask(data, undefined, form)));
+    const reviews = rituals.filter(row => row.kind === 'revisao-projeto' && row.project === project.id).sort((a,b) =>
+      b.periodStart.localeCompare(a.periodStart));
+    node.append(editForm('Revisar projeto',
+      select('Período da revisão','period',{semana:'Semana',mes:'Mês'}) + area('Resultados percebidos','notes') +
+      line('Próxima ação da revisão','nextAction','text','maxlength="150"') +
+      '<label><input type="checkbox" name="applyNext"> Usar como próximo passo do projeto</label>',
+      'Guardar revisão',{},async data => {
+        if (!['semana','mes'].includes(data.period) || !data.notes.trim()) throw new UserError('Registre o que observou no período.');
+        const identity = {kind:'revisao-projeto',project:project.id,period:data.period,periodStart:periodStart(today,data.period)};
+        const previous = reviews.find(row => row.period === identity.period && row.periodStart === identity.periodStart) ?? null;
+        const id = previous?.id ?? crypto.randomUUID();
+        const nextAction = text(data.nextAction);
+        await planner.commitAurora(crypto.randomUUID(),[{kind:'rituais',id,identity,before:previous,fields:{
+          id,...identity,notes:text(data.notes),nextAction,
+        }},...(data.applyNext && nextAction ? [{kind:'projects',id:project.id,before:project,fields:{nextAction}}] : [])],
+        [],data.applyNext && nextAction ? [] : [{kind:'projects',before:project}]);
+        await saved('Revisão guardada.');
+      }));
+    if (reviews.length) node.append(list(reviews.slice(0,6),'',row => {
+      const item = entry();
+      item.append(el('p',(row.period === 'semana' ? 'Semana de ' : 'Mês de ') + localDay(row.periodStart)),
+        el('p',row.notes),...(row.nextAction ? [el('small',row.nextAction)] : []));
+      return item;
+    },'entries life-compact-timeline'));
     node.append(...celebrateCompleted(ctx,'projects',project));
     return node;
   }
@@ -121,6 +147,6 @@ export async function projects(ctx) {
   }
   const filters = periodSwitch([['todos','Todas'],...Object.entries(projectStates)],'Etapas de projetos','todos',show);
   show('todos');
-  return [overview,actionCard('Novo projeto','Adicionar projeto',editor(projectFields, 'Criar projeto', { priority: 'normal' }, data => saveProject(data))),
+  return [overview,actionCard('Novo projeto','Adicionar projeto',editor(projectFields(), 'Criar projeto', { priority: 'normal' }, data => saveProject(data))),
     card('Etapas de projetos',filters.group,empty),...phases.map(({panel}) => panel)];
 }

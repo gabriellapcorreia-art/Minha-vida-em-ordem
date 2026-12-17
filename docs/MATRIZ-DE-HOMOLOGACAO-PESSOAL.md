@@ -39,3 +39,5 @@ Para o Planejamento 2027, consulte o quadro de compatibilidade e o ponto de reto
 | Organização mental | Três prioridades de tarefas, área, urgência e importância em capturas | Rever fluxo completo de reprogramação e vinculação entre módulos |
 | Desenvolvimento pessoal | Escalas autodeclaradas, evidências e comparação por dimensão | Validar periodicidade, navegação e leitura no iPhone |
 | Evolução e Pote | Dispensas, reflexão da semana e lembrança aleatória | Continuar acabamento visual e comprovar redução de movimento no aparelho |
+
+Após 55ef122, a rotina por texto, a celebração vinculada e os prazos relativos derivados de conclusão entraram em validação automatizada. A avaliação periódica pessoal, a ativação de dependências externas, a criação confirmada de compromissos a partir da revisão e a aprovação física continuam na [fila única](ACABAMENTO-CONSOLIDADO.md#retomada-após-55ef122).

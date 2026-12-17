@@ -121,3 +121,13 @@ Desenvolvimento pessoal ganhou autoavaliações de 0 a 10, datas, dimensões per
 Próxima retomada. Validar em tela estreita o fluxo completo de configurar versões e trocar a seleção com uma atividade concluída. Depois integrar a seleção da rotina aos comandos e lotes locais da Aurora e aos demais indicadores que ainda leem somente o calendário de cada hábito. Completar revisão periódica de projetos, relações entre pré-condições, custos e sobrecarga e a celebração vinculada ao Pote. Continuam pendentes automatização de eventos condicionais, política de conflitos, acabamento visual restante e homologação física. A interpretação local não decide prioridades ou reorganiza automaticamente as rotinas desta rodada.
 
 O backup cifrado aceita os novos metadados por formato explícito e preserva um registro por identidade. A integração descartável verifica a versão e a reflexão gravadas em sessões diferentes, a recusa de leitura por outra conta e a restauração idempotente.
+
+## Retomada após 55ef122
+
+A captura anterior do checklist usou a paleta Neutra, com o verde `#4b5140` e o fundo `#f6f5ef`, em um navegador isolado com perfil fictício. As capturas principais usam os tokens Rosé & Amora e mantêm outras opções disponíveis na personalização.
+
+A Aurora local aceita escolher uma versão hoje ou amanhã, consultar a rotina em aberto e apresentar um roteiro de reorganização sem mover compromissos. A frase de skincare e leitura usa um único lote. As dispensas são observadas pela conclusão em lote e pelos lembretes de hábitos na interface e na fila descartável. A seleção preserva compromissos obrigatórios e a marcação de origem.
+
+Metas e projetos com tarefa vinculada calculam um prazo relativo apenas quando a tarefa aparece concluída com data. Condições externas descritivas continuam aguardando confirmação explícita. A Aurora pode listar projetos aguardando. Revisões de projeto podem ser registradas por semana ou mês, com histórico e adoção explícita do próximo passo. Metas e projetos concluídos podem ser celebrados com confirmação e vínculo original, sem nova conquista duplicada.
+
+A interface da rotina usa três cartões. A revisão semanal destaca conquistas, hábitos e estudo registrado, com resumos expansíveis e gráficos já existentes. A fila continua aberta. Próxima retomada: registrar confirmação estruturada de acontecimentos externos, adicionar frequências configuráveis para autoavaliações, integrar prioridades das revisões à Agenda com proposta confirmada e concluir o acabamento. Permanecem homologação física e aprovação visual. O PDF consolidado aguarda o fechamento da fila.

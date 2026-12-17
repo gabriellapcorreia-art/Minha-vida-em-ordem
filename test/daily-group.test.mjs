@@ -279,3 +279,27 @@ test('Aurora troca a versão hoje e amanhã, consulta pendências e não ignora 
   assert.equal(preview.changes.length,0);
   assert.match(preview.reads.join(' '),/preservados/);
 });
+
+test('prazo relativo só aparece após uma conclusão com data',async () => {
+  const {conditionalDeadline,deadlineFields,validateDeadlineTrigger} = await import('../src/planner/deadline-options.js');
+  const row = deadlineFields({deadlineKind:'condicional',deadlineTrigger:'a',deadlineOffset:'3'});
+  assert.equal(conditionalDeadline(row,[{id:'a',name:'Etapa',state:'aberta'}]).waiting,true);
+  assert.equal(conditionalDeadline(row,[{id:'a',name:'Etapa',state:'concluida'}]).waiting,true);
+  assert.equal(conditionalDeadline(row,[{id:'a',name:'Etapa',state:'concluida',completedDay:'2027-01-30'}]).date,'2027-02-02');
+  assert.throws(() => validateDeadlineTrigger(row,[{id:'a',project:'origem'}],'origem'));
+});
+
+test('frase de autocuidado e leitura prepara um único lote com as duas origens',async () => {
+  const {prepareBatch,executeBatch} = await import('../src/planner/aurora-executor.js');
+  const {createPlanner} = await import('../src/planner/store.js');
+  const storage = new Map();
+  const planner = createPlanner({getItem:key => storage.get(key),setItem:(key,val) => storage.set(key,val)},async () => 'ficticia');
+  const today = '2027-01-05';
+  const care = await planner.save('cuidados',{name:'Skincare',type:'skincare',date:today,status:'previsto'});
+  const book = await planner.save('books',{name:'Leitura fictícia',kind:'livro',state:'leitura',pages:100,current:3});
+  const ctx = {planner,today,zone:'America/Sao_Paulo',enabledModules:['beleza','biblioteca']};
+  const plan = await prepareBatch(ctx,'Já fiz meu skincare e li dez páginas.');
+  await executeBatch(planner,plan);
+  assert.equal((await planner.list('cuidados')).find(row => row.id === care.id).status,'realizado');
+  assert.equal((await planner.list('books')).find(row => row.id === book.id).current,13);
+});
