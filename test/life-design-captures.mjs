@@ -15,7 +15,7 @@ const browser = await chromium.launch({
 const origin = 'https://areas.example.invalid';
 const captured = [];
 try {
-  const page = await browser.newPage({ viewport:{width:390,height:844}, deviceScaleFactor:3, isMobile:true, hasTouch:true, reducedMotion:'reduce' });
+  const page = await browser.newPage({ locale:'pt-BR',viewport:{width:390,height:844}, deviceScaleFactor:3, isMobile:true, hasTouch:true, reducedMotion:'reduce' });
   await page.clock.setFixedTime(new Date('2027-01-08T13:00Z'));
   page.setDefaultTimeout(8000);
   await page.route('**/*', async route => {
@@ -112,6 +112,7 @@ try {
     await page.screenshot({path,animations:'disabled'});
     captured.push({file,sha256:createHash('sha256').update(await readFile(path)).digest('hex')});
   }
+  const captureOnly = process.env.MVO_CAPTURE_AREAS?.split(',');
   for (const [owner,state] of [['a','preenchida'],['b','vazia']]) {
     await page.goto(origin);
     await page.getByLabel('E-mail',{exact:true}).fill(owner + '@example.invalid');
@@ -119,6 +120,7 @@ try {
     await page.getByRole('button',{name:'Entrar',exact:true}).click();
     await page.locator('#workspace').waitFor();
     for (const [route,name,target] of screens) {
+      if (captureOnly && !captureOnly.includes(name)) continue;
       await openArea(page,route);
       await page.locator('#view[data-route="' + route + '"]').waitFor();
       await page.locator('#view [aria-busy=true]').waitFor({state:'detached'});
@@ -131,6 +133,18 @@ try {
       if (owner === 'a' && image && route === 'biblioteca') await page.waitForFunction(() => [...document.images].some(img => img.alt.startsWith('Capa de ') && img.naturalWidth > 0));
       if (route === 'biblioteca') assert.equal(await page.locator('.reading-shelf > li').count(),owner === 'a' ? 2 : 0);
       await capture(name + '-' + state,target);
+      if (name === 'financas' && owner === 'a') {
+        await page.getByRole('button',{name:'Registrar despesa',exact:true}).click();
+        const form = page.getByRole('heading',{name:'Receitas e despesas',exact:true}).locator('..');
+        assert.equal(await form.locator(':scope > details select[name=type]').inputValue(),'despesa');
+        await capture('financas-despesa-rapida','Receitas e despesas');
+      }
+      if (name === 'autocuidado' && owner === 'a') {
+        await page.getByRole('button',{name:'Mês',exact:true}).click();
+        assert.equal(await page.locator('.care-grid button').count(),31);
+        await capture('autocuidado-calendario-mensal','Autocuidado de hoje');
+      }
+
       const internals = {
         'saude-intestinal':['Registrar ocorrência','Saúde Intestinal'],
         biblioteca:['Adicionar à biblioteca','Nova referência'],

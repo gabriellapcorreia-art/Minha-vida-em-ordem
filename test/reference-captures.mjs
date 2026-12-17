@@ -14,7 +14,7 @@ const browser = await chromium.launch({
 });
 const captured = [];
 try {
-  const page = await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  const page = await browser.newPage({locale:'pt-BR',viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
   await page.clock.setFixedTime(new Date('2027-01-01T13:00:00Z'));
   page.setDefaultTimeout(8000);
   const origin = 'https://referencia.example.invalid';
@@ -37,6 +37,7 @@ try {
     await page.locator('#view [aria-busy=true]').waitFor({state:'detached'});
   }
   async function capture(name,route) {
+    if (process.env.MVO_AURORA_ONLY === 'yes' && route !== 'aurora') return;
     assert.equal(await page.locator('#view').getAttribute('data-route'),route);
     assert.equal(await page.locator('.tab-bar [href="#aurora"] svg').isVisible(),route !== 'personalizar');
     assert.equal(await page.locator('.module-menu').isVisible(),false);
@@ -112,7 +113,7 @@ try {
     await button('Enviar').click();
     await page.locator('.chat-turn').last().getByText(answer).waitFor();
   }
-  await say('cadastrar livro: Livro de demonstração; retomar livro: Livro de demonstração',/alterações? realizada/);
+  await say('cadastrar livro: Livro de demonstração; retomar livro: Livro de demonstração',/Pronto, salvei/);
   await page.reload();
   await visit('aurora');
   await say('Bebi 500 ml de água e li 10 páginas do meu livro.','Prontinho! Registrei os dois.');
