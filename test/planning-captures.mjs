@@ -35,9 +35,11 @@ try {
     const common = { user_id:'a',created_at };
     localStorage.setItem('test-db',JSON.stringify({
       agenda:[
+        { ...common,id:'proxima-semana',titulo:'Encontro fictício da próxima semana',inicio:'2027-01-11T13:00:00Z',categoria:'Pessoal',status:'agendado' },
+        ...[
         ['Rotina da manhã','13:00','Autocuidado'],['Trabalho','16:00','Carreira'],
         ['Estudos','17:00','Estudos'],['Treino','23:30','Bem-estar'],
-      ].map(([titulo,hour,categoria],i) => ({ ...common,id:'agenda-' + i,titulo,inicio:'2027-01-08T' + hour + ':00Z',categoria,status:'agendado' })),
+      ].map(([titulo,hour,categoria],i) => ({ ...common,id:'agenda-' + i,titulo,inicio:'2027-01-08T' + hour + ':00Z',categoria,status:'agendado' }))],
       habitos:[{ ...common,id:'leitura',nome:'Leitura',periodo:'manha',ativo:true }],
       habitos_registros:['04','05','07','08'].map(day => ({ ...common,id:'leitura-' + day,habito_id:'leitura',data:'2027-01-' + day,status:'concluido' })),
       conquistas:[
@@ -136,7 +138,11 @@ try {
   await capture('03-metas-edicao',firstGoal);
 
   await visit('evolucao');
+  await page.getByRole('heading',{name:'Minha revisão semanal',exact:true}).waitFor();
+  const nextWeek = page.getByRole('heading',{name:'Na próxima semana',exact:true}).locator('..');
+  await nextWeek.getByRole('link',{name:'Encontro fictício da próxima semana',exact:true}).waitFor();
   await capture('04-evolucao-preenchida');
+  await capture('04-revisao-proxima-semana',nextWeek);
   await button('Mês',page.locator('.evolution-period')).click();
   assert.equal(await button('Mês',page.locator('.evolution-period')).getAttribute('aria-pressed'),'true');
   await capture('04-evolucao-mensal');

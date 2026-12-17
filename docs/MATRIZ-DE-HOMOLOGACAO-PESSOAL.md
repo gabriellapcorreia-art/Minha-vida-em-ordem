@@ -27,3 +27,5 @@ A matriz distingue funcionalidade implementada, cobertura automatizada e aprova�
 2. Usar o [roteiro físico](HOMOLOGACAO-IPHONE.md) com uma conta fictícia nova e outra conta isolada.
 3. Registrar aprovação visual pela proprietária e aprovar provisionamento privado, texto de notificação e piloto físico.
 4. Liberar dados pessoais somente após os testes de sessão, privacidade, restauração e sincronização no aparelho.
+
+Para o Planejamento 2027, consulte o quadro de compatibilidade e o ponto de retomada na [fila de acabamento](ACABAMENTO-CONSOLIDADO.md#retomada-após-ed73194--65f3ea6). O plano pessoal definitivo e a homologação permanecem pendentes.

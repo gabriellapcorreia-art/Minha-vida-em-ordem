@@ -7,22 +7,27 @@ export function habitScheduled(habit, day, zone) {
   if (day < origin) return false;
   const changes = Array.isArray(habit.programacao) ? habit.programacao : [];
   const rule = changes.filter(row => row.from <= day).sort((a, b) => a.from.localeCompare(b.from)).at(-1);
-  if (!rule) return !habit.frequencia || ['diaria', 'diária'].includes(habit.frequencia);
+  if (!rule) return !changes.some(row => row.startsLater) && (!habit.frequencia || ['diaria', 'diária'].includes(habit.frequencia));
   const distance = (Date.parse(day) - Date.parse(rule.from)) / 86400000;
+  if (rule.mode === 'mensal') {
+    const current = new Date(day + 'T00:00Z');
+    const last = new Date(Date.UTC(current.getUTCFullYear(),current.getUTCMonth()+1,0)).getUTCDate();
+    return current.getUTCDate() === Math.min(Number(rule.from.slice(-2)),last);
+  }
   if (rule.mode === 'dias') return rule.days.includes(new Date(day + 'T00:00Z').getUTCDay());
   return distance % rule.interval === 0;
 }
 
-export function newHabitSchedule(previous, input, effective, origin = effective) {
+export function newHabitSchedule(previous, input, effective, origin = effective, {startsLater = false} = {}) {
   const mode = input.frequency;
-  const interval = { diaria: 1, semanal: 7, alternada: 2, intervalo: Number(input.interval), dias: 1 }[mode];
+  const interval = { diaria: 1, semanal: 7, quinzenal: 14, mensal: 1, alternada: 2, intervalo: Number(input.interval), dias: 1 }[mode];
   const days = Array.from({ length: 7 }, (_, index) => index).filter(index => input['dia_' + index]);
   if (!Number.isInteger(interval) || interval < 1 || interval > 365 || mode === 'dias' && !days.length) {
     throw new UserError('Confira a frequência, os dias e o intervalo.');
   }
   const entries = Array.isArray(previous) ? previous : [];
-  const prior = !entries.length && origin < effective ? [{ from: origin, mode: 'diaria', interval: 1, days: [] }] : entries;
-  const next = { from: effective, mode, interval, days: mode === 'dias' ? days : [] };
+  const prior = !startsLater && !entries.length && origin < effective ? [{ from: origin, mode: 'diaria', interval: 1, days: [] }] : entries;
+  const next = { from: effective, mode, interval, days: mode === 'dias' ? days : [], ...(startsLater && {startsLater:true}) };
   const last = prior.at(-1);
   if (last && last.mode === next.mode && last.interval === next.interval && JSON.stringify(last.days) === JSON.stringify(next.days)) return prior;
   return [...prior.filter(rule => rule.from < effective), next];

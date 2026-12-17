@@ -3,6 +3,7 @@ import { icon } from '../icons.js';
 import { jarIllustration } from '../modules/conquistas.js';
 import { habitScheduled } from './habit-schedule.js';
 import { countText, dayInZone, nextDay } from '../domain.js';
+import { localDay, statTiles } from '../life/highlights.js';
 import { goalProgress } from './rules.js';
 import { card, list, el, entry, fromStore } from './fields.js';
 
@@ -113,11 +114,11 @@ export function weeklyStudyTotals(sessions, start, end) {
 
 export async function evolution(ctx) {
   const { planner, today, zone } = ctx;
-  const [habits, records, wins, goals, tasks, logs, sessions, workouts, hydration, diary, care, home, books, projects, history, career] = await Promise.all([
+  const [habits, records, wins, goals, tasks, logs, sessions, workouts, hydration, diary, care, home, books, projects, history, career, agenda] = await Promise.all([
     fromStore(ctx, 'habitos', 'habitos'), fromStore(ctx, 'habitos_registros', 'habitos'), fromStore(ctx, 'conquistas', 'conquistas'),
     planner.list('goals'), planner.list('tasks'), planner.list('progress'), planner.list('sessions'), ctx.enabledModules.includes('fitness') ? planner.list('treinos') : undefined,
     planner.list('hidratacao'), planner.list('diario'), planner.list('cuidados'), planner.list('tarefasdomesticas'), ctx.enabledModules.includes('biblioteca') ? planner.list('books') : [],
-    planner.list('projects'), planner.list('auroraHistory'), ctx.enabledModules.includes('estudos') ? planner.list('careerRecords') : [],
+    planner.list('projects'), planner.list('auroraHistory'), ctx.enabledModules.includes('estudos') ? planner.list('careerRecords') : [], fromStore(ctx,'agenda','agenda'),
   ]);
   const areas = [
     ['Saúde', 'saude', ['atendimentos', 'tratamentos', 'sintomas']],
@@ -131,6 +132,7 @@ export async function evolution(ctx) {
   const bundles = await Promise.all(areas.map(async ([name, , kinds]) => [name,
     (await Promise.all(kinds.map(kind => planner.list(kind)))).flat()]));
   const summaries = el('div', null, 'grid');
+  const activeAgenda = agenda.filter(row => row.inicio && !row.arquivado && row.status !== 'cancelado');
   function draw(period) {
     const start = periodStart(today, period);
     const within = day => day && day >= start && day <= today;
@@ -216,10 +218,58 @@ export async function evolution(ctx) {
     }
     const highlights = card('Minha constância',...trajectory);
     highlights.classList.add('goal-journey','goal-journey-editorial');
-    summaries.replaceChildren(
+    const weekReview = [];
+    if (period === 'semana') {
+      const upcomingStart = new Date(Date.parse(start) + 7 * 86400000).toISOString().slice(0,10);
+      const upcomingEnd = new Date(Date.parse(start) + 13 * 86400000).toISOString().slice(0,10);
+      const dateOf = row => dayInZone(new Date(row.inicio),zone);
+      const inNextWeek = date => date >= upcomingStart && date <= upcomingEnd;
+      const priorities = [
+        ...activeAgenda.filter(row => row.status !== 'concluido' && inNextWeek(dateOf(row)))
+          .map(row => ({title:row.titulo,day:dateOf(row),type:'Agenda',route:'agenda',id:row.id})),
+        ...(ctx.enabledModules.includes('projetos') ? tasks.filter(row => ['aberta','em_andamento'].includes(row.state) && inNextWeek(row.deadline))
+          .filter(row => !activeAgenda.some(event => event.id === row.id && inNextWeek(dateOf(event))))
+          .map(row => ({title:row.name,day:row.deadline,type:'Tarefa',route:'projetos'})) : []),
+        ...(ctx.enabledModules.includes('metas') ? goals.filter(row => row.state === 'ativa' && inNextWeek(row.deadline))
+          .map(row => ({title:row.name,day:row.deadline,type:'Meta',route:'metas'})) : []),
+      ].sort((a,b) => a.day.localeCompare(b.day));
+      const currentEvents = activeAgenda.filter(row => within(dateOf(row)));
+      const wallet = bundles.find(([name]) => name === 'Central financeira')?.[1] ?? [];
+      const movements = wallet.filter(row => !row.archived && row.status === 'realizado' && within(row.date));
+      const tabs = [
+        ...(ctx.enabledModules.includes('conquistas') ? [['Conquistas',grat.length]] : []),
+        ...(ctx.enabledModules.includes('habitos') ? [['Hábitos realizados',habit.concluido]] : []),
+        ...(ctx.enabledModules.includes('agenda') ? [
+          ['Compromissos concluídos',currentEvents.filter(row => row.status === 'concluido').length],
+          ['Compromissos sem conclusão',currentEvents.filter(row => row.status === 'agendado').length],
+        ] : []),
+        ...(ctx.enabledModules.includes('estudos') ? [['Estudo registrado',productivity.minutes + ' min']] : []),
+        ...(ctx.enabledModules.includes('biblioteca') ? [['Livros concluídos',productivity.books]] : []),
+        ...(ctx.enabledModules.includes('metas') ? [['Metas concluídas',productivity.achieved]] : []),
+        ...(ctx.enabledModules.includes('projetos') ? [['Tarefas concluídas',productivity.tasks]] : []),
+        ...(ctx.enabledModules.includes('financeiro') ? [['Movimentações realizadas',movements.length]] : []),
+        ...(ctx.enabledModules.includes('beleza') ? [['Cuidados realizados',care.filter(row => !row.archived && within(row.date) && row.status === 'realizado').length]] : []),
+        ...(workouts ? [['Dias com treino',productivity.trainingDays]] : []),
+      ];
+      const overview = card('Minha revisão semanal',el('p',localDay(start) + ' a ' + localDay(today),'muted'),
+        ...(tabs.length ? [statTiles(tabs)] : []));
+      overview.classList.add('weekly-review');
+      const next = card('Na próxima semana',el('p',localDay(upcomingStart) + ' a ' + localDay(upcomingEnd),'muted'),
+        list(priorities.slice(0,5),'Ainda não há compromissos ou prazos registrados para a próxima semana.',row => {
+          const item = entry();
+          const link = el('a',row.title);
+          link.href = '#' + row.route;
+          item.append(link,el('small',localDay(row.day) + ' · ' + row.type));
+          return item;
+        },'entries life-compact-timeline'),
+        ...(priorities.length > 5 ? [el('small','Mais ' + (priorities.length - 5) + ' na Agenda, em Metas ou Projetos.')] : []));
+      next.classList.add('weekly-review');
+      weekReview.push(overview,next);
+    }
+    summaries.replaceChildren(...weekReview,
       ...(trajectory.length ? [highlights] : []),...featured,
 
-      card('Período anterior comparável', el('p', prior.start + ' a ' + prior.end),
+      card('Período anterior comparável', el('p', localDay(prior.start) + ' a ' + localDay(prior.end)),
         ...comparisonLines(report,ctx.enabledModules).map(line => el('p',line))),
       ...(ctx.enabledModules.includes('estudos') ? [card('Carreira e estudos no período',
         el('p', countText(productivity.career,'registro de carreira','registros de carreira') + ' · ' + countText(productivity.missed,'dia informado sem estudo','dias informados sem estudo')))] : []),

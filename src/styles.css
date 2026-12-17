@@ -1253,3 +1253,9 @@ input[type=file]::file-selector-button {
 .life-compact-timeline { gap:0; }
 .life-compact-timeline > li { border:0; border-bottom:1px solid var(--line); border-radius:0; background:transparent; padding:.5rem .15rem; }
 .life-compact-timeline > li:last-child { border-bottom:0; }
+
+.weekly-review { min-width:0; grid-column:1/-1; }
+.weekly-review .life-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.4rem; }
+.weekly-review .life-stats > div { min-width:0; }
+.weekly-review .life-compact-timeline > li { display:flex; flex-direction:column; gap:.14rem; }
+.weekly-review .life-compact-timeline a { display:flex; align-items:center; min-height:44px; overflow-wrap:anywhere; }

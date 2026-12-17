@@ -89,3 +89,21 @@ A [matriz de homologação](MATRIZ-DE-HOMOLOGACAO-PESSOAL.md) registra a cobertu
 Casa passou a destacar próximas tarefas com data e ambiente. Viagens destaca os itens previstos do roteiro, e os cálculos de orçamento ficam no detalhe do destino. Esses painéis consultam os registros já existentes. A jornada fictícia usa o Menu atual para chegar às áreas personalizadas.
 
 A auditoria de Chromium percorreu as telas principais e internas da galeria de teste, com perfis fictícios e verificação de largura. Os resultados rastreiam os fluxos da [matriz](MATRIZ-DE-HOMOLOGACAO-PESSOAL.md). O roteiro de usabilidade passou com configuração, criação de área e campo, despesa, lote em duas áreas, rotina aprovada, consulta, lembrete, alerta e navegação. A digitação foi automatizada. Esses tempos descrevem o ensaio, e o uso real no iPhone precisa ser medido separadamente.
+
+## Retomada após ed73194 / 65f3ea6
+
+A Evolução abre com uma revisão semanal compacta e uma lista de compromissos e prazos já registrados para a próxima semana. A revisão usa registros realizados e mantém os estados separados de hábitos no detalhe. O painel conta movimentações financeiras realizadas, sem tratar essa contagem como saldo. Tarefas já projetadas na Agenda com o mesmo identificador aparecem uma vez na lista. Prioridades continuam sendo escolhas da pessoa. A lista não presume que exista uma prioridade nem altera prazos.
+
+Hábitos ganharam opções explícitas quinzenal e mensal e início em mês futuro no cadastro autenticado. Um mês curto usa seu último dia quando a frequência mensal nasceu num dia maior. Os históricos anteriores permanecem no mesmo hábito. Nenhum conteúdo do Planejamento 2027 foi inserido.
+
+### Compatibilidade com o Planejamento 2027
+
+| Situação | Requisitos e limites |
+|---|---|
+| Funciona | Horizontes mensal, trimestral e anual, etapas de meta, indicadores manuais e calculados, projetos vinculados com tarefas e dependências, prioridades de tarefas, agenda recorrente, hábitos por frequência e fases manuais, rotinas por períodos, revisões diária, semanal, mensal, trimestral e anual. |
+| Parcial | Reorganização por edição de ocorrências, séries e planejamento apoiado em comandos locais específicos. Reutilização de hábitos por vínculos em metas, autocuidado, leitura e checklists. Atividades de fins de semana podem usar a agenda e os módulos atuais. Diário permite registrar percepções e evidências sem pontuações inferidas. Uso do celular pode ser anotado manualmente. |
+| Pendente | Prazos alternativos e condicionais de metas, blocos reutilizáveis, versões mínima, habitual e completa, transição programável entre fases, rótulos de múltiplas áreas para o mesmo hábito, avaliações pessoais periódicas estruturadas, modelo de fim de semana e revisão semanal com escolhas persistidas. Revisar vínculos transversais que hoje dependem de conclusão em mais de um módulo. |
+| Aurora local | Consultas, resumos por período, comandos de revisão e operações suportadas. Conflitos já verificados por rotinas específicas continuam protegidos. |
+| Aurora futura | Sugerir mudanças abertas, interpretar imprevistos e negociar carga da semana em texto livre. Manter execução tipada, confirmação de ações sensíveis, dados mínimos e autorização do titular. |
+
+A [matriz de homologação pessoal](MATRIZ-DE-HOMOLOGACAO-PESSOAL.md) contém a cobertura por módulo e os testes físicos. Próxima retomada: implementar as três versões da rotina reaproveitando os registros existentes, priorizar regras de prazos e avaliações pessoais, e validar as telas internas de Pote, Família, Saúde, Casa, Viagens, Finanças, Biblioteca e Carreira. Permanecem a aprovação visual, Safari e VoiceOver, notificações, autorização de ambiente privado e a decisão de IA externa. O PDF consolidado aguarda o fim da fila.

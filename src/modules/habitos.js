@@ -19,7 +19,7 @@ export async function habits(ctx) {
     '<option value="' + value + '">' + label + '</option>').join('');
   const schedules = Boolean(ctx.planner?.canCommitMixed);
   const labels = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
-  const scheduleFields = schedules ? '<label>Frequência<select name="frequency"><option value="diaria">Diária</option><option value="semanal">Semanal</option><option value="alternada">Dias alternados</option><option value="dias">Dias específicos</option><option value="intervalo">Intervalo personalizado</option></select></label>' +
+  const scheduleFields = schedules ? '<label>Frequência<select name="frequency"><option value="diaria">Diária</option><option value="semanal">Semanal</option><option value="quinzenal">Quinzenal</option><option value="mensal">Mensal</option><option value="alternada">Dias alternados</option><option value="dias">Dias específicos</option><option value="intervalo">Intervalo personalizado</option></select></label>' +
     line('Intervalo em dias', 'interval', 'number', 'min="1" max="365"') +
     labels.map((label, index) => '<label><input type="checkbox" name="dia_' + index + '"> ' + label + '</label>').join('') +
     '<label>Fase<select name="fase"><option value="implementacao">Implementação</option><option value="consolidacao">Consolidação</option><option value="manutencao">Manutenção</option></select></label>' : '';
@@ -27,12 +27,18 @@ export async function habits(ctx) {
     const rule = row?.programacao?.at(-1);
     return values(form(name + category + line('Horário', 'horario', 'time') +
     '<label>Período<select name="periodo"><option value="manha">Manhã</option><option value="tarde">Tarde</option><option value="noite">Noite</option><option value="livre">Livre</option></select></label>' +
-    scheduleFields + (row ? '<label class="check"><input type="checkbox" name="ativo"> Ativo</label>' : ''),
+    scheduleFields + (schedules && !row ? line('Mês de início (opcional)','startMonth','month','min= + today.slice(0,7) + ') : '') + (row ? '<label class="check"><input type="checkbox" name="ativo"> Ativo</label>' : ''),
   row ? 'Salvar hábito' : 'Criar hábito', async data => {
     const payload = { nome: required(data.nome), categoria: optional(data.categoria) ?? 'Pessoal',
       horario: data.horario || null, periodo: data.periodo };
     if (schedules) {
-      payload.programacao = newHabitSchedule(row?.programacao, data, today, row?.created_at ? dayInZone(new Date(row.created_at), zone) : today);
+      if (data.startMonth && (!/^\d{4}-(0[1-9]|1[0-2])$/.test(data.startMonth) || data.startMonth < today.slice(0,7))) {
+        throw new UserError('Escolha o mês atual ou um mês futuro.');
+      }
+      const startsLater = !row && data.startMonth > today.slice(0,7) || rule?.startsLater && rule.from > today;
+      const effective = startsLater ? rule?.from ?? data.startMonth + '-01' : today;
+      payload.programacao = newHabitSchedule(row?.programacao,data,effective,
+        row?.created_at ? dayInZone(new Date(row.created_at),zone) : today,{startsLater});
       payload.fase = data.fase;
     }
     if (row) await db.update('habitos', row.id, { ...payload, ativo: Boolean(data.ativo) });

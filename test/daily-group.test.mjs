@@ -192,3 +192,20 @@ test('reagendar e arquivar série conserva ocorrência civil e não toca exceç�
     [['a','2027-01-06T19:00:00.000Z','2027-01-06T20:00:00.000Z']]);
   assert.deepEqual(seriesUpdates(rows, 'x', { archived: true }, ...options).map(row => row.id), ['a']);
 });
+
+test('implantação futura, quinzenal e mensal preservam o calendário do mesmo hábito',async () => {
+  const {habitScheduled,newHabitSchedule} = await import('../src/planner/habit-schedule.js');
+  const zone = 'America/Sao_Paulo';
+  const created_at = '2027-01-15T12:00:00Z';
+  const start = newHabitSchedule([], {frequency:'quinzenal'}, '2027-02-01','2027-01-15',{startsLater:true});
+  const habit = {created_at,programacao:start};
+  assert.equal(habitScheduled(habit,'2027-01-31',zone),false);
+  assert.equal(habitScheduled(habit,'2027-02-01',zone),true);
+  assert.equal(habitScheduled(habit,'2027-02-08',zone),false);
+  assert.equal(habitScheduled(habit,'2027-02-15',zone),true);
+  const changed = {...habit,programacao:newHabitSchedule(start,{frequency:'mensal'},'2027-03-31','2027-01-15')};
+  assert.equal(habitScheduled(changed,'2027-02-15',zone),true);
+  assert.equal(habitScheduled(changed,'2027-04-29',zone),false);
+  assert.equal(habitScheduled(changed,'2027-04-30',zone),true);
+  assert.equal(habitScheduled(changed,'2027-05-31',zone),true);
+});
