@@ -80,17 +80,28 @@ try {
     await button('Começar minha jornada').click();
     await page.locator('.chat-reference').waitFor();
   }
-  async function createGoal(name,description) {
+  async function createGoal(name,description,photo) {
     const create = page.getByRole('heading',{name:'Nova meta',exact:true}).locator('..');
     await create.getByText('Adicionar meta',{exact:true}).click();
     await label('Nome da meta',create).fill(name);
     await label('Descrição',create).fill(description);
     await label('Prazo',create).fill('2027-06-30');
     await label('Mostrar no mural dos sonhos',create).check();
+    if (photo) await label('Enviar foto PNG ou JPEG (até 256 KB)',create).setInputFiles(photo);
     await button('Criar meta',create).click();
-    await page.locator('.dream-board').getByText(name,{exact:true}).waitFor();
+    const tile = page.locator('.dream-tile').filter({hasText:name});
+    await tile.waitFor();
+    if (photo) {
+      await tile.locator('img[src^="data:image/"]').waitFor();
+      await tile.getByRole('link',{name,exact:true}).click();
+      assert.equal(await page.locator(':focus').getAttribute('id').then(id => id.startsWith('goal-detail-')),true);
+    }
   }
 
+  await page.goto(origin);
+  await button('Entrar').waitFor();
+  await capture('00-boas-vindas');
+  await capture('00-entrar',page.locator('.login-content'));
   await enter('a','Clara',['Metas e sonhos','Carreira e estudos','Vida saudável','Finanças','Família']);
   await visit('agenda');
   await page.locator('.agenda-timeline').getByText('Rotina da manhã',{exact:true}).waitFor();
@@ -112,7 +123,7 @@ try {
   await page.keyboard.press('Escape');
 
   await visit('metas');
-  await createGoal('Minha casa','Planejar um espaço acolhedor.');
+  await createGoal('Minha casa','Planejar um espaço acolhedor.',process.env.MVO_DEMO_PHOTO);
   await createGoal('Minha saúde','Construir uma rotina de movimento.');
   await createGoal('Minha formação','Concluir um curso de fotografia.');
   await page.reload();

@@ -56,14 +56,14 @@ export function lifeCorrection(kind, row, today) {
   }};
 }
 
-async function fakePhoto(file) {
+async function privateImage(file) {
   if (!file?.size) return undefined;
   const signatures = { 'image/png': [137,80,78,71,13,10,26,10], 'image/jpeg': [255,216,255] };
   const signature = signatures[file.type];
-  if (!signature || file.size > 256 * 1024) throw new UserError('Use uma foto fictícia PNG ou JPEG de até 256 KB.');
+  if (!signature || file.size > 256 * 1024) throw new UserError('Use uma foto PNG ou JPEG de até 256 KB.');
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (!signature.every((byte, i) => bytes[i] === byte)) {
-    throw new UserError('Use uma foto fictícia PNG ou JPEG de até 256 KB.');
+    throw new UserError('Use uma foto PNG ou JPEG de até 256 KB.');
   }
   return 'data:' + file.type + ';base64,' + btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''));
 }
@@ -77,7 +77,7 @@ export async function lifeFields(kind, input) {
   for (const [key, field] of Object.entries(template[1])) {
     const raw = input[key] ?? field.default;
     if (field.type === 'file') {
-      const image = await fakePhoto(raw);
+      const image = await privateImage(raw);
       if (image) values.image = image;
       continue;
     }

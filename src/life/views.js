@@ -1,4 +1,4 @@
-import { editorialCard, lifeHighlight, localDay, privateCover, statTiles } from './highlights.js';
+import { ageOn, editorialCard, lifeHighlight, localDay, privateCover, statTiles } from './highlights.js';
 import { icon } from '../icons.js';
 import { tripSummary, tripSummaryLines } from './trip-summary.js';
 import { archivePrivateRecord } from './private-diary.js';
@@ -88,12 +88,18 @@ export function lifeView(group) {
         const records = list(members,empty,row => {
           const node = entry(row.name);
           node.classList.add('life-entry','life-entry-' + kind);
+          const condensed = ['atendimentos','tratamentos','destinos','produtos','desejos','familia'].includes(kind);
+          const context = [];
           for (const [key, field] of Object.entries(fields)) {
             const value = row[key];
             if (value === '' || value == null || field.type === 'file') continue;
             const display = key === 'habit' ? familyHabits.get(value) : key === 'restock' ? restockItems.get(value) : field.options?.[value] ?? (field.collections ? canonical.get(value)?.name : field.type === 'money' ? currency(cents(value)) : field.type === 'date' ? localDay(value) : value);
-            if (display != null) node.append(el('p', field.label + ' · ' + display));
+            if (display == null) continue;
+            if (condensed && ['type','date','time','status','specialty','state','price','priority','stock'].includes(key)) context.push(String(display));
+            else if (!condensed || !['child','photo'].includes(key)) node.append(el('p', field.label + ' · ' + display));
+
           }
+          if (context.length) node.querySelector('h3,h4')?.after(el('p',context.join(' · '),'life-context'));
           const cover = privateCover(ctx,row.image ? row : canonical.get(row.photo),'Foto vinculada a ' + row.name);
           if (cover) {
             cover.classList.add('photo');
@@ -324,17 +330,42 @@ export function lifeView(group) {
           heading.tabIndex = -1;
           pane.append(heading);
           if (member) {
-            const groups = [
-              ['Escola e atividades',['escolar','extra','tarefa','leitura']],
-              ['Saúde',['saude','vitamina']],
-              ['Finanças',['despesa','previdencia']],
-              ['Memórias e conquistas',['memoria','passeio','conexao','tradicao','conquista']],
+            const portrait = privateCover(ctx,member.image ? member : canonical.get(member.photo),'');
+            const age = ageOn(member.birthday,ctx.today);
+            const profile = el('div',null,'family-portrait');
+            if (portrait) profile.append(portrait);
+            else {
+              const avatar = el('span',null,'family-avatar');
+              avatar.append(icon('filhos'));
+              avatar.setAttribute('aria-hidden','true');
+              profile.append(avatar);
+            }
+            const identity = el('div');
+            identity.append(heading);
+            if (age) identity.append(el('p',age));
+            profile.append(identity);
+            pane.append(profile);
+            const areas = [
+              ['escola','Escola',item => ['escolar','leitura'].includes(item.type)],
+              ['atividades','Atividades',item => item.type === 'extra'],
+              ['saude','Saúde',item => Boolean(item.health) || ['saude','vitamina'].includes(item.type)],
+              ['rotina','Rotina',item => ['tarefa','compromisso','desenvolvimento'].includes(item.type)],
+              ['documentos','Documentos',item => Boolean(item.document)],
+              ['financas','Finanças',item => Boolean(item.finance) || ['despesa','previdencia'].includes(item.type)],
+              ['memorias','Memórias',item => ['memoria','passeio','conexao','tradicao'].includes(item.type)],
+              ['conquistas','Conquistas',item => item.type === 'conquista'],
             ];
-            const highlights = groups.map(([label,types]) => [label,items.filter(row => types.includes(row.type) &&
-              !row.archived && !['arquivado','cancelado'].includes(row.status)).length]);
-            if (highlights.some(([,count]) => count)) pane.append(statTiles(highlights));
-          }
-          pane.append(recordsList(items));
+            const results = el('div');
+            const display = area => {
+              const match = areas.find(([key]) => key === area)?.[2];
+              results.replaceChildren(recordsList(match ? items.filter(match) : items));
+            };
+            const filter = periodSwitch([['tudo','Visão geral'],...areas.map(([key,label]) => [key,label])],
+              'Áreas de ' + member.name,'tudo',display);
+            filter.group.classList.add('family-domains');
+            display('tudo');
+            pane.append(filter.group,results);
+          } else pane.append(recordsList(items));
           spaces.append(pane);
           return [child,pane];
         }));

@@ -121,7 +121,7 @@ export function privateCover(ctx, document, description) {
   return image;
 }
 
-function ageOn(birthday,today) {
+export function ageOn(birthday,today) {
   if (!birthday || birthday > today) return '';
   const years = Number(today.slice(0,4)) - Number(birthday.slice(0,4)) -
     Number(today.slice(5) < birthday.slice(5));

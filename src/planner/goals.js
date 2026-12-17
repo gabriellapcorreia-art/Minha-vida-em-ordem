@@ -1,3 +1,5 @@
+import { lifeFields } from '../life/operations.js';
+import { localDay, privateCover } from '../life/highlights.js';
 import { icon } from '../icons.js';
 import { actionCard } from '../ui.js';
 import { UserError } from '../errors.js';
@@ -36,14 +38,22 @@ export async function goals(ctx) {
     planner.list('goals'), planner.list('progress'), planner.list('projects'), planner.list('tasks'),
     fromStore(ctx, 'habitos', 'habitos'), fromStore(ctx, 'habitos_registros', 'habitos'), ctx.enabledModules.includes('fitness') ? planner.list('treinos') : undefined,
   ]);
-  const documents = ctx.enabledModules.includes('documentos') && ctx.planner.canRestoreLegacy
-    ? (await planner.list('documentos')).filter(row => !row.archived && /[.](jpg|png)$/i.test(row.attachment ?? '')) : [];
+  const documents = ctx.enabledModules.includes('documentos')
+    ? (await planner.list('documentos')).filter(row => !row.archived && (row.image || /[.](jpg|png)$/i.test(row.attachment ?? ''))) : [];
   const covers = new Map(documents.map(row => [row.id,row]));
   const activeHabits = options(habits, 'nome');
   const modes = Object.fromEntries(Object.entries(goalModes).filter(([mode]) =>
     mode === 'projetos' ? ctx.enabledModules.includes('projetos') :
       mode === 'habitos' ? ctx.enabledModules.includes('habitos') : mode === 'treinos' ? ctx.enabledModules.includes('fitness') : true));
   const horizons = { livre: 'Sem período fixo', mensal: 'Mensal', trimestral: 'Trimestral', anual: 'Anual' };
+  const canChoosePhoto = ctx.enabledModules.includes('documentos');
+  const photoFields = item => {
+    if (!canChoosePhoto) return '';
+    const choices = options(documents);
+    if (item.dreamPhoto && !choices.has(item.dreamPhoto)) choices.set(item.dreamPhoto,'Foto vinculada');
+    return select('Foto privada do mural','dreamPhoto',choices,'Sem foto') +
+      line('Enviar foto PNG ou JPEG (até 256 KB)','dreamFile','file','accept="image/png,image/jpeg"');
+  };
   const fields = (item = {}) => line('Nome da meta', 'name', 'text', 'required maxlength="150"') + area('Descrição', 'description') +
     line('Prazo', 'deadline', 'date') + select('Horizonte da meta', 'horizon', horizons) +
     select('Meta maior', 'parentGoal', options(goals.filter(goal => goal.id !== item.id)), 'Sem meta maior') + select('Cálculo', 'mode', item.mode === 'treinos' ? {...modes,treinos:goalModes.treinos} : modes) +
@@ -51,7 +61,7 @@ export async function goals(ctx) {
     multiSelect('Projetos vinculados', 'projects', options(projects)) +
     select('Situação da meta', 'state', goalStates) +
     '<label><input type="checkbox" name="dreamBoard"> Mostrar no mural dos sonhos</label>' +
-    (covers.size ? select('Foto privada do mural', 'dreamPhoto', options(documents), 'Sem foto') : '');
+    photoFields(item);
   async function save(data, row, node) {
     const linkedProjects = new FormData(node).getAll('projects');
     if (data.mode === 'projetos' && !linkedProjects.length) throw new UserError('Vincule um projeto para calcular por tarefas.');
@@ -66,14 +76,21 @@ export async function goals(ctx) {
     };
     fields.dreamBoard = Boolean(data.dreamBoard);
     if (data.dreamPhoto !== undefined) {
-      if (data.dreamPhoto && !covers.has(data.dreamPhoto)) throw new UserError('A foto escolhida está indisponível.');
+      if (!data.dreamFile?.size && data.dreamPhoto && data.dreamPhoto !== row?.dreamPhoto && !covers.has(data.dreamPhoto)) throw new UserError('A foto escolhida está indisponível.');
       fields.dreamPhoto = data.dreamPhoto || null;
     }
     if (data.state === 'concluida' && row?.state !== data.state) fields.completedDay = today;
+    const goalId = row?.id ?? crypto.randomUUID();
+    const photo = data.dreamFile?.size && canChoosePhoto ? {
+      kind:'documentos',id:crypto.randomUUID(),before:null,
+      fields:await lifeFields('documentos', {name:'Mural · ' + fields.name.slice(0,140),category:'Metas',
+        date:today,related:'goals:' + goalId,file:data.dreamFile}),
+    } : null;
+    if (photo) fields.dreamPhoto = photo.id;
     const validate = (candidate, list) => {
       const all = new Map(list('goals').map(goal => [goal.id,goal]));
-      if (fields.dreamPhoto && !list('documentos').some(doc => doc.id === fields.dreamPhoto && !doc.archived &&
-        /[.](jpg|png)$/i.test(doc.attachment ?? ''))) throw new UserError('A foto escolhida está indisponível.');
+      if (!photo && fields.dreamPhoto && fields.dreamPhoto !== row?.dreamPhoto && !list('documentos').some(doc => doc.id === fields.dreamPhoto && !doc.archived &&
+        (doc.image || /[.](jpg|png)$/i.test(doc.attachment ?? '')))) throw new UserError('A foto escolhida está indisponível.');
       if (linkedProjects.some(id => !list('projects').some(project => project.id === id))) throw new UserError('Um projeto vinculado está indisponível.');
       const history = new Set([candidate.id]);
       let parent = candidate.parentGoal;
@@ -83,13 +100,17 @@ export async function goals(ctx) {
         parent = all.get(parent).parentGoal;
       }
     };
-    if (row) await planner.commitAurora(crypto.randomUUID(),[{kind:'goals',id:row.id,before:row,fields,validate}]);
+    if (photo || row) await planner.commitAurora(crypto.randomUUID(),[
+      ...(photo ? [photo] : []),{kind:'goals',id:goalId,before:row ?? null,fields,validate},
+    ]);
     else await planner.save('goals',fields,undefined,validate);
     await saved('Meta salva.');
   }
   const create = actionCard('Nova meta','Adicionar meta',editor(fields(), 'Criar meta', { horizon: 'livre' }, (data, form) => save(data, undefined, form)));
-  return [...goalOverview(ctx,goals,covers),create,card('Minhas metas', list(goals, 'Nenhuma meta cadastrada.', row => {
+  return [...goalOverview(ctx,goals,covers,{logs,tasks,records,habits,workouts,today}),create,card('Minhas metas', list(goals, 'Nenhuma meta cadastrada.', row => {
     const node = entry(row.name);
+    node.id = 'goal-detail-' + row.id;
+    node.tabIndex = -1;
     const { value, target, unit } = goalProgress(row, { logs, tasks, records, habits, workouts, today });
     node.append(el('p', goalStates[row.state] + ' · ' + (value === null ? 'Ative Fitness para acompanhar' : target ? value + ' de ' + target + ' ' + unit : 'Sem tarefas no projeto')),
       el('p', row.description));
@@ -160,7 +181,7 @@ export function goalYearSummary(rows,year,today) {
   return {total:scoped.length,completed,active:scoped.filter(row => row.state === 'ativa').length};
 }
 
-function goalOverview(ctx,goals,covers) {
+function goalOverview(ctx,goals,covers,source) {
   const year = ctx.today.slice(0,4);
   const {total,completed,active} = goalYearSummary(goals,year,ctx.today);
   const meter = el('progress');
@@ -175,21 +196,31 @@ function goalOverview(ctx,goals,covers) {
   const board = el('div',null,'dream-board');
   for (const row of goals.filter(item => item.dreamBoard && item.state !== 'arquivada')) {
     const tile = el('article',null,'dream-tile');
-    const cover = covers.get(row.dreamPhoto);
+    const cover = privateCover(ctx,covers.get(row.dreamPhoto),'');
+    const artwork = el('div',null,'dream-art');
     const symbol = el('div',null,'dream-symbol');
     symbol.append(icon('aurora'));
-    tile.append(symbol);
-    if (cover) {
-      const image = el('img');
-      image.alt = '';
-      image.loading = 'lazy';
-      image.referrerPolicy = 'no-referrer';
-      void ctx.store.workspaceDocumentUrl(cover.attachment).then(url => {
-        if (url && image.isConnected) image.src = url;
-      }).catch(() => {});
-      tile.prepend(image);
+    artwork.append(symbol);
+    if (cover) artwork.append(cover);
+    const detail = el('a',row.name,'dream-title');
+    detail.href = '#goal-detail-' + row.id;
+    detail.onclick = event => {
+      const target = document.getElementById(detail.hash.slice(1));
+      if (!target) return;
+      event.preventDefault();
+      target.scrollIntoView({block:'start'});
+      target.focus({preventScroll:true});
+    };
+    tile.append(artwork,detail);
+    if (row.deadline) tile.append(el('p',localDay(row.deadline),'dream-deadline'));
+    const {value,target} = goalProgress(row,source);
+    if (value !== null && target > 0) {
+      const progress = el('progress');
+      progress.max = target;
+      progress.value = Math.min(value,target);
+      progress.setAttribute('aria-label','Progresso de ' + row.name);
+      tile.append(progress,el('small',new Intl.NumberFormat('pt-BR',{style:'percent'}).format(progress.value / target)));
     }
-    tile.append(el('p',row.name,'dream-title'),...(row.description ? [el('p',row.description)] : []));
     board.append(tile);
   }
   const mural = card('Meu mural dos sonhos',board.childElementCount ? board :

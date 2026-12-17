@@ -210,7 +210,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await field('Título', docs).fill('Foto fictícia da evolução');
   await field('Categoria', docs).fill('Evolução');
   await field('Pessoa de referência', docs).fill('Pessoa de teste');
-  await field('Foto fictícia opcional', docs).setInputFiles({
+  await field('Foto privada opcional', docs).setInputFiles({
     name: 'ficticia.png', mimeType: 'image/png',
     buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jQMcAAAAASUVORK5CYII=', 'base64'),
   });

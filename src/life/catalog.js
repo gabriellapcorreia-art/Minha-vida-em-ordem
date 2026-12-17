@@ -169,7 +169,7 @@ export const groups = {
       documentos: ['Documentos privados', { person:input('Pessoa de referência'), category: input('Categoria'), date: input('Data do documento', 'date'),
         expires:input('Validade','date'), reference: input('Referência externa opcional', 'url'),
         related: reference('Vínculo com registro', ['familia', 'treinos', 'medidas', 'cuidados', 'tarefasdomesticas', 'movimentacoes', 'projetos', 'metas', 'books', 'atendimentos', 'tratamentos', 'diario', 'espiritual', 'social', 'destinos', 'roteiros', 'desejos']),
-        file: input('Foto fictícia opcional', 'file'), ...notes }],
+        file: input('Foto privada opcional', 'file'), ...notes }],
     },
   },
 };

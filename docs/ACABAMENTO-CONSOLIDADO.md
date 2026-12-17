@@ -35,3 +35,9 @@ Na Saúde, os filtros separam consultas, exames, vacinas, retornos, check-ups, g
 A fila anterior permanece como referência. Os itens acima avançaram ou foram entregues dentro dos fluxos descritos. Ainda faltam a padronização integral de linguagem e datas, formatos dedicados para todas as áreas secundárias, o acabamento completo de finanças, autocuidado, roteiros, Casa, desejos e carreira, a ficha familiar com abas por domínio e a avaliação visual do mural no estilo vision board. O acervo privado, backup e sincronização mantêm as regras existentes. O iPhone físico, Safari e VoiceOver ainda exigem validação.
 
 Próximo ponto de retomada. Registrar a avaliação da galeria. A homologação final e a disponibilização para uso pessoal em 1º de janeiro de 2027 dependem de aprovação visual e validação física.
+
+## Retomada após 401a948
+
+A avaliação de 7,4/10 confirmou a direção visual e apontou excesso de estrutura cadastral nas telas internas. O mural ganhou imagens privadas escolhidas ou enviadas no próprio formulário, vínculo atômico entre meta e imagem, prazo em formato brasileiro, progresso calculado e acesso ao detalhe. Imagens substituídas permanecem no acervo, com os limites atuais de armazenamento. A ficha de família ganhou retrato, idade e filtros por área. Saúde, Família e galerias de produtos e destinos apresentam metadados mais compactos, mantendo as ações existentes sob demanda.
+
+A galeria inclui boas-vindas e login. Criação pública de conta continua sem fluxo de interface. Permanecem na fila a revisão integral da linguagem, a oferta de anexos nas demais áreas, a evolução visual de Finanças, Fitness, Autocuidado, Carreira, Aurora e módulos secundários, além da validação física. Próxima tarefa técnica: reaproveitar o fluxo autenticado de anexos para dar acesso direto à importação de documentos e fotos nos módulos com vínculo existente, cobrindo troca de imagem, backup e isolamento.
