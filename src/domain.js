@@ -63,3 +63,7 @@ export function parseCommand(input, today) {
   const time = [hour, minute].map(part => String(part).padStart(2, '0')).join(':');
   return { type: 'event', name: match[1].trim(), start: day + 'T' + time };
 }
+
+export function countText(count,singular,plural) {
+  return count.toLocaleString('pt-BR') + ' ' + (count === 1 ? singular : plural);
+}

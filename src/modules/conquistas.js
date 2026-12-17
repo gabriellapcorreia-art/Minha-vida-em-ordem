@@ -1,3 +1,4 @@
+import { countText } from '../domain.js';
 import { achievementLinks, achievementRetrospective } from '../planner/achievement-commands.js';
 import { UserError } from '../errors.js';
 import { select } from '../planner/fields.js';
@@ -65,7 +66,7 @@ export async function achievements(ctx) {
     const { selection, categories } = achievementRetrospective(rows, period);
     const summary = el('ul');
     for (const [label, count] of categories) summary.append(el('li', label + ' · ' + count));
-    memories.replaceChildren(el('p', selection.length + ' conquista(s) registrada(s)'), ...(categories.length ? [summary] : []),
+    memories.replaceChildren(el('p', countText(selection.length,'conquista registrada','conquistas registradas')), ...(categories.length ? [summary] : []),
       list(newest(selection, 'data_conquista'),
       period ? 'Nenhuma conquista no período.' : 'Guarde sua primeira conquista.', row => {
       const node = entry();

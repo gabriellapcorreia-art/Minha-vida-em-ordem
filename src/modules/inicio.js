@@ -7,7 +7,7 @@ import { icon } from '../icons.js';
 import { run } from '../ui.js';
 import { area, editor, entry } from '../planner/fields.js';
 import { agendaReminder, reminderPending, seriesReminderOccurrences } from '../planner/reminder-rules.js';
-import { dayInZone, localDateTime } from '../domain.js';
+import { countText, dayInZone, localDateTime } from '../domain.js';
 import { el, card, list } from '../ui.js';
 
 export async function home(ctx) {
@@ -20,9 +20,9 @@ export async function home(ctx) {
   const todayEvents = events.filter(row => dayInZone(new Date(row.inicio), zone) === today && row.status !== 'cancelado' && !row.arquivado).sort((left,right) => Date.parse(left.inicio) - Date.parse(right.inicio));
   const completed = new Set(records.filter(row => row.data === today && row.status === 'concluido').map(row => row.habito_id));
   const summaries = [
-    ['Agenda', todayEvents.length + ' compromisso(s) com início hoje', 'agenda'],
-    ['Hábitos', habits.filter(row => row.ativo !== false && completed.has(row.id)).length + ' hábito(s) concluído(s) hoje', 'habitos'],
-    ['Compras', purchases.filter(row => !row.comprado).length + ' item(ns) pendente(s)', 'compras'],
+    ['Agenda', countText(todayEvents.length,'compromisso com início hoje','compromissos com início hoje'), 'agenda'],
+    ['Hábitos', countText(habits.filter(row => row.ativo !== false && completed.has(row.id)).length,'hábito concluído hoje','hábitos concluídos hoje'), 'habitos'],
+    ['Compras', countText(purchases.filter(row => !row.comprado).length,'item pendente','itens pendentes'), 'compras'],
   ];
   const grid = el('div',null,'home-shortcuts');
   grid.setAttribute('aria-label','Atalhos das áreas ativas');

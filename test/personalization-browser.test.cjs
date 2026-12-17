@@ -128,17 +128,23 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
   await dependents.getByText('Novo registro',{exact:true}).click();
   await dependents.getByRole('textbox',{name:'Título',exact:true}).fill('Dependente fictício um');
   await button('Adicionar registro',dependents).click();
-  await heading('Dependente fictício um').waitFor();
+  await dependents.getByRole('heading',{name:'Dependente fictício um',exact:true}).waitFor();
   await dependents.getByText('Novo registro',{exact:true}).click();
   await dependents.getByRole('textbox',{name:'Título',exact:true}).fill('Dependente fictício dois');
   await button('Adicionar registro',dependents).click();
-  await heading('Dependente fictício dois').waitFor();
+  await dependents.getByRole('heading',{name:'Dependente fictício dois',exact:true}).waitFor();
   const family = card('Rotina, escola e desenvolvimento');
   await family.getByText('Novo registro',{exact:true}).click();
   await family.getByLabel('Título',{exact:true}).fill('Rotina fictícia');
   await family.getByLabel('Espaço individual').selectOption({label:'Dependente fictício dois'});
   await button('Adicionar registro',family).click();
-  await family.getByRole('heading',{name:'Dependente fictício dois',exact:true}).waitFor();
+  const routine = family.getByRole('heading',{name:'Rotina fictícia',exact:true});
+  await routine.waitFor();
+  const spaces = family.getByRole('group',{name:'Espaços da família'});
+  await button('Dependente fictício um',spaces).click();
+  assert.equal(await routine.isVisible(),false);
+  await button('Dependente fictício dois',spaces).click();
+  await routine.waitFor();
   await accountAction(page,'Sair');
 
   await login('c');

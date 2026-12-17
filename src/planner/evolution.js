@@ -2,7 +2,7 @@ import { periodSwitch } from '../ui.js';
 import { icon } from '../icons.js';
 import { jarIllustration } from '../modules/conquistas.js';
 import { habitScheduled } from './habit-schedule.js';
-import { dayInZone, nextDay } from '../domain.js';
+import { countText, dayInZone, nextDay } from '../domain.js';
 import { goalProgress } from './rules.js';
 import { card, list, el, entry, fromStore } from './fields.js';
 
@@ -136,7 +136,7 @@ export async function evolution(ctx) {
     const within = day => day && day >= start && day <= today;
     const report = evolutionComparison({ goals,logs,projects,tasks,history,sessions,books,wins,career,workouts },today,period);
     const prior = report.prior;
-    const comparison = (name, current, previous, unit) => {
+    const comparison = (name, current, previous, unit, plural = unit) => {
       const max = Math.max(1, current, previous);
       const metrics = [['Período atual', current], ['Período anterior comparável', previous]].map(([label, value]) => {
         const node = el('div');
@@ -144,7 +144,7 @@ export async function evolution(ctx) {
         bar.max = max;
         bar.value = value;
         bar.setAttribute('aria-label', name + ' · ' + label);
-        node.append(el('p', label + ' · ' + value + ' ' + unit), bar);
+        node.append(el('p', label + ' · ' + countText(value,unit,plural)), bar);
         return node;
       });
       return card(name, ...metrics);
@@ -201,32 +201,33 @@ export async function evolution(ctx) {
       card('Período anterior comparável', el('p', prior.start + ' a ' + prior.end),
         ...comparisonLines(report,ctx.enabledModules).map(line => el('p',line))),
       ...(ctx.enabledModules.includes('estudos') ? [card('Carreira e estudos no período',
-        el('p', productivity.career + ' registro(s) de carreira · ' + productivity.missed + ' dia(s) sem estudo informado(s)'))] : []),
-      card('Hábitos', el('p', habit.concluido + ' concluído(s) · ' + habit.nao_concluido + ' não realizado(s)'),
-        el('p', habit.nao_registrado + ' sem registro · ' + habit.nao_programado + ' não programado(s)', 'muted')),
-      metric('Estudos', study, rows => rows.reduce((n, row) => n + row.minutes, 0) + ' min em ' + rows.length + ' sessão(ões)'),
+        el('p', countText(productivity.career,'registro de carreira','registros de carreira') + ' · ' + countText(productivity.missed,'dia informado sem estudo','dias informados sem estudo')))] : []),
+      card('Hábitos', el('p', countText(habit.concluido,'concluído','concluídos') + ' · ' + countText(habit.nao_concluido,'não realizado','não realizados')),
+        el('p', habit.nao_registrado + ' sem registro · ' + countText(habit.nao_programado,'não programado','não programados'), 'muted')),
+      metric('Estudos', study, rows => rows.reduce((n, row) => n + row.minutes, 0) + ' min em ' + countText(rows.length,'sessão','sessões')),
       ...(ctx.enabledModules.includes('estudos') ? [comparison('Comparação de estudos',
         report.current.minutes, report.previous.minutes, 'min'),
         ...(period === 'mes' ? [card('Estudos por semana', studySeries)] : [])] : []),
       ...(ctx.enabledModules.includes('biblioteca') ? [comparison('Comparação de leitura',
-        report.current.books, report.previous.books, 'livro(s) concluído(s)')] : []),
-      metric('Conquistas', grat, rows => rows.length + ' conquista(s) registrada(s)'),
+        report.current.books, report.previous.books, 'livro concluído','livros concluídos')] : []),
+      metric('Conquistas', grat, rows => countText(rows.length,'conquista registrada','conquistas registradas')),
       ...(ctx.enabledModules.includes('conquistas') ? [comparison('Comparação de conquistas', grat.length,
-        report.previous.wins, 'conquista(s)')] : []),
+        report.previous.wins, 'conquista','conquistas')] : []),
       card('Metas · posição atual', goalList),
       ...(ctx.enabledModules.includes('metas') ? [card('Metas no período',
-        el('p', productivity.achieved + ' meta(s) concluída(s) · ' + productivity.progress + ' lançamento(s) de progresso'))] : []),
+        el('p', countText(productivity.achieved,'meta concluída','metas concluídas') + ' · ' + countText(productivity.progress,'lançamento de progresso','lançamentos de progresso')))] : []),
       ...(ctx.enabledModules.includes('projetos') ? [card('Projetos no período',
-        el('p', productivity.projects + ' projeto(s) concluído(s) · ' + productivity.tasks + ' tarefa(s) concluída(s)'),
-        ...(productivity.overdue ? [el('p', productivity.overdue + ' tarefa(s) hoje em atraso. Revise prioridades e dependências antes de reagendar.')] : []))] : []),
+        el('p', countText(productivity.projects,'projeto concluído','projetos concluídos') + ' · ' + countText(productivity.tasks,'tarefa concluída','tarefas concluídas')),
+        ...(productivity.overdue ? [el('p', countText(productivity.overdue,'tarefa em atraso','tarefas em atraso') + '. Revise prioridades e dependências antes de reagendar.')] : []))] : []),
       ...(workouts ? [metric('Atividade Física', workouts.filter(row => within(row.date)), rows =>
-        report.current.trainingDays + ' dia(s) com treino realizado · ' + rows.filter(row => row.status === 'previsto').length + ' planejado(s) · ' +
-        rows.filter(row => row.status === 'cancelado').length + ' cancelado(s)')] : []),
+        countText(report.current.trainingDays,'dia com treino realizado','dias com treino realizado') + ' · ' +
+        countText(rows.filter(row => row.status === 'previsto').length,'planejado','planejados') + ' · ' +
+        countText(rows.filter(row => row.status === 'cancelado').length,'cancelado','cancelados'))] : []),
       metric('Hidratação', hydration.filter(row => !row.archived && within(row.date)), rows => rows.reduce((n, row) => n + row.volume, 0) + ' ml registrados'),
-      metric('Desenvolvimento pessoal', diary.filter(row => !row.archived && within(row.date)), rows => rows.length + ' registro(s)'),
-      metric('Autocuidado', care.filter(row => within(row.date)), rows => rows.filter(row => row.status === 'realizado').length + ' realizado(s) de ' + rows.length + ' registro(s)'),
-      metric('Casa', home.filter(row => within(row.date)), rows => rows.filter(row => row.status === 'realizado').length + ' realizado(s) de ' + rows.length + ' registro(s)'),
-      ...bundles.map(([name, rows]) => metric(name, rows.filter(row => within(row.date || row.due)), values => values.length + ' registro(s)')),
+      metric('Desenvolvimento pessoal', diary.filter(row => !row.archived && within(row.date)), rows => countText(rows.length,'registro','registros')),
+      metric('Autocuidado', care.filter(row => within(row.date)), rows => countText(rows.filter(row => row.status === 'realizado').length,'realizado','realizados') + ' de ' + countText(rows.length,'registro','registros')),
+      metric('Casa', home.filter(row => within(row.date)), rows => countText(rows.filter(row => row.status === 'realizado').length,'realizado','realizados') + ' de ' + countText(rows.length,'registro','registros')),
+      ...bundles.map(([name, rows]) => metric(name, rows.filter(row => within(row.date || row.due)), values => countText(values.length,'registro','registros'))),
     );
   }
   draw('semana');
