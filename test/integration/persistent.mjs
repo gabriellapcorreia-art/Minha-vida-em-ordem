@@ -408,7 +408,7 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   assert.equal((await scheduledCycle(worker)).completed, 0, 'Monitor não repete a janela');
 
   console.log('Etapa descartável concluída: monitor no servidor.');
-  await verifyMobile(config, accounts[0], p2, otherStore);
+  await verifyMobile(config, accounts[0], p2, otherStore, stranger);
   assert.ok(!(await pB.list('documentos')).some(row => row.name.startsWith('Foto física fictícia')));
   assert.ok(!(await pB.list('medidas')).some(row => row.name === 'Medida corporal móvel fictícia'));
   assert.ok(!(await pB.list('diario')).some(row => row.name === 'Diário móvel fictício'));
@@ -723,7 +723,7 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   console.log('Persistência, sessões, backup com foto, monitor sem app e prévia autenticada verificados.');
 }
 
-async function verifyMobile(config, account, otherDevice, otherStore) {
+async function verifyMobile(config, account, otherDevice, otherStore, stranger) {
   const { MVO_TEST_SERVICE_KEY: ignored, ...previewEnv } = process.env;
   const directory = await mkdtemp(join(tmpdir(),'mvo-homologacao-'));
   const bundle = join(directory,'bundle');
@@ -898,7 +898,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     for (const photo of photos) {
       assert.equal(photo.attachment.split('/')[1],photo.id);
       assert.deepEqual(Buffer.from(await (await otherStore.workspaceDocumentBlob(photo.attachment)).arrayBuffer()),png);
-      assert.ok((await first.storage.from('documentos-privados').download(photo.attachment)).error);
+      assert.ok((await stranger.storage.from('documentos-privados').download(photo.attachment)).error);
     }
     await openArea(page,'fitness');
     const measures = page.getByRole('heading',{name:'Medidas e bioimpedância',exact:true}).locator('..');

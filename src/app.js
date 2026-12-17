@@ -1,3 +1,4 @@
+import { testAccessEnabled, testAccessPanel } from './test-access.js';
 import { icon } from './icons.js';
 import { appNavigation } from './navigation.js';
 import { removeOfflineVault, revokeOfflineVaultForAccount } from './planner/offline-vault.js';
@@ -24,7 +25,7 @@ function normalizeProfile(row) {
   return value;
 }
 
-export function mount(db, options = productDefaults, { plannerStorage, plannerRepository, onboarding = false, pushKey } = {}) {
+export function mount(db, options = productDefaults, { plannerStorage, plannerRepository, onboarding = false, pushKey, testAccess = false } = {}) {
   const product = configureProduct(options);
   const byId = id => document.getElementById(id);
   const status = byId('status');
@@ -354,8 +355,19 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     }
   }
 
+  const access = testAccessEnabled(testAccess,location) ? testAccessPanel(db.auth,loginForm,say) : null;
   db.auth.onAuthStateChange((_event, session) => {
     const nextId = session?.user?.id;
+    if (_event === 'PASSWORD_RECOVERY' || access?.isRecovering(nextId)) {
+      ++authVersion;
+      reset();
+      requestedUserId = undefined;
+      login.hidden = false;
+      if (access && nextId) access.recover(nextId);
+      else setTimeout(() => void db.auth.signOut({scope:'local'}),0);
+      return;
+    }
+    if (_event === 'SIGNED_OUT') access?.reset();
     if (_event === 'SIGNED_OUT' || userId && nextId !== userId) removeOfflineVault(localStorage);
     if (nextId) void revokeOfflineVaultForAccount(localStorage,nextId).catch(() => {});
     if (nextId && (nextId === userId || nextId === requestedUserId)) return;

@@ -14,7 +14,7 @@ const bootstrap = pwa + (backend ? `import { mount } from './app.js';
 import { supabaseRepository } from './planner/supabase-repository.js';
 import '/supabase-sdk.js';
 const db = globalThis.supabase.createClient(location.origin + '/backend', ${JSON.stringify(backend.apiKey)});
-mount(db, undefined, { plannerRepository: supabaseRepository(db), onboarding: true, pushKey: ${JSON.stringify(pushKey)} });
+mount(db, undefined, { plannerRepository: supabaseRepository(db), onboarding: true, testAccess: ${process.env.MVO_PREVIEW_TEST_ACCESS === 'yes'}, pushKey: ${JSON.stringify(pushKey)} });
 ` : `import { mount } from './app.js';
 import { createClient } from '/fake-supabase.mjs';
 mount(createClient({ demo: true }), undefined, { plannerStorage: localStorage, onboarding: true });`);
