@@ -87,6 +87,13 @@ try {
     await heading('separar caderno').waitFor();
   });
   await task('alerta_financeiro', async () => {
+    await nav('personalizar');
+    const alerts = button('Configurar Aurora');
+    if (await alerts.getAttribute('aria-pressed') === 'false') {
+      await alerts.click();
+      await button('Salvar personalização').click();
+      await page.getByText('Personalização salva.',{exact:true}).waitFor();
+    }
     await nav('aurora-config');
     await page.getByLabel('Ativar verificações').check();
     await field('A partir de').fill('00:00');
