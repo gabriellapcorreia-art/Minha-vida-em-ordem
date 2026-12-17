@@ -10,7 +10,7 @@ export async function verifyTestAccess(browser, origin, config, serviceKey) {
     const page = await context.newPage();
     await page.route(origin + '/src/bootstrap.js', route => route.fulfill({contentType:'text/javascript',body:`
       import { mount } from './app.js';
-      import '/supabase-sdk.js';
+      import '/supabase.js';
       mount(globalThis.supabase.createClient(location.origin + '/backend', ${JSON.stringify(config.key)}),
         undefined,{testAccess:true});
     `}));
@@ -39,7 +39,7 @@ export async function verifyTestAccess(browser, origin, config, serviceKey) {
     assert.equal(new URLSearchParams(recovered.hash.slice(1)).get('type'),'recovery');
     await context.clearCookies();
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
-    await page.goto(origin + '/' + recovered.hash);
+    await page.goto(origin + '/index.html' + recovered.hash);
     await page.getByRole('heading',{name:'Escolher nova senha'}).waitFor();
     assert.equal(await page.locator('#workspace').isVisible(),false);
     const password = 'Senha substituída fictícia 2027';
