@@ -902,6 +902,7 @@ async function verifyMobile(config, account, otherDevice, otherStore, stranger) 
     await editing.getByText('Editar registro',{exact:true}).click();
     await editing.locator('input[name=privateFile]').setInputFiles({name:'substituta-ficticia.png',mimeType:'image/png',buffer:png});
     await editing.getByRole('button',{name:'Salvar registro',exact:true}).click();
+    await editing.locator('input[name=privateFile]').waitFor({state:'hidden'});
     await page.getByText('Documento privado salvo.',{exact:true}).waitFor();
     const priorFile = await otherStore.workspaceDocumentBlob(source.attachment);
     assert.deepEqual(Buffer.from(await priorFile.arrayBuffer()),png);
