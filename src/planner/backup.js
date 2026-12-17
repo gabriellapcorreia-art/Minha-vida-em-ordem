@@ -13,7 +13,7 @@ function naturalKey(kind, row) {
   if (kind === 'auroraPreferences') return 'preferencias';
   if (kind === 'auroraAlerts') return row.window;
   if (kind === 'rituais') {
-    if (['rotina-adaptavel','estrategia-projetos'].includes(row.kind)) return row.kind;
+    if (['rotina-adaptavel','estrategia-projetos','preferencia-autoavaliacao'].includes(row.kind)) return row.kind;
     if (row.kind === 'revisao-projeto') return 'revisao-projeto:' + row.project + ':' + row.period + ':' + row.periodStart;
     if (row.kind === 'autoavaliacao') return 'autoavaliacao:' + row.effective + ':' + row.dimensionKey;
     return row.date;

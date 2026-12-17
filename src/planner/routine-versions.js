@@ -30,7 +30,7 @@ export function routineState(selection, reference, status) {
   return selection.excluded?.includes(reference) ? 'dispensado' : 'previsto';
 }
 
-export function routineVersionsView(ctx, rows, activities) {
+export function routineVersionsView(ctx, rows, activities, progress) {
   const settingsRow = rows.find(row => row.kind === 'rotina-adaptavel');
   const settings = settingsRow?.settings ?? {defaults:{},activities:{},holidays:[]};
   const current = chooseRoutine(rows,ctx.date,ctx.today);
@@ -79,7 +79,7 @@ export function routineVersionsView(ctx, rows, activities) {
     reference.onchange = draw;
     draw();
   }
-  return card('Versão da rotina',el('p','Ativa: ' + routineVersions[current.version],'muted'),versionForm,
+  return card('Versão da rotina',el('p','Ativa: ' + routineVersions[current.version] + (progress.total ? ' · ' + progress.checked + ' de ' + progress.total + ' marcados' : ''),'muted'),versionForm,
     editForm('Preferências para cada tipo de dia',preferences,'Salvar preferências da rotina',
       {...Object.fromEntries(Object.keys(dayTypes).map(key => [key,settings.defaults[key] ?? 'completa'])),
         holidays:settings.holidays.join('\n')},async data => {

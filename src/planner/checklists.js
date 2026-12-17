@@ -59,8 +59,6 @@ export async function checklists(ctx) {
       .map(row => ['care:' + (row.seriesRoot ?? row.id),row.name]),
     ...custom.filter(row => row.kind === 'manual' && !row.archived).map(row => ['manual:' + row.id,row.name]),
   ]);
-  const hasRoutinePreferences = rituals.some(row => row.kind === 'rotina-adaptavel' || row.date === date && row.adaptableRoutine);
-  const versionPanel = routineVersionsView(ctx,rituals,labels);
   const versionStatus = (reference,status) => routineState(selection,reference,status);
   const waived = label => el('p',label + ' · Dispensado nesta versão','muted');
   const habitControl = habit => versionStatus('habit:' + habit.id,
@@ -173,7 +171,8 @@ export async function checklists(ctx) {
     await planner.save('checklists',{name:required(data.name)});
     await saved('Lista criada.');
   }));
-  return [daily,...(hasRoutinePreferences ? [versionPanel] : []),routine,...(!hasRoutinePreferences ? [versionPanel] : []),card('Nova lista personalizada',creation), ...customCards, card('Checklists arquivados', list(lists.filter(row => row.archived), 'Nenhuma lista arquivada.', row => {
+  const versionPanel = routineVersionsView(ctx,rituals,labels,{checked,total:checkboxes.length});
+  return [daily,versionPanel,routine,card('Nova lista personalizada',creation), ...customCards, card('Checklists arquivados', list(lists.filter(row => row.archived), 'Nenhuma lista arquivada.', row => {
       const node = entry(row.name);
       node.append(editForm('Reativar lista', '', 'Reativar', {}, async () => {
         await planner.save('checklists', { archived: false }, row.id);

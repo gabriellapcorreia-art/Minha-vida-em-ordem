@@ -1,6 +1,7 @@
 import { normalize } from '../domain.js';
 import { UserError } from '../errors.js';
 import { card, el, entry, list, line, area, select, editForm, fromStore } from './fields.js';
+import { advanceMonth } from '../life/operations.js';
 import { localDay } from '../life/highlights.js';
 
 const dimensions = {
@@ -19,6 +20,21 @@ export function assessmentComparison(records, item) {
 export async function selfAssessment(ctx) {
   const [rituals,habits] = await Promise.all([ctx.planner.list('rituais'),fromStore(ctx,'habitos','habitos')]);
   const records = rituals.filter(row => row.kind === 'autoavaliacao').sort((a,b) => b.effective.localeCompare(a.effective));
+  const settings = rituals.find(row => row.kind === 'preferencia-autoavaliacao');
+  const frequencies = {nenhuma:'Sem frequência',semanal:'Semanal',mensal:'Mensal',trimestral:'Trimestral'};
+  const pace = editForm('Frequência das minhas avaliações',
+    select('Frequência pessoal','frequency',frequencies),'Salvar frequência',{frequency:settings?.frequency ?? 'nenhuma'},async data => {
+      if (!Object.hasOwn(frequencies,data.frequency)) throw new UserError('Confira a frequência escolhida.');
+      const id = settings?.id ?? crypto.randomUUID();
+      const identity = {kind:'preferencia-autoavaliacao'};
+      await ctx.planner.commitAurora(crypto.randomUUID(),[{kind:'rituais',id,identity,before:settings ?? null,
+        fields:{id,...identity,frequency:data.frequency}}]);
+      await ctx.saved('Frequência guardada.');
+    });
+  const last = records.find(row => row.effective <= ctx.today)?.effective;
+  const next = last && (settings?.frequency === 'semanal' ?
+    new Date(Date.parse(last) + 7 * 86400000).toISOString().slice(0,10) :
+    settings?.frequency === 'mensal' ? advanceMonth(last,1) : settings?.frequency === 'trimestral' ? advanceMonth(last,3) : '');
   const active = new Map(habits.filter(row => row.ativo !== false).map(row => [row.id,row.nome]));
   const ratingForm = editForm('Registrar minha percepção',
     select('Dimensão','dimension',dimensions) + line('Nome da dimensão personalizada','custom','text','maxlength="100"') +
@@ -42,7 +58,7 @@ export async function selfAssessment(ctx) {
       await ctx.saved('Percepção guardada.');
     });
   return card('Como tenho me sentido',el('p','Uma pausa para registrar sua própria percepção. Você pode voltar aqui quando fizer sentido.','muted'),
-    ratingForm,list(records,'Quando quiser, guarde a primeira percepção.',row => {
+    ...(next ? [el('p','Próxima reflexão sugerida: ' + localDay(next),'muted')] : []),pace,ratingForm,list(records,'Quando quiser, guarde a primeira percepção.',row => {
       const item = entry(row.dimension);
       const previous = assessmentComparison(records,row);
       item.append(el('p',localDay(row.effective) + ' · Minha percepção: ' + row.rating + '/10'),
