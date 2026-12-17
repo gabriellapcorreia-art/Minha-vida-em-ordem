@@ -1122,8 +1122,8 @@ async function verifyMobile(config, account, otherDevice, otherStore, stranger) 
     assert.equal((await otherDevice.list('orcamentos')).find(row => row.name === 'Orçamento móvel fictício').value,90);
     await page.getByRole('button',{name:'Registrar despesa',exact:true}).click();
     const quickExpense = page.getByRole('heading',{name:'Receitas e despesas',exact:true}).locator('..');
-    assert.equal(await quickExpense.locator('select[name=type]').inputValue(),'despesa');
-    assert.equal(await quickExpense.locator('input[name=name]').evaluate(input => input === document.activeElement),true);
+    assert.equal(await quickExpense.locator(':scope > details select[name=type]').inputValue(),'despesa');
+    assert.equal(await quickExpense.locator(':scope > details input[name=name]').evaluate(input => input === document.activeElement),true);
     await quickExpense.locator(':scope > details > summary').click();
     await page.locator('.cash-value').filter({hasText:/120,00/}).waitFor();
     await page.getByRole('button',{name:'Ocultar valores do painel',exact:true}).click();
