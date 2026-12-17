@@ -59,8 +59,17 @@ export function lifeView(group) {
     const authenticatedFiles = ctx.planner.canRestoreLegacy && ctx.moduleCatalog.has('documentos');
     const documentReferences = fields => Object.entries(fields).filter(([key,field]) =>
       ['photo','document'].includes(key) && field.collections?.includes('documentos'));
+    function moodPicker(options) {
+      const faces = {sem_registro:'M9 12h6',baixo:'M8 16q4-5 8 0',neutro:'M8 15h8',bom:'M8 14q4 5 8 0',otimo:'M8 13h8q-4 7-8 0Z'};
+      return '<fieldset class="diary-moods"><legend>Como me senti</legend>' +
+        Object.entries(options).map(([key,label]) => '<label><input type="radio" name="mood" value="' + key + '"' +
+          (key === 'sem_registro' ? ' checked' : '') + '><span><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/>' +
+          (key === 'sem_registro' ? '' : '<path d="M9 9h.1m5.9 0h.1"/>') +
+          '<path d="' + faces[key] + '"/></svg>' + label + '</span></label>').join('') + '</fieldset>';
+    }
     function markup(fields, kind) {
       return line('Título', 'name', 'text', kind === 'refeicoes' ? 'maxlength="150"' : 'required maxlength="150"') + Object.entries(fields).map(([name, field]) => {
+        if (kind === 'diario' && name === 'mood') return moodPicker(field.options);
         if (name === 'habit' && ['filhos','casa','beleza'].includes(group)) return familyHabits.size ? select(field.label,name,familyHabits,'Sem vínculo') : '';
         if (name === 'restock') return restockItems.size ? select(field.label,name,restockItems,'Sem vínculo') : '';
         const refs = new Map((field.collections ?? []).flatMap(kind => datasets[kind].map(row => [kind + ':' + row.id, row.name])));
@@ -442,26 +451,37 @@ export function lifeView(group) {
       const today = routineToday(datasets.cuidados,ctx.today);
       const scheduledHair = datasets.cuidados.some(row => hairCare.has(row.type) && !['cancelado','arquivado'].includes(row.status) &&
         row.date <= ctx.today && (row.intervalDays || row.recurring && row.recurring !== 'nenhuma'));
+      const days = Array.from({length:7},(_,index) => {
+        const date = new Date(ctx.today + 'T12:00Z');
+        date.setUTCDate(date.getUTCDate()+index);
+        const day = date.toISOString().slice(0,10);
+        return {day,date,items:routineToday(datasets.cuidados,day)};
+      });
       const steps = el('div');
-      function show(period) {
-        const schedule = period === 'hoje' ? [[ctx.today,today]] : Array.from({length:7},(_,index) => {
-          const date = new Date(ctx.today + 'T12:00Z');
-          date.setUTCDate(date.getUTCDate()+index);
-          const day = date.toISOString().slice(0,10);
-          return [day,routineToday(datasets.cuidados,day)];
-        });
-        const rows = schedule.filter(([,items]) => items.length);
-        steps.replaceChildren(...(rows.length ? rows.flatMap(([day,items]) => [
-          ...(period === 'hoje' ? [] : [el('h3',localDay(day))]),
-          list(items,'',row => {
-            const item = entry(row.name);
-            if (row.time) item.prepend(el('time',row.time,'care-time'));
-            return item;
-          },'entries care-timeline'),
-        ]) : [el('p',period === 'hoje' ? 'Nenhuma etapa prevista para hoje.' : 'Nenhum cuidado previsto nos próximos sete dias.','muted')]));
+      steps.setAttribute('aria-live','polite');
+      const weekday = new Intl.DateTimeFormat('pt-BR',{weekday:'short',timeZone:'UTC'});
+      function show(day) {
+        const {items} = days.find(item => item.day === day);
+        steps.replaceChildren(el('h3',day === ctx.today ? 'Hoje' : localDay(day)),
+          list([...items].sort((a,b) => (a.time ?? '').localeCompare(b.time ?? '')),
+            'Nenhum cuidado previsto para este dia.',row => {
+              const item = entry(row.name);
+              if (row.time) item.prepend(el('time',row.time,'care-time'));
+              if (hairCare.has(row.type)) item.append(el('p','Cronograma capilar','muted'));
+              return item;
+            },'entries care-timeline'));
       }
-      show('hoje');
-      const switches = periodSwitch([['hoje','Hoje'],['semana','Próximos 7 dias']],'Calendário de autocuidado','hoje',show);
+      const switches = periodSwitch(days.map(({day,date}) => [day,weekday.format(date).replace('.','') +
+        ' ' + date.getUTCDate()]),'Calendário de autocuidado',ctx.today,show);
+      switches.group.classList.add('care-week');
+      [...switches.group.children].forEach((button,index) => {
+        const {day,items} = days[index];
+        button.classList.toggle('has-care',items.length > 0);
+        button.setAttribute('aria-label',localDay(day) + (items.some(row => hairCare.has(row.type)) ? ', com cuidado capilar' :
+          items.length ? ', com cuidados previstos' : ', sem cuidados previstos'));
+        if (day === ctx.today) button.setAttribute('aria-current','date');
+      });
+      show(ctx.today);
       result.push(editorialCard('Autocuidado de hoje','beleza',switches.group,steps,
         ...(scheduledHair && !today.some(row => hairCare.has(row.type)) ? [el('p','Dia sem lavagem prevista no cronograma registrado.')] : [])));
     }
@@ -471,7 +491,7 @@ export function lifeView(group) {
         const node = entry(row.name);
         const {exact} = statementCandidates(row,datasets.movimentacoes);
         const bankName = canonical.get(row.bank)?.name ?? '';
-        node.append(el('p', [bankName,row.date,currency(cents(row.value)),statementStatus(row,datasets.movimentacoes,entries)].join(' · ')));
+        node.append(el('p', [bankName,localDay(row.date),currency(cents(row.value)),statementStatus(row,datasets.movimentacoes,entries)].join(' · ')));
         if (exact.length || row.movement) node.append(editForm('Revisar vínculo',
           select('Movimento correspondente','movement',new Map(exact.map(item => [item.id,item.name])),'Sem vínculo'),
           'Confirmar vínculo',row,async data => {
@@ -480,7 +500,7 @@ export function lifeView(group) {
           }));
         return node;
       });
-      result.push(card('Conciliação de extratos',el('p','Cole até 100 linhas de um CSV com cabeçalho data;descricao;valor;id. Valores negativos indicam saída.'),
+      result.push(card('Conciliação de extratos',edit('Ajuda com o formato',el('p','O CSV pode ter até 100 linhas e usar o cabeçalho data;descricao;valor;id. Valores negativos indicam saída.')),
         edit('Importar um extrato',editor(select('Conta do extrato','bank',new Map(datasets.saldos.map(row => ['saldos:' + row.id,row.name]))) +
           line('Arquivo CSV (opcional)','file','file','accept=".csv,text/csv"') + area('Conteúdo do CSV','csv'),'Importar e conferir',{},async data => {
             if (data.file?.size > 32768) throw new UserError('CSV maior que o limite de importação.');
@@ -572,7 +592,8 @@ export function lifeView(group) {
             meter.max = totalExpenses;
             meter.value = amount;
             meter.setAttribute('aria-label',label);
-            item.append(el('p',label + ' · ' + currency(amount)),meter);
+            const share = new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:1}).format(amount / totalExpenses);
+            item.append(el('p',label + ' · ' + currency(amount) + ' · ' + share),meter);
             return item;
           }),...(expenses.length ? [] : [el('p','Sem saídas realizadas neste mês.','muted')]));
 
@@ -610,15 +631,16 @@ export function lifeView(group) {
         for (const {label,unit,points} of fitnessTrends(datasets.treinos,datasets.exercicios,datasets.medidas,ctx.today,period)) {
           const figure = el('figure');
           figure.append(el('figcaption',label));
-          const max = Math.max(1,...points.map(point => point.value));
-          for (const {date,value} of points.slice(-6)) {
+          const visible = points.slice(-6);
+          const max = Math.max(1,...visible.map(point => point.value));
+          for (const {date,value} of visible) {
             const row = el('div',null,'fitness-trend-row');
             const meter = el('meter');
             meter.max = max;
             meter.value = value;
             const text = localDay(date) + ' · ' + value.toLocaleString('pt-BR') + ' ' + unit;
             meter.setAttribute('aria-hidden','true');
-            row.append(el('span',text),meter);
+            row.append(el('span',text),...(visible.length > 1 ? [meter] : []));
             figure.append(row);
           }
           trends.append(figure);
