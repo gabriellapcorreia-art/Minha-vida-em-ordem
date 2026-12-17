@@ -1249,3 +1249,7 @@ input[type=file]::file-selector-button {
 .career-timeline { border-inline-start:1px solid var(--line); padding-inline-start:.55rem; }
 .career-timeline > li::before { content:''; display:block; border-radius:50%; width:.4rem; height:.4rem; margin-inline-start:-.84rem; background:var(--accent); }
 .library-search { display:block; margin-block:.35rem; }
+
+.life-compact-timeline { gap:0; }
+.life-compact-timeline > li { border:0; border-bottom:1px solid var(--line); border-radius:0; background:transparent; padding:.5rem .15rem; }
+.life-compact-timeline > li:last-child { border-bottom:0; }

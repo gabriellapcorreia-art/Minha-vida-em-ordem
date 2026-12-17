@@ -57,6 +57,7 @@ try {
     await nav('personalizar');
     await type(field('Nome da nova área'), 'Horta fictícia');
     await button('Criar área').click();
+    await button('Menu').click();
     await page.getByRole('link', { name: 'Horta fictícia', exact: true }).click();
     await type(field('Nome do campo'), 'Data de plantio');
     await button('Adicionar campo').click();

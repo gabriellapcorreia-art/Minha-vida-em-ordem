@@ -563,14 +563,33 @@ export function lifeView(group) {
         return node;
       })));
     }
+    if (group === 'casa') {
+      const forecast = datasets.tarefasdomesticas.filter(row => !row.archived &&
+        !['cancelado','arquivado'].includes(row.status))
+        .flatMap(row => {
+          const todayPending = row.status === 'previsto' && row.date && row.date >= ctx.today;
+          const day = todayPending ? row.date : nextRoutine(row,ctx.today);
+          return day ? [{row,day}] : [];
+        }).sort((a,b) => a.day.localeCompare(b.day)).slice(0,4);
+      result.push(card('Próximos cuidados com a casa',list(forecast,
+        'Organize uma tarefa por ambiente e ela aparecerá aqui quando tiver uma próxima data.',({row,day}) => {
+          const item = entry();
+          item.append(el('strong',row.name));
+          const room = canonical.get(row.room);
+          item.append(el('p',[localDay(day),room?.name].filter(Boolean).join(' · ')));
+          return item;
+        },'entries life-compact-timeline')));
+    }
     if (group === 'viagens') {
-      result.push(editorialCard('O mundo me espera','viagens', list(datasets.destinos, 'Nenhuma viagem cadastrada.', trip => {
-        const node = entry(trip.name);
-        const sum = datasets.roteiros.filter(row => row.trip === 'destinos:' + trip.id && row.status !== 'cancelado')
-          .reduce((total, item) => total + (item.value === '' ? 0 : cents(item.value)), 0);
-        node.append(el('p', 'Planejado: ' + currency(sum) + (trip.budget !== '' ? ' de ' + currency(cents(trip.budget)) : '')));
-        return node;
-      })));
+      const upcoming = datasets.roteiros.filter(row => !row.archived && row.date >= ctx.today &&
+        row.status === 'previsto').sort((a,b) => a.date.localeCompare(b.date)).slice(0,3);
+      result.push(editorialCard('O mundo me espera','viagens',el('h3','Próximos passos do roteiro'),
+        list(upcoming,'Planeje uma atividade ou reserva com data para acompanhar por aqui.',row => {
+          const item = entry();
+          item.append(el('strong',row.name));
+          item.append(el('p',[localDay(row.date),canonical.get(row.trip)?.name].filter(Boolean).join(' · ')));
+          return item;
+        },'entries life-compact-timeline')));
     }
     if (group === 'financeiro') {
       const preview = el('div',null,'finance-forecast');
