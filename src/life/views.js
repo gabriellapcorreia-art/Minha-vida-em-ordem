@@ -673,6 +673,11 @@ export function lifeView(group) {
           item.append(el('p',count + (count === 1 ? ' treino' : ' treinos')));
           return item;
         },'entries modality-list');
+      if (ctx.enabledModules.includes('metas')) {
+        const goals = el('a','Acompanhar metas de treino','button-link');
+        goals.href = '#metas';
+        body.append(goals);
+      }
       result.push(body,card('Treinos por modalidade no mês',trainingModes));
       const performance = el('div');
       performance.setAttribute('aria-live','polite');

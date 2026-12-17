@@ -617,3 +617,9 @@ test('gráficos físicos separam unidade e exercício e ignoram treinos não rea
     ['Peso','kg',[60]],['Cintura','cm',[74]],['Agachamento · Musculação','kg',[32]],
   ]);
 });
+
+test('investimento manual usa os mesmos campos privados de reserva',async () => {
+  const item = await lifeFields('reservas',{name:'Investimento fictício',type:'investimento',current:'175.50',scope:'pessoal'});
+  assert.equal(item.type,'investimento');
+  assert.equal(item.current,175.50);
+});

@@ -72,7 +72,8 @@ export function fitnessTrends(workouts, exercises, measurements, today, period) 
   const make = (label,unit,points) => ({
     label,unit,points:points.sort((a,b) => a.date.localeCompare(b.date)),
   });
-  const series = [['weight','Peso','kg'],['waist','Cintura','cm'],['hip','Quadril','cm']]
+  const series = [['weight','Peso','kg'],['waist','Cintura','cm'],['hip','Quadril','cm'],
+    ['fat','Gordura corporal','%'],['muscle','Massa muscular','kg'],['water','Água corporal','%']]
     .map(([key,label,unit]) => make(label,unit,measurements.filter(row => validDay(row) && Number.isFinite(row[key]))
       .map(row => ({date:row.date,value:row[key]}))));
   const loads = new Map();

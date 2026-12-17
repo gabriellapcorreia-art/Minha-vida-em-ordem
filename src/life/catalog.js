@@ -119,7 +119,7 @@ export const groups = {
       contas: ['Contas fixas e assinaturas', { type: choice('Tipo', { fixa: 'Conta fixa', assinatura: 'Assinatura' }), category:input('Categoria'), value, due, recurring: routine, status, scope, ...notes }],
       ajustescontas: ['Alterações programadas de contas', { bill:reference('Conta fixa ou assinatura',['contas'],true),
         date, action:choice('Alteração',{pausar:'Pausar',retomar:'Retomar',reajustar:'Reajustar valor'}), value:optionalValue, ...notes }],
-      reservas: ['Reservas e metas financeiras', { type: choice('Tipo', { reserva: 'Reserva', meta: 'Meta' }), total: input('Valor-alvo (R$)', 'money'), current: input('Valor acumulado (R$)', 'money'), due, scope, ...notes }],
+      reservas: ['Reservas e metas financeiras', { type: choice('Tipo', { reserva: 'Reserva', meta: 'Meta', investimento:'Investimento' }), total: input('Valor-alvo (R$)', 'money'), current: input('Valor acumulado (R$)', 'money'), due, scope, ...notes }],
     },
   },
   filhos: {
