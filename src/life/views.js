@@ -572,7 +572,8 @@ export function lifeView(group) {
       })));
     }
     if (group === 'financeiro') {
-      const preview = el('p');
+      const preview = el('div',null,'finance-forecast');
+      const pending = el('div',null,'finance-pending');
       const financeData = {movements:datasets.movimentacoes,bills:datasets.contas,obligations:datasets.obrigacoes,
         invoices:datasets.faturas,cards:datasets.cartoes,banks:datasets.saldos,transfers:datasets.transferencias,billAdjustments:datasets.ajustescontas};
       const balance = el('p',null,'cash-value');
@@ -590,7 +591,7 @@ export function lifeView(group) {
       privacy.onclick = () => {
         amounts.hidden = !amounts.hidden;
         distribution.hidden = amounts.hidden;
-        preview.hidden = amounts.hidden;
+        preview.hidden = pending.hidden = amounts.hidden;
         privacy.setAttribute('aria-pressed',String(amounts.hidden));
         privacy.setAttribute('aria-label',amounts.hidden ? 'Mostrar valores do painel' : 'Ocultar valores do painel');
       };
@@ -604,8 +605,8 @@ export function lifeView(group) {
         balanceNote.hidden = !cash.unlinked;
         balanceNote.textContent = cash.unlinked ? cash.unlinked + (cash.unlinked === 1 ? ' movimento sem conta cadastrada' : ' movimentos sem conta cadastrada') : '';
         accountBalances.replaceChildren(...cash.balances.map(row => el('li',row.name + ' · ' + currency(row.amount))));
-        const paid = financeOccurrences(financeData,month + '-01',financeDay(month,31),scope)
-          .filter(row => row.status === 'realizado');
+        const occurrences = financeOccurrences(financeData,month + '-01',financeDay(month,31),scope);
+        const paid = occurrences.filter(row => row.status === 'realizado');
         const income = paid.reduce((sum,row) => sum + Math.max(0,row.amount),0);
         const outgoing = new Map();
         for (const {row,amount} of paid) {
@@ -630,14 +631,48 @@ export function lifeView(group) {
           }),...(expenses.length ? [] : [el('p','Sem saídas realizadas neste mês.','muted')]));
 
 
-        preview.textContent = 'Realizado: ' + currency(actual) + ' · A realizar: ' + currency(expected) + ' · Projeção: ' + currency(total);
+        preview.replaceChildren(occurrences.length ? statTiles([
+          ['Realizado',currency(actual)],['A realizar',currency(expected)],['Projeção',currency(total)],
+        ]) : el('p','Registre uma entrada ou saída para acompanhar a previsão.','muted'));
+        const due = occurrences.filter(item => item.status !== 'realizado')
+          .sort((a,b) => a.date.localeCompare(b.date));
+        pending.replaceChildren(el('h3','Movimentações pendentes'),
+          list(due.slice(0,5),'Nenhuma movimentação pendente neste mês.',({row,date,amount}) => {
+            const item = entry(row.name);
+            item.append(el('p',localDay(date) + ' · ' + currency(Math.abs(amount)) + ' · ' +
+              (amount > 0 ? 'Entrada prevista' : 'Saída prevista')));
+            return item;
+          },'entries finance-due-list'),
+          ...(due.length > 5 ? [el('small','Mostrando as 5 primeiras de ' + due.length + ' pendências.')] : []));
       }
       update(ctx.today.slice(0, 7));
-      result.unshift(dashboard,card('Previsão mensal',preview,distribution,edit('Mudar mês ou esfera',editor(line('Mês da previsão', 'month', 'month', 'required') +
+      result.unshift(dashboard,card('Previsão mensal',preview,pending,distribution,edit('Mudar mês ou esfera',editor(line('Mês da previsão', 'month', 'month', 'required') +
         select('Esfera da previsão','scope',{pessoal:'Pessoal',empresarial:'Empresarial'}), 'Consultar previsão',
         { month: ctx.today.slice(0, 7),scope:'pessoal' }, data => update(data.month,data.scope)))));
     }
     if (group === 'fitness') {
+      const todayMeasures = [...datasets.medidas].filter(row => !row.archived && row.date && row.date <= ctx.today)
+        .sort((a,b) => b.date.localeCompare(a.date));
+      const latestMetrics = [['Peso','weight','kg'],['Cintura','waist','cm'],['Gordura corporal','fat','%']]
+        .flatMap(([label,field,unit]) => {
+          const row = todayMeasures.find(item => Number.isFinite(item[field]));
+          return row ? [[label + ' · ' + localDay(row.date),row[field].toLocaleString('pt-BR') + ' ' + unit]] : [];
+        });
+      const trainingByMode = new Map();
+      for (const row of datasets.treinos.filter(row => !row.archived && row.status === 'realizado' &&
+          row.date?.startsWith(ctx.today.slice(0,7)) && row.date <= ctx.today)) {
+        const modality = row.modality?.trim() || 'Sem modalidade';
+        trainingByMode.set(modality,(trainingByMode.get(modality) ?? 0) + 1);
+      }
+      const body = editorialCard('Minha evolução corporal','fitness',latestMetrics.length ? statTiles(latestMetrics) :
+        el('p','Adicione uma medida para acompanhar sua evolução com o tempo.','muted'));
+      const trainingModes = list([...trainingByMode.entries()].sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0],'pt-BR')),
+        'Ainda não há treinos realizados neste mês.',([name,count]) => {
+          const item = entry(name);
+          item.append(el('p',count + (count === 1 ? ' treino' : ' treinos')));
+          return item;
+        },'entries modality-list');
+      result.push(body,card('Treinos por modalidade no mês',trainingModes));
       const performance = el('div');
       performance.setAttribute('aria-live','polite');
       const compare = period => {
@@ -698,7 +733,7 @@ export function lifeView(group) {
       const weekly = datasets.treinos.filter(row => row.date >= week && row.date <= sunday).sort((a,b) => a.date.localeCompare(b.date));
       result.push(card('Planejamento semanal de treino',list(weekly,'Nenhum treino registrado nesta semana.',row => {
         const item = entry(row.name);
-        item.append(el('p',[row.date,row.modality,{previsto:'Planejado',realizado:'Realizado',cancelado:'Cancelado'}[row.status]].filter(Boolean).join(' · ')));
+        item.append(el('p',[localDay(row.date),row.modality,{previsto:'Planejado',realizado:'Realizado',cancelado:'Cancelado'}[row.status]].filter(Boolean).join(' · ')));
         return item;
       })));
       const hydrated = datasets.hidratacao.filter(row => row.date === ctx.today && !row.archived).reduce((sum, row) => sum + row.volume, 0);
@@ -756,7 +791,7 @@ export function lifeView(group) {
     const sections = new Map(Object.entries(definitions).filter(([kind]) => !['extratos','intestino'].includes(kind))
       .map(([kind,[label,fields]]) => [kind,section(kind,label,fields)]));
     const quickLinks = {
-      financeiro:[['Movimentações','movimentacoes'],['Cartões','cartoes'],['Faturas','faturas'],['Orçamentos','orcamentos'],['Dívidas','obrigacoes'],['Reservas','reservas']],
+      financeiro:[['Registrar receita','movimentacoes','receita'],['Registrar despesa','movimentacoes','despesa'],['Cartões','cartoes'],['Faturas','faturas'],['Orçamentos','orcamentos'],['Dívidas','obrigacoes'],['Contas fixas','contas'],['Reservas e investimentos','reservas']],
       saude:[['Consultas, exames e vacinas','atendimentos'],['Medicamentos e tratamentos','tratamentos'],['Sintomas','sintomas']],
       fitness:[['Treinos','treinos'],['Exercícios','exercicios'],['Medidas','medidas']],
       beleza:[['Rotinas','cuidados'],['Produtos','produtos']],
@@ -766,11 +801,19 @@ export function lifeView(group) {
       const jumps = el('div',null,'life-jumps');
       jumps.setAttribute('role','group');
       jumps.setAttribute('aria-label','Atalhos desta área');
-      for (const [label,kind] of quickLinks) {
+      for (const [label,kind,action] of quickLinks) {
         const button = el('button',label,'quiet');
         button.type = 'button';
         button.onclick = () => {
-          const heading = sections.get(kind).querySelector('h2');
+          const panel = sections.get(kind);
+          if (action) {
+            const details = panel.querySelector(':scope > details');
+            details.open = true;
+            details.querySelector('select[name=type]').value = action;
+            details.querySelector('input[name=name]').focus();
+            return;
+          }
+          const heading = panel.querySelector('h2');
           heading.tabIndex = -1;
           heading.focus();
         };

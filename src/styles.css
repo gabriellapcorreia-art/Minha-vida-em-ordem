@@ -1217,3 +1217,10 @@ input[type=file]::file-selector-button {
 .care-day-actions { display:flex; align-items:start; flex-wrap:wrap; gap:.35rem .5rem; }
 .care-day-actions form { margin:0; }
 .care-day-actions button,.care-day-actions summary { min-height:2.75rem; font-size:.82rem; }
+
+.finance-forecast .life-stats { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.finance-forecast .life-stats dd { overflow-wrap:anywhere; font-size:clamp(.83rem,3.7vw,1.15rem); }
+.finance-due-list,.modality-list { gap:0; }
+.finance-due-list > li,.modality-list > li { border:0; border-bottom:1px solid var(--line); border-radius:0; background:transparent; padding:.5rem .15rem; }
+.finance-due-list > li:last-child,.modality-list > li:last-child { border-bottom:0; }
+.finance-due-list > li p,.modality-list > li p { margin:.15rem 0 0; }
