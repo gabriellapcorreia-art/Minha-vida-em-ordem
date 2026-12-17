@@ -43,6 +43,60 @@ function groupPicker(catalog, chosen) {
   return grid;
 }
 
+const paletteColors = {
+  rose:['#fcf6f1','#eee1e8','#c58f9c','#623858'],
+  neutra:['#f6f5ef','#fffdf7','#aaa58e','#4b5140'],
+  oceano:['#f0f6f9','#d5e6ec','#77a9bd','#205e76'],
+  bosque:['#f0f6ef','#dce9db','#7aa388','#2e6348'],
+};
+
+function communicationPreview(form) {
+  const field = form.elements.style;
+  const example = el('p',null,'assistant-style-preview');
+  example.setAttribute('aria-live','polite');
+  const copy = {
+    direto:'Seu próximo compromisso é às 14h.',
+    acolhedor:'Quer organizar sua tarde? Seu próximo compromisso é às 14h.',
+    detalhado:'Seu próximo compromisso começa às 14h. Posso mostrar a lista do dia para você se organizar.',
+  };
+  const refresh = () => { example.textContent = 'Exemplo de resposta. ' + copy[field.value]; };
+  field.addEventListener('change',refresh);
+  refresh();
+  field.closest('label').after(example);
+  return example;
+}
+
+function showPaletteChoices(form) {
+  const field = form.elements.palette;
+  const panel = el('div',null,'palette-choices');
+  panel.setAttribute('role','group');
+  panel.setAttribute('aria-label','Amostras de cores');
+  const controls = [];
+  for (const [key,label] of Object.entries(palettes)) {
+    const button = el('button',null,'quiet palette-sample');
+    button.type = 'button';
+    const tones = el('span',null,'palette-tones');
+    tones.setAttribute('aria-hidden','true');
+    for (const color of paletteColors[key]) {
+      const tone = el('span');
+      tone.style.backgroundColor = color;
+      tones.append(tone);
+    }
+    button.append(tones,el('span',label));
+    button.onclick = () => {
+      field.value = key;
+      field.dispatchEvent(new Event('change'));
+    };
+    controls.push([key,button]);
+    panel.append(button);
+  }
+  const redraw = () => controls.forEach(([key,button]) => button.setAttribute('aria-pressed',String(field.value === key)));
+  field.addEventListener('change',redraw);
+  redraw();
+  field.closest('label').after(panel);
+  return panel;
+}
+
 export function personalization(ctx) {
   const profile = ctx.personal;
   const chosen = new Set(profile.configured ? profile.enabled : starter.filter(key => ctx.moduleCatalog.has(key)));
@@ -73,12 +127,14 @@ export function personalization(ctx) {
     select('Paleta', 'palette', palettes) + select('Tema', 'theme', themes) +
     select('Estilo de comunicação', 'style', styles) + select('Proatividade', 'proactivity', activity) +
     area('Existe alguma área que você gostaria de organizar e que não encontrou aqui?', 'missing'),
-    profile.configured ? 'Salvar personalização' : 'Continuar para minha página', profile, data => ctx.saveExperience({
+    profile.configured ? 'Salvar personalização' : 'Começar minha jornada', profile, data => ctx.saveExperience({
       ...data, nickname: data.nickname.trim(), assistant: required(data.assistant), enabled: [...chosen], configured: true,
     }, !profile.configured));
   const missing = identity.elements.missing.closest('label');
+  const paletteChoices = showPaletteChoices(identity);
+  const stylePreview = communicationPreview(identity);
   if (profile.configured) identity.insertBefore(grid,missing);
-  else configureSteps(identity,groupPicker(ctx.moduleCatalog,chosen));
+  else configureSteps(identity,groupPicker(ctx.moduleCatalog,chosen),paletteChoices,stylePreview);
   const groups = [profile.configured ? editorialCard('Sua experiência','perfil',identity) :
     card('Comece pelo que faz sentido para você',identity)];
   if (!profile.configured) groups[0].classList.add('onboarding-reference');
@@ -112,13 +168,13 @@ export function personalization(ctx) {
 }
 
 
-function configureSteps(form,grid) {
+function configureSteps(form,grid,paletteChoices,stylePreview) {
   const control = name => form.elements.namedItem(name).closest('label');
   const stepFields = [
     ['Como podemos chamar você?',[el('p','Vamos organizar seus dias do seu jeito. Comece pelo nome que você prefere.','muted'),control('nickname')]],
     ['O que você deseja transformar?',[el('p','Escolha suas áreas.','muted'),grid]],
-    ['Aparência',[el('p','Escolha a paleta e a aparência que fazem você se sentir em casa.','muted'),control('palette'),control('theme')]],
-    ['Sua assistente',[el('p','Dê um nome à sua assistente e escolha como deseja conversar.','muted'),control('assistant'),control('style')]],
+    ['Aparência',[el('p','Escolha a paleta e a aparência que fazem você se sentir em casa.','muted'),control('palette'),paletteChoices,control('theme')]],
+    ['Sua assistente',[el('p','Dê um nome à sua assistente e escolha como deseja conversar.','muted'),control('assistant'),control('style'),stylePreview]],
     ['Preferências',[el('p','Ajuste quando deseja receber sugestões e conte se está sentindo falta de alguma área.','muted'),control('proactivity'),control('missing')]],
   ];
   const stage = stepFields.map(([title,children]) => {

@@ -172,8 +172,13 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await page.getByLabel('Situação da leitura').selectOption('concluido');
   await field('Total de páginas').fill('80');
   await field('Páginas lidas').fill('80');
+  await field('Enviar capa PNG ou JPEG (até 256 KB)').setInputFiles({
+    name:'capa-de-teste.png',mimeType:'image/png',
+    buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jQMcAAAAASUVORK5CYII=','base64'),
+  });
   await click('Adicionar referência');
   await heading('Livro Fictício').waitFor();
+  await box('Livro Fictício').getByRole('img',{name:'Capa de Livro Fictício'}).waitFor();
   await box('Livro Fictício').getByText('Nova citação', { exact: true }).click();
   await field('Texto da citação').fill('Citação fictícia');
   await click('Guardar citação', box('Livro Fictício'));
@@ -201,7 +206,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await click('Liquidar parcela 1', box('Dívida fictícia'));
   await box('Dívida fictícia').getByRole('button', { name: 'Reabrir parcela 1' }).waitFor();
 
-  const docs = await openNew('documentos', 'Documentos privados');
+  const docs = (await openNew('documentos', 'Documentos privados')).locator(':scope > details > form');
   await field('Título', docs).fill('Foto fictícia da evolução');
   await field('Categoria', docs).fill('Evolução');
   await field('Pessoa de referência', docs).fill('Pessoa de teste');
@@ -215,6 +220,10 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await heading('Foto fictícia da evolução').waitFor({ state: 'hidden' });
   await field('Buscar por título, pessoa ou categoria').fill('pessoa de teste');
   await heading('Foto fictícia da evolução').waitFor();
+  await field('Buscar por título, pessoa ou categoria').fill('');
+  await box('Acervo da conta').locator('select').nth(1).selectOption('Biblioteca');
+  await heading('Capa · Livro Fictício').waitFor();
+  await heading('Foto fictícia da evolução').waitFor({state:'hidden'});
 
   const family = await openNew('filhos', 'Rotina, escola e desenvolvimento');
   await field('Título', family).fill('Encontro fictício');

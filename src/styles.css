@@ -1053,3 +1053,35 @@ input, textarea, select, button { border-radius: var(--radius-control); }
 .training-comparison { display: grid; gap: .25rem; }
 .training-comparison meter { width: 100%; }
 .bowel-grid button[data-state=futuro] { color: var(--muted); opacity: .55; }
+
+/* Acabamento dos fluxos de acompanhamento. */
+.palette-choices { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .45rem; }
+.palette-sample { display: grid; gap: .35rem; min-height: 54px; width: 100%; padding: .35rem .45rem; text-align: start; }
+.palette-sample[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: -2px; }
+.palette-tones { display: flex; height: .8rem; overflow: hidden; border-radius: .4rem; }
+.palette-tones span { flex: 1; }
+.fitness-trends figure { margin: .45rem 0; padding: .65rem .7rem; border-radius: .75rem; background: var(--bg); }
+.fitness-trends figcaption { font-weight: 700; color: var(--accent); }
+.fitness-trend-row { display: grid; grid-template-columns: minmax(0,9rem) minmax(0,1fr); align-items: center; gap: .45rem; font-size: .76rem; }
+.fitness-trend-row meter { width: 100%; }
+.bowel-quick { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .25rem; }
+.bowel-quick button { display: grid; justify-items: center; width: 100%; min-height: 52px; padding: .2rem; font-size: .7rem; overflow-wrap: anywhere; }
+.bowel-quick svg { width: 1.45rem; height: 1.45rem; }
+.lesson-list { border-inline-start: 2px solid var(--line); padding-inline-start: .55rem; margin-inline-start: .25rem; }
+.lesson-list > .entry { padding: .45rem; background: var(--paper); }
+.lesson-list > .entry h3 { font-size: .94rem; }
+.document-filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .45rem; margin-block: .45rem; }
+.document-filters select { min-width: 0; width: 100%; }
+.shopping-category { margin-block: .65rem .3rem; font: 700 .88rem var(--type-interface); color: var(--accent); }
+.profile-display-name { color: var(--accent); font: 500 1.24rem var(--type-editorial); }
+.profile-links a { min-height: 44px; display: inline-flex; align-items: center; padding-inline: .5rem; }
+.reference-cover { width: min(26vw,6rem); aspect-ratio: 2/3; object-fit: cover; border-radius: .4rem; }
+.life-gallery { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .45rem; }
+.life-gallery > li { min-width: 0; overflow-wrap: anywhere; padding: .45rem; }
+.life-gallery .private-cover { display: block; aspect-ratio: 4/3; object-fit: cover; border-radius: .6rem; }
+.life-panel-diario .life-entry { background: var(--paper); padding-inline: .9rem; }
+.life-panel-diario textarea[name=note] { min-height: 8rem; line-height: 1.5; }
+.life-panel-espiritual .life-entry { background: linear-gradient(90deg,var(--soft),var(--paper)); }
+.social-date time { display: block; color: var(--accent); font-weight: 700; font-size: .78rem; }
+@media (max-width: 350px) { .life-gallery { grid-template-columns: 1fr; } }
+.assistant-style-preview { margin: .3rem 0 .55rem; padding: .6rem .7rem; background: var(--soft); color: var(--ink); border-radius: .7rem; font-size: .83rem; }

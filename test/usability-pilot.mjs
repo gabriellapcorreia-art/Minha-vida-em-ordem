@@ -38,7 +38,7 @@ try {
     await type(field('Nome da assistente'), 'Íris');
     await button('Próxima etapa').click();
     await page.getByLabel('Proatividade').selectOption('ativa');
-    await button('Continuar para minha página').click();
+    await button('Começar minha jornada').click();
     await heading('Comandos da Íris').waitFor();
   });
   await task('despesa_por_texto', async () => {

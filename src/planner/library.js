@@ -1,3 +1,4 @@
+import { lifeFields } from '../life/operations.js';
 import { editorialCard, privateCover } from '../life/highlights.js';
 import { actionCard, edit, periodSwitch } from '../ui.js';
 import { completedBooks, readingHabits, readingJournal, validateReadingTarget, quoteFields, patchQuote } from './reading-commands.js';
@@ -34,6 +35,7 @@ export async function library(ctx) {
     if (row?.habitId && !choices.has(row.habitId)) choices.set(row.habitId, 'Vínculo existente');
     return select('Hábito de leitura vinculado', 'habitId', choices, 'Sem vínculo');
   };
+  const uploadField = ctx.enabledModules.includes('documentos') ? line('Enviar capa PNG ou JPEG (até 256 KB)','coverFile','file','accept="image/png,image/jpeg"') : '';
   async function save(data, row) {
     const pages = data.pages === '' ? null : number(data.pages, { min: 1, integer: true });
     const current = int(data.current) ?? 0;
@@ -43,12 +45,25 @@ export async function library(ctx) {
     const finished = data.state === 'concluido' ? data.finished || row?.finished || today : '';
     if (finished > today) throw new UserError('Use uma data de conclusão até hoje.');
     if (data.cover && data.cover !== row?.cover && !covers.has(data.cover)) throw new UserError('Escolha uma capa do seu acervo.');
-    const fields = { ...data, name: required(data.name), pages, current, link, finished,
+    const { coverFile, ...metadata } = data;
+    const fields = { ...metadata, name: required(data.name), pages, current, link, finished,
       progressPercent: data.progressPercent === '' ? null : number(data.progressPercent, { max: 100 }),
       rating: data.rating === '' ? null : number(data.rating, { max: 5 }) };
     if (data.habitId && data.habitId !== row?.habitId && !habitsById.has(data.habitId)) throw new UserError('Escolha um hábito ativo.');
     if (Object.hasOwn(data, 'habitId')) fields.habitId = data.kind === 'livro' ? data.habitId || null : null;
-    if (!row) await planner.save('books', fields);
+    if (coverFile?.size) {
+      const bookId = row?.id ?? crypto.randomUUID();
+      const coverId = crypto.randomUUID();
+      const document = await lifeFields('documentos',{name:'Capa · ' + fields.name.slice(0,140),
+        category:'Biblioteca',date:today,related:'books:' + bookId,file:coverFile});
+      fields.cover = coverId;
+      const changed = row && ['current','progressPercent','state','rating'].some(key => fields[key] !== (row[key] ?? null));
+      await planner.commitAurora(crypto.randomUUID(),[
+        {kind:'documentos',id:coverId,before:null,fields:document},
+        {kind:'books',id:bookId,before:row ?? null,fields},
+        ...(changed ? [readingJournal(bookId,fields,today)] : []),
+      ]);
+    } else if (!row) await planner.save('books', fields);
     else {
       const changed = ['current','progressPercent','state','rating'].some(key => fields[key] !== (row[key] ?? null));
       await planner.commitAurora(crypto.randomUUID(), [{ kind: 'books', id: row.id, before: row, fields },
@@ -115,6 +130,13 @@ export async function library(ctx) {
   const stateCards = Object.entries(bookStates).map(([state,label]) => [state,card(label,
       list(items.filter(row => row.state === state), 'Nenhuma referência nesta situação.', row => {
         const node = entry(row.name);
+        if (row.state !== 'leitura') {
+          const cover = privateCover(ctx,covers.get(row.cover),'Capa de ' + row.name);
+          if (cover) {
+            cover.classList.add('reference-cover');
+            node.append(cover);
+          }
+        }
         const percentage = row.state === 'concluido' ? 100 : row.progressPercent ?? bookProgress(row.pages, row.current, row.state);
         node.append(el('p', [kinds[row.kind], row.author, row.genre, row.format, row.current + (row.pages ? '/' + row.pages : '') + ' páginas',
           percentage == null ? null : percentage + '%', row.rating == null ? null : row.rating + '/5', row.finished].filter(Boolean).join(' · ')),
@@ -134,7 +156,7 @@ export async function library(ctx) {
           return li;
         }));
         if (row.habitId) node.append(el('p', habitsById.get(row.habitId) ?? 'Hábito vinculado'));
-        node.append(editForm('Editar referência', fields + habitField(row) + coverField(row), 'Salvar referência', row, data => save(data, row)),
+        node.append(editForm('Editar referência', fields + habitField(row) + coverField(row) + uploadField, 'Salvar referência', row, data => save(data, row)),
           list(quotes.filter(item => item.book === row.id && !item.archived), 'Sem citações.', quote => {
             const li = entry();
             const saveQuote = async fields => {
@@ -159,6 +181,6 @@ export async function library(ctx) {
     for (const [state,panel] of stateCards) panel.hidden = value !== 'todos' && value !== state;
   });
   filter.group.classList.add('reading-filters');
-  return [feature,actionCard('Nova referência','Adicionar à biblioteca',editor(fields + habitField() + coverField(), 'Adicionar referência', {}, data => save(data))),
+  return [feature,actionCard('Nova referência','Adicionar à biblioteca',editor(fields + habitField() + coverField() + uploadField, 'Adicionar referência', {}, data => save(data))),
     targetsPanel,filter.group,...stateCards.map(([,panel]) => panel)];
 }

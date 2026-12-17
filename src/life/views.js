@@ -3,7 +3,7 @@ import { icon } from '../icons.js';
 import { tripSummary, tripSummaryLines } from './trip-summary.js';
 import { archivePrivateRecord } from './private-diary.js';
 import { prepareCareReplan, completeCare } from './care-replan.js';
-import { fitnessMeasurements, fitnessReport, fitnessSummary } from './fitness-summary.js';
+import { fitnessMeasurements, fitnessReport, fitnessSummary, fitnessTrends } from './fitness-summary.js';
 import { prepareHouse } from './house.js';
 import { hairCare, nextRoutine, routineToday } from './recurrence.js';
 import { bowelView } from './bowel.js';
@@ -73,10 +73,20 @@ export function lifeView(group) {
     }
     function section(kind, label, fields) {
       const rows = datasets[kind];
+      const compactGallery = ['destinos','desejos','produtos'].includes(kind);
+      const empty = {
+        diario:'Escolha Novo registro para guardar um pensamento ou registrar como se sente.',
+        espiritual:'Adicione uma oração, uma reflexão ou um momento de gratidão.',
+        social:'Guarde uma data ou uma memória que vale revisitar.',
+        destinos:'Adicione seu primeiro destino para começar a planejar.',
+        desejos:'Guarde algo que você quer lembrar, com preço ou foto se desejar.',
+        produtos:'Cadastre um produto para acompanhar o uso e a reposição.',
+        documentos:'Adicione um documento privado para começar seu acervo.',
+      }[kind] ?? 'Ainda não há registros aqui.';
       function recordsList(members) {
-        return list(members, 'Nenhum registro nesta categoria.', row => {
+        const records = list(members,empty,row => {
           const node = entry(row.name);
-          node.classList.add('life-entry');
+          node.classList.add('life-entry','life-entry-' + kind);
           for (const [key, field] of Object.entries(fields)) {
             const value = row[key];
             if (value === '' || value == null || field.type === 'file') continue;
@@ -86,7 +96,8 @@ export function lifeView(group) {
           const cover = privateCover(ctx,row.image ? row : canonical.get(row.photo),'Foto vinculada a ' + row.name);
           if (cover) {
             cover.classList.add('photo');
-            node.append(cover);
+            if (compactGallery) node.prepend(cover);
+            else node.append(cover);
           }
           if (kind === 'documentos' && row.attachment && ctx.planner.canRestoreLegacy) {
             const button = el('button','Preparar acesso ao anexo','quiet');
@@ -138,7 +149,7 @@ export function lifeView(group) {
             const installments = el('ol', null, 'entries');
             parts.forEach((value, index) => {
               const part = entry();
-              part.append(el('p', (index + 1) + '/' + parts.length + ' · ' + advanceMonth(row.due, index) + ' · ' + currency(value)));
+              part.append(el('p', (index + 1) + '/' + parts.length + ' · ' + localDay(advanceMonth(row.due,index)) + ' · ' + currency(value)));
               const paid = obligationSettled(row,index,datasets.movimentacoes ?? []);
               if (paid) part.append(el('p','Liquidado na conta · ' + currency(paid) + ' · Pendente · ' + currency(value - paid)));
               if (row.status === 'previsto' && !paid && !row.renegotiatedTo) {
@@ -173,7 +184,7 @@ export function lifeView(group) {
             for (const entry of updates.slice(-5).reverse()) {
               const previous = entry.previous;
               const previousLabel = kind === 'utilizacoes' ? fields.outcome.options[previous.outcome] :
-                [fields.type.options[previous.type], previous.intervalDays ? 'a cada ' + previous.intervalDays + ' dia(s)' :
+                [fields.type.options[previous.type], previous.intervalDays ? 'a cada ' + previous.intervalDays + (previous.intervalDays === 1 ? ' dia' : ' dias') :
                   fields.recurring?.options[previous.recurring]].filter(Boolean).join(' · ');
               node.append(el('p','Alteração em ' + entry.effective + ' · Antes: ' + [previousLabel,previous.date].filter(Boolean).join(' · ')));
             }
@@ -297,18 +308,32 @@ export function lifeView(group) {
           }
           return node;
         });
+        if (compactGallery && members.length) records.classList.add('life-gallery');
+        return records;
       }
-      const entries = kind === 'familia' && rows.length
-        ? [...new Set(rows.map(row => row.child || ''))].flatMap(child => [
-          el('h3', canonical.get(child)?.name ?? 'Sem espaço vinculado'),
-          recordsList(rows.filter(row => (row.child || '') === child)),
-        ])
-        : group === 'saude' && ['atendimentos','tratamentos'].includes(kind) && rows.length
-        ? [...new Set(rows.map(row => row.specialty || 'Sem especialidade'))].flatMap(specialty =>
-          [el('h3', specialty), recordsList(rows.filter(row => (row.specialty || 'Sem especialidade') === specialty))])
-        : [recordsList(rows)];
+      let entries;
+      if (kind === 'familia' && datasets.dependentes.length) {
+        const spaces = el('div',null,'family-spaces');
+        const partitions = [...new Set([...datasets.dependentes.map(row => 'dependentes:' + row.id),...rows.map(row => row.child || '')])];
+        const panes = new Map(partitions.map(child => {
+          const pane = el('section');
+          const member = canonical.get(child);
+          pane.append(el('h3',member?.name ?? 'Sem espaço vinculado'),
+            recordsList(rows.filter(row => (row.child || '') === child)));
+          spaces.append(pane);
+          return [child,pane];
+        }));
+        const filters = periodSwitch([['todos','Todos'],...partitions.map(child => [child,canonical.get(child)?.name ?? 'Sem espaço'])],
+          'Espaços da família','todos',value => {
+            for (const [child,pane] of panes) pane.hidden = value !== 'todos' && value !== child;
+          });
+        entries = [filters.group,spaces];
+      } else if (group === 'saude' && ['atendimentos','tratamentos'].includes(kind) && rows.length) {
+        entries = [...new Set(rows.map(row => row.specialty || 'Sem especialidade'))].flatMap(specialty =>
+          [el('h3',specialty),recordsList(rows.filter(row => (row.specialty || 'Sem especialidade') === specialty))]);
+      } else entries = [recordsList(rows)];
       const panel = card(label, ...entries, editForm('Novo registro', markup(fields, kind), 'Adicionar registro', { date: ctx.today }, data => save(kind, data)));
-      panel.classList.add('life-records');
+      panel.classList.add('life-records','life-panel-' + kind);
       return panel;
     }
     const highlight = lifeHighlight(group,datasets,ctx.today,ctx,canonical);
@@ -373,6 +398,17 @@ export function lifeView(group) {
       for (const type of ['atendimentos', 'tratamentos']) {
         datasets[type].sort((a, b) => (a.specialty || '').localeCompare(b.specialty || '', 'pt-BR') || b.date.localeCompare(a.date));
       }
+    }
+    if (group === 'social') {
+      const dates = datasets.social.filter(row => !row.archived && row.status !== 'arquivado' && row.status !== 'cancelado' && row.date)
+        .map(row => ({ row,day:row.type === 'aniversario' ? socialAgendaDate(row,ctx.today) : row.date }))
+        .filter(item => item.day >= ctx.today).sort((a,b) => a.day.localeCompare(b.day)).slice(0,3);
+      result.push(card('Próximas datas',list(dates,'Adicione um aniversário, encontro ou data importante.', ({row,day}) => {
+        const node = entry(row.name);
+        node.classList.add('social-date');
+        node.prepend(el('time',localDay(day)));
+        return node;
+      })));
     }
     if (group === 'viagens') {
       result.push(editorialCard('O mundo me espera','viagens', list(datasets.destinos, 'Nenhuma viagem cadastrada.', trip => {
@@ -470,7 +506,25 @@ export function lifeView(group) {
         const details = el('div');
         for (const line of [...fitnessReport(summary),
           ...fitnessMeasurements(datasets.treinos,datasets.exercicios,datasets.medidas,ctx.today,period)]) details.append(el('p',line));
-        performance.replaceChildren(bars,edit('Ver medidas, cargas e detalhes',details));
+        const trends = el('div',null,'fitness-trends');
+        for (const {label,unit,points} of fitnessTrends(datasets.treinos,datasets.exercicios,datasets.medidas,ctx.today,period)) {
+          const figure = el('figure');
+          figure.append(el('figcaption',label));
+          const max = Math.max(1,...points.map(point => point.value));
+          for (const {date,value} of points.slice(-6)) {
+            const row = el('div',null,'fitness-trend-row');
+            const meter = el('meter');
+            meter.max = max;
+            meter.value = value;
+            const text = localDay(date) + ' · ' + value.toLocaleString('pt-BR') + ' ' + unit;
+            meter.setAttribute('aria-hidden','true');
+            row.append(el('span',text),meter);
+            figure.append(row);
+          }
+          trends.append(figure);
+        }
+        performance.replaceChildren(bars,...(trends.childElementCount ? [edit('Ver evolução de medidas e cargas',trends)] : []),
+          edit('Ver medidas, cargas e detalhes',details));
       };
       compare('semana');
       const periods = periodSwitch([['semana','Semana'],['mes','Mês']],'Comparação de treinos','semana',compare);
@@ -480,7 +534,7 @@ export function lifeView(group) {
       const health = el('a','Abrir registros de alimentação');
       health.href = '#saude';
       result.push(card('Alimentação registrada',el('p',todayMeals.length
-        ? todayMeals.length + ' registro(s) hoje' : 'Nenhum registro de alimentação hoje.'),
+        ? todayMeals.length + (todayMeals.length === 1 ? ' registro hoje' : ' registros hoje') : 'Nenhum registro de alimentação hoje.'),
       ...(ctx.enabledModules.includes('saude') ? [health] : [])));
 
       const monday = new Date(ctx.today + 'T00:00Z');
@@ -497,7 +551,7 @@ export function lifeView(group) {
       let start = new Date(ctx.today + 'T00:00Z');
       start.setUTCDate(start.getUTCDate() - 6);
       const frequency = new Set(datasets.treinos.filter(row => row.status === 'realizado' && row.date >= start.toISOString().slice(0, 10) && row.date <= ctx.today).map(row => row.date)).size;
-      result.push(card('Acompanhamento', el('p', hydrated + ' ml hoje · ' + frequency + ' dia(s) de treino nos últimos 7 dias')));
+      result.push(card('Acompanhamento', el('p', hydrated + ' ml hoje · ' + frequency + (frequency === 1 ? ' dia de treino' : ' dias de treino') + ' nos últimos 7 dias')));
     }
     if (group === 'documentos') {
       const search = el('input');
@@ -507,14 +561,43 @@ export function lifeView(group) {
       const exportButton = el('button', 'Exportar documentos desta conta', 'quiet');
       exportButton.onclick = async () => download(await ctx.planner.list('documentos'));
       const documents = section('documentos', 'Documentos privados', definitions.documentos[1]);
-      search.oninput = () => {
-        const term = search.value.trim().toLocaleLowerCase('pt-BR');
-        documents.querySelector('ul')?.querySelectorAll(':scope > li').forEach((node, index) => {
-          const item = datasets.documentos[index];
-          node.hidden = ![item.name, item.person, item.category].some(value => String(value ?? '').toLocaleLowerCase('pt-BR').includes(term));
-        });
+      const filter = (title,key) => {
+        const wrapper = el('label',title);
+        const control = el('select');
+        const all = el('option','Todas');
+        all.value = '';
+        control.append(all);
+        for (const value of [...new Set(datasets.documentos.map(row => row[key]).filter(Boolean))].sort((a,b) => a.localeCompare(b,'pt-BR'))) {
+          const option = el('option',value);
+          option.value = value;
+          control.append(option);
+        }
+        wrapper.append(control);
+        return {wrapper,control};
       };
-      return [editorialCard('Acervo da conta','documentos',label,exportButton), documents];
+      const people = filter('Pessoa','person');
+      const categories = filter('Categoria','category');
+      const status = el('p',null,'muted');
+      status.setAttribute('role','status');
+      status.hidden = true;
+      function applyFilters() {
+        const find = value => String(value ?? '').normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('pt-BR');
+        const term = find(search.value.trim());
+        let count = 0;
+        documents.querySelector('ul')?.querySelectorAll(':scope > li').forEach((node,index) => {
+          const item = datasets.documentos[index];
+          node.hidden = Boolean((people.control.value && item.person !== people.control.value) ||
+            (categories.control.value && item.category !== categories.control.value) ||
+            ![item.name,item.person,item.category].some(value => find(value).includes(term)));
+          if (!node.hidden) count++;
+        });
+        status.textContent = count === 1 ? '1 documento encontrado' : count ? count + ' documentos encontrados' : 'Nenhum documento encontrado.';
+        status.hidden = false;
+      }
+      search.oninput = people.control.onchange = categories.control.onchange = applyFilters;
+      const filters = el('div',null,'document-filters');
+      filters.append(people.wrapper,categories.wrapper);
+      return [editorialCard('Acervo da conta','documentos',label,filters,status,exportButton),documents];
     }
     const sections = new Map(Object.entries(definitions).filter(([kind]) => !['extratos','intestino'].includes(kind))
       .map(([kind,[label,fields]]) => [kind,section(kind,label,fields)]));

@@ -91,13 +91,22 @@ export async function studies(ctx) {
     const courseSubjects = subjects.filter(subject => subject.course === course.id);
     const ids = new Set(courseSubjects.map(row => row.id));
     const allTopics = topics.filter(topic => ids.has(topic.subject));
-    node.append(el('p', allTopics.filter(topic => topic.done).length + '/' + allTopics.length + ' assuntos concluídos'),
+    const completed = allTopics.filter(topic => topic.done).length;
+    const progress = el('progress');
+    progress.max = allTopics.length || 1;
+    progress.value = completed;
+    progress.setAttribute('aria-label','Progresso em ' + course.name);
+    node.append(el('p', allTopics.length ? completed + ' de ' + allTopics.length + ' itens concluídos' : 'Adicione a primeira disciplina.'),
+      ...(allTopics.length ? [progress] : []),
       list(courseSubjects, 'Sem disciplinas.', subject => {
         const li = entry(subject.name);
         if (subject.archived) li.append(el('p', 'Disciplina arquivada.'));
         li.append(editStructure('subjects', subject, 'Disciplina', 'course'));
-        li.append(list(topics.filter(topic => topic.subject === subject.id), 'Sem assuntos.', topic => {
+        const members = topics.filter(topic => topic.subject === subject.id);
+        const ids = new Set(members.map(topic => topic.id));
+        function renderTopic(topic) {
           const item = entry(topic.name);
+          item.classList.add(topic.parentTopic ? 'study-lesson' : 'study-topic');
           const parent = topics.find(row => row.id === topic.parentTopic);
           if (parent) item.append(el('p', ({aula:'Aula',atividade:'Atividade',conteudo:'Conteúdo'}[topic.studyItem] ?? 'Conteúdo') + ' de ' + parent.name));
           else item.append(editForm('Adicionar aula ou conteúdo', fields('Título da aula ou conteúdo',
@@ -122,8 +131,15 @@ export async function studies(ctx) {
               await planner.save('topics', { name: required(data.name), deadline: data.deadline, studyState: data.state, done: data.state === 'concluido' }, topic.id);
               await saved('Assunto salvo.');
             }));
+          if (!topic.parentTopic || !ids.has(topic.parentTopic)) {
+            const children = members.filter(child => child.parentTopic === topic.id);
+            if (children.length) item.append(list(children,'',renderTopic,'entries lesson-list'));
+          }
           return item;
-        }));
+        }
+        const rootIds = new Set(members.filter(topic => !topic.parentTopic || !ids.has(topic.parentTopic)).map(topic => topic.id));
+        const roots = members.filter(topic => rootIds.has(topic.id) || !rootIds.has(topic.parentTopic));
+        li.append(list(roots,'Sem assuntos.',renderTopic,'entries topic-list'));
         return li;
       }));
     return node;

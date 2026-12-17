@@ -1,7 +1,7 @@
 import { editorialCard } from '../life/highlights.js';
 import { UserError } from '../errors.js';
 import { dayInZone } from '../domain.js';
-import { form, edit, values, required, photo } from '../ui.js';
+import { el, form, edit, values, required, photo } from '../ui.js';
 import { line, file } from './fields.js';
 
 export function profile(ctx) {
@@ -21,5 +21,13 @@ export function profile(ctx) {
     const updated = await ctx.store.profile(fields);
     await ctx.profileSaved(updated);
   }), row);
-  return editorialCard('Meu perfil','perfil',photo(ctx.store, 'fotos-perfil', row.foto_path, 'Foto do perfil', 'avatar'), edit('Editar perfil',editor));
+  const links = el('div',null,'life-jumps profile-links');
+  for (const [route,label] of [['personalizar','Preferências e aparência'],['backup','Privacidade e cópia de segurança'],['aurora-config','Configurações da Aurora']]) {
+    if (!ctx.enabledModules.includes(route)) continue;
+    const link = el('a',label,'home-shortcut');
+    link.href = '#' + route;
+    links.append(link);
+  }
+  return editorialCard('Meu perfil','perfil', photo(ctx.store, 'fotos-perfil', row.foto_path, 'Foto do perfil', 'avatar'),
+    ...(row.nome_exibicao ? [el('p',row.nome_exibicao,'profile-display-name')] : []),edit('Editar perfil',editor),links);
 }

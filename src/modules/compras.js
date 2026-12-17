@@ -19,7 +19,8 @@ export async function shopping(ctx) {
     else await db.add('compras', payload);
     await saved('Item salvo.');
   }), row ?? { quantidade: 1, unidade: 'unidade', categoria: 'Outros' });
-  const items = list(sorted(rows.filter(row => !row.arquivado), 'nome').sort((a, b) => Number(a.comprado) - Number(b.comprado)), 'Nenhum item na lista.', row => {
+  const active = sorted(rows.filter(row => !row.arquivado),'nome').sort((a,b) => Number(a.comprado) - Number(b.comprado));
+  const renderItem = row => {
     const node = entry();
     node.append(checkbox(row.nome, row.comprado, async checked => {
       const fields = {comprado:checked,data_compra:checked ? new Date().toISOString() : null};
@@ -33,8 +34,15 @@ export async function shopping(ctx) {
       row.valor_estimado == null ? null : Number(row.valor_estimado).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }),
       row.observacao].filter(Boolean).join(' · '), 'muted'), edit('Editar item', editor(row)));
     return node;
+  };
+  const categories = [...new Set(active.map(row => row.categoria || 'Outros'))].sort((a,b) => a.localeCompare(b,'pt-BR'));
+  const items = categories.length ? categories.flatMap(label => [
+    el('h3',label,'shopping-category'),list(active.filter(row => (row.categoria || 'Outros') === label),'',renderItem),
+  ]) : [el('p','Sua lista está livre. Adicione o primeiro item quando precisar.')];
+  const quick = form('<label>Incluir rapidamente<input name="item" required maxlength="150"></label>', 'Incluir na lista', async data => {
+    await db.add('compras',{nome:required(data.item),categoria:'Outros',quantidade:1,unidade:'unidade'});
+    await saved('Item salvo.');
   });
-  const active = rows.filter(row => !row.arquivado);
   return [editorialCard('Sua lista','compras',statTiles([['Pendentes',active.filter(row => !row.comprado).length],
-    ['Comprados',active.filter(row => row.comprado).length]]),items),card('Novo item', editor())];
+    ['Comprados',active.filter(row => row.comprado).length]]),...items,quick),card('Novo item', editor())];
 }

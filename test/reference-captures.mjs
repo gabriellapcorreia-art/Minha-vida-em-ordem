@@ -78,7 +78,7 @@ try {
   if (name) await capture('03-personalizacao-04-assistente','personalizar');
   await button('Próxima etapa').click();
   if (name) await capture('03-personalizacao-05-preferencias','personalizar');
-  await button('Continuar para minha página').click();
+  await button('Começar minha jornada').click();
   await page.locator('.chat-reference').waitFor();
   }
   await page.addInitScript(() => {

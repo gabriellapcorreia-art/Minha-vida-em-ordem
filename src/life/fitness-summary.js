@@ -62,3 +62,29 @@ export function fitnessMeasurements(workouts, exercises, measurements, today, pe
     ...[...groups.values()].flatMap(group => summarize(group.rows,[['load','Carga','kg'],['sets','Séries',''],['repetitions','Repetições','']])
       .map(line => group.name + ' · ' + line))];
 }
+
+// Separate series keep exercise loads and body measures in their own units.
+export function fitnessTrends(workouts, exercises, measurements, today, period) {
+  const start = periodStart(today,period);
+  const validDay = row => row.date >= start && row.date <= today && !row.archived;
+  const done = new Map(workouts.filter(row => row.status === 'realizado' && validDay(row))
+    .map(row => ['treinos:' + row.id,row]));
+  const make = (label,unit,points) => ({
+    label,unit,points:points.sort((a,b) => a.date.localeCompare(b.date)),
+  });
+  const series = [['weight','Peso','kg'],['waist','Cintura','cm'],['hip','Quadril','cm']]
+    .map(([key,label,unit]) => make(label,unit,measurements.filter(row => validDay(row) && Number.isFinite(row[key]))
+      .map(row => ({date:row.date,value:row[key]}))));
+  const loads = new Map();
+  for (const row of exercises) {
+    const workout = done.get(row.workout);
+    if (!workout || row.archived || !Number.isFinite(row.load)) continue;
+    const label = [row.name,workout.modality].filter(Boolean).join(' · ');
+    const key = normalize(label);
+    const group = loads.get(key) ?? {label,points:[]};
+    group.points.push({date:workout.date,value:row.load});
+    loads.set(key,group);
+  }
+  return [...series,...[...loads.values()].map(group => make(group.label,'kg',group.points))]
+    .filter(group => group.points.length);
+}

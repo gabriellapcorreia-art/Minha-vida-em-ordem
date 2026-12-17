@@ -59,13 +59,16 @@ try {
           {id:'t2',name:'Caminhada',date:'2027-01-06',modality:'Caminhada',status:'realizado',duration:30},
           {id:'t3',name:'Pilates',date:'2027-01-09',modality:'Pilates',status:'previsto'},
         ],
+        medidas:[{id:'medida',name:'Medição fictícia',date:'2027-01-07',weight:62,waist:74}],
+        exercicios:[{id:'carga',name:'Remada',workout:'treinos:t1',load:20,sets:3,repetitions:10}],
+        produtos:[{id:'p1',name:'Kit de cuidado capilar',quantity:2,minimum:1}],
         hidratacao:[{id:'a1',name:'Água',date:'2027-01-08',volume:750}],
         cuidados:[{id:'rotina',name:'Skincare da manhã',date:'2027-01-08',time:'07:30',type:'skincare_dia',status:'previsto'},
           {id:'rotina-2',name:'Hidratação capilar',date:'2027-01-08',time:'19:30',type:'hidratacao',status:'previsto'}],
         projects:[{id:'pr',name:'Cantinho de leitura',state:'em_andamento'}],
         courses:[{id:'curso',name:'Design editorial'}],
         subjects:[{id:'disc',name:'Tipografia',course:'curso'}],
-        topics:[{id:'tema',name:'Hierarquia visual',subject:'disc',done:true}],
+        topics:[{id:'tema',name:'Hierarquia visual',subject:'disc',done:true},{id:'aula',name:'Contraste e escala',subject:'disc',parentTopic:'tema',studyItem:'aula',done:false}],
         sessions:[{id:'estudo',day:'2027-01-07',kind:'novo',topic:'tema',minutes:95,questions:12,correct:9,wrong:3}],
         careerRecords:[{id:'carreira',name:'Curso de design editorial',type:'curso',state:'ativo',organization:'Ateliê fictício',date:'2027-01-05'}],
         books:[
@@ -126,6 +129,25 @@ try {
       if (owner === 'a' && image && route === 'biblioteca') await page.waitForFunction(() => [...document.images].some(img => img.alt.startsWith('Capa de ') && img.naturalWidth > 0));
       if (route === 'biblioteca') assert.equal(await page.locator('.reading-shelf > li').count(),owner === 'a' ? 2 : 0);
       await capture(name + '-' + state,target);
+      const internals = {
+        'saude-intestinal':['Registrar ocorrência','Saúde Intestinal'],
+        biblioteca:['Adicionar à biblioteca','Nova referência'],
+        diario:['Novo registro','Diário, humor e reflexões'],
+        familia:['Potinho de Aventuras','Universo da família'],
+        perfil:['Editar perfil','Meu perfil'],
+      };
+      if (name === 'atividade-fisica' && owner === 'a') {
+        await page.getByText('Ver evolução de medidas e cargas',{exact:true}).click();
+        await capture('fitness-medidas-interno','Comparar períodos de treino');
+      }
+      if (name === 'estudos' && owner === 'a') await capture('estudos-hierarquia-interno','Organização de estudos');
+      if (internals[name]) {
+        const [action,heading] = internals[name];
+        const panel = page.getByRole('heading',{name:heading,exact:true}).locator('..');
+        await panel.getByText(action,{exact:true}).click();
+        await capture(name + '-interno-' + state,heading);
+      }
+
     }
     await page.setViewportSize({width:320,height:640});
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

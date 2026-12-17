@@ -298,7 +298,21 @@ export async function bowelView(ctx) {
   const scale = el('ol',null,'bristol-scale');
   scale.append(...pictograms);
   guide.append(el('summary','Guia visual da escala de Bristol'),scale);
-  return editorialCard('Saúde Intestinal','saude',editForm('Registrar ocorrência',fields,'Guardar registro intestinal',{day:ctx.today,state:'normal'},data => save(data)),calendar,guide,
+  const registration = editForm('Registrar ocorrência',fields,'Guardar registro intestinal',{day:ctx.today,state:'normal'},data => save(data));
+  const quick = el('div',null,'bowel-quick');
+  for (const [state,label] of Object.entries({normal:'Normal',dificuldade:'Com dificuldade',ausencia:'Sem evacuação'})) {
+    const button = el('button',null,'quiet');
+    button.type = 'button';
+    button.append(bowelCharacter(state),el('span',label));
+    button.onclick = () => {
+      registration.open = true;
+      const field = registration.querySelector('select[name=state]');
+      field.value = state;
+      field.focus();
+    };
+    quick.append(button);
+  }
+  return editorialCard('Saúde Intestinal','saude',quick,registration,calendar,guide,
     editor(line('Data de referência','day','date','required max="' + ctx.today + '"') +
       select('Período intestinal','period',{dia:'Dia',semana:'Semana até a data',mes:'Mês até a data'}),'Consultar calendário intestinal',
     {day:ctx.today,period:'mes'},data => draw(data.day,data.period)),...shortcut,...optIn,

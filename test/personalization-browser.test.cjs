@@ -36,14 +36,17 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
     await button('Próxima etapa').click();
     for (const label of keys) await button(label).click();
     await button('Próxima etapa').click();
-    await page.getByLabel('Paleta').selectOption(palette);
+    const samples = page.getByRole('group',{name:'Amostras de cores'});
+    const option = {rose:'Rosé & Amora',oceano:'Oceano',bosque:'Bosque',neutra:'Neutra'}[palette];
+    await button(option,samples).click();
+    assert.equal(await page.getByLabel('Paleta').inputValue(),palette);
     await page.getByLabel('Tema').selectOption(theme);
     await button('Próxima etapa').click();
     await page.getByLabel('Nome da assistente').fill(assistant);
     await page.getByLabel('Estilo de comunicação').selectOption(style);
     await button('Próxima etapa').click();
     await page.getByLabel('Proatividade').selectOption(proactive);
-    await button('Continuar para minha página').click();
+    await button('Começar minha jornada').click();
     await heading('Comandos da '+assistant).waitFor();
   }
   async function command(text) {

@@ -600,3 +600,20 @@ test('mensagem cotidiana com compra e água mantém alvo inequívoco da correç�
   conversation.remember(multiple);
   assert.deepEqual(conversation.correction('Era 200 ml'),{expired:true});
 });
+
+test('gráficos físicos separam unidade e exercício e ignoram treinos não realizados', async () => {
+  const { fitnessTrends } = await import('../src/life/fitness-summary.js');
+  const series = fitnessTrends([
+    {id:'a',date:'2027-01-05',status:'realizado',modality:'Musculação'},
+    {id:'b',date:'2027-01-07',status:'cancelado',modality:'Musculação'},
+  ],[
+    {name:'Agachamento',workout:'treinos:a',load:32},
+    {name:'Agachamento',workout:'treinos:b',load:80},
+  ],[
+    {date:'2027-01-05',waist:74,weight:60},
+    {date:'2027-01-07',waist:60,archived:true},
+  ],'2027-01-08','semana');
+  assert.deepEqual(series.map(({label,unit,points}) => [label,unit,points.map(point => point.value)]),[
+    ['Peso','kg',[60]],['Cintura','cm',[74]],['Agachamento · Musculação','kg',[32]],
+  ]);
+});

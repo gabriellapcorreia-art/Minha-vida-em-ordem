@@ -77,7 +77,7 @@ try {
     await page.getByLabel('Tema').selectOption('claro');
     await button('Próxima etapa').click();
     await button('Próxima etapa').click();
-    await button('Continuar para minha página').click();
+    await button('Começar minha jornada').click();
     await page.locator('.chat-reference').waitFor();
   }
   async function createGoal(name,description) {
