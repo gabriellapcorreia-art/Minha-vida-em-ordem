@@ -52,3 +52,13 @@ O campo da Aurora aparece antes da ajuda. A usuária pode dizer o nome que escol
 2. Com VoiceOver, abra Menu, escolha uma categoria, navegue para um módulo e volte ao Início. Confira a leitura dos nomes e da aba selecionada. Oculte uma área de teste e confirme que ela deixa de aparecer sem apagar seus registros.
 3. Abra a Aurora, ative o teclado e dite uma mensagem em português. Verifique se o campo e Enviar continuam visíveis, inclusive após girar o aparelho. Confira um registro, uma confirmação e uma correção. Saia da conta e confirme que a conversa anterior desaparece.
 4. Percorra os cartões do Início com dados fictícios e confira os mesmos registros em Agenda, Hábitos, Hidratação e Evolução. Mude de tema, feche o aplicativo e confira as preferências ao reabrir.
+
+### Aceitação dos fluxos desta rodada
+
+| Fluxo | Ensaio físico com dados fictícios | Critério de aprovação |
+|---|---|---|
+| Fotos e PDFs | Abrir o aplicativo instalado, anexar uma foto a um registro e um PDF no acervo. Substituir a foto. Sair e entrar novamente. | A foto nova abre, o PDF permanece legível e a conta secundária recebe acesso negado. A foto anterior permanece retida sob a política provisória. |
+| Cópia cifrada | Exportar a cópia integral com anexo, guardar no app Arquivos e restaurar em ambiente descartável com o mesmo titular. Repetir. | Os bytes dos arquivos e os vínculos são recuperados. A repetição preserva a cardinalidade dos registros. |
+| Recuperação de senha | Usar uma conta fictícia e, depois de autorização, uma caixa de teste. Abrir o link no Safari, trocar a senha, tentar com a anterior e com a nova. Repetir com link expirado. | O painel permanece fechado durante a troca, a senha antiga falha, a nova autentica e o link vencido orienta novo pedido. O ambiente privado continua com cadastro público desativado. |
+| Interface e acessibilidade | Usar iPhone em português do Brasil, VoiceOver e texto ampliado para escolher arquivo, selecionar humor e navegar pelo calendário de cuidados. | Os controles têm nomes compreensíveis, o foco fica visível, os formulários ficam fechados até a abertura e a barra inferior não encobre ações. Conferir o formato dos controles nativos. |
+| Notificações fechadas | Após autorização específica, testar uma mensagem genérica, um reagendamento e um cancelamento com tela bloqueada. | Entrega única no horário, sem dados sensíveis na prévia. Cancelamento respeitado e toque abre o destino previsto. |
