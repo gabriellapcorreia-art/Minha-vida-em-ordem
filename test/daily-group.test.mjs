@@ -209,3 +209,22 @@ test('implantação futura, quinzenal e mensal preservam o calendário do mesmo 
   assert.equal(habitScheduled(changed,'2027-04-30',zone),true);
   assert.equal(habitScheduled(changed,'2027-05-31',zone),true);
 });
+
+test('versões por tipo de dia não apagam realização nem confundem dispensa com falta',async () => {
+  const {chooseRoutine,routineState} = await import('../src/planner/routine-versions.js');
+  const {habitSummary} = await import('../src/planner/evolution.js');
+  const day = '2027-01-01';
+  const settings = {kind:'rotina-adaptavel',settings:{holidays:[day],defaults:{feriado:'minima',fim:'habitual'},
+    activities:{'habit:a':['completa']}}};
+  const selected = chooseRoutine([settings],day,day);
+  assert.equal(selected.version,'minima');
+  assert.equal(routineState(selected,'habit:a','concluido'),'concluido');
+  assert.equal(routineState(selected,'habit:a','nao_concluido'),'nao_concluido');
+  assert.equal(routineState(selected,'habit:a',undefined),'dispensado');
+  assert.equal(routineState(selected,'event:obrigatorio',undefined),'previsto');
+  assert.equal(chooseRoutine([settings],'2027-01-02','2027-01-02').version,'habitual');
+  const rows = [settings,{date:day,adaptableRoutine:selected}];
+  const report = habitSummary([{id:'a'}],[],day,day,'America/Sao_Paulo',{rows,today:day});
+  assert.deepEqual(report,{concluido:0,nao_concluido:0,nao_programado:0,nao_registrado:0,dispensado:1});
+  assert.equal(habitSummary([{id:'a'}],[{habito_id:'a',data:day,status:'concluido'}],day,day,'America/Sao_Paulo',{rows,today:day}).concluido,1);
+});

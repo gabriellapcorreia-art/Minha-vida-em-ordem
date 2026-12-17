@@ -1,0 +1,79 @@
+import { UserError } from '../errors.js';
+import { card, editor, editForm, line, select, area } from './fields.js';
+
+export const routineVersions = { minima:'Mínima',habitual:'Habitual',completa:'Completa' };
+const dayTypes = { util:'Dias úteis',fim:'Finais de semana',feriado:'Feriados cadastrados' };
+const validVersion = value => Object.hasOwn(routineVersions,value);
+const validDay = day => /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(day)) &&
+  new Date(day).toISOString().slice(0,10) === day;
+
+export function chooseRoutine(rows,date,today) {
+  const saved = rows.find(row => row.date === date)?.adaptableRoutine;
+  if (validVersion(saved?.version)) return saved;
+  if (date !== today) return {version:'completa',excluded:[]};
+  const settings = rows.find(row => row.kind === 'rotina-adaptavel')?.settings;
+  const weekday = new Date(date + 'T12:00Z').getUTCDay();
+  const kind = settings?.holidays?.includes(date) ? 'feriado' : [0,6].includes(weekday) ? 'fim' : 'util';
+  const version = settings?.defaults?.[kind] ?? 'completa';
+  return routineSnapshot(settings,version);
+}
+
+export function routineSnapshot(settings,version) {
+  return {version,excluded:Object.entries(settings?.activities ?? {})
+    .filter(([,included]) => Array.isArray(included) && !included.includes(version)).map(([id]) => id)};
+}
+
+export function routineState(selection, reference, status) {
+  if (['concluido','nao_concluido'].includes(status)) return status;
+  return selection.excluded.includes(reference) ? 'dispensado' : 'previsto';
+}
+
+export function routineVersionsView(ctx, rows, activities) {
+  const settingsRow = rows.find(row => row.kind === 'rotina-adaptavel');
+  const settings = settingsRow?.settings ?? {defaults:{},activities:{},holidays:[]};
+  const current = chooseRoutine(rows,ctx.date,ctx.today);
+  const versionForm = editor(select('Versão deste dia','version',routineVersions),'Usar versão',{version:current.version},async data => {
+    if (!validVersion(data.version)) throw new UserError('Escolha uma versão da rotina.');
+    const fresh = (await ctx.planner.list('rituais')).find(row => row.kind === 'rotina-adaptavel')?.settings;
+    await ctx.planner.saveDay(ctx.date,{adaptableRoutine:routineSnapshot(fresh,data.version)});
+    await ctx.saved('Versão do dia atualizada. Os registros anteriores foram preservados.');
+  });
+  const preferences = Object.entries(dayTypes).map(([key,label]) => select(label,key,routineVersions)).join('') +
+    area('Feriados a considerar (AAAA-MM-DD, uma data por linha)','holidays');
+  const save = async next => {
+    const id = settingsRow?.id ?? crypto.randomUUID();
+    await ctx.planner.commitAurora(crypto.randomUUID(),[{
+      kind:'rituais',identity:{kind:'rotina-adaptavel'},id,
+      before:settingsRow ?? null,fields:{id,kind:'rotina-adaptavel',settings:next},
+    }]);
+    await ctx.saved('Preferências da rotina salvas.');
+  };
+  const perActivity = activities.size ? editForm('Organizar uma atividade por versão',
+    select('Atividade','reference',activities) +
+    Object.entries(routineVersions).map(([key,label]) =>
+      '<label><input type="checkbox" name="' + key + '"> Incluir na versão ' + label.toLowerCase() + '</label>').join(''),
+    'Salvar versões da atividade',Object.fromEntries(Object.keys(routineVersions).map(key => [key,true])),async data => {
+      if (!activities.has(data.reference)) throw new UserError('Escolha uma atividade da rotina.');
+      await save({...settings,activities:{...settings.activities,[data.reference]:Object.keys(routineVersions).filter(key => data[key])}});
+    }) : null;
+  if (perActivity) {
+    const form = perActivity.querySelector('form');
+    const reference = form.elements.reference;
+    const draw = () => {
+      const included = settings.activities[reference.value] ?? Object.keys(routineVersions);
+      for (const key of Object.keys(routineVersions)) form.elements[key].checked = included.includes(key);
+    };
+    reference.onchange = draw;
+    draw();
+  }
+  return card('Versão da rotina',versionForm,
+    editForm('Preferências para cada tipo de dia',preferences,'Salvar preferências da rotina',
+      {...Object.fromEntries(Object.keys(dayTypes).map(key => [key,settings.defaults[key] ?? 'completa'])),
+        holidays:settings.holidays.join('\n')},async data => {
+        const holidays = [...new Set(data.holidays.split(/\s+/).filter(Boolean))];
+        if (holidays.length > 120 || holidays.some(day => !validDay(day)) || Object.keys(dayTypes).some(key => !validVersion(data[key]))) {
+          throw new UserError('Confira as datas e as versões escolhidas.');
+        }
+        await save({...settings,holidays,defaults:Object.fromEntries(Object.keys(dayTypes).map(key => [key,data[key]]))});
+      }),...(perActivity ? [perActivity] : []));
+}

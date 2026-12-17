@@ -1,3 +1,4 @@
+import { chooseRoutine, routineState } from './routine-versions.js';
 import { periodSwitch } from '../ui.js';
 import { icon } from '../icons.js';
 import { jarIllustration } from '../modules/conquistas.js';
@@ -29,8 +30,10 @@ export function previousComparable(today, period) {
   return { start: previous, end: adjusted };
 }
 
-export function habitSummary(habits, records, start, end, zone) {
+export function habitSummary(habits, records, start, end, zone, routine) {
   const counts = { concluido: 0, nao_concluido: 0, nao_programado: 0, nao_registrado: 0 };
+  if (routine) counts.dispensado = 0;
+  const days = new Map();
   const statuses = new Map(records.map(row => [row.habito_id + ':' + row.data, row.status]));
   for (const habit of habits) {
     const inception = habit.created_at ? dayInZone(new Date(habit.created_at), zone) : start;
@@ -38,7 +41,11 @@ export function habitSummary(habits, records, start, end, zone) {
       const state = statuses.get(habit.id + ':' + day);
       if (Object.hasOwn(counts, state)) counts[state]++;
       else if (day >= inception && habit.ativo !== false) {
-        if (habitScheduled(habit, day, zone)) counts.nao_registrado++;
+        if (habitScheduled(habit, day, zone)) {
+          if (routine && !days.has(day)) days.set(day,chooseRoutine(routine.rows,day,routine.today));
+          if (routine && routineState(days.get(day),'habit:' + habit.id,state) === 'dispensado') counts.dispensado++;
+          else counts.nao_registrado++;
+        }
         else counts.nao_programado++;
       }
     }
@@ -114,11 +121,11 @@ export function weeklyStudyTotals(sessions, start, end) {
 
 export async function evolution(ctx) {
   const { planner, today, zone } = ctx;
-  const [habits, records, wins, goals, tasks, logs, sessions, workouts, hydration, diary, care, home, books, projects, history, career, agenda] = await Promise.all([
+  const [habits, records, wins, goals, tasks, logs, sessions, workouts, hydration, diary, care, home, books, projects, history, career, agenda, rituals] = await Promise.all([
     fromStore(ctx, 'habitos', 'habitos'), fromStore(ctx, 'habitos_registros', 'habitos'), fromStore(ctx, 'conquistas', 'conquistas'),
     planner.list('goals'), planner.list('tasks'), planner.list('progress'), planner.list('sessions'), ctx.enabledModules.includes('fitness') ? planner.list('treinos') : undefined,
     planner.list('hidratacao'), planner.list('diario'), planner.list('cuidados'), planner.list('tarefasdomesticas'), ctx.enabledModules.includes('biblioteca') ? planner.list('books') : [],
-    planner.list('projects'), planner.list('auroraHistory'), ctx.enabledModules.includes('estudos') ? planner.list('careerRecords') : [], fromStore(ctx,'agenda','agenda'),
+    planner.list('projects'), planner.list('auroraHistory'), ctx.enabledModules.includes('estudos') ? planner.list('careerRecords') : [], fromStore(ctx,'agenda','agenda'), planner.list('rituais'),
   ]);
   const areas = [
     ['Saúde', 'saude', ['atendimentos', 'tratamentos', 'sintomas']],
@@ -151,7 +158,7 @@ export async function evolution(ctx) {
       });
       return card(name, ...metrics);
     };
-    const habit = habitSummary(habits, records, start, today, zone);
+    const habit = habitSummary(habits, records, start, today, zone,{rows:rituals,today});
     const study = sessions.filter(row => within(row.day));
     const weekly = weeklyStudyTotals(study, start, today);
     const weeklyMax = weekly.reduce((max, [, minutes]) => Math.max(max, minutes), 1);
@@ -191,7 +198,7 @@ export async function evolution(ctx) {
         date.setUTCDate(date.getUTCDate()-6);
         for (let day = date.toISOString().slice(0,10); day <= today; day = nextDay(day)) {
           if (day < start) continue;
-          const daily = habitSummary(habits,records,day,day,zone);
+          const daily = habitSummary(habits,records,day,day,zone,{rows:rituals,today});
           const scheduled = daily.concluido + daily.nao_concluido + daily.nao_registrado;
           const item = el('li',null,'constancy-column');
           const rail = el('span',null,'constancy-rail');
@@ -254,7 +261,8 @@ export async function evolution(ctx) {
       const overview = card('Minha revisão semanal',el('p',localDay(start) + ' a ' + localDay(today),'muted'),
         ...(tabs.length ? [statTiles(tabs)] : []),
         ...(ctx.enabledModules.includes('habitos') ? [el('p',habit.nao_concluido + ' não realizados · ' +
-          habit.nao_programado + ' não programados · ' + habit.nao_registrado + ' sem registro','muted')] : []));
+          habit.nao_programado + ' não programados · ' + habit.nao_registrado + ' sem registro' +
+          (habit.dispensado ? ' · ' + habit.dispensado + ' dispensados pela rotina' : ''),'muted')] : []));
       overview.classList.add('weekly-review');
       const next = card('Na próxima semana',el('p',localDay(upcomingStart) + ' a ' + localDay(upcomingEnd),'muted'),
         list(priorities.slice(0,5),'Ainda não há compromissos ou prazos registrados para a próxima semana.',row => {

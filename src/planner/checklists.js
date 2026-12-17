@@ -1,3 +1,4 @@
+import { chooseRoutine, routineState, routineVersionsView } from './routine-versions.js';
 import { routineToday } from '../life/recurrence.js';
 import { completeCare } from '../life/care-replan.js';
 import { materializeAgenda } from './agenda-rules.js';
@@ -16,6 +17,8 @@ export async function checklists(ctx) {
     planner.list('checklists'), planner.list('checklistItems'), planner.list('checklistMarks'),
     fromStore(ctx, 'habitos', 'habitos'), fromStore(ctx, 'habitos_registros', 'habitos'), fromStore(ctx, 'agenda', 'agenda'), planner.list('tasks'), planner.list('projects'),
   ]);
+  const rituals = await planner.list('rituais');
+  const selection = chooseRoutine(rituals,date,today);
   const care = ctx.enabledModules.includes('beleza') ? await planner.list('cuidados') : [];
   const localDay = value => dayInZone(new Date(value), zone);
   const events = agenda.filter(event => !event.arquivado && eventOnDay(event, date, localDay));
@@ -50,10 +53,23 @@ export async function checklists(ctx) {
       await saved('Compromisso atualizado.');
     });
   }
+  const labels = new Map([
+    ...habits.filter(row => row.ativo !== false).map(row => ['habit:' + row.id,row.nome]),
+    ...care.filter(row => !row.origin && !row.archived && !['cancelado','arquivado'].includes(row.status))
+      .map(row => ['care:' + (row.seriesRoot ?? row.id),row.name]),
+    ...custom.filter(row => row.kind === 'manual' && !row.archived).map(row => ['manual:' + row.id,row.name]),
+  ]);
+  const hasRoutinePreferences = rituals.some(row => row.kind === 'rotina-adaptavel' || row.date === date && row.adaptableRoutine);
+  const versionPanel = routineVersionsView(ctx,rituals,labels);
+  const versionStatus = (reference,status) => routineState(selection,reference,status);
+  const waived = label => el('p',label + ' · Dispensado nesta versão','muted');
+  const habitControl = habit => versionStatus('habit:' + habit.id,
+    records.find(row => row.habito_id === habit.id && row.data === date)?.status) === 'dispensado' ?
+    waived(habit.nome) : markHabit(habit);
   const grouped = new Map([...Object.keys(periods), 'livre'].map(key => [key, []]));
   for (const habit of habits.filter(row => !careHabits.has('habitos:' + row.id) && habitScheduled(row,date,zone))) {
     const period = Object.hasOwn(periods, habit.periodo) ? habit.periodo : 'livre';
-    grouped.get(period).push(markHabit(habit));
+    grouped.get(period).push(habitControl(habit));
   }
   for (const event of events) {
     const hour = Number(localDateTime(event.inicio, zone).slice(11, 13));
@@ -63,8 +79,10 @@ export async function checklists(ctx) {
   for (const row of directCare) {
     const hour = row.time ? Number(row.time.slice(0,2)) : null;
     const period = hour == null ? 'livre' : hour < 12 ? 'manha' : hour < 18 ? 'tarde' : 'noite';
-    grouped.get(period).push(checkbox(row.name + ' · Autocuidado',row.date === date && row.status === 'realizado',
-      done => markCare(row,done)));
+    const completed = row.date === date && row.status === 'realizado';
+    const state = versionStatus('care:' + (row.origin ?? row.seriesRoot ?? row.id),completed ? 'concluido' : '');
+    grouped.get(period).push(state === 'dispensado' ? waived(row.name) :
+      checkbox(row.name + ' · Autocuidado',completed,done => markCare(row,done)));
   }
   const dateForm = editor(line('Data da rotina', 'day', 'date', 'required max="' + today + '"'), 'Ver rotina', { day: date }, data => {
     if (data.day > today) throw new UserError('Escolha hoje ou uma data anterior.');
@@ -99,13 +117,18 @@ export async function checklists(ctx) {
     const node = entry();
     if (row.kind === 'habit') {
       const habit = habits.find(item => item.id === row.reference && item.ativo !== false);
-      node.append(habit && habitScheduled(habit, date, zone) ? markHabit(habit) : el('p', habit ? 'Hábito fora da programação.' : 'Hábito indisponível.', 'muted'));
+      node.append(habit && habitScheduled(habit, date, zone) ? habitControl(habit) : el('p', habit ? 'Hábito fora da programação.' : 'Hábito indisponível.', 'muted'));
     } else if (row.kind === 'event') {
       const event = events.find(item => item.id === row.reference);
       const original = agenda.find(item => item.id === row.reference);
       node.append(event ? markEvent(event) : el('p', (original?.titulo ?? 'Compromisso') + ' · Fora da data selecionada', 'muted'));
     } else {
-      node.append(checkbox(row.name, marks.some(mark => mark.item === row.id && mark.date === date && mark.done), async done => {
+      const completed = marks.some(mark => mark.item === row.id && mark.date === date && mark.done);
+      if (versionStatus('manual:' + row.id,completed ? 'concluido' : '') === 'dispensado') {
+        node.append(waived(row.name));
+        return node;
+      }
+      node.append(checkbox(row.name, completed, async done => {
         await planner.mark(row.id, date, done);
         await saved('Checklist atualizado.');
       }));
@@ -150,7 +173,7 @@ export async function checklists(ctx) {
     await planner.save('checklists',{name:required(data.name)});
     await saved('Lista criada.');
   }));
-  return [daily,routine,card('Nova lista personalizada',creation), ...customCards, card('Checklists arquivados', list(lists.filter(row => row.archived), 'Nenhuma lista arquivada.', row => {
+  return [daily,...(hasRoutinePreferences ? [versionPanel] : []),routine,...(!hasRoutinePreferences ? [versionPanel] : []),card('Nova lista personalizada',creation), ...customCards, card('Checklists arquivados', list(lists.filter(row => row.archived), 'Nenhuma lista arquivada.', row => {
       const node = entry(row.name);
       node.append(editForm('Reativar lista', '', 'Reativar', {}, async () => {
         await planner.save('checklists', { archived: false }, row.id);
