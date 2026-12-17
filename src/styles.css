@@ -1224,3 +1224,18 @@ input[type=file]::file-selector-button {
 .finance-due-list > li,.modality-list > li { border:0; border-bottom:1px solid var(--line); border-radius:0; background:transparent; padding:.5rem .15rem; }
 .finance-due-list > li:last-child,.modality-list > li:last-child { border-bottom:0; }
 .finance-due-list > li p,.modality-list > li p { margin:.15rem 0 0; }
+
+.care-grid button { width:100%; min-height:44px; display:grid; justify-items:center; align-content:center; gap:.1rem; }
+.care-grid button::after { content:none; }
+.care-mark { color:var(--accent); font-size:.85rem; font-weight:700; line-height:1; }
+.care-mark[data-treatment=hidratacao] { color:#206f76; }
+.care-mark[data-treatment=nutricao] { color:#a04b18; }
+.care-mark[data-treatment=reconstrucao] { color:#75409c; }
+.care-mark[data-treatment=acidificacao] { color:#9c3564; }
+.care-mark[data-treatment=lamelar] { color:#326e4b; }
+:root[data-theme=escuro] .care-mark { color:var(--ink); }
+@media(prefers-color-scheme:dark) { :root[data-theme=automatico] .care-mark { color:var(--ink); } }
+.care-legend { display:flex; flex-wrap:wrap; gap:.25rem .7rem; padding:0; list-style:none; }
+.care-legend li { display:inline-flex; align-items:center; gap:.25rem; }
+.login.access-screen .login-content { margin-inline:auto; width:100%; max-width:27rem; }
+.login.access-screen .login-content h2 { margin-block:.35rem 1.1rem; font-size:clamp(1.4rem,5vw,2rem); }

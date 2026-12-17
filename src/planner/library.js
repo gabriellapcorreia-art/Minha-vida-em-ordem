@@ -1,6 +1,6 @@
 import { attachmentField, newPrivateDocument } from './private-attachments.js';
 import { lifeFields } from '../life/operations.js';
-import { editorialCard, privateCover } from '../life/highlights.js';
+import { editorialCard, localDay, privateCover } from '../life/highlights.js';
 import { actionCard, edit, periodSwitch } from '../ui.js';
 import { completedBooks, readingHabits, readingJournal, validateReadingTarget, quoteFields, patchQuote } from './reading-commands.js';
 import { UserError } from '../errors.js';
@@ -142,7 +142,7 @@ export async function library(ctx) {
         }
         const percentage = row.state === 'concluido' ? 100 : row.progressPercent ?? bookProgress(row.pages, row.current, row.state);
         node.append(el('p', [kinds[row.kind], row.author, row.genre, row.format, row.current + (row.pages ? '/' + row.pages : '') + ' páginas',
-          percentage == null ? null : percentage + '%', row.rating == null ? null : row.rating + '/5', row.finished].filter(Boolean).join(' · ')),
+          percentage == null ? null : percentage + '%', row.rating == null ? null : row.rating.toLocaleString('pt-BR') + ' de 5', localDay(row.finished)].filter(Boolean).join(' · ')),
         el('p', row.review));
         if (row.link) {
           const link = el('a', 'Abrir referência');
@@ -154,7 +154,7 @@ export async function library(ctx) {
         const timeline = history.filter(item => item.action === 'book_progress' && item.target === row.id).slice(-8).reverse();
         if (timeline.length) node.append(list(timeline, '', item => {
           const li = entry();
-          li.append(el('p', [item.effective, item.correction && 'Correção', item.pages == null ? '' : item.pages + ' páginas',
+          li.append(el('p', [localDay(item.effective), item.correction && 'Correção', item.pages == null ? '' : item.pages + ' páginas',
             item.percent == null ? '' : item.percent + '% informado', item.readingMinutes ? item.readingMinutes + ' min' : '', bookStates[item.state]].filter(Boolean).join(' · ')));
           return li;
         }));

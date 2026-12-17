@@ -252,7 +252,7 @@ export function lifeView(group) {
               node.append(el('p','Alteração em ' + entry.effective + ' · Antes: ' + [previousLabel,previous.date].filter(Boolean).join(' · ')));
             }
           }
-          node.append(editForm('Editar registro', markup(fields, kind), 'Salvar registro', row, data => save(kind, data, row)));
+          node.append(editForm(kind === 'diario' ? 'Revisar anotação' : 'Editar registro', markup(fields, kind), 'Salvar registro', row, data => save(kind, data, row)));
           if (kind === 'hidratacao') {
             if (row.archived) node.append(el('p', 'Arquivado · fora do total do dia.'));
             node.append(editor('', row.archived ? 'Reativar hidratação' : 'Arquivar hidratação', {}, async () => {
@@ -479,7 +479,8 @@ export function lifeView(group) {
         draw();
         entries = [filter,catalog];
       } else entries = [recordsList(rows)];
-      const form = editForm('Novo registro', markup(fields, kind), 'Adicionar registro', { date: ctx.today }, data => save(kind, data));
+      const form = editForm(kind === 'diario' ? 'Escrever no diário' : 'Novo registro', markup(fields, kind),
+        kind === 'diario' ? 'Guardar no diário' : 'Adicionar registro', { date: ctx.today }, data => save(kind, data));
       const panel = card(label,...(kind === 'diario' ? [form,...entries] : [...entries,form]));
       panel.classList.add('life-records','life-panel-' + kind);
       return panel;

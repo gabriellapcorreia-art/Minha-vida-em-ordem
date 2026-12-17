@@ -134,7 +134,7 @@ try {
       const internals = {
         'saude-intestinal':['Registrar ocorrência','Saúde Intestinal'],
         biblioteca:['Adicionar à biblioteca','Nova referência'],
-        diario:['Novo registro','Diário, humor e reflexões'],
+        diario:['Escrever no diário','Diário, humor e reflexões'],
         familia:['Potinho de Aventuras','Universo da família'],
         perfil:['Editar perfil','Meu perfil'],
       };

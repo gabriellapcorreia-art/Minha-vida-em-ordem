@@ -67,3 +67,13 @@ A entrada instalada separa boas-vindas e login. Cadastro e recuperação continu
 Próxima retomada: aprofundar Finanças, Fitness, Estudos, Carreira, Aurora e os módulos secundários, com revisão por área em tela estreita e regressão dos vínculos. Permanecem o piloto visual e físico, o ensaio de e-mail e a configuração privada após autorização.
 
 O calendário também oferece conclusão do cuidado de hoje e adiamento de ocorrências capilares elegíveis. A confirmação usa a mesma operação de exceção da Aurora, com histórico e preservação dos vínculos existentes. A data inicial de uma série continua protegida pelo fluxo próprio de replanejamento.
+
+## Retomada após 495bc94
+
+Finanças separa entradas, saídas, resultado realizado, valores pendentes e projeção. A previsão usa o mesmo cálculo de ocorrências, faturas e recorrências da Aurora. Os atalhos de receita e despesa abrem o formulário existente e não gravam um segundo registro. A ocultação também cobre pendências e projeções. Fitness mostra medidas recentes por indicador e treinos realizados por modalidade, sem inventar registros ou montar séries com uma única medição.
+
+Estudos apresenta tempo, questões, acertos entre as questões corrigidas e próximas avaliações. Carreira reúne prazos próximos e exibe datas no formato brasileiro. Biblioteca usa datas e avaliações localizadas. Aurora usa mensagens mais diretas para operações feitas, revisadas ou já registradas, preservando confirmação e reversão.
+
+O calendário capilar ganhou células uniformes, símbolos e legenda. A rotina diária do checklist apresenta ocorrências de autocuidado mesmo sem vínculo de Agenda. Ao concluir, reaproveita o fluxo existente e a marcação do hábito vinculado. Quando a mesma ocorrência já vem da Agenda, não aparece uma segunda linha de autocuidado. Os checklists personalizados continuam usando registros de origem já compatíveis. Diário ganhou ações com linguagem pessoal, e o acesso recebeu ajustes de proporção.
+
+Próxima retomada: ampliar os painéis de carreira e biblioteca, revisar a trilha visual dos módulos restantes e validar os controles nativos em Safari e VoiceOver. Permanecem pendentes a aprovação visual, a homologação física, a confirmação de e-mail e notificações no iPhone e a ativação autorizada de IA externa.

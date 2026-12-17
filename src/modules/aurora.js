@@ -46,6 +46,13 @@ export async function executeCommand(ctx, input) {
   return 'Compromisso adicionado à agenda.';
 }
 
+function savedReply(result) {
+  if (result.duplicate) return 'Isso já foi registrado.';
+  const notice = result.applied === 1 ? 'Pronto, salvei a alteração.' :
+    result.applied > 1 ? 'Pronto, salvei ' + result.applied.toLocaleString('pt-BR') + ' alterações.' : '';
+  return [notice,...(result.reads ?? [])].filter(Boolean).join('\n');
+}
+
 export function aurora(ctx, { quick = false } = {}) {
   const name = ctx.personal?.assistant ?? 'Aurora';
   const commandContext = quick ? { ...ctx, enabledModules: [...new Set([...ctx.enabledModules, ...ctx.availableModules])] } : ctx;
@@ -118,7 +125,7 @@ export function aurora(ctx, { quick = false } = {}) {
     }
     latest.replaceChildren(el('p',prompt,'chat-user'),reply);
     reply.classList.remove('chat-saved','chat-summary');
-    reply.textContent = 'Processando…';
+    reply.textContent = 'Um instante…';
   }
   function showCommit(result) {
     if (quick || !result.applied || result.duplicate) return;
@@ -153,7 +160,7 @@ export function aurora(ctx, { quick = false } = {}) {
       if (!result.duplicate) continuity.remember(pending.batch);
       if (pending.batch.bookContext) lastBook = { id: pending.batch.bookContext, at: Date.now() };
       if (pending.batch.checklistContext) lastChecklist = { name: pending.batch.checklistContext, at: Date.now() };
-      reply.textContent = result.duplicate ? 'Lote já executado.' : [result.applied && (result.applied === 1 ? '1 alteração realizada.' : result.applied + ' alterações realizadas.'), ...(result.reads ?? [])].filter(Boolean).join('\n');
+      reply.textContent = savedReply(result);
       if (!quick && result.applied && !result.duplicate) renderAnswer(reply,reply.textContent,false,true);
     } else if (pending.agenda) reply.textContent = await applyAgendaChange(ctx, pending.agenda);
     else reply.textContent = await applyPlan(ctx, pending, true);
@@ -201,10 +208,10 @@ export function aurora(ctx, { quick = false } = {}) {
         const batch = await prepareBatch({ ...commandContext, correctionRecordId: followUp?.id, currentBook: Date.now() - (lastBook?.at ?? 0) < 600000 ? lastBook.id : undefined, lastChecklist: Date.now() - (lastChecklist?.at ?? 0) < 600000 ? lastChecklist.name : undefined }, data.comando);
         if (batch.requiresConfirmation) {
           pending = { batch };
-          confirm.textContent = 'Confirmar e executar lote';
+          confirm.textContent = 'Confirmar alterações';
           confirm.hidden = false;
           discard.hidden = false;
-          reply.textContent = 'Revise o lote antes de executar\n' + [...batch.steps, ...(batch.reads ?? [])].map(step => '• ' + step).join('\n');
+          reply.textContent = 'Confira o que será alterado antes de confirmar:\n' + [...batch.steps, ...(batch.reads ?? [])].map(step => '• ' + step).join('\n');
         } else {
           const result = await executeBatch(ctx.planner, batch);
           showCommit(result);
@@ -212,7 +219,7 @@ export function aurora(ctx, { quick = false } = {}) {
           if (batch.bookContext) lastBook = { id: batch.bookContext, at: Date.now() };
           if (batch.checklistContext) lastChecklist = { name: batch.checklistContext, at: Date.now() };
           reply.textContent = supported?.type === 'hydration' && !data.comando.includes(';') && result.applied === 1 ? 'Hidratação registrada.' :
-            [result.applied && (result.applied === 1 ? '1 alteração realizada.' : result.applied + ' alterações realizadas.'), ...(result.reads ?? [])].filter(Boolean).join('\n');
+            savedReply(result);
           if (!quick && result.applied && !result.duplicate) {
             if (waterAndReading && currentTurn) {
               currentTurn.confirmations = [['Hidratação +' + waterAndReading[1] + ' ml','agua'],['Leitura +' + waterAndReading[2] + ' páginas','biblioteca']];

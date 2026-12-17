@@ -6,6 +6,10 @@ import { hairCare, routineToday } from './recurrence.js';
 const dateAt = day => new Date(day + 'T12:00Z');
 const iso = date => date.toISOString().slice(0,10);
 const names = new Intl.DateTimeFormat('pt-BR',{weekday:'short',timeZone:'UTC'});
+const marks = {
+  lavagem:['○','Lavagem'],hidratacao:['●','Hidratação'],nutricao:['◆','Nutrição'],
+  reconstrucao:['▰','Reconstrução'],acidificacao:['▲','Acidificação'],lamelar:['✦','Água lamelar'],
+};
 const months = new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'});
 
 export function careDates(day, monthly) {
@@ -26,7 +30,16 @@ export function careCalendar(today, rows, types, products, actions) {
   const heading = el('p',null,'care-period');
   const navigation = el('div',null,'care-period-nav');
   const previous = el('button','Anterior','quiet'), next = el('button','Próximo','quiet');
-  const legend = el('p','Um ponto marca cuidado capilar. O círculo vazio indica um dia sem cuidado capilar previsto.','muted care-legend');
+  const legend = el('ul',null,'care-legend');
+  legend.setAttribute('aria-label','Legenda capilar');
+  for (const [type,[symbol,label]] of [...Object.entries(marks),['varios',['+','Vários cuidados']],['livre',['—','Sem cuidado capilar']]]) {
+    const item = el('li');
+    const badge = el('span',symbol,'care-mark');
+    badge.dataset.treatment = type;
+    badge.setAttribute('aria-hidden','true');
+    item.append(badge,el('span',label));
+    legend.append(item);
+  }
   let period = 'semana', anchor = today, selected = today;
   for (const [button,step] of [[previous,-1],[next,1]]) {
     button.type = 'button';
@@ -71,11 +84,16 @@ export function careCalendar(today, rows, types, products, actions) {
     for (const day of days) {
       const date = dateAt(day);
       const items = routineToday(rows,day);
-      const hair = [...new Set(items.filter(item => hairCare.has(item.type)).map(item => types[item.type]))];
+      const hair = [...new Set(items.filter(item => hairCare.has(item.type)).map(item => item.type))];
       const button = el('button',monthly ? String(date.getUTCDate()) : names.format(date).replace('.','')+' '+date.getUTCDate(),'quiet');
       button.type = 'button';
-      button.classList.toggle('has-care',hair.length > 0);
-      button.setAttribute('aria-label',localDay(day) + ', ' + (hair.join(', ') || 'sem cuidado capilar previsto'));
+      const type = hair.length > 1 ? 'varios' : hair[0] ?? 'livre';
+      const mark = el('span',marks[type]?.[0] ?? (type === 'varios' ? '+' : '—'),'care-mark');
+      mark.dataset.treatment = type;
+      mark.setAttribute('aria-hidden','true');
+      button.append(mark);
+
+      button.setAttribute('aria-label',localDay(day) + ', ' + (hair.map(type => marks[type][1]).join(', ') || 'sem cuidado capilar previsto'));
       button.setAttribute('aria-pressed',String(day === selected));
       if (day === today) button.setAttribute('aria-current','date');
       button.onclick = () => {

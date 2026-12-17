@@ -1,3 +1,4 @@
+import { routineToday } from '../life/recurrence.js';
 import { completeCare } from '../life/care-replan.js';
 import { materializeAgenda } from './agenda-rules.js';
 import { habitScheduled } from './habit-schedule.js';
@@ -18,6 +19,16 @@ export async function checklists(ctx) {
   const care = ctx.enabledModules.includes('beleza') ? await planner.list('cuidados') : [];
   const localDay = value => dayInZone(new Date(value), zone);
   const events = agenda.filter(event => !event.arquivado && eventOnDay(event, date, localDay));
+  async function markCare(row,done) {
+    if (!done) throw new UserError('Desfaça pelo histórico de operações para reverter também os vínculos.');
+    const plan = {changes:[],legacy:[],steps:[]};
+    await completeCare({...ctx,today:date},{id:row.id},plan);
+    if (plan.changes.length) await planner.commitAurora(crypto.randomUUID(),plan.changes,plan.legacy,plan.checks);
+    await saved('Autocuidado e vínculos atualizados.');
+  }
+  const dailyCare = routineToday(care,date);
+  const directCare = dailyCare.filter(row => !events.some(event => event.id === row.id));
+  const careHabits = new Set(dailyCare.map(row => row.habit));
   const markHabit = habit => checkbox(habit.nome, records.some(row => row.habito_id === habit.id && row.data === date && row.status === 'concluido'), async done => {
     await store.record(habit.id, date, done ? 'concluido' : 'nao_concluido');
     await saved('Hábito atualizado.');
@@ -26,14 +37,8 @@ export async function checklists(ctx) {
     const label = event.titulo + (event.dia_inteiro ? ' · Dia inteiro' : ' · ' + localDateTime(event.inicio, zone).slice(11));
     if (event.status === 'cancelado') return el('p', label + ' · Cancelado', 'muted');
     return checkbox(label, event.status === 'concluido', async done => {
-      if (care.some(row => row.id === event.id && row.scheduled)) {
-        if (!done) throw new UserError('Desfaça a conclusão pelo histórico de operações para reverter também os vínculos.');
-        const plan = {changes:[],legacy:[],steps:[]};
-        await completeCare({...ctx,today:date},{id:event.id},plan);
-        if (plan.changes.length) await planner.commitAurora(crypto.randomUUID(),plan.changes,plan.legacy,plan.checks);
-        await saved('Autocuidado e compromisso atualizados.');
-        return;
-      }
+      const linkedCare = care.find(row => row.id === event.id && row.scheduled);
+      if (linkedCare) return markCare(linkedCare,done);
       const task = tasks.find(row => row.id === event.id);
       if (task) {
         const project = projects.find(row => row.id === task.project);
@@ -46,7 +51,7 @@ export async function checklists(ctx) {
     });
   }
   const grouped = new Map([...Object.keys(periods), 'livre'].map(key => [key, []]));
-  for (const habit of habits.filter(row => habitScheduled(row, date, zone))) {
+  for (const habit of habits.filter(row => !careHabits.has('habitos:' + row.id) && habitScheduled(row,date,zone))) {
     const period = Object.hasOwn(periods, habit.periodo) ? habit.periodo : 'livre';
     grouped.get(period).push(markHabit(habit));
   }
@@ -54,6 +59,12 @@ export async function checklists(ctx) {
     const hour = Number(localDateTime(event.inicio, zone).slice(11, 13));
     const period = event.dia_inteiro || localDay(event.inicio) !== date ? 'livre' : hour < 12 ? 'manha' : hour < 18 ? 'tarde' : 'noite';
     grouped.get(period).push(markEvent(event));
+  }
+  for (const row of directCare) {
+    const hour = row.time ? Number(row.time.slice(0,2)) : null;
+    const period = hour == null ? 'livre' : hour < 12 ? 'manha' : hour < 18 ? 'tarde' : 'noite';
+    grouped.get(period).push(checkbox(row.name + ' · Autocuidado',row.date === date && row.status === 'realizado',
+      done => markCare(row,done)));
   }
   const dateForm = editor(line('Data da rotina', 'day', 'date', 'required max="' + today + '"'), 'Ver rotina', { day: date }, data => {
     if (data.day > today) throw new UserError('Escolha hoje ou uma data anterior.');

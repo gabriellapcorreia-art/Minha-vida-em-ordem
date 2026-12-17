@@ -776,7 +776,7 @@ async function verifyMobile(config, account, otherDevice, otherStore, stranger) 
     const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
     assert.equal(scope,origin + '/');
     const [settings] = await otherDevice.list('experience');
-    await otherDevice.save('experience', { nickname: 'Perfil sincronizado', enabled:[...new Set([...settings.enabled,'filhos','fitness','documentos','pessoal','compras','desejos'])] }, settings.id);
+    await otherDevice.save('experience', { nickname: 'Perfil sincronizado', enabled:[...new Set([...settings.enabled,'filhos','fitness','documentos','pessoal','compras','desejos','beleza','checklists','habitos'])] }, settings.id);
     await accountAction(page,'Atualizar dados');
     await page.getByText('Dados sincronizados.', { exact: true }).waitFor();
     await page.getByRole('heading', { name: /Bo[ma] (dia|tarde|noite), Perfil sincronizado!/ }).waitFor({ timeout: 10000 });
@@ -885,6 +885,20 @@ async function verifyMobile(config, account, otherDevice, otherStore, stranger) 
     await diaryEntry.getByRole('button',{name:'Confirmar reativação',exact:true}).click();
     await diaryEntry.getByText('Entrada arquivada',{exact:true}).waitFor({state:'detached'});
     assert.equal((await otherDevice.list('diario')).find(row => row.id === privateEntry.id).note,'Texto fictício de teste');
+
+    const checklistDay = dayInZone(new Date());
+    const ritualHabit = await otherStore.add('habitos',{nome:'Hábito fictício de cuidado integrado',periodo:'noite',ativo:true});
+    const ritualCare = await otherDevice.save('cuidados',{name:'Cuidado fictício no checklist',type:'skincare_noite',
+      date:checklistDay,time:'19:30',status:'previsto',habit:'habitos:' + ritualHabit.id});
+    await openArea(page,'checklists');
+    const ritual = page.getByRole('checkbox',{name:'Cuidado fictício no checklist · Autocuidado',exact:true});
+    await ritual.waitFor();
+    assert.equal(await page.getByRole('checkbox',{name:ritualHabit.nome,exact:true}).count(),0);
+    await ritual.check();
+    await page.getByText('Autocuidado e vínculos atualizados.',{exact:true}).waitFor();
+    assert.equal((await otherDevice.list('cuidados')).find(row => row.id === ritualCare.id).status,'realizado');
+    assert.equal((await otherStore.list('habitos_registros')).filter(row => row.habito_id === ritualHabit.id &&
+      row.data === checklistDay && row.status === 'concluido').length,1);
 
     await openArea(page,'documentos');
     const photoNames = ['Foto física fictícia inicial','Foto física fictícia substituta'];
@@ -1106,6 +1120,11 @@ async function verifyMobile(config, account, otherDevice, otherStore, stranger) 
     await budgetForm.getByRole('button',{name:'Adicionar registro',exact:true}).click();
     await budgets.getByRole('heading',{name:'Orçamento móvel fictício',exact:true}).waitFor();
     assert.equal((await otherDevice.list('orcamentos')).find(row => row.name === 'Orçamento móvel fictício').value,90);
+    await page.getByRole('button',{name:'Registrar despesa',exact:true}).click();
+    const quickExpense = page.getByRole('heading',{name:'Receitas e despesas',exact:true}).locator('..');
+    assert.equal(await quickExpense.locator('select[name=type]').inputValue(),'despesa');
+    assert.equal(await quickExpense.locator('input[name=name]').evaluate(input => input === document.activeElement),true);
+    await quickExpense.locator(':scope > details > summary').click();
     await page.locator('.cash-value').filter({hasText:/120,00/}).waitFor();
     await page.getByRole('button',{name:'Ocultar valores do painel',exact:true}).click();
     await page.locator('.cash-value').filter({hasText:/120,00/}).waitFor({state:'hidden'});

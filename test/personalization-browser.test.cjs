@@ -79,8 +79,8 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
   await page.getByText('Captura rápida',{exact:true}).filter({visible:true}).click();
   await page.getByLabel('Captura rápida por texto ou ditado').fill('registrar despesa 21 reais: Material fictício');
   await button('Registrar').click();
-  await page.getByText('1 alteração realizada.', { exact:true }).waitFor();
-  assert.equal(await button('Confirmar e executar lote').isVisible(),false);
+  await page.getByText('Pronto, salvei a alteração.', { exact:true }).waitFor();
+  assert.equal(await button('Confirmar alterações').isVisible(),false);
   await nav('aurora');
   await command('ocultar Central financeira');
   await page.locator('nav a[href="#financeiro"]').waitFor({state:'detached'});

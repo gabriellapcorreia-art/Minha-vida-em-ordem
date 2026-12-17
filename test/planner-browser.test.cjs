@@ -264,7 +264,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await page.getByText('Hidratação registrada.', { exact: true }).waitFor();
   await field('Comando').fill('corrigir para 275 ml');
   await click('Enviar');
-  await page.getByText('1 alteração realizada.', { exact: true }).waitFor();
+  await page.getByText('Pronto, salvei a alteração.', { exact: true }).waitFor();
   await nav('fitness', 'Acompanhamento');
   await page.getByText(/275 ml hoje/).waitFor();
 
@@ -415,7 +415,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await nav('aurora', 'Comandos da Aurora');
   await field('Comando').fill('registrar hidratação 180 ml; registrar despesa 33 reais: Material de teste');
   await click('Enviar');
-  await page.getByText('2 alterações realizadas.', { exact: true }).waitFor();
+  await page.getByText('Pronto, salvei 2 alterações.', { exact: true }).waitFor();
   await nav('aurora-config', 'Histórico de lotes');
   await page.getByRole('listitem').filter({ hasText: '2 alteração(ões)' }).getByRole('button', { name: 'Desfazer lote', exact: true }).click();
   await page.getByText('Lote desfeito.', { exact: true }).waitFor();

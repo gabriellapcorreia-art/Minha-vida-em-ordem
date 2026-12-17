@@ -108,7 +108,7 @@ export async function prepareCareer(ctx, action, plan) {
     (plan.reads ??= []).push([before.name, types[before.type], states[before.state], before.deadline && 'prazo ' + before.deadline,
       before.organization, before.appointmentDay && 'Agenda ' + before.appointmentDay + ' ' + before.appointmentTime].filter(Boolean).join(' · '));
     for (const item of timeline(rows,before.id)) {
-      plan.reads.push([item.name,types[item.type],states[item.state],item.appointmentDay || item.date,item.appointmentTime].filter(Boolean).join(' · '));
+      plan.reads.push([item.name,types[item.type],states[item.state],localDay(item.appointmentDay || item.date),item.appointmentTime].filter(Boolean).join(' · '));
     }
     return;
   }
@@ -174,7 +174,14 @@ export async function careerView(ctx) {
     }
     await ctx.saved('Registro de carreira salvo.');
   }
-  return editorialCard('Formação e carreira','estudos',list([...rows].sort((a,b) => (b.date ?? '').localeCompare(a.date ?? '')), 'Adicione uma formação, uma oportunidade ou uma experiência.', row => {
+  const active = rows.filter(row => row.state !== 'arquivado');
+  const deadlines = active.filter(row => row.deadline >= ctx.today).sort((a,b) => a.deadline.localeCompare(b.deadline)).slice(0,3);
+  const focus = deadlines.length ? list(deadlines,'',row => {
+    const item = entry(row.name);
+    item.append(el('p',localDay(row.deadline)));
+    return item;
+  }) : el('p','Nenhum prazo de carreira próximo foi registrado.','muted');
+  return editorialCard('Formação e carreira','estudos',el('h3','Próximos prazos'),focus,list([...rows].sort((a,b) => (b.date ?? '').localeCompare(a.date ?? '')), 'Adicione uma formação, uma oportunidade ou uma experiência.', row => {
     const node = entry(row.name);
     node.classList.add('career-milestone');
     if (row.date) node.prepend(el('time',localDay(row.date)));
@@ -194,10 +201,10 @@ export async function careerView(ctx) {
     const followUp = timeline(rows,row.id);
     if (followUp.length) node.append(el('h4','Linha do tempo de carreira'),list(followUp,'',item => {
       const detail = entry();
-      detail.append(el('p',[item.name,types[item.type],states[item.state],item.appointmentDay || item.date,item.appointmentTime].filter(Boolean).join(' · ')));
+      detail.append(el('p',[item.name,types[item.type],states[item.state],localDay(item.appointmentDay || item.date),item.appointmentTime].filter(Boolean).join(' · ')));
       return detail;
     }));
-    if (row.appointmentDay) node.append(el('p','Agenda · ' + row.appointmentDay + ' às ' + row.appointmentTime + (row.appointmentStatus === 'cancelado' ? ' · Cancelado' : '')));
+    if (row.appointmentDay) node.append(el('p','Agenda · ' + localDay(row.appointmentDay) + ' às ' + row.appointmentTime + (row.appointmentStatus === 'cancelado' ? ' · Cancelado' : '')));
     if (ctx.enabledModules.includes('agenda') && ctx.planner.canCommitMixed && row.state !== 'arquivado' && row.appointmentStatus !== 'cancelado') {
       node.append(editForm('Agendar acompanhamento', line('Data do compromisso','day','date','required') +
         line('Horário de carreira','time','time','required'), 'Confirmar compromisso de carreira',

@@ -1,4 +1,4 @@
-import { editorialCard, statTiles } from '../life/highlights.js';
+import { editorialCard, localDay, statTiles } from '../life/highlights.js';
 import { actionCard } from '../ui.js';
 import { studyWeekView } from './study-week.js';
 import { assessmentView } from './study-assessments.js';
@@ -68,9 +68,31 @@ export async function studies(ctx) {
   const declaredMisses = [...new Set(audit.filter(row => row.action === 'study_day_missed' && row.effective <= today &&
     !studyDays.has(row.effective)).map(row => row.effective))].sort().reverse();
   const recorded = sessions.filter(row => row.day && row.day <= today && row.day.startsWith(today.slice(0,7)));
-  const overview = editorialCard('Meu crescimento','estudos',
-    statTiles([['Minutos estudados no mês',recorded.reduce((n,row) => n + (Number(row.minutes) || 0),0)],
-      ['Assuntos concluídos',topics.filter(row => row.done && !row.archived).length]]));
+  const totals = recorded.reduce((sum,row) => ({
+    minutes:sum.minutes + (Number(row.minutes) || 0),questions:sum.questions + (Number(row.questions) || 0),
+    correct:sum.correct + (Number(row.correct) || 0),wrong:sum.wrong + (Number(row.wrong) || 0),
+  }),{minutes:0,questions:0,correct:0,wrong:0});
+  const duration = totals.minutes < 60 ? totals.minutes + ' min' :
+    Math.floor(totals.minutes / 60) + ' h' + (totals.minutes % 60 ? ' ' + totals.minutes % 60 + ' min' : '');
+  const overview = editorialCard('Meu crescimento','estudos',recorded.length ? statTiles([
+    ['Tempo de estudo no mês',duration],['Questões registradas',totals.questions],
+    ['Assuntos concluídos',topics.filter(row => row.done && !row.archived).length],
+  ]) : el('p','Sua primeira sessão de estudo vai aparecer aqui.','muted'));
+  if (totals.correct + totals.wrong) {
+    const scored = totals.correct + totals.wrong;
+    const meter = el('meter');
+    meter.max = scored;
+    meter.value = totals.correct;
+    meter.setAttribute('aria-label','Questões com resposta corrigida: acertos');
+    overview.append(el('p',totals.correct + ' de ' + scored + ' questões corrigidas foram acertos.'),meter);
+  }
+  const upcoming = assessments.filter(row => row.day >= today && row.state === 'prevista')
+    .sort((a,b) => a.day.localeCompare(b.day)).slice(0,3);
+  if (upcoming.length) overview.append(el('h3','Próximas avaliações'),list(upcoming,'',row => {
+    const item = entry(row.name);
+    item.append(el('p',localDay(row.day)));
+    return item;
+  }));
   const shortcuts = el('div',null,'life-jumps');
   for (const [label,target] of [['Estudos','Organização de estudos'],['Carreira','Formação e carreira']]) {
     const button = el('button',label,'quiet');
