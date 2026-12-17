@@ -1151,3 +1151,16 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 1rem; }
 .family-domains { margin-block: 0 .65rem; }
 .life-entry .life-context { color: var(--muted); font-size: .84rem; margin: .3rem 0 .6rem; overflow-wrap: anywhere; }
 .life-gallery .life-entry img.photo { aspect-ratio: 5 / 4; object-fit: cover; }
+
+input[type=file] { width: 100%; min-width: 0; }
+input[type=file]::file-selector-button {
+  min-height: 2.75rem;
+  margin-inline-end: .65rem;
+  padding: .45rem .7rem;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  color: var(--accent);
+  background: var(--soft);
+  font: inherit;
+}
+.life-gallery:has(> :only-child) { grid-template-columns: minmax(0,1fr); }

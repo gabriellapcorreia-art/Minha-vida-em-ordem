@@ -1,3 +1,4 @@
+import { attachmentField, newPrivateDocument } from './private-attachments.js';
 import { lifeFields } from '../life/operations.js';
 import { localDay, privateCover } from '../life/highlights.js';
 import { icon } from '../icons.js';
@@ -52,7 +53,7 @@ export async function goals(ctx) {
     const choices = options(documents);
     if (item.dreamPhoto && !choices.has(item.dreamPhoto)) choices.set(item.dreamPhoto,'Foto vinculada');
     return select('Foto privada do mural','dreamPhoto',choices,'Sem foto') +
-      line('Enviar foto PNG ou JPEG (até 256 KB)','dreamFile','file','accept="image/png,image/jpeg"');
+      (planner.canRestoreLegacy ? attachmentField('dreamFile','Enviar foto privada',true) : line('Enviar foto PNG ou JPEG (até 256 KB)','dreamFile','file','accept="image/png,image/jpeg"'));
   };
   const fields = (item = {}) => line('Nome da meta', 'name', 'text', 'required maxlength="150"') + area('Descrição', 'description') +
     line('Prazo', 'deadline', 'date') + select('Horizonte da meta', 'horizon', horizons) +
@@ -81,11 +82,12 @@ export async function goals(ctx) {
     }
     if (data.state === 'concluida' && row?.state !== data.state) fields.completedDay = today;
     const goalId = row?.id ?? crypto.randomUUID();
-    const photo = data.dreamFile?.size && canChoosePhoto ? {
-      kind:'documentos',id:crypto.randomUUID(),before:null,
-      fields:await lifeFields('documentos', {name:'Mural · ' + fields.name.slice(0,140),category:'Metas',
-        date:today,related:'goals:' + goalId,file:data.dreamFile}),
-    } : null;
+    const photoMetadata = {name:'Mural · ' + fields.name.slice(0,140),category:'Metas',related:'goals:' + goalId};
+    const photo = !data.dreamFile?.size || !canChoosePhoto ? null : planner.canRestoreLegacy ?
+      await newPrivateDocument(ctx,data.dreamFile,photoMetadata,{photo:true}) : {
+        kind:'documentos',id:crypto.randomUUID(),before:null,
+        fields:await lifeFields('documentos',{...photoMetadata,date:today,file:data.dreamFile}),
+      };
     if (photo) fields.dreamPhoto = photo.id;
     const validate = (candidate, list) => {
       const all = new Map(list('goals').map(goal => [goal.id,goal]));

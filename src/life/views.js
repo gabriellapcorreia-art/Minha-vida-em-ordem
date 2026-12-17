@@ -1,3 +1,4 @@
+import { attachmentField, newPrivateDocument, stagePrivateAttachment } from '../planner/private-attachments.js';
 import { ageOn, editorialCard, lifeHighlight, localDay, privateCover, statTiles } from './highlights.js';
 import { icon } from '../icons.js';
 import { tripSummary, tripSummaryLines } from './trip-summary.js';
@@ -14,7 +15,7 @@ import { el, card, list, run, edit, periodSwitch } from '../ui.js';
 import { area, line, entry, editor, editForm, select } from '../planner/fields.js';
 import { wishForecast, prepareWishShopping, prepareProductRestock, celebrateEntry } from '../planner/wellbeing.js';
 import { groups } from './catalog.js';
-import { advanceMonth, socialAgendaDate, cents, collection, executeLifeOperation, expensePlan, familyOccurrencePlan, spiritualOccurrence, obligationSettled, periodDate, validateLifeRecord } from './operations.js';
+import { advanceMonth, socialAgendaDate, cents, collection, executeLifeOperation, expensePlan, familyOccurrencePlan, lifeFields, spiritualOccurrence, obligationSettled, periodDate, validateLifeRecord } from './operations.js';
 
 const currency = centsValue => (centsValue / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -55,16 +56,49 @@ export function lifeView(group) {
     const restockItems = group === 'casa' && ctx.enabledModules.includes('compras')
       ? new Map((await ctx.store.list('compras')).filter(row => !row.arquivado).map(row => ['compras:' + row.id,row.nome]))
       : new Map();
+    const authenticatedFiles = ctx.planner.canRestoreLegacy && ctx.moduleCatalog.has('documentos');
+    const documentReferences = fields => Object.entries(fields).filter(([key,field]) =>
+      ['photo','document'].includes(key) && field.collections?.includes('documentos'));
     function markup(fields, kind) {
       return line('Título', 'name', 'text', kind === 'refeicoes' ? 'maxlength="150"' : 'required maxlength="150"') + Object.entries(fields).map(([name, field]) => {
         if (name === 'habit' && ['filhos','casa','beleza'].includes(group)) return familyHabits.size ? select(field.label,name,familyHabits,'Sem vínculo') : '';
         if (name === 'restock') return restockItems.size ? select(field.label,name,restockItems,'Sem vínculo') : '';
         const refs = new Map((field.collections ?? []).flatMap(kind => datasets[kind].map(row => [kind + ':' + row.id, row.name])));
-        return fieldMarkup(field, name, refs);
+        if (authenticatedFiles && kind === 'documentos' && field.type === 'file') return attachmentField('privateFile','Enviar ou substituir anexo privado');
+        const control = fieldMarkup(field, name, refs);
+        return authenticatedFiles && documentReferences({[name]:field}).length ?
+          control + attachmentField(name + 'File',name === 'photo' ? 'Enviar foto privada' : 'Enviar documento privado',name === 'photo') : control;
       }).join('');
     }
     async function save(kind, data, row) {
-      const record = await executeLifeOperation(ctx, { type: 'salvar_registro', kind, fields: data, id: row?.id, before:row });
+      if (authenticatedFiles && kind === 'documentos' && data.privateFile?.size) {
+        const fields = await lifeFields(kind,data);
+        const id = row?.id ?? crypto.randomUUID();
+        fields.attachment = await stagePrivateAttachment(ctx,data.privateFile,id);
+        fields.image = null;
+        await ctx.planner.commitAurora(crypto.randomUUID(),[{kind,id,before:row ?? null,fields,
+          validate:(item,list) => validateLifeRecord(kind,item,list)}]);
+        return ctx.saved('Documento privado salvo.');
+      }
+      const uploads = authenticatedFiles ? documentReferences(definitions[kind][1]).filter(([key]) => data[key + 'File']?.size) : [];
+      if (uploads.length) await lifeFields(kind,data);
+      const documents = [];
+      for (const [key] of uploads) {
+        const document = await newPrivateDocument(ctx,data[key + 'File'],{
+          name:(key === 'photo' ? 'Foto · ' : 'Documento · ') + data.name.trim().slice(0,130),
+          category:groups[group].title,
+        },{photo:key === 'photo'});
+        documents.push(document);
+        data[key] = 'documentos:' + document.id;
+      }
+      if (documents.length) await ctx.planner.commitAurora(crypto.randomUUID(),documents);
+      let record;
+      try {
+        record = await executeLifeOperation(ctx, { type: 'salvar_registro', kind, fields: data, id: row?.id, before:row });
+      } catch (error) {
+        if (!documents.length) throw error;
+        throw new UserError('O arquivo está no acervo privado. Abra o registro novamente e selecione o arquivo já enviado.');
+      }
       if (row?.scheduled && ctx.enabledModules.includes('agenda') && !(['familia','atendimentos','tarefasdomesticas','cuidados','espiritual','social','roteiros'].includes(kind) && ctx.planner.canCommitMixed)) {
         try { await executeLifeOperation(ctx, { type: 'sincronizar_compromisso', record, category: groups[group].title }); }
         catch { return ctx.saved('Registro salvo. Sincronização pendente; use Enviar para agenda.'); }

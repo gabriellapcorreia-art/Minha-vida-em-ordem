@@ -890,11 +890,16 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
       const docForm = photoCard.locator(':scope > details');
       await docForm.getByText('Novo registro',{exact:true}).click();
       await docForm.getByLabel('Título',{exact:true}).fill(name);
-      await docForm.locator('input[name=file]').setInputFiles({name:'imagem-ficticia.png',mimeType:'image/png',buffer:png});
+      await docForm.locator('input[name=privateFile]').setInputFiles({name:'imagem-ficticia.png',mimeType:'image/png',buffer:png});
       await docForm.getByRole('button',{name:'Adicionar registro',exact:true}).click();
       await photoCard.getByRole('heading',{name,exact:true}).waitFor();
     }
     const photos = (await otherDevice.list('documentos')).filter(row => photoNames.includes(row.name));
+    for (const photo of photos) {
+      assert.equal(photo.attachment.split('/')[1],photo.id);
+      assert.deepEqual(Buffer.from(await (await otherStore.workspaceDocumentBlob(photo.attachment)).arrayBuffer()),png);
+      assert.ok((await first.storage.from('documentos-privados').download(photo.attachment)).error);
+    }
     await openArea(page,'fitness');
     const measures = page.getByRole('heading',{name:'Medidas e bioimpedância',exact:true}).locator('..');
     const measuresForm = measures.locator(':scope > details');
@@ -923,7 +928,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     const restored = createPlanner({getItem:key => memory.get(key),setItem:(key,value) => memory.set(key,value)},async () => owner,null);
     const testPassword = 'Senha fictícia de foto corporal 2027';
     await restored.restoreBackup(await openBackup(await sealBackup(JSON.stringify(photoBackup),testPassword),testPassword));
-    for (const photo of photos) assert.equal((await restored.list('documentos')).find(row => row.id === photo.id).image,photo.image);
+    for (const photo of photos) assert.equal((await restored.list('documentos')).find(row => row.id === photo.id).attachment,photo.attachment);
     assert.equal((await restored.list('medidas')).find(row => row.id === body.id).photo,'');
     console.log('Fotos fictícias de evolução: upload móvel, visualização, substituição, desvinculação e restauração cifrada.');
 

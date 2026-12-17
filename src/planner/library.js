@@ -1,3 +1,4 @@
+import { attachmentField, newPrivateDocument } from './private-attachments.js';
 import { lifeFields } from '../life/operations.js';
 import { editorialCard, privateCover } from '../life/highlights.js';
 import { actionCard, edit, periodSwitch } from '../ui.js';
@@ -35,7 +36,7 @@ export async function library(ctx) {
     if (row?.habitId && !choices.has(row.habitId)) choices.set(row.habitId, 'Vínculo existente');
     return select('Hábito de leitura vinculado', 'habitId', choices, 'Sem vínculo');
   };
-  const uploadField = ctx.enabledModules.includes('documentos') ? line('Enviar capa PNG ou JPEG (até 256 KB)','coverFile','file','accept="image/png,image/jpeg"') : '';
+  const uploadField = ctx.enabledModules.includes('documentos') ? (planner.canRestoreLegacy ? attachmentField('coverFile','Enviar capa privada',true) : line('Enviar capa PNG ou JPEG (até 256 KB)','coverFile','file','accept="image/png,image/jpeg"')) : '';
   async function save(data, row) {
     const pages = data.pages === '' ? null : number(data.pages, { min: 1, integer: true });
     const current = int(data.current) ?? 0;
@@ -53,13 +54,15 @@ export async function library(ctx) {
     if (Object.hasOwn(data, 'habitId')) fields.habitId = data.kind === 'livro' ? data.habitId || null : null;
     if (coverFile?.size) {
       const bookId = row?.id ?? crypto.randomUUID();
-      const coverId = crypto.randomUUID();
-      const document = await lifeFields('documentos',{name:'Capa · ' + fields.name.slice(0,140),
-        category:'Biblioteca',date:today,related:'books:' + bookId,file:coverFile});
-      fields.cover = coverId;
+      const cover = {name:'Capa · ' + fields.name.slice(0,140),category:'Biblioteca',related:'books:' + bookId};
+      const document = planner.canRestoreLegacy ? await newPrivateDocument(ctx,coverFile,cover,{photo:true}) : {
+        kind:'documentos',id:crypto.randomUUID(),before:null,
+        fields:await lifeFields('documentos',{...cover,date:today,file:coverFile}),
+      };
+      fields.cover = document.id;
       const changed = row && ['current','progressPercent','state','rating'].some(key => fields[key] !== (row[key] ?? null));
       await planner.commitAurora(crypto.randomUUID(),[
-        {kind:'documentos',id:coverId,before:null,fields:document},
+        document,
         {kind:'books',id:bookId,before:row ?? null,fields},
         ...(changed ? [readingJournal(bookId,fields,today)] : []),
       ]);
