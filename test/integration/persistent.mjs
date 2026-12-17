@@ -1042,6 +1042,12 @@ async function verifyMobile(config, account, otherDevice, otherStore, stranger) 
       await careerForm.getByLabel('Prazo de carreira',{exact:true}).fill(deadline);
       await careerForm.getByRole('button',{name:'Cadastrar registro de carreira',exact:true}).click();
       const careerEntry = page.getByRole('heading',{name:careerName,exact:true}).locator('..');
+      const careerFilters = careerSection.getByRole('group',{name:'Filtrar trajetória profissional',exact:true});
+      await careerFilters.getByRole('button',{name:'Formação',exact:true}).click();
+      await careerEntry.waitFor({state:'hidden'});
+      await careerFilters.getByRole('button',{name:'Oportunidades',exact:true}).click();
+      await careerEntry.waitFor();
+
       await careerEntry.getByText('Lembrete do prazo',{exact:true}).click();
       await careerEntry.getByLabel('Horário do lembrete de carreira',{exact:true}).fill('13:00');
       await careerEntry.getByRole('button',{name:'Salvar lembrete de carreira',exact:true}).click();

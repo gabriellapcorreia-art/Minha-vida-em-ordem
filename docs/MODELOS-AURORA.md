@@ -16,3 +16,11 @@ Para selecionar, montar um conjunto fictício em português com compras, prazos,
 A autorização reside no app ou no servidor. O modelo propõe ações tipadas e nunca recebe chave de banco ou controle sobre o proprietário. Reduzir dados enviados, excluir conteúdos médicos ou de menores quando a tarefa não depende deles e separar preferências autorizadas dos registros brutos. Avaliar termos, retenção, suboperadores, residência e custo antes de optar por provedor ou faixa gratuita. A documentação do Google indica que dados da modalidade gratuita podem ser usados para melhora do produto, conforme os termos. Nesta etapa, usar somente testes offline e fictícios.
 
 Fontes consultadas: [OpenAI API Pricing](https://developers.openai.com/api/docs/pricing), [Anthropic Pricing](https://platform.claude.com/docs/en/about-claude/pricing), [Gemini API Pricing](https://ai.google.dev/gemini-api/docs/pricing).
+
+## Cenário de custo em reais e opções para o piloto
+
+A interpretação local usa regras e ferramentas internas. Reconhece as construções cobertas, encadeia ações suportadas, pede esclarecimento em ambiguidades conhecidas e registra operações. Reformulação livre, compreensão de pedidos novos ou planejamento aberto ainda dependem de integração adicional.
+
+Tomando somente a tabela de referência acima, com câmbio hipotético de R$ 5,50 por dólar e 250 solicitações mensais, a ordem de grandeza é de R$ 0,30 para um modelo a US$ 0,055, R$ 0,84 para o cenário de US$ 0,153 e R$ 6,05 para o cenário de US$ 1,10 por conta. Esses valores são cálculos de referência. Preço, disponibilidade, câmbio, impostos, tokens e termos precisam ser revistos antes de qualquer autorização.
+
+Alternativas são manter o piloto pessoal local a custo incremental de inferência zero, comparar modelos de regras e modelos executados localmente com dados fictícios, ou testar um provedor por um intermediário autenticado e revogável. Nesse último caso, o servidor deve filtrar as informações por titular e finalidade, remover conteúdo sensível por padrão, validar argumentos, impedir escrita direta, exigir aprovação nas ações sensíveis, registrar auditoria e interromper uso ao atingir o limite configurado. Nenhuma alternativa externa foi ativada.

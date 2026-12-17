@@ -79,3 +79,9 @@ O calendário capilar ganhou células uniformes, símbolos e legenda. A rotina d
 Próxima retomada: ampliar os painéis de carreira e biblioteca, revisar a trilha visual dos módulos restantes e validar os controles nativos em Safari e VoiceOver. Permanecem pendentes a aprovação visual, a homologação física, a confirmação de e-mail e notificações no iPhone e a ativação autorizada de IA externa.
 
 Investimentos podem ser anotados no cadastro financeiro já usado para reservas e metas, com valor acumulado informado pela pessoa. Esse registro manual não consulta cotações, não atualiza o saldo em conta e não executa transações. Fitness acrescentou séries separadas de gordura corporal, massa muscular e água corporal, além de acesso às metas de treino existentes.
+
+## Retomada após a722e1c
+
+Carreira ganhou filtros de formação, trajetória e oportunidades, além de acesso dos prazos ao detalhe sem repetir títulos no histórico. A Biblioteca ganhou busca sem acento por título, autor e gênero, combinada com situação. Finanças recebeu uma grade compacta de atalhos com ícones. Os fluxos existentes de alterações, agenda, fotos privadas e registro financeiro continuam sendo reutilizados.
+
+A [matriz de homologação](MATRIZ-DE-HOMOLOGACAO-PESSOAL.md) registra a cobertura, a experiência a examinar e os impedimentos da versão pessoal. A fila segue aberta. Próxima retomada: fazer a jornada de revisão semanal em tela estreita e tratar as lacunas registradas em Evolução e Conquistas, Família, Saúde, Casa e Viagens, priorizando telas internas, controles nativos e leitura por VoiceOver. Os planos de acesso privado e IA externa seguem sujeitos à autorização.

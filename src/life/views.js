@@ -807,8 +807,12 @@ export function lifeView(group) {
       const jumps = el('div',null,'life-jumps');
       jumps.setAttribute('role','group');
       jumps.setAttribute('aria-label','Atalhos desta área');
+      const financeIcons = {receita:'adicionar',despesa:'compras',cartoes:'financeiro',faturas:'documentos',
+        orcamentos:'metas',obrigacoes:'checklists',contas:'agenda',reservas:'evolucao'};
       for (const [label,kind,action] of quickLinks) {
-        const button = el('button',label,'quiet');
+        const button = el('button',null,'quiet');
+        if (group === 'financeiro') button.append(icon(financeIcons[action || kind]));
+        button.append(el('span',label));
         button.type = 'button';
         button.onclick = () => {
           const panel = sections.get(kind);

@@ -1,3 +1,4 @@
+import { normalize } from '../domain.js';
 import { attachmentField, newPrivateDocument } from './private-attachments.js';
 import { lifeFields } from '../life/operations.js';
 import { editorialCard, localDay, privateCover } from '../life/highlights.js';
@@ -133,6 +134,7 @@ export async function library(ctx) {
   const stateCards = Object.entries(bookStates).map(([state,label]) => [state,card(label,
       list(items.filter(row => row.state === state), 'Nenhuma referência nesta situação.', row => {
         const node = entry(row.name);
+        node.dataset.readingSearch = normalize([row.name,row.author,row.genre].filter(Boolean).join(' '));
         if (row.state !== 'leitura') {
           const cover = privateCover(ctx,covers.get(row.cover),'Capa de ' + row.name);
           if (cover) {
@@ -180,10 +182,33 @@ export async function library(ctx) {
             }));
         return node;
       }))]);
+  let state = 'todos';
+  const search = el('input');
+  search.type = 'search';
+  const searchLabel = el('label','Buscar livro, autor ou gênero','library-search');
+  searchLabel.append(search);
+  const status = el('p',null,'muted');
+  status.setAttribute('role','status');
+  status.hidden = true;
+  function applyFilters() {
+    const term = normalize(search.value);
+    let matches = 0;
+    for (const [key,panel] of stateCards) {
+      const rows = [...panel.querySelectorAll(':scope > ul > li')];
+      for (const row of rows) row.hidden = Boolean(term && !row.dataset.readingSearch?.includes(term));
+      const visible = rows.filter(row => !row.hidden).length;
+      panel.hidden = (state !== 'todos' && key !== state) || Boolean(term && !visible);
+      if (!panel.hidden) matches += visible;
+    }
+    status.textContent = matches === 1 ? '1 referência encontrada' : matches ? matches + ' referências encontradas' : 'Nenhuma referência encontrada.';
+    status.hidden = !term;
+  }
+  search.oninput = applyFilters;
   const filter = periodSwitch([['todos','Todas'],...Object.entries(bookStates)],'Filtrar estante','todos',value => {
-    for (const [state,panel] of stateCards) panel.hidden = value !== 'todos' && value !== state;
+    state = value;
+    applyFilters();
   });
   filter.group.classList.add('reading-filters');
   return [feature,actionCard('Nova referência','Adicionar à biblioteca',editor(fields + habitField() + coverField() + uploadField, 'Adicionar referência', {}, data => save(data))),
-    targetsPanel,filter.group,...stateCards.map(([,panel]) => panel)];
+    targetsPanel,card('Meu catálogo',searchLabel,filter.group,status),...stateCards.map(([,panel]) => panel)];
 }

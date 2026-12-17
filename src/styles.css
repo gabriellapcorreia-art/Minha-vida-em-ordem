@@ -1239,3 +1239,13 @@ input[type=file]::file-selector-button {
 .care-legend li { display:inline-flex; align-items:center; gap:.25rem; }
 .login.access-screen .login-content { margin-inline:auto; width:100%; max-width:27rem; }
 .login.access-screen .login-content h2 { margin-block:.35rem 1.1rem; font-size:clamp(1.4rem,5vw,2rem); }
+
+.finance-balance { align-self:start; display:grid; align-content:start; gap:.45rem; min-width:0; }
+.finance-balance > h2 { padding-inline-end:2.8rem; margin-block:0; }
+.finance-balance .life-jumps { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.35rem; margin-top:0; }
+.finance-balance .life-jumps .quiet { display:flex; align-items:center; gap:.35rem; text-align:start; min-height:44px; min-width:0; }
+.finance-balance .life-jumps svg { width:1rem; height:1rem; flex:none; }
+.finance-balance .life-jumps span { overflow-wrap:anywhere; }
+.career-timeline { border-inline-start:1px solid var(--line); padding-inline-start:.55rem; }
+.career-timeline > li::before { content:''; display:block; border-radius:50%; width:.4rem; height:.4rem; margin-inline-start:-.84rem; background:var(--accent); }
+.library-search { display:block; margin-block:.35rem; }

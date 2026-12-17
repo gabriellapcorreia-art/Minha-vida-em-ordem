@@ -1,4 +1,5 @@
 import { editorialCard, localDay } from '../life/highlights.js';
+import { periodSwitch } from '../ui.js';
 import { UserError } from '../errors.js';
 import { normalize, toInstant } from '../domain.js';
 import { card, el, list, entry, editor, editForm, line, area, select, options, required } from './fields.js';
@@ -174,16 +175,32 @@ export async function careerView(ctx) {
     }
     await ctx.saved('Registro de carreira salvo.');
   }
-  const active = rows.filter(row => row.state !== 'arquivado');
+  const active = rows.filter(row => !['arquivado','concluido','recusado'].includes(row.state));
   const deadlines = active.filter(row => row.deadline >= ctx.today).sort((a,b) => a.deadline.localeCompare(b.deadline)).slice(0,3);
   const focus = deadlines.length ? list(deadlines,'',row => {
-    const item = entry(row.name);
-    item.append(el('p',localDay(row.deadline)));
+    const item = entry();
+    const title = el('button',row.name,'quiet');
+    title.type = 'button';
+    title.onclick = () => {
+      filter.select('todos');
+      show('todos');
+      const detail = document.getElementById('career-entry-' + row.id);
+      detail?.focus();
+    };
+    item.append(title,el('time',localDay(row.deadline)));
     return item;
   }) : el('p','Nenhum prazo de carreira próximo foi registrado.','muted');
-  return editorialCard('Formação e carreira','estudos',el('h3','Próximos prazos'),focus,list([...rows].sort((a,b) => (b.date ?? '').localeCompare(a.date ?? '')), 'Adicione uma formação, uma oportunidade ou uma experiência.', row => {
+  const ordered = [...rows].sort((a,b) => (b.date ?? '').localeCompare(a.date ?? '') || a.name.localeCompare(b.name,'pt-BR'));
+  const categories = new Map([
+    ['todos',null],['formacao',new Set(['formacao','curso','certificado','qualificacao'])],
+    ['trajetoria',new Set(['experiencia','competencia','curriculo','objetivo'])],
+    ['processos',new Set([...processes,...followUps])],
+  ]);
+  const results = list(ordered, 'Adicione uma formação, uma oportunidade ou uma experiência.', row => {
     const node = entry(row.name);
     node.classList.add('career-milestone');
+    node.id = 'career-entry-' + row.id;
+    node.tabIndex = -1;
     if (row.date) node.prepend(el('time',localDay(row.date)));
     node.append(el('p', [types[row.type], states[row.state], row.organization, localDay(row.deadline)].filter(Boolean).join(' · ')),
       el('p', row.note), editForm('Editar carreira', form + parentField(row), 'Salvar carreira', row, data => save(data, row)));
@@ -233,5 +250,19 @@ export async function careerView(ctx) {
         }));
     }
     return node;
-  }), editForm('Adicionar registro de carreira',form + parentField(), 'Cadastrar registro de carreira', { date: ctx.today }, data => save(data)));
+  },'entries career-timeline');
+  const empty = el('p','Nenhum registro corresponde ao filtro.','muted');
+  empty.setAttribute('role','status');
+  empty.hidden = true;
+  const nodes = results.tagName === 'UL' ? [...results.children] : [];
+  function show(key) {
+      const allowed = categories.get(key);
+      nodes.forEach((node,index) => { node.hidden = Boolean(allowed && !allowed.has(ordered[index].type)); });
+      results.hidden = !nodes.some(node => !node.hidden) && key !== 'todos';
+      empty.hidden = !results.hidden;
+  }
+  const filter = periodSwitch([['todos','Tudo'],['formacao','Formação'],['trajetoria','Trajetória'],['processos','Oportunidades']],
+    'Filtrar trajetória profissional','todos',show);
+  return editorialCard('Formação e carreira','estudos',el('h3','Próximos prazos'),focus,filter.group,results,empty,
+    editForm('Adicionar registro de carreira',form + parentField(), 'Cadastrar registro de carreira', { date: ctx.today }, data => save(data)));
 }

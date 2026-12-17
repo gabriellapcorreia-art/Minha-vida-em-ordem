@@ -186,6 +186,14 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   });
   await click('Adicionar referência');
   await heading('Livro Fictício').waitFor();
+  await field('Buscar livro, autor ou gênero').fill('livro ficticio');
+  await page.getByText('1 referência encontrada',{exact:true}).waitFor();
+  await field('Buscar livro, autor ou gênero').fill('Referência ausente');
+  await page.getByText('Nenhuma referência encontrada.',{exact:true}).waitFor();
+  await heading('Livro Fictício').waitFor({state:'hidden'});
+  await field('Buscar livro, autor ou gênero').fill('');
+  await heading('Livro Fictício').waitFor();
+
   await box('Livro Fictício').getByRole('img',{name:'Capa de Livro Fictício'}).waitFor();
   await box('Livro Fictício').getByText('Nova citação', { exact: true }).click();
   await field('Texto da citação').fill('Citação fictícia');
