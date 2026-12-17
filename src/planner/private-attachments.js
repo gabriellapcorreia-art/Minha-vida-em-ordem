@@ -14,6 +14,7 @@ export async function stagePrivateAttachment(ctx, file, documentId, {photo = fal
   }
   const owner = await ctx.store.verifySession();
   const path = owner + '/' + documentId + '/' + crypto.randomUUID() + '.' + extension;
+  await ctx.store.reserveWorkspaceRestore(path);
   await ctx.store.restoreWorkspaceDocument(path,file);
   return path;
 }

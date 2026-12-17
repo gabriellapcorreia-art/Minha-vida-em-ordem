@@ -896,7 +896,17 @@ async function verifyMobile(config, account, otherDevice, otherStore, stranger) 
       await docForm.getByRole('button',{name:'Adicionar registro',exact:true}).click();
       await photoCard.getByRole('heading',{name,exact:true}).waitFor();
     }
+    const originals = (await otherDevice.list('documentos')).filter(row => photoNames.includes(row.name));
+    const source = originals.find(row => row.name === photoNames[1]);
+    const editing = photoCard.getByRole('heading',{name:source.name,exact:true}).locator('..');
+    await editing.getByText('Editar registro',{exact:true}).click();
+    await editing.locator('input[name=privateFile]').setInputFiles({name:'substituta-ficticia.png',mimeType:'image/png',buffer:png});
+    await editing.getByRole('button',{name:'Salvar registro',exact:true}).click();
+    await page.getByText('Documento privado salvo.',{exact:true}).waitFor();
+    const priorFile = await otherStore.workspaceDocumentBlob(source.attachment);
+    assert.deepEqual(Buffer.from(await priorFile.arrayBuffer()),png);
     const photos = (await otherDevice.list('documentos')).filter(row => photoNames.includes(row.name));
+    assert.notEqual(photos.find(row => row.id === source.id).attachment,source.attachment);
     for (const photo of photos) {
       assert.equal(photo.attachment.split('/')[1],photo.id);
       assert.deepEqual(Buffer.from(await (await otherStore.workspaceDocumentBlob(photo.attachment)).arrayBuffer()),png);
