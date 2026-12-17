@@ -71,7 +71,7 @@ async function privateImage(file) {
 export async function lifeFields(kind, input) {
   const template = templates[kind];
   if (!template) throw new UserError('Módulo indisponível.');
-  const name = input.name?.trim() || (kind === 'refeicoes' && [input.food,input.time,input.note].some(value => value?.trim()) ? 'Refeição' : '');
+  const name = input.name?.trim() || (kind === 'diario' ? 'Meu diário' : '') || (kind === 'refeicoes' && [input.food,input.time,input.note].some(value => value?.trim()) ? 'Refeição' : '');
   if (!name || name.length > 150) throw new UserError('Informe um título de até 150 caracteres.');
   const values = { name };
   for (const [key, field] of Object.entries(template[1])) {

@@ -55,3 +55,9 @@ Ainda pendentes na etapa de acabamento: calendário capilar de períodos maiores
 Cadastro e recuperação ficam disponíveis apenas na prévia descartável com `MVO_PREVIEW_TEST_ACCESS=yes` e endereço de loopback. O pacote estático e a inicialização normal mantêm a opção desligada. A recuperação bloqueia o painel, troca a senha na sessão de recuperação e encerra a sessão local antes de devolver o login. A suíte cobre a interface com respostas simuladas e exercita cadastro e troca de senha com o Auth do Supabase descartável, usando um link gerado pelo próprio servidor sem envio de e-mail. Entrega de e-mail, abertura do link no Safari e expiração precisam de validação específica.
 
 O procedimento de ambiente privado e o roteiro físico continuam em [Homologação no iPhone](HOMOLOGACAO-IPHONE.md). Iniciar somente após aprovação visual e autorização. Testar dois titulares e acesso negado, instalar pelo Safari, conferir sessão, selecionar fotos e PDFs, verificar restauração e testar ditado e Web Push com o aplicativo fechado. A rotina e o emissor de Web Push têm cobertura local. Entrega física e execução agendada no ambiente privado continuam pendentes. Aurora usa interpretação local e ferramentas autorizadas. A IA generativa externa permanece desativada.
+
+## Retomada após f8c89ff
+
+O cronograma de Autocuidado ganhou semana e mês navegáveis. Os dias exibem indicação de cuidados capilares e a seleção mostra tratamentos e produtos vinculados. O catálogo inclui categorias, quantidade, indicação de reposição e histórico derivado de ocorrências realizadas, sem criar outro registro de utilização. Conclusão e replanejamento continuam no fluxo existente que integra a Agenda e os Hábitos.
+
+O Diário agora abre com humor e escrita em destaque, título opcional e detalhes recolhidos. As entradas anteriores são reunidas por mês. Os registros continuam no mesmo acervo privado.

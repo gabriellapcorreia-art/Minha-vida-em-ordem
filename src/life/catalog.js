@@ -151,7 +151,7 @@ export const groups = {
     entities: {
       cuidados: ['Rotinas e procedimentos', { type: choice('Tipo', { hidratacao: 'Capilar · hidratação', nutricao: 'Capilar · nutrição', reconstrucao: 'Capilar · reconstrução', skincare: 'Skincare', skincare_dia:'Skincare diurno', skincare_noite:'Skincare noturno', banho: 'Banho premium', procedimento: 'Procedimento', acidificacao:'Capilar · acidificação', lamelar:'Capilar · água lamelar', lavagem:'Capilar · lavagem', unhas:'Unhas e cutículas', maos:'Mãos', pes:'Pés', labios:'Lábios', depilacao:'Depilação' }),
         date, recurring: routine, intervalDays:input('Intervalo em dias (opcional)','positive'), time:input('Horário opcional','time'), status, habit:input('Hábito vinculado'), product: reference('Produto vinculado', ['produtos']), ...notes }],
-      produtos: ['Produtos e reposição', { photo:reference('Foto privada do produto',['documentos']), quantity: input('Quantidade disponível', 'integer'), minimum: input('Avisar reposição a partir de', 'integer'), due: input('Validade ou reposição', 'date'), ...notes }],
+      produtos: ['Produtos e reposição', { category:input('Categoria do produto'), photo:reference('Foto privada do produto',['documentos']), quantity: input('Quantidade disponível', 'integer'), minimum: input('Avisar reposição a partir de', 'integer'), due: input('Validade ou reposição', 'date'), ...notes }],
     },
   },
   casa: {

@@ -1183,3 +1183,18 @@ input[type=file]::file-selector-button {
 .test-access-links { display: flex; flex-wrap: wrap; gap: .35rem; }
 .test-access .quiet { min-height: 2.75rem; }
 .test-access form { margin-bottom: .65rem; }
+
+.care-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:.15rem; text-align:center; }
+.care-grid > span { font-size:.73rem; }
+.care-grid button { min-width:0; min-height:2.75rem; padding:.3rem .08rem; font-size:.76rem; border-radius:.65rem; }
+.care-grid button::after { content:''; display:block; margin:.16rem auto 0; width:.31rem; height:.31rem; border:1px solid currentColor; border-radius:50%; }
+.care-grid button.has-care::after { background:currentColor; }
+.care-grid button[aria-pressed=true] { border-color:var(--accent); background:var(--soft); color:var(--ink); }
+.care-period-nav { display:flex; align-items:center; justify-content:space-between; gap:.35rem; }
+.care-period { text-align:center; font-size:.79rem; }
+.care-legend { font-size:.75rem; }
+
+.life-panel-diario textarea { min-height:10rem; line-height:1.6; background:var(--paper); }
+.diary-extra summary { cursor:pointer; color:var(--accent); padding:.5rem 0; }
+.diary-timeline > h3 { padding-inline-start:.75rem; margin-block:1rem .45rem; border-inline-start:2px solid var(--accent); }
+.diary-timeline > ul { padding-inline-start:.75rem; border-inline-start:1px solid var(--line); }

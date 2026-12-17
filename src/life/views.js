@@ -1,3 +1,4 @@
+import { careCalendar } from './care-calendar.js';
 import { attachmentField, newPrivateDocument, stagePrivateAttachment } from '../planner/private-attachments.js';
 import { ageOn, editorialCard, lifeHighlight, localDay, privateCover, statTiles } from './highlights.js';
 import { icon } from '../icons.js';
@@ -68,8 +69,14 @@ export function lifeView(group) {
           '<path d="' + faces[key] + '"/></svg>' + label + '</span></label>').join('') + '</fieldset>';
     }
     function markup(fields, kind) {
-      return line('Título', 'name', 'text', kind === 'refeicoes' ? 'maxlength="150"' : 'required maxlength="150"') + Object.entries(fields).map(([name, field]) => {
-        if (kind === 'diario' && name === 'mood') return moodPicker(field.options);
+      const title = line(kind === 'diario' ? 'Título opcional' : 'Título','name','text',
+        ['refeicoes','diario'].includes(kind) ? 'maxlength="150"' : 'required maxlength="150"');
+      if (kind === 'diario') return moodPicker(fields.mood.options) +
+        area('O que você quer guardar sobre hoje?', 'note') +
+        '<details class="diary-extra"><summary>Adicionar detalhes</summary>' + title +
+        select('Tipo','type',fields.type.options) + line('Data','date','date') +
+        line('Data para reler','future','date') + '</details>';
+      return title + Object.entries(fields).map(([name, field]) => {
         if (name === 'habit' && ['filhos','casa','beleza'].includes(group)) return familyHabits.size ? select(field.label,name,familyHabits,'Sem vínculo') : '';
         if (name === 'restock') return restockItems.size ? select(field.label,name,restockItems,'Sem vínculo') : '';
         const refs = new Map((field.collections ?? []).flatMap(kind => datasets[kind].map(row => [kind + ':' + row.id, row.name])));
@@ -218,7 +225,7 @@ export function lifeView(group) {
             node.append(installments);
             if (row.renegotiatedTo) node.append(el('p','Renegociada · previsão transferida ao novo acordo.'));
           }
-          if (kind === 'produtos' && row.quantity !== '' && row.minimum !== '' && row.quantity <= row.minimum) {
+          if (kind === 'produtos' && Number.isFinite(row.quantity) && Number.isFinite(row.minimum) && row.quantity <= row.minimum) {
             node.append(el('p', 'Reposição necessária.'));
             if (ctx.enabledModules.includes('compras') && ctx.planner.canCommitMixed) node.append(
               editor('', 'Vincular reposição às compras',{},async () => {
@@ -228,6 +235,12 @@ export function lifeView(group) {
                 await ctx.saved('Reposição disponível na lista de compras.');
               }));
 
+          }
+          if (kind === 'produtos') {
+            const uses = datasets.cuidados.filter(item => item.product === 'produtos:' + row.id &&
+              item.status === 'realizado' && item.date <= ctx.today).sort((a,b) => b.date.localeCompare(a.date));
+            if (uses.length) node.append(edit('Histórico de uso',list(uses,'',item =>
+              el('li',localDay(item.date) + ' · ' + item.name))));
           }
           if (['cuidados','utilizacoes','atendimentos','sintomas'].includes(kind)) {
             const updates = corrections.filter(entry => entry.target === row.id && entry.action === kind + '_correction');
@@ -440,50 +453,43 @@ export function lifeView(group) {
         filters.group.classList.add('health-filters');
         show('todos');
         entries = [filters.group,listPanel];
+      } else if (kind === 'diario') {
+        const timeline = el('div',null,'diary-timeline');
+        const months = new Map();
+        for (const row of [...rows].sort((a,b) => (b.date ?? '').localeCompare(a.date ?? ''))) {
+          const month = row.date?.slice(0,7) || '';
+          if (!months.has(month)) months.set(month,[]);
+          months.get(month).push(row);
+        }
+        const monthLabel = new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'});
+        for (const [month,items] of months) {
+          timeline.append(el('h3',month ? monthLabel.format(new Date(month + '-01T12:00Z')) : 'Sem data'),recordsList(items));
+        }
+        if (!months.size) timeline.append(recordsList([]));
+        entries = [timeline];
+      } else if (kind === 'produtos') {
+        const catalog = el('div');
+        const categories = [...new Set(rows.map(row => row.category?.trim()).filter(Boolean))].sort((a,b) => a.localeCompare(b,'pt-BR'));
+        const category = el('select');
+        category.append(new Option('Todas as categorias',''),...categories.map(value => new Option(value,value)));
+        const filter = el('label','Categoria dos produtos');
+        filter.append(category);
+        const draw = () => catalog.replaceChildren(recordsList(rows.filter(row => !category.value || category.value === row.category)));
+        category.onchange = draw;
+        draw();
+        entries = [filter,catalog];
       } else entries = [recordsList(rows)];
-      const panel = card(label, ...entries, editForm('Novo registro', markup(fields, kind), 'Adicionar registro', { date: ctx.today }, data => save(kind, data)));
+      const form = editForm('Novo registro', markup(fields, kind), 'Adicionar registro', { date: ctx.today }, data => save(kind, data));
+      const panel = card(label,...(kind === 'diario' ? [form,...entries] : [...entries,form]));
       panel.classList.add('life-records','life-panel-' + kind);
       return panel;
     }
     const highlight = lifeHighlight(group,datasets,ctx.today,ctx,canonical,id => selectFamilyMember?.(id));
     const result = highlight ? [highlight] : [];
     if (group === 'beleza') {
-      const today = routineToday(datasets.cuidados,ctx.today);
-      const scheduledHair = datasets.cuidados.some(row => hairCare.has(row.type) && !['cancelado','arquivado'].includes(row.status) &&
-        row.date <= ctx.today && (row.intervalDays || row.recurring && row.recurring !== 'nenhuma'));
-      const days = Array.from({length:7},(_,index) => {
-        const date = new Date(ctx.today + 'T12:00Z');
-        date.setUTCDate(date.getUTCDate()+index);
-        const day = date.toISOString().slice(0,10);
-        return {day,date,items:routineToday(datasets.cuidados,day)};
-      });
-      const steps = el('div');
-      steps.setAttribute('aria-live','polite');
-      const weekday = new Intl.DateTimeFormat('pt-BR',{weekday:'short',timeZone:'UTC'});
-      function show(day) {
-        const {items} = days.find(item => item.day === day);
-        steps.replaceChildren(el('h3',day === ctx.today ? 'Hoje' : localDay(day)),
-          list([...items].sort((a,b) => (a.time ?? '').localeCompare(b.time ?? '')),
-            'Nenhum cuidado previsto para este dia.',row => {
-              const item = entry(row.name);
-              if (row.time) item.prepend(el('time',row.time,'care-time'));
-              if (hairCare.has(row.type)) item.append(el('p','Cronograma capilar','muted'));
-              return item;
-            },'entries care-timeline'));
-      }
-      const switches = periodSwitch(days.map(({day,date}) => [day,weekday.format(date).replace('.','') +
-        ' ' + date.getUTCDate()]),'Calendário de autocuidado',ctx.today,show);
-      switches.group.classList.add('care-week');
-      [...switches.group.children].forEach((button,index) => {
-        const {day,items} = days[index];
-        button.classList.toggle('has-care',items.length > 0);
-        button.setAttribute('aria-label',localDay(day) + (items.some(row => hairCare.has(row.type)) ? ', com cuidado capilar' :
-          items.length ? ', com cuidados previstos' : ', sem cuidados previstos'));
-        if (day === ctx.today) button.setAttribute('aria-current','date');
-      });
-      show(ctx.today);
-      result.push(editorialCard('Autocuidado de hoje','beleza',switches.group,steps,
-        ...(scheduledHair && !today.some(row => hairCare.has(row.type)) ? [el('p','Dia sem lavagem prevista no cronograma registrado.')] : [])));
+      const products = new Map(datasets.produtos.map(row => ['produtos:' + row.id,row]));
+      result.push(editorialCard('Autocuidado de hoje','beleza',
+        careCalendar(ctx.today,datasets.cuidados,definitions.cuidados[1].type.options,products)));
     }
     if (group === 'financeiro') {
       const entries = datasets.extratos;
