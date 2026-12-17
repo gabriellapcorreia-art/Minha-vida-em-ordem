@@ -1111,6 +1111,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await transferEntry.locator('input[name=value]').fill('15');
     await transferEntry.getByRole('button',{name:'Salvar registro',exact:true}).click();
     await page.getByText('Registro salvo.',{exact:true}).waitFor();
+    await page.getByText('Ver saldos por conta',{exact:true}).click();
     await page.getByText(/Conta móvel destino · .*45,00/).waitFor();
     const transferRow = (await otherDevice.list('transferencias')).find(row => row.name === 'Transferência móvel fictícia');
     assert.equal(transferRow.value,15);
