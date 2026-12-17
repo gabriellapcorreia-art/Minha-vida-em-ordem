@@ -1,3 +1,4 @@
+import { verifyTestAccess } from './test-access.mjs';
 import { openArea, accountAction } from '../navigation.cjs';
 import { workspaceDocumentStage } from '../../src/planner/document-restore.js';
 import { restoreDocument, sealDocument } from '../../src/planner/backup-parts.js';
@@ -753,6 +754,7 @@ async function verifyMobile(config, account, otherDevice, otherStore, stranger) 
     const browserContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await browserContext.newPage();
     const origin = 'https://127.0.0.1:' + port;
+    await verifyTestAccess(browser,origin,config,process.env.MVO_TEST_SERVICE_KEY);
     await page.goto(origin + '/#agenda');
     assert.ok(await page.evaluate(() => isSecureContext));
     const packageManifest = await (await page.request.get(origin + '/manifest.webmanifest',{ignoreHTTPSErrors:true})).json();
