@@ -1,3 +1,5 @@
+import { externalEventsView } from './external-events-view.js';
+import { reviewActionsView } from './review-actions-view.js';
 import { conditionalDeadline } from './deadline-options.js';
 import { chooseRoutine, routineState } from './routine-versions.js';
 import { edit, periodSwitch } from '../ui.js';
@@ -141,7 +143,9 @@ export async function evolution(ctx) {
     (await Promise.all(kinds.map(kind => planner.list(kind)))).flat()]));
   const summaries = el('div', null, 'grid');
   const activeAgenda = agenda.filter(row => row.inicio && !row.arquivado && row.status !== 'cancelado');
+  let selectedPeriod = 'semana';
   function draw(period) {
+    selectedPeriod = period;
     const start = periodStart(today, period);
     const within = day => day && day >= start && day <= today;
     const report = evolutionComparison({ goals,logs,projects,tasks,history,sessions,books,wins,career,workouts },today,period);
@@ -239,9 +243,9 @@ export async function evolution(ctx) {
           .filter(row => !activeAgenda.some(event => event.id === row.id && inNextWeek(dateOf(event))))
           .map(row => ({title:row.name,day:row.deadline,type:'Tarefa',route:'projetos'})) : []),
         ...(ctx.enabledModules.includes('metas') ? goals.filter(row => row.state === 'ativa')
-          .map(row => ({title:row.name,day:conditionalDeadline(row,tasks).date,type:'Meta',route:'metas'})).filter(row => inNextWeek(row.day)) : []),
+          .map(row => ({title:row.name,day:conditionalDeadline(row,tasks,rituals).date,type:'Meta',route:'metas'})).filter(row => inNextWeek(row.day)) : []),
         ...(ctx.enabledModules.includes('projetos') ? projects.filter(row => row.state === 'em_andamento' && row.deadlineKind === 'condicional')
-          .map(row => ({title:row.name,day:conditionalDeadline(row,tasks).date,type:'Projeto',route:'projetos'})).filter(row => inNextWeek(row.day)) : []),
+          .map(row => ({title:row.name,day:conditionalDeadline(row,tasks,rituals).date,type:'Projeto',route:'projetos'})).filter(row => inNextWeek(row.day)) : []),
       ].sort((a,b) => a.day.localeCompare(b.day));
       const currentEvents = activeAgenda.filter(row => within(dateOf(row)));
       const wallet = bundles.find(([name]) => name === 'Central financeira')?.[1] ?? [];
@@ -342,5 +346,6 @@ export async function evolution(ctx) {
     'Período do balanço','semana',draw);
   const controls = card('Período do balanço',group);
   controls.classList.add('evolution-period');
-  return [controls, summaries];
+  return [controls, summaries, reviewActionsView(ctx,projects,tasks,() => selectedPeriod + ' · ' + periodStart(today,selectedPeriod)),
+    externalEventsView(ctx,rituals,[...goals,...projects])];
 }

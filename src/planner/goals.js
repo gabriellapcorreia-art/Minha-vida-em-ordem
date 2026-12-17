@@ -1,3 +1,4 @@
+import { externalKind } from './external-events.js';
 import { celebrateCompleted } from './achievement-commands.js';
 import { deadlineDescription, deadlineFields, deadlineOptions, validateDeadlineTrigger } from './deadline-options.js';
 import { attachmentField, newPrivateDocument } from './private-attachments.js';
@@ -46,6 +47,7 @@ export async function goals(ctx) {
     ? (await planner.list('documentos')).filter(row => !row.archived && (row.image || /[.](jpg|png)$/i.test(row.attachment ?? ''))) : [];
   const covers = new Map(documents.map(row => [row.id,row]));
   const activeHabits = options(habits, 'nome');
+  const events = (await planner.list('rituais')).filter(row => row.kind === externalKind);
   const modes = Object.fromEntries(Object.entries(goalModes).filter(([mode]) =>
     mode === 'projetos' ? ctx.enabledModules.includes('projetos') :
       mode === 'habitos' ? ctx.enabledModules.includes('habitos') : mode === 'treinos' ? ctx.enabledModules.includes('fitness') : true));
@@ -58,7 +60,7 @@ export async function goals(ctx) {
       (planner.canRestoreLegacy ? attachmentField('dreamFile','Enviar foto privada',true) : line('Enviar foto PNG ou JPEG (até 256 KB)','dreamFile','file','accept="image/png,image/jpeg"'));
   };
   const fields = (item = {}) => line('Nome da meta', 'name', 'text', 'required maxlength="150"') + area('Descrição', 'description') +
-    line('Prazo', 'deadline', 'date') + deadlineOptions(ctx.enabledModules.includes('projetos') ? tasks : []) + select('Horizonte da meta', 'horizon', horizons) +
+    line('Prazo', 'deadline', 'date') + deadlineOptions(ctx.enabledModules.includes('projetos') ? tasks : [],events) + select('Horizonte da meta', 'horizon', horizons) +
     select('Meta maior', 'parentGoal', options(goals.filter(goal => goal.id !== item.id)), 'Sem meta maior') + select('Cálculo', 'mode', item.mode === 'treinos' ? {...modes,treinos:goalModes.treinos} : modes) +
     line('Alvo numérico', 'target', 'number', 'min="0.01" step="any"') + line('Unidade', 'unit', 'text') +
     multiSelect('Projetos vinculados', 'projects', options(projects)) +
@@ -92,7 +94,7 @@ export async function goals(ctx) {
       };
     if (photo) fields.dreamPhoto = photo.id;
     const validate = (candidate, list) => {
-      validateDeadlineTrigger(candidate,list('tasks'));
+      validateDeadlineTrigger(candidate,list('tasks'),undefined,list('rituais').filter(row => row.kind === externalKind));
       const all = new Map(list('goals').map(goal => [goal.id,goal]));
       if (!photo && fields.dreamPhoto && fields.dreamPhoto !== row?.dreamPhoto && !list('documentos').some(doc => doc.id === fields.dreamPhoto && !doc.archived &&
         (doc.image || /[.](jpg|png)$/i.test(doc.attachment ?? '')))) throw new UserError('A foto escolhida está indisponível.');
@@ -119,7 +121,7 @@ export async function goals(ctx) {
     const { value, target, unit } = goalProgress(row, { logs, tasks, records, habits, workouts, today });
     node.append(el('p', goalStates[row.state] + ' · ' + (value === null ? 'Ative Fitness para acompanhar' : target ? value + ' de ' + target + ' ' + unit : 'Sem tarefas no projeto')),
       el('p', row.description));
-    const deadline = deadlineDescription(row,tasks);
+    const deadline = deadlineDescription(row,tasks,events);
     if (deadline) node.append(el('p',deadline));
     if (row.horizon && row.horizon !== 'livre') node.append(el('p', horizons[row.horizon]));
     const parent = goals.find(goal => goal.id === row.parentGoal);

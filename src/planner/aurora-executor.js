@@ -1,3 +1,4 @@
+import { externalCommand, externalKind, prepareExternal } from './external-events.js';
 import { conditionalDeadline } from './deadline-options.js';
 import { routineCommand, prepareRoutine } from './routine-commands.js';
 import { normalizeSpokenMoney } from './spoken-money.js';
@@ -32,6 +33,8 @@ const frequencies = { diariamente: 'diaria', semanalmente: 'semanal', mensalment
 export function parseOperation(text) {
   text = normalizeSpokenMoney(text);
   if (/^quais projetos (?:estao )?aguardando (?:condicoes|condicao)[?!.]?$/.test(normalize(text))) return {type:'waiting-projects'};
+  const external = externalCommand(text);
+  if (external) return external;
   const selection = routineCommand(text);
   if (selection) return selection;
   const renameArea = /^renomear [áa]rea personalizada\s*:\s*([^|]+)\|\s*(.+)$/iu.exec(text);
@@ -115,7 +118,7 @@ export async function prepareBatch(ctx, input) {
   if (new Set(parts.map(normalize)).size !== parts.length) throw new UserError('Há comandos repetidos na mesma mensagem.');
   const specs = parts.map(part => {
     const parsed = parseOperation(part);
-    if (['routine-selection','routine-read','daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel','care-today','fitness-report','house-complete','care-edit','care-replan','finish-care','wish-forecast','wish-shopping','product-restock','document-reminder','diary-celebration','rename-custom-area'].includes(parsed?.type)) return parsed;
+    if (['external-event','routine-selection','routine-read','daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel','care-today','fitness-report','house-complete','care-edit','care-replan','finish-care','wish-forecast','wish-shopping','product-restock','document-reminder','diary-celebration','rename-custom-area'].includes(parsed?.type)) return parsed;
     const action = ctx.planner.canCommitMixed && legacyCommand(part, ctx.today);
     return action ? { type: 'legacy', action } : parsed;
   });
@@ -123,12 +126,16 @@ export async function prepareBatch(ctx, input) {
   const plan = { id: uuid(), requiresConfirmation: false, steps: [], changes: [], legacy: [] };
   for (const action of specs) {
     switch (action.type) {
+      case 'external-event':
+        await prepareExternal(ctx,action,plan);
+        break;
       case 'waiting-projects': {
         moduleEnabled(ctx,'projetos');
-        const [projects,tasks] = await Promise.all([ctx.planner.list('projects'),ctx.planner.list('tasks')]);
-        const waiting = projects.filter(row => !['concluido','arquivado'].includes(row.state) && conditionalDeadline(row,tasks).waiting);
+        const [projects,tasks,rituals] = await Promise.all([ctx.planner.list('projects'),ctx.planner.list('tasks'),ctx.planner.list('rituais')]);
+        const events = rituals.filter(row => row.kind === externalKind);
+        const waiting = projects.filter(row => !['concluido','arquivado'].includes(row.state) && conditionalDeadline(row,tasks,events).waiting);
         (plan.reads ??= []).push(waiting.length ? waiting.slice(0,8).map(row => row.name + ' · ' +
-          (conditionalDeadline(row,tasks).trigger || row.deadlineCondition || 'Condição ainda não confirmada')).join('\n') :
+          (conditionalDeadline(row,tasks,events).trigger || row.deadlineCondition || 'Condição ainda não confirmada')).join('\n') :
           'Não há projetos com condições pendentes registradas.');
         break;
       }

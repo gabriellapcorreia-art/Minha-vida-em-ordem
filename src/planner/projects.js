@@ -1,3 +1,4 @@
+import { externalKind } from './external-events.js';
 import { periodStart } from './evolution.js';
 import { celebrateCompleted } from './achievement-commands.js';
 import { deadlineDescription, deadlineFields, deadlineOptions, validateDeadlineTrigger } from './deadline-options.js';
@@ -19,6 +20,7 @@ export async function projects(ctx) {
     ctx.enabledModules.includes('financeiro') ? planner.list('movimentacoes') : [],
     ctx.enabledModules.includes('documentos') ? planner.list('documentos') : [],planner.list('rituais'),
   ]);
+  const events = rituals.filter(row => row.kind === externalKind);
   const strategy = rituals.find(row => row.kind === 'estrategia-projetos');
   const limit = strategy?.limit ?? 3;
   const strategic = projects.filter(row => row.strategic && row.state === 'em_andamento');
@@ -35,13 +37,13 @@ export async function projects(ctx) {
     });
   const projectFields = (row = {}) => line('Nome do projeto', 'name', 'text', 'required maxlength="150"') + area('Descrição', 'description') +
     select('Etapa', 'state', projectStates) + select('Prioridade', 'priority', priorities) +
-    line('Responsável (apelido)', 'owner', 'text', 'maxlength="80"') + line('Prazo do projeto', 'deadline', 'date') + deadlineOptions(tasks.filter(task => task.project !== row.id)) +
+    line('Responsável (apelido)', 'owner', 'text', 'maxlength="80"') + line('Prazo do projeto', 'deadline', 'date') + deadlineOptions(tasks.filter(task => task.project !== row.id),events) +
     '<label><input type="checkbox" name="strategic"> Projeto estratégico</label>' + line('Próximo passo concreto','nextAction','text','maxlength="150"') +
     line('Orçamento (R$)', 'budget', 'number', 'min="0" step="0.01"');
   async function saveProject(data, row) {
     const fields = {...data,...deadlineFields(data),strategic:Boolean(data.strategic),name:required(data.name),owner:text(data.owner),budget:amount(data.budget)};
     const validate = (project,list) => {
-      validateDeadlineTrigger(project,list('tasks'),project.id);
+      validateDeadlineTrigger(project,list('tasks'),project.id,list('rituais').filter(row => row.kind === externalKind));
       if (project.state === 'concluido' && list('tasks').some(task => task.project === project.id &&
           ['aberta','em_andamento'].includes(task.state))) throw new UserError('Conclua ou reorganize as tarefas abertas primeiro.');
     };
@@ -68,7 +70,7 @@ export async function projects(ctx) {
     if (project.nextAction) node.append(el('p','Próximo passo: ' + project.nextAction,'project-next'));
     else if (next) node.append(el('p','Próxima tarefa: ' + next.name + (next.deadline ? ' · ' + localDay(next.deadline) : ''),'project-next'));
     const cost = planned.reduce((sum, task) => sum + (task.cost ?? 0), 0);
-    node.append(el('p', [priorities[project.priority], project.owner, deadlineDescription(project,tasks), project.description].filter(Boolean).join(' · ')),
+    node.append(el('p', [priorities[project.priority], project.owner, deadlineDescription(project,tasks,events), project.description].filter(Boolean).join(' · ')),
       el('p', done + '/' + planned.length + ' tarefas concluídas · ' +
         money(cost) + (project.budget == null ? ' previsto' : ' de ' + money(project.budget))),
       editForm('Editar projeto', projectFields(project), 'Salvar projeto', project, data => saveProject(data, project)));
