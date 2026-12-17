@@ -25,7 +25,7 @@ export function routineSnapshot(settings,version) {
 
 export function routineState(selection, reference, status) {
   if (['concluido','nao_concluido'].includes(status)) return status;
-  return selection.excluded.includes(reference) ? 'dispensado' : 'previsto';
+  return selection.excluded?.includes(reference) ? 'dispensado' : 'previsto';
 }
 
 export function routineVersionsView(ctx, rows, activities) {

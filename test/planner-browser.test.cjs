@@ -77,15 +77,20 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await page.getByText('Checklist atualizado.', { exact: true }).waitFor();
   const versions = box('Versão da rotina');
   await versions.getByText('Organizar uma atividade por versão',{exact:true}).click();
-  await versions.getByLabel('Atividade',{exact:true}).selectOption({label:'Alongamento'});
+  await versions.locator('select[name=reference]').selectOption({label:'Alongamento'});
   await versions.getByLabel('Incluir na versão mínima',{exact:true}).uncheck();
   await click('Salvar versões da atividade',versions);
   await page.getByText('Preferências da rotina salvas.',{exact:true}).waitFor();
-  await versions.getByLabel('Versão deste dia',{exact:true}).selectOption('minima');
+  await versions.locator('select[name=version]').selectOption('minima');
   await click('Usar versão',versions);
   await page.getByText('Versão do dia atualizada.',{exact:false}).waitFor();
   assert.equal(await field('Alongamento',page.locator('.ritual-periods')).isChecked(),true);
   assert.equal(await page.getByRole('checkbox',{name:/^Rotina na agenda/}).isChecked(),true);
+  if (process.env.MVO_ROTINA_CAPTURE) {
+    await versions.scrollIntoViewIfNeeded();
+    await page.screenshot({path:process.env.MVO_ROTINA_CAPTURE,animations:'disabled'});
+  }
+
 
   await nav('projetos', 'Novo projeto');
   await page.getByText('Adicionar projeto',{exact:true}).click();

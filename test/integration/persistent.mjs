@@ -721,6 +721,22 @@ export async function verifyPersistent(config, accounts, env = process.env) {
 
 
 
+  const plannedDay = '2027-12-25';
+  const setupId = crypto.randomUUID();
+  await p1.commitAurora(crypto.randomUUID(),[{
+    kind:'rituais',id:setupId,identity:{kind:'rotina-adaptavel'},before:null,
+    fields:{id:setupId,kind:'rotina-adaptavel',settings:{defaults:{feriado:'minima'},activities:{},holidays:[plannedDay]}},
+  }]);
+  await p1.saveDay(plannedDay,{adaptableRoutine:{version:'minima',excluded:[]}});
+  await p2.saveDay(plannedDay,{weeklyReflection:{reflection:'Reflexão fictícia de integração',next:'Descansar'}});
+  const merged = (await p1.list('rituais')).find(row => row.date === plannedDay);
+  assert.equal(merged.adaptableRoutine.version,'minima');
+  assert.equal(merged.weeklyReflection.next,'Descansar');
+  assert.ok(!(await pB.list('rituais')).some(row => row.id === setupId || row.id === merged.id));
+  const ritualSnapshot = JSON.stringify(await p1.exportBackup());
+  assert.equal((await p2.restoreBackup(ritualSnapshot)).added,0);
+  console.log('Versão da rotina e reflexão persistem em duas sessões, com isolamento e restauração idempotente.');
+
   console.log('Persistência, sessões, backup com foto, monitor sem app e prévia autenticada verificados.');
 }
 
