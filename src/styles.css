@@ -1213,3 +1213,7 @@ input[type=file]::file-selector-button {
   .login.access-screen > :not([hidden]) { animation:access-appear .18s ease-out; }
   @keyframes access-appear { from { opacity:0; transform:translateY(.3rem); } to { opacity:1; transform:none; } }
 }
+
+.care-day-actions { display:flex; align-items:start; flex-wrap:wrap; gap:.35rem .5rem; }
+.care-day-actions form { margin:0; }
+.care-day-actions button,.care-day-actions summary { min-height:2.75rem; font-size:.82rem; }

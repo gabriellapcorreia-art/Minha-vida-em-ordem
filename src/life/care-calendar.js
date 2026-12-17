@@ -19,7 +19,7 @@ export function careDates(day, monthly) {
   return {offset,days};
 }
 
-export function careCalendar(today, rows, types, products) {
+export function careCalendar(today, rows, types, products, actions) {
   const root = el('div',null,'care-calendar');
   const grid = el('div',null,'care-grid');
   const panel = el('div');
@@ -56,6 +56,8 @@ export function careCalendar(today, rows, types, products) {
           const completed = row.status === 'realizado' && row.date === selected;
           const product = products.get(row.product);
           item.append(el('p',[types[row.type],product?.name,completed ? 'Realizado' : ''].filter(Boolean).join(' · '),'muted'));
+          const control = actions?.(row,selected,completed);
+          if (control) item.append(control);
           return item;
         },'entries care-timeline'));
   }

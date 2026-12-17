@@ -65,3 +65,5 @@ O Diário agora abre com humor e escrita em destaque, título opcional e detalhe
 A entrada instalada separa boas-vindas e login. Cadastro e recuperação continuam exclusivos da prévia descartável. O seletor de arquivo do app exibe rótulo e nome em português. A janela de arquivos e o formato visual do seletor nativo de datas dependem do navegador e entram no roteiro do Safari físico. Projetos ganhou filtros por etapa e a visão geral recolhe etapas vazias. A [proposta de retenção do acervo](RETENCAO-ACERVO-PRIVADO.md) registra inventário, recuperação, limites e exclusão autorizada, sem acionar remoções.
 
 Próxima retomada: aprofundar Finanças, Fitness, Estudos, Carreira, Aurora e os módulos secundários, com revisão por área em tela estreita e regressão dos vínculos. Permanecem o piloto visual e físico, o ensaio de e-mail e a configuração privada após autorização.
+
+O calendário também oferece conclusão do cuidado de hoje e adiamento de ocorrências capilares elegíveis. A confirmação usa a mesma operação de exceção da Aurora, com histórico e preservação dos vínculos existentes. A data inicial de uma série continua protegida pelo fluxo próprio de replanejamento.

@@ -4,7 +4,7 @@ import { ageOn, editorialCard, lifeHighlight, localDay, privateCover, statTiles 
 import { icon } from '../icons.js';
 import { tripSummary, tripSummaryLines } from './trip-summary.js';
 import { archivePrivateRecord } from './private-diary.js';
-import { prepareCareReplan, completeCare } from './care-replan.js';
+import { prepareCareException, prepareCareReplan, completeCare } from './care-replan.js';
 import { fitnessMeasurements, fitnessReport, fitnessSummary, fitnessTrends } from './fitness-summary.js';
 import { prepareHouse } from './house.js';
 import { hairCare, nextRoutine, routineToday } from './recurrence.js';
@@ -488,8 +488,34 @@ export function lifeView(group) {
     const result = highlight ? [highlight] : [];
     if (group === 'beleza') {
       const products = new Map(datasets.produtos.map(row => ['produtos:' + row.id,row]));
+      function careActions(row,day,completed) {
+        if (completed || day < ctx.today) return undefined;
+        const actions = el('div',null,'care-day-actions');
+        if (day === ctx.today) actions.append(editor('', 'Concluir cuidado', {},async () => {
+          const plan = {changes:[],legacy:[],steps:[]};
+          await completeCare(ctx,{id:row.id},plan);
+          if (plan.changes.length) await ctx.planner.commitAurora(crypto.randomUUID(),plan.changes,plan.legacy,plan.checks);
+          await ctx.saved('Autocuidado concluído.');
+        }));
+        const seriesAnchor = day === row.date && !row.origin && (row.intervalDays || row.recurring && row.recurring !== 'nenhuma');
+        if (hairCare.has(row.type) && !seriesAnchor) {
+          const review = el('div');
+          review.setAttribute('aria-live','polite');
+          actions.append(editForm('Adiar cuidado',line('Nova data','destination','date','required min="' + day + '"'),
+            'Revisar alteração',{},async data => {
+              review.replaceChildren();
+              const plan = {changes:[],legacy:[],steps:[]};
+              await prepareCareException(ctx,{name:row.name,day,destination:data.destination},plan);
+              review.append(el('p',plan.steps[0]),editor('', 'Confirmar adiamento',{},async () => {
+                await ctx.planner.commitAurora(crypto.randomUUID(),plan.changes,plan.legacy,plan.checks);
+                await ctx.saved('Cuidado adiado.');
+              }));
+            }),review);
+        }
+        return actions.childElementCount ? actions : undefined;
+      }
       result.push(editorialCard('Autocuidado de hoje','beleza',
-        careCalendar(ctx.today,datasets.cuidados,definitions.cuidados[1].type.options,products)));
+        careCalendar(ctx.today,datasets.cuidados,definitions.cuidados[1].type.options,products,careActions)));
     }
     if (group === 'financeiro') {
       const entries = datasets.extratos;

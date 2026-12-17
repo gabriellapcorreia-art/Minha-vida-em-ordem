@@ -4,6 +4,8 @@ import { UserError } from '../errors.js';
 import { lifeCorrection, lifeAgendaPatch, lifeEventFields, validDate, validateLifeRecord, lifeFields } from './operations.js';
 import { hairCare, nextRoutine, routineOccurs, routineToday } from './recurrence.js';
 
+const brDate = day => day ? day.split('-').reverse().join('/') : 'sem previsão';
+
 export function careReplanCommand(text) {
   const match = /^replanejar etapa capilar\s*:\s*([^|]+)\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(\d+)\s*dias?(?:\s*\|\s*produto\s*=\s*(.+))?$/iu.exec(text);
   return match ? { type:'care-replan', name:match[1].trim(), date:match[2], interval:Number(match[3]), product:match[4]?.trim() } : null;
@@ -50,8 +52,8 @@ export async function prepareCareReplan(ctx, action, plan) {
     }
   }
   plan.requiresConfirmation = true;
-  plan.steps.push('A partir de ' + action.date + ', replanejar ' + row.name + ' a cada ' + action.interval + ' dia(s). Próxima etapa no plano anterior: ' + previousNext +
-    '. Exceções preservadas: ' + exceptions.length + '. A primeira previsão do novo plano é ' + action.date + (product ? ' com ' + product.name : '') + '.');
+  plan.steps.push('A partir de ' + brDate(action.date) + ', replanejar ' + row.name + ' a cada ' + action.interval + (action.interval === 1 ? ' dia' : ' dias') + '. Próxima etapa no plano anterior: ' + brDate(previousNext) +
+    '. Exceções preservadas: ' + exceptions.length + '. A primeira previsão do novo plano é ' + brDate(action.date) + (product ? ' com ' + product.name : '') + '.');
   (plan.checks ??= []).push({kind:'cuidados',filter:{},rows});
   plan.changes.push({kind:'cuidados', id:previousId, before:row,fields:{until:action.date}},
     {kind:'cuidados',id,before:null,fields:replacement},lifeCorrection('cuidados',row,ctx.today));
@@ -126,6 +128,6 @@ export async function prepareCareException(ctx, action, plan) {
   }
   plan.changes.push(lifeCorrection('cuidados',row,ctx.today));
   plan.requiresConfirmation = true;
-  plan.steps.push(destination ? 'Adiar ' + row.name + ' de ' + day + ' para ' + destination :
-    day + ' · substituir ' + row.name + ' por ' + changes.name);
+  plan.steps.push(destination ? 'Adiar ' + row.name + ' de ' + brDate(day) + ' para ' + brDate(destination) :
+    brDate(day) + ' · substituir ' + row.name + ' por ' + changes.name);
 }
