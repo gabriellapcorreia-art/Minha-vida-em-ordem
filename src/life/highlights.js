@@ -81,7 +81,8 @@ export function lifeHighlight(group,data,today,ctx,canonical,openFamilyMember) {
     }
     const adventures = el('details',null,'family-adventures');
     const albums = el('ul',null,'family-album');
-    for (const row of present(data.familia).filter(row => ['memoria','conexao','passeio','tradicao','conquista'].includes(row.type))) {
+    for (const row of present(data.familia).filter(row => ['memoria','conexao','passeio','tradicao','conquista'].includes(row.type))
+      .sort((a,b) => (b.date ?? '').localeCompare(a.date ?? ''))) {
       const entry = el('li');
       const cover = privateCover(ctx,canonical.get(row.photo),'Memória de ' + row.name);
       if (cover) entry.append(cover);

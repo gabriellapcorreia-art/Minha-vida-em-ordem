@@ -252,7 +252,9 @@ export async function evolution(ctx) {
         ...(workouts ? [['Dias com treino',productivity.trainingDays]] : []),
       ];
       const overview = card('Minha revisão semanal',el('p',localDay(start) + ' a ' + localDay(today),'muted'),
-        ...(tabs.length ? [statTiles(tabs)] : []));
+        ...(tabs.length ? [statTiles(tabs)] : []),
+        ...(ctx.enabledModules.includes('habitos') ? [el('p',habit.nao_concluido + ' não realizados · ' +
+          habit.nao_programado + ' não programados · ' + habit.nao_registrado + ' sem registro','muted')] : []));
       overview.classList.add('weekly-review');
       const next = card('Na próxima semana',el('p',localDay(upcomingStart) + ' a ' + localDay(upcomingEnd),'muted'),
         list(priorities.slice(0,5),'Ainda não há compromissos ou prazos registrados para a próxima semana.',row => {

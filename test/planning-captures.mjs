@@ -151,6 +151,8 @@ try {
   await capture('05-pote-preenchido');
   await button('Abrir meu pote').click();
   assert.equal(await page.evaluate(() => document.activeElement.textContent),'Memórias guardadas');
+  await button('Lembrar esta semana').click();
+  await page.getByText('2 conquistas registradas',{exact:true}).waitFor();
   await capture('05-pote-memorias',page.getByRole('heading',{name:'Memórias guardadas',exact:true}));
 
   await accountAction(page,'Sair');

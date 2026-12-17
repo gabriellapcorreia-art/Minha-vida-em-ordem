@@ -107,3 +107,5 @@ Hábitos ganharam opções explícitas quinzenal e mensal e início em mês futu
 | Aurora futura | Sugerir mudanças abertas, interpretar imprevistos e negociar carga da semana em texto livre. Manter execução tipada, confirmação de ações sensíveis, dados mínimos e autorização do titular. |
 
 A [matriz de homologação pessoal](MATRIZ-DE-HOMOLOGACAO-PESSOAL.md) contém a cobertura por módulo e os testes físicos. Próxima retomada: implementar as três versões da rotina reaproveitando os registros existentes, priorizar regras de prazos e avaliações pessoais, e validar as telas internas de Pote, Família, Saúde, Casa, Viagens, Finanças, Biblioteca e Carreira. Permanecem a aprovação visual, Safari e VoiceOver, notificações, autorização de ambiente privado e a decisão de IA externa. O PDF consolidado aguarda o fim da fila.
+
+O Pote das Conquistas ganhou um filtro direto para revisitar a semana atual. As memórias da Família aparecem em ordem da mais recente para a mais antiga. A revisão semanal distingue, no próprio painel, hábitos não realizados, não programados e sem registro.

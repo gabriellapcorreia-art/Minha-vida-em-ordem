@@ -62,13 +62,17 @@ export async function achievements(ctx) {
   };
   const memories = el('div');
   memories.setAttribute('aria-live', 'polite');
-  function draw(period = '') {
-    const { selection, categories } = achievementRetrospective(rows, period);
+  const weekAnchor = new Date(today + 'T12:00Z');
+  weekAnchor.setUTCDate(weekAnchor.getUTCDate() - (weekAnchor.getUTCDay() + 6) % 7);
+  const weekStart = weekAnchor.toISOString().slice(0,10);
+  function draw(period = '', weekly = false) {
+    const candidates = weekly ? rows.filter(row => row.data_conquista >= weekStart && row.data_conquista <= today) : rows;
+    const { selection, categories } = achievementRetrospective(candidates, period);
     const summary = el('ul');
     for (const [label, count] of categories) summary.append(el('li', label + ' · ' + count));
     memories.replaceChildren(el('p', countText(selection.length,'conquista registrada','conquistas registradas')), ...(categories.length ? [summary] : []),
       list(newest(selection, 'data_conquista'),
-      period ? 'Nenhuma conquista no período.' : 'Guarde sua primeira conquista.', row => {
+      period || weekly ? 'Nenhuma conquista no período.' : 'Guarde sua primeira conquista.', row => {
       const node = entry();
       if (effects && row.id === ctx.highlight) {
         node.classList.add('celebrate');
@@ -101,7 +105,10 @@ export async function achievements(ctx) {
     }), { effects });
   const visible = rows.filter(row => !row.arquivado);
   const illustration = jarIllustration(visible,effects ? ctx.highlight : undefined);
-  const memoriesCard = card('Memórias guardadas',edit('Escolher período',filter),memories);
+  const weekly = el('button','Lembrar esta semana','quiet');
+  weekly.type = 'button';
+  weekly.onclick = () => draw('',true);
+  const memoriesCard = card('Memórias guardadas',weekly,edit('Escolher período',filter),memories);
   const open = el('button','Abrir meu pote','quiet');
   open.type = 'button';
   open.onclick = () => {
