@@ -11,6 +11,8 @@ export function form(markup, submit, action) {
   const node = el('form');
   node.innerHTML = markup;
   for (const input of node.querySelectorAll('input[type=file]')) {
+    const label = input.closest('label');
+    if (label && !input.hasAttribute('aria-label')) input.setAttribute('aria-label',label.textContent.trim());
     const shell = el('span',null,'file-picker');
     const visible = el('span','Escolher arquivo','file-picker-action');
     const selection = el('span','Nenhum arquivo selecionado','file-picker-value');

@@ -18,7 +18,7 @@ export async function verifyTestAccess(browser, origin, config, serviceKey) {
     await page.goto(origin + '/');
     await page.getByRole('button',{name:'Criar conta de teste',exact:true}).click();
     await page.getByLabel('E-mail da conta').fill(account.email);
-    await page.getByLabel('Nova senha').fill(account.password);
+    await page.getByLabel('Nova senha',{exact:true}).fill(account.password);
     const signup = page.waitForResponse(response => new URL(response.url()).pathname === '/backend/auth/v1/signup' &&
       response.request().method() === 'POST');
     await page.getByRole('button',{name:'Criar conta',exact:true}).click();
@@ -43,7 +43,7 @@ export async function verifyTestAccess(browser, origin, config, serviceKey) {
     await page.getByRole('heading',{name:'Escolher nova senha'}).waitFor();
     assert.equal(await page.locator('#workspace').isVisible(),false);
     const password = 'Senha substituída fictícia 2027';
-    await page.getByLabel('Nova senha').fill(password);
+    await page.getByLabel('Nova senha',{exact:true}).fill(password);
     await page.getByRole('button',{name:'Salvar nova senha',exact:true}).click();
     await page.getByText('Senha atualizada. Entre com a nova senha.').waitFor();
     assert.ok((await client.auth.signInWithPassword(account)).error);

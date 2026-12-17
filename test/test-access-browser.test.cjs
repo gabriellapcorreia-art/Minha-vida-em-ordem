@@ -35,7 +35,7 @@ test('acesso de teste fica restrito a loopback e recuperação bloqueia o painel
   await page.goto('http://127.0.0.1:4173/');
   await page.getByRole('button',{name:'Criar conta de teste',exact:true}).click();
   await page.getByLabel('E-mail da conta').fill('pessoa@example.invalid');
-  await page.getByLabel('Nova senha').fill('Senha fictícia local');
+  await page.getByLabel('Nova senha',{exact:true}).fill('Senha fictícia local');
   const folder = process.env.MVO_ACCESS_CAPTURES;
   if (folder) await page.screenshot({path:resolve(folder,'criar-conta-teste.png'),animations:'disabled'});
   await page.getByRole('button',{name:'Criar conta',exact:true}).click();
@@ -48,7 +48,7 @@ test('acesso de teste fica restrito a loopback e recuperação bloqueia o painel
   await page.getByRole('heading',{name:'Escolher nova senha'}).waitFor();
   assert.equal(await page.locator('#workspace').isVisible(),false);
   if (folder) await page.screenshot({path:resolve(folder,'nova-senha-teste.png'),animations:'disabled'});
-  await page.getByLabel('Nova senha').fill('Outra senha fictícia local');
+  await page.getByLabel('Nova senha',{exact:true}).fill('Outra senha fictícia local');
   await page.getByRole('button',{name:'Salvar nova senha'}).click();
   await page.getByText('Senha atualizada. Entre com a nova senha.').waitFor();
   assert.deepEqual(await page.evaluate(() => window.calls),[

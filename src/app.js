@@ -130,6 +130,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     reset();
     loginForm.reset();
     login.hidden = false;
+    showWelcome(false);
     say('Sessão encerrada. Entre novamente.');
     loginForm.elements.email.focus();
   }
