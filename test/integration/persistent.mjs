@@ -819,7 +819,7 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await familyEntry.getByText('Editar registro',{exact:true}).click();
     await familyEntry.locator('select[name=status]').selectOption('realizado');
     await familyEntry.getByRole('button',{name:'Salvar registro',exact:true}).click();
-    await familyEntry.getByText('Situação · Realizado',{exact:true}).waitFor();
+    await familyEntry.locator('.life-context').filter({hasText:/\bRealizado\b/}).waitFor();
     const mobileFamily = (await otherDevice.list('familia')).find(row => row.name === 'Atividade móvel fictícia');
     assert.deepEqual([mobileFamily.child,mobileFamily.type,mobileFamily.recurring,mobileFamily.status],
       ['dependentes:' + mobileChild.id,'extra','semanal','realizado']);
