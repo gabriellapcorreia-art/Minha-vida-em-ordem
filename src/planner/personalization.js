@@ -1,3 +1,4 @@
+import { editorialCard } from '../life/highlights.js';
 import { icon } from '../icons.js';
 import { el, card, run, list, required } from '../ui.js';
 import { line, select, area, editor, editForm, entry } from './fields.js';
@@ -78,8 +79,8 @@ export function personalization(ctx) {
   const missing = identity.elements.missing.closest('label');
   if (profile.configured) identity.insertBefore(grid,missing);
   else configureSteps(identity,groupPicker(ctx.moduleCatalog,chosen));
-  const groups = [card(profile.configured ? 'Sua experiência' : 'Comece pelo que faz sentido para você',
-    identity)];
+  const groups = [profile.configured ? editorialCard('Sua experiência','perfil',identity) :
+    card('Comece pelo que faz sentido para você',identity)];
   if (!profile.configured) groups[0].classList.add('onboarding-reference');
   if (profile.configured) {
     if (profile.enabled.includes('fitness')) {

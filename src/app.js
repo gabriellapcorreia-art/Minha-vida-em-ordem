@@ -161,7 +161,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       heading.append(el('p','Sua assistente pessoal · local','assistant-mode'));
     }
     appNav.select(route);
-    const reference = ['inicio','aurora','habitos','checklists','agenda','metas','evolucao','conquistas'].includes(route) || route === 'personalizar' && !personal.configured;
+    const reference = ['inicio','aurora','habitos','checklists','agenda','metas','evolucao','conquistas','financeiro','saude','fitness','beleza','estudos','biblioteca','filhos','pessoal','espiritualidade','social','viagens','casa','desejos','documentos','perfil','projetos','compras','lembretes','aurora-config','backup','notas'].includes(route) || route === 'personalizar';
     workspace.classList.toggle('reference-workspace',reference);
     document.body.classList.toggle('reference-active',reference);
     document.body.classList.toggle('first-onboarding',setupRequired);

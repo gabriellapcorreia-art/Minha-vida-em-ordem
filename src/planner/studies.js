@@ -1,3 +1,5 @@
+import { editorialCard, statTiles } from '../life/highlights.js';
+import { actionCard } from '../ui.js';
 import { studyWeekView } from './study-week.js';
 import { assessmentView } from './study-assessments.js';
 import { careerView } from './career.js';
@@ -65,7 +67,24 @@ export async function studies(ctx) {
   const studyDays = new Set(sessions.map(row => row.day));
   const declaredMisses = [...new Set(audit.filter(row => row.action === 'study_day_missed' && row.effective <= today &&
     !studyDays.has(row.effective)).map(row => row.effective))].sort().reverse();
-  return [card('Organização de estudos', list(courses, 'Cadastre um curso para começar.', course => {
+  const recorded = sessions.filter(row => row.day && row.day <= today && row.day.startsWith(today.slice(0,7)));
+  const overview = editorialCard('Meu crescimento','estudos',
+    statTiles([['Minutos estudados no mês',recorded.reduce((n,row) => n + (Number(row.minutes) || 0),0)],
+      ['Assuntos concluídos',topics.filter(row => row.done && !row.archived).length]]));
+  const shortcuts = el('div',null,'life-jumps');
+  for (const [label,target] of [['Estudos','Organização de estudos'],['Carreira','Formação e carreira']]) {
+    const button = el('button',label,'quiet');
+    button.type = 'button';
+    button.onclick = () => {
+      const heading = [...overview.parentElement.querySelectorAll('h2')].find(item => item.textContent === target);
+      if (!heading) return;
+      heading.tabIndex = -1;
+      heading.focus();
+    };
+    shortcuts.append(button);
+  }
+  overview.append(shortcuts);
+  return [overview,card('Organização de estudos', list(courses, 'Cadastre um curso para começar.', course => {
     const node = entry(course.name);
     if (course.archived) node.append(el('p', 'Curso arquivado · histórico preservado.'));
     node.append(editStructure('courses', course, 'Curso'));
@@ -109,7 +128,7 @@ export async function studies(ctx) {
       }));
     return node;
   })),
-    card('Novo curso', editor(fields('Nome do curso'), 'Criar curso', {}, data => addTo('courses', data, 'Curso criado.'))),
+    actionCard('Novo curso','Adicionar curso',editor(fields('Nome do curso'), 'Criar curso', {}, data => addTo('courses', data, 'Curso criado.'))),
     ...(courses.length ? [card('Nova disciplina', editor(fields('Nome da disciplina', select('Curso', 'course', options(courses))),
       'Criar disciplina', {}, data => addTo('subjects', data, 'Disciplina criada.')))] : []),
     ...(subjects.length ? [card('Novo assunto', editor(fields('Nome do assunto', select('Disciplina', 'subject', subjectOptions) +

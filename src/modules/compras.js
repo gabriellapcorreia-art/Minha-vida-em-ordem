@@ -1,3 +1,4 @@
+import { editorialCard, statTiles } from '../life/highlights.js';
 import { syncWishAcquisition } from '../planner/wellbeing.js';
 import { el, form, card, list, edit, values, required, checkbox } from '../ui.js';
 import { name, category, line, area, optional, sorted, entry } from './fields.js';
@@ -33,5 +34,7 @@ export async function shopping(ctx) {
       row.observacao].filter(Boolean).join(' · '), 'muted'), edit('Editar item', editor(row)));
     return node;
   });
-  return [card('Sua lista', items), card('Novo item', editor())];
+  const active = rows.filter(row => !row.arquivado);
+  return [editorialCard('Sua lista','compras',statTiles([['Pendentes',active.filter(row => !row.comprado).length],
+    ['Comprados',active.filter(row => row.comprado).length]]),items),card('Novo item', editor())];
 }

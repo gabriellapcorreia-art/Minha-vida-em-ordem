@@ -77,6 +77,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await page.getByText('Checklist atualizado.', { exact: true }).waitFor();
 
   await nav('projetos', 'Novo projeto');
+  await page.getByText('Adicionar projeto',{exact:true}).click();
   await field('Nome do projeto').fill('Projeto Feira');
   await field('Orçamento (R$)').fill('350');
   await click('Criar projeto');
@@ -129,6 +130,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
 
 
   await nav('estudos', 'Novo curso');
+  await page.getByText('Adicionar curso',{exact:true}).click();
   await field('Nome do curso').fill('Curso fictício');
   await click('Criar curso');
   await field('Nome da disciplina').fill('Matemática');
@@ -164,6 +166,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await correctedAssessment.getByText(/Cancelada/).waitFor();
 
   await nav('biblioteca', 'Nova referência');
+  await page.getByText('Adicionar à biblioteca',{exact:true}).click();
   await field('Título da referência').fill('Livro Fictício');
   await page.getByLabel('Situação da leitura').selectOption('concluido');
   await field('Total de páginas').fill('80');
@@ -174,8 +177,10 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await field('Texto da citação').fill('Citação fictícia');
   await click('Guardar citação', box('Livro Fictício'));
   await page.getByText('Citação fictícia', { exact: true }).waitFor();
+  await page.getByText('Metas anuais e mensais',{exact:true}).click();
   await field('Quantidade de livros').fill('3');
   await click('Salvar meta anual');
+  await page.getByText('Metas anuais e mensais',{exact:true}).click();
   await page.getByText('1 de 3 livros concluídos', { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
@@ -264,6 +269,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
 
   const health = await openNew('saude', 'Prescrições, medicamentos e suplementos');
   const bowel = box('Saúde Intestinal');
+  await bowel.getByText('Registrar ocorrência',{exact:true}).click();
   await bowel.locator('select[name=state]').selectOption('dificuldade');
   await click('Guardar registro intestinal',bowel);
   await page.getByText('Registro intestinal salvo.',{exact:true}).waitFor();
@@ -401,11 +407,13 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await page.getByText(/ml registrados.*conquista/).waitFor();
 
   await nav('biblioteca', 'Nova referência');
+  await page.getByText('Adicionar à biblioteca',{exact:true}).click();
   await page.reload();
   await heading('Livro Fictício').waitFor();
   await accountAction(page,'Sair');
   await login('b');
   await nav('biblioteca', 'Nova referência');
+  await page.getByText('Adicionar à biblioteca',{exact:true}).click();
   assert.equal(await heading('Livro Fictício').count(), 0);
   await nav('checklists', 'Nova lista personalizada');
   assert.equal(await heading('Rotina pessoal').count(), 0);

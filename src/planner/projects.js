@@ -1,3 +1,5 @@
+import { editorialCard, statTiles } from '../life/highlights.js';
+import { actionCard } from '../ui.js';
 import { UserError } from '../errors.js';
 import { saveSyncedTask, taskTime } from './task-agenda.js';
 export { syncTaskEvent } from './task-agenda.js';
@@ -69,7 +71,11 @@ export async function projects(ctx) {
     }), editForm('Nova tarefa', taskFields(), 'Adicionar tarefa', { priority: 'normal' }, (data, form) => saveTask(data, undefined, form)));
     return node;
   }
-  return [card('Novo projeto', editor(projectFields, 'Criar projeto', { priority: 'normal' }, data => saveProject(data))),
+  const overview = editorialCard('Minhas ideias ganham vida','projetos',statTiles([
+    ['Em execução',projects.filter(row => row.state === 'em_andamento').length],
+    ['Ideias anotadas',projects.filter(row => row.state === 'ideia').length],
+  ]));
+  return [overview,actionCard('Novo projeto','Adicionar projeto',editor(projectFields, 'Criar projeto', { priority: 'normal' }, data => saveProject(data))),
     ...Object.entries(projectStates).map(([key, label]) => card(label,
       list(projects.filter(row => row.state === key), 'Nenhum projeto nesta etapa.', renderProject)))];
 }

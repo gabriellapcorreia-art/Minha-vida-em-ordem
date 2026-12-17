@@ -1,6 +1,7 @@
+import { editorialCard } from '../life/highlights.js';
 import { UserError } from '../errors.js';
 import { dayInZone } from '../domain.js';
-import { form, card, values, required, photo } from '../ui.js';
+import { form, edit, values, required, photo } from '../ui.js';
 import { line, file } from './fields.js';
 
 export function profile(ctx) {
@@ -20,5 +21,5 @@ export function profile(ctx) {
     const updated = await ctx.store.profile(fields);
     await ctx.profileSaved(updated);
   }), row);
-  return card('Meu perfil', photo(ctx.store, 'fotos-perfil', row.foto_path, 'Foto do perfil', 'avatar'), editor);
+  return editorialCard('Meu perfil','perfil',photo(ctx.store, 'fotos-perfil', row.foto_path, 'Foto do perfil', 'avatar'), edit('Editar perfil',editor));
 }

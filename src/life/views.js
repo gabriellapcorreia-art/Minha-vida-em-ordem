@@ -1,3 +1,4 @@
+import { editorialCard, lifeHighlight, localDay } from './highlights.js';
 import { tripSummary, tripSummaryLines } from './trip-summary.js';
 import { archivePrivateRecord } from './private-diary.js';
 import { prepareCareReplan, completeCare } from './care-replan.js';
@@ -74,17 +75,18 @@ export function lifeView(group) {
       function recordsList(members) {
         return list(members, 'Nenhum registro nesta categoria.', row => {
           const node = entry(row.name);
+          node.classList.add('life-entry');
           for (const [key, field] of Object.entries(fields)) {
             const value = row[key];
             if (value === '' || value == null || field.type === 'file') continue;
-            const display = key === 'habit' ? familyHabits.get(value) : key === 'restock' ? restockItems.get(value) : field.options?.[value] ?? (field.collections ? canonical.get(value)?.name : field.type === 'money' ? currency(cents(value)) : value);
+            const display = key === 'habit' ? familyHabits.get(value) : key === 'restock' ? restockItems.get(value) : field.options?.[value] ?? (field.collections ? canonical.get(value)?.name : field.type === 'money' ? currency(cents(value)) : field.type === 'date' ? localDay(value) : value);
             if (display != null) node.append(el('p', field.label + ' · ' + display));
           }
           const photo = row.image || (row.photo && canonical.get(row.photo)?.image);
           if (photo) {
             const image = el('img', null, 'photo');
             image.src = photo;
-            image.alt = 'Foto fictícia de ' + row.name;
+            image.alt = 'Foto vinculada a ' + row.name;
             node.append(image);
           }
           if (kind === 'documentos' && row.attachment && ctx.planner.canRestoreLegacy) {
@@ -299,14 +301,21 @@ export function lifeView(group) {
         ? [...new Set(rows.map(row => row.specialty || 'Sem especialidade'))].flatMap(specialty =>
           [el('h3', specialty), recordsList(rows.filter(row => (row.specialty || 'Sem especialidade') === specialty))])
         : [recordsList(rows)];
-      return card(label, ...entries, editForm('Novo registro', markup(fields, kind), 'Adicionar registro', { date: ctx.today }, data => save(kind, data)));
+      const panel = card(label, ...entries, editForm('Novo registro', markup(fields, kind), 'Adicionar registro', { date: ctx.today }, data => save(kind, data)));
+      panel.classList.add('life-records');
+      return panel;
     }
-    const result = [];
+    const highlight = lifeHighlight(group,datasets,ctx.today);
+    const result = highlight ? [highlight] : [];
     if (group === 'beleza') {
       const today = routineToday(datasets.cuidados,ctx.today);
       const scheduledHair = datasets.cuidados.some(row => hairCare.has(row.type) && !['cancelado','arquivado'].includes(row.status) &&
         row.date <= ctx.today && (row.intervalDays || row.recurring && row.recurring !== 'nenhuma'));
-      result.push(card('Autocuidado de hoje',list(today,'Nenhuma etapa prevista para hoje.',row => entry(row.name)),
+      result.push(editorialCard('Autocuidado de hoje','beleza',list(today,'Nenhuma etapa prevista para hoje.',row => {
+        const item = entry(row.name);
+        if (row.time) item.prepend(el('time',row.time,'care-time'));
+        return item;
+      },'entries care-timeline'),
         ...(scheduledHair && !today.some(row => hairCare.has(row.type)) ? [el('p','Dia sem lavagem prevista no cronograma registrado.')] : [])));
     }
     if (group === 'financeiro') {
@@ -344,7 +353,7 @@ export function lifeView(group) {
       }
     }
     if (group === 'viagens') {
-      result.push(card('Orçamento das viagens', list(datasets.destinos, 'Nenhuma viagem cadastrada.', trip => {
+      result.push(editorialCard('O mundo me espera','viagens', list(datasets.destinos, 'Nenhuma viagem cadastrada.', trip => {
         const node = entry(trip.name);
         const sum = datasets.roteiros.filter(row => row.trip === 'destinos:' + trip.id && row.status !== 'cancelado')
           .reduce((total, item) => total + (item.value === '' ? 0 : cents(item.value)), 0);
@@ -356,7 +365,7 @@ export function lifeView(group) {
       const preview = el('p');
       const financeData = {movements:datasets.movimentacoes,bills:datasets.contas,obligations:datasets.obrigacoes,
         invoices:datasets.faturas,cards:datasets.cartoes,banks:datasets.saldos,transfers:datasets.transferencias,billAdjustments:datasets.ajustescontas};
-      const balance = el('p');
+      const balance = el('p',null,'cash-value');
       const accountBalances = el('ul');
       const movements = el('p');
       const distribution = el('div',null,'finance-distribution');
@@ -462,8 +471,33 @@ export function lifeView(group) {
           node.hidden = ![item.name, item.person, item.category].some(value => String(value ?? '').toLocaleLowerCase('pt-BR').includes(term));
         });
       };
-      return [card('Acervo da conta', label, exportButton), documents];
+      return [editorialCard('Acervo da conta','documentos',label,exportButton), documents];
     }
-    return [...result, ...Object.entries(definitions).filter(([kind]) => !['extratos','intestino'].includes(kind)).map(([kind, [label, fields]]) => section(kind, label, fields))];
+    const sections = new Map(Object.entries(definitions).filter(([kind]) => !['extratos','intestino'].includes(kind))
+      .map(([kind,[label,fields]]) => [kind,section(kind,label,fields)]));
+    const quickLinks = {
+      financeiro:[['Movimentações','movimentacoes'],['Cartões','cartoes'],['Orçamentos','orcamentos']],
+      saude:[['Consultas','atendimentos'],['Tratamentos','tratamentos'],['Sintomas','sintomas']],
+      fitness:[['Treinos','treinos'],['Exercícios','exercicios'],['Medidas','medidas']],
+      beleza:[['Rotinas','cuidados'],['Produtos','produtos']],
+      filhos:[['Espaços individuais','dependentes'],['Rotina familiar','familia']],
+    }[group];
+    if (quickLinks) {
+      const jumps = el('div',null,'life-jumps');
+      jumps.setAttribute('role','group');
+      jumps.setAttribute('aria-label','Atalhos desta área');
+      for (const [label,kind] of quickLinks) {
+        const button = el('button',label,'quiet');
+        button.type = 'button';
+        button.onclick = () => {
+          const heading = sections.get(kind).querySelector('h2');
+          heading.tabIndex = -1;
+          heading.focus();
+        };
+        jumps.append(button);
+      }
+      result[0].append(jumps);
+    }
+    return [...result,...sections.values()];
   };
 }

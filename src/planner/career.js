@@ -1,3 +1,4 @@
+import { editorialCard, localDay } from '../life/highlights.js';
 import { UserError } from '../errors.js';
 import { normalize, toInstant } from '../domain.js';
 import { card, el, list, entry, editor, editForm, line, area, select, options, required } from './fields.js';
@@ -173,9 +174,9 @@ export async function careerView(ctx) {
     }
     await ctx.saved('Registro de carreira salvo.');
   }
-  return card('Formação e carreira', list(rows, 'Nenhum registro de carreira.', row => {
+  return editorialCard('Formação e carreira','estudos',list(rows, 'Adicione uma formação, uma oportunidade ou uma experiência.', row => {
     const node = entry(row.name);
-    node.append(el('p', [types[row.type], states[row.state], row.organization, row.deadline].filter(Boolean).join(' · ')),
+    node.append(el('p', [types[row.type], states[row.state], row.organization, localDay(row.deadline)].filter(Boolean).join(' · ')),
       el('p', row.note), editForm('Editar carreira', form + parentField(row), 'Salvar carreira', row, data => save(data, row)));
     for (const [label,field,choices] of sources) {
       const linked = choices.get(row[field]);
@@ -223,5 +224,5 @@ export async function careerView(ctx) {
         }));
     }
     return node;
-  }), editor(form + parentField(), 'Cadastrar registro de carreira', { date: ctx.today }, data => save(data)));
+  }), editForm('Adicionar registro de carreira',form + parentField(), 'Cadastrar registro de carreira', { date: ctx.today }, data => save(data)));
 }

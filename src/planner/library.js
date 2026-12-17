@@ -1,3 +1,5 @@
+import { editorialCard } from '../life/highlights.js';
+import { actionCard, edit } from '../ui.js';
 import { completedBooks, readingHabits, readingJournal, validateReadingTarget, quoteFields, patchQuote } from './reading-commands.js';
 import { UserError } from '../errors.js';
 import { bookProgress, bookStates, number, safeLink } from './rules.js';
@@ -77,7 +79,28 @@ export async function library(ctx) {
         targets.find(row => row.month === data.month)?.id, validateReadingTarget);
       await saved('Meta mensal salva.');
     }));
-  return [card('Nova referência', editor(fields + habitField(), 'Adicionar referência', {}, data => save(data))), metadata, monthly,
+  const reading = items.filter(row => row.state === 'leitura' && row.kind === 'livro');
+  const shelf = el('ul',null,'reading-shelf');
+  for (const book of reading.slice(0,4)) {
+    const tile = el('li');
+    const spine = el('span',book.name,'book-spine');
+    tile.append(spine);
+    if (book.author) tile.append(el('small',book.author));
+    const percentage = book.progressPercent ?? bookProgress(book.pages,book.current,book.state);
+    if (percentage != null) {
+      const progress = el('progress');
+      progress.max = 100;
+      progress.value = percentage;
+      progress.setAttribute('aria-label','Progresso de ' + book.name);
+      tile.append(progress,el('small',percentage.toLocaleString('pt-BR') + '%'));
+    }
+    shelf.append(tile);
+  }
+  const feature = editorialCard('Minha estante','biblioteca',reading.length ? shelf :
+    el('p','Adicione um livro e marque como “Em leitura” para vê-lo na estante.','muted'));
+  const targetsPanel = card('Objetivos de leitura',edit('Metas anuais e mensais',el('div')));
+  targetsPanel.querySelector('details > div').append(metadata,monthly);
+  return [feature,actionCard('Nova referência','Adicionar à biblioteca',editor(fields + habitField(), 'Adicionar referência', {}, data => save(data))), targetsPanel,
     ...Object.entries(bookStates).map(([state, label]) => card(label,
       list(items.filter(row => row.state === state), 'Nenhuma referência nesta situação.', row => {
         const node = entry(row.name);

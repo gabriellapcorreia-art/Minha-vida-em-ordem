@@ -943,3 +943,59 @@ input, textarea, select, button { border-radius: var(--radius-control); }
   content: ''; position: fixed; z-index: -1; inset: 0; pointer-events: none;
   background: color-mix(in srgb,var(--ink) 20%,transparent);
 }
+
+/* Rotinas, estudo, bem-estar e espaços privados. */
+.life-feature { position: relative; padding: 1rem; background: var(--soft); border: 0; box-shadow: none; }
+.life-feature > h2 { margin-inline-end: 2.5rem; }
+.life-feature-icon {
+  position: absolute; top: .85rem; right: .85rem; width: 2rem; height: 2rem;
+  display: grid; place-items: center; background: var(--paper); color: var(--accent); border-radius: .7rem;
+}
+.life-stats { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; margin: .7rem 0 0; }
+.life-stats > div { display: flex; flex-direction: column-reverse; gap: .24rem; background: var(--paper); border-radius: .85rem; padding: .65rem .75rem; }
+.life-stats dt { color: var(--muted); font-size: .78rem; }
+.life-stats dd { margin: 0; color: var(--accent); font: 500 1.35rem var(--type-editorial); }
+.life-date-feature {
+  display: grid; grid-template-columns: auto minmax(0,1fr); gap: .14rem .55rem; align-items: center;
+  padding: .65rem; background: var(--paper); border-radius: .85rem;
+}
+.life-date-feature time { grid-row: span 2; font-size: .8rem; color: var(--accent); font-weight: 700; }
+.life-date-feature small { grid-column: 2; color: var(--muted); }
+.life-records { box-shadow: none; }
+.life-records > .entries > li { background: var(--bg); border-inline-start: .2rem solid var(--line); }
+.life-entry > p { font-size: .87rem; }
+.life-entry img.photo { width: 100%; max-height: 15rem; object-fit: contain; object-position: center; }
+.training-week { list-style: none; display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: .2rem; padding: 0; }
+.training-week li {
+  display: grid; place-items: center; text-align: center; min-height: 2.5rem;
+  border: 1px solid transparent; border-radius: .65rem;
+  background: var(--paper); color: var(--muted); font-size: .73rem;
+}
+.training-week li[data-state=Realizado] { background: var(--accent); color: var(--on-accent); }
+.training-week li[data-state=Planejado] { border-color: var(--accent); }
+.training-week li[data-state=Cancelado] { text-decoration: line-through; }
+.family-roster { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .45rem; padding: 0; list-style: none; }
+.family-roster li { display: grid; justify-items: center; gap: .18rem; background: var(--paper); padding: .6rem; border-radius: .85rem; text-align: center; overflow-wrap: anywhere; }
+.family-initial {
+  display: grid; place-items: center; width: 2rem; height: 2rem; margin-block-end: .18rem;
+  background: var(--accent); color: var(--on-accent); border-radius: 100%; font-weight: 700;
+}
+.family-roster small { color: var(--muted); }
+.care-timeline li { position: relative; border-inline-start: 3px solid var(--accent); background: var(--paper); }
+.care-time { display: block; font-size: .79rem; font-weight: 700; color: var(--accent); }
+.reading-shelf { list-style: none; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .55rem; padding: 0; }
+.reading-shelf li { display: grid; align-content: start; gap: .4rem; min-width: 0; }
+.book-spine {
+  display: grid; align-content: end; min-height: 5.4rem; padding: .6rem .65rem;
+  border-inline-start: .35rem solid color-mix(in srgb,var(--paper) 30%,var(--accent)); border-radius: .35rem .8rem .8rem .35rem;
+  background: var(--accent); color: var(--on-accent); font: 500 1.05rem var(--type-editorial); overflow-wrap: anywhere;
+}
+.reading-shelf progress { max-width: 100%; width: 100%; }
+.life-jumps { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .55rem; }
+.finance-balance .cash-value { font: 500 clamp(1.15rem,5vw,1.7rem)/1.35 var(--type-editorial); }
+.finance-balance .finance-amounts > ul { padding-inline-start: 1.2rem; font-size: .84rem; }
+.finance-distribution > div meter { width: 100%; }
+.finance-balance .life-jumps .quiet { color: var(--ink); background: var(--paper); }
+.bowel-timeline > .entries > li { display: flex; flex-wrap: wrap; align-items: center; gap: .22rem .4rem; }
+.bowel-timeline > .entries > li > h3 { flex: 0 0 auto; font: 700 .76rem var(--type-interface); margin: 0; }
+.bowel-timeline > .entries > li > details { flex-basis: 100%; }

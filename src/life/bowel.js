@@ -1,7 +1,8 @@
+import { editorialCard } from './highlights.js';
 import { UserError } from '../errors.js';
 import { nextDay, normalize } from '../domain.js';
 import { periodStart } from '../planner/evolution.js';
-import { card, editor, editForm, area, line, select, el, list, entry } from '../planner/fields.js';
+import { editor, editForm, area, line, select, el, list, entry } from '../planner/fields.js';
 
 const appearance = {
   normal:['💩🙂','Evacuação registrada'],
@@ -168,7 +169,7 @@ export async function bowelView(ctx) {
   const fields = line('Data do registro intestinal','day','date','required max="' + ctx.today + '"') +
     select('Estado intestinal','state',states) + line('Hora opcional','time','time') + select('Escala de Bristol','bristol',bristolOptions,'Não informar') +
     checks + area('Observação privada','note');
-  const calendar = el('div');
+  const calendar = el('div',null,'bowel-timeline');
   calendar.setAttribute('aria-live','polite');
   const save = async (input,row) => {
     const changes = [bowelPatch(editFields(input,ctx.today),row)];
@@ -233,9 +234,9 @@ export async function bowelView(ctx) {
   const scale = el('ol',null,'bristol-scale');
   scale.append(...pictograms);
   guide.append(el('summary','Guia visual da escala de Bristol'),scale);
-  return card('Saúde Intestinal',guide,editor(fields,'Guardar registro intestinal',{day:ctx.today,state:'normal'},data => save(data)),
+  return editorialCard('Saúde Intestinal','saude',editForm('Registrar ocorrência',fields,'Guardar registro intestinal',{day:ctx.today,state:'normal'},data => save(data)),calendar,guide,
     editor(line('Data de referência','day','date','required max="' + ctx.today + '"') +
       select('Período intestinal','period',{dia:'Dia',semana:'Semana até a data',mes:'Mês até a data'}),'Consultar calendário intestinal',
-    {day:ctx.today,period:'mes'},data => draw(data.day,data.period)),calendar,...shortcut,...optIn,
+    {day:ctx.today,period:'mes'},data => draw(data.day,data.period)),...shortcut,...optIn,
     el('p','Procure orientação de saúde se os sintomas persistirem ou preocuparem. Sangue, dor intensa ou piora acentuada merecem avaliação prontamente.'));
 }

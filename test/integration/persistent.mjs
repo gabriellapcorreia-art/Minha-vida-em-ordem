@@ -905,9 +905,9 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await measuresForm.locator('select[name=photo]').selectOption('documentos:' + photos.find(row => row.name === photoNames[0]).id);
     await measuresForm.getByRole('button',{name:'Adicionar registro',exact:true}).click();
     const measured = measures.getByRole('heading',{name:'Medida corporal móvel fictícia',exact:true}).locator('..');
-    const photoImage = measured.getByRole('img',{name:'Foto fictícia de Medida corporal móvel fictícia'});
+    const photoImage = measured.getByRole('img',{name:'Foto vinculada a Medida corporal móvel fictícia'});
     await photoImage.waitFor();
-    await page.waitForFunction(() => [...document.images].some(image => image.alt === "Foto fictícia de Medida corporal móvel fictícia" && image.complete && image.naturalWidth > 0));
+    await page.waitForFunction(() => [...document.images].some(image => image.alt === "Foto vinculada a Medida corporal móvel fictícia" && image.complete && image.naturalWidth > 0));
     for (const reference of ['documentos:' + photos.find(row => row.name === photoNames[1]).id,'']) {
       await measured.getByText('Editar registro',{exact:true}).click();
       await measured.locator('select[name=photo]').selectOption(reference);
@@ -998,9 +998,11 @@ async function verifyMobile(config, account, otherDevice, otherStore) {
     await weekCard.getByRole('button',{name:'Remover seg às 08:00',exact:true}).click();
     await weekCard.getByRole('button',{name:'Remover seg às 08:00',exact:true}).waitFor({state:'detached'});
     await weekCard.getByRole('button',{name:'Remover seg às 18:00',exact:true}).waitFor();
-    const careerForm = page.getByRole('heading',{name:'Formação e carreira',exact:true}).locator('..').locator(':scope > form');
+    const careerSection = page.getByRole('heading',{name:'Formação e carreira',exact:true}).locator('..');
+    const careerForm = careerSection.locator(':scope > details > form');
     for (const [careerType,careerName] of [['entrevista','Entrevista móvel fictícia'],
       ['retorno','Retorno móvel fictício'],['oportunidade','Compromisso móvel fictício']]) {
+      await careerSection.getByText('Adicionar registro de carreira',{exact:true}).click();
       await careerForm.getByLabel('Título de carreira',{exact:true}).fill(careerName);
       await careerForm.locator('select[name=type]').selectOption(careerType);
       const deadline = dayInZone(new Date(Date.now() + 2 * 86400000),'America/Sao_Paulo');

@@ -46,6 +46,7 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   await page.getByText('Nova nota fictícia').waitFor();
 
   await navigate('perfil', 'Meu perfil');
+  await page.getByText('Editar perfil',{exact:true}).click();
   await page.getByLabel('Nome de exibição').fill('Pessoa de teste');
   await page.getByLabel('Tema').selectOption('claro');
   const image = { name: 'teste.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jQMcAAAAASUVORK5CYII=', 'base64') };
@@ -53,6 +54,7 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   await page.getByRole('button', { name: 'Salvar perfil' }).click();
   await page.getByRole('img', { name: 'Foto do perfil' }).waitFor();
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'claro');
+  await page.getByText('Editar perfil',{exact:true}).click();
   await page.getByLabel('Tema').selectOption('escuro');
   await page.getByRole('button', { name: 'Salvar perfil' }).click();
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'escuro');
@@ -172,9 +174,10 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   assert.equal(await variant.locator('.masthead .brand').isVisible(),false);
   assert.equal(await variant.locator('nav a[href="#compras"]').count(), 0);
   await openArea(variant,'perfil');
-  await variant.getByLabel('Fuso horário').waitFor();
-  assert.equal(await variant.getByLabel('Fuso horário').inputValue(), 'America/Sao_Paulo');
+  await variant.getByRole('heading',{name:'Meu perfil',exact:true}).waitFor();
   assert.equal(await variant.evaluate(() => document.activeElement.textContent), 'Perfil');
+  await variant.getByText('Editar perfil',{exact:true}).click();
+  assert.equal(await variant.getByLabel('Fuso horário').inputValue(), 'America/Sao_Paulo');
   await variant.evaluate(() => {
     localStorage.setItem('test-auth-revoked', 'yes');
     document.dispatchEvent(new Event('visibilitychange'));
