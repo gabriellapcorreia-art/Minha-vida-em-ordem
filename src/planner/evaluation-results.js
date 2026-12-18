@@ -46,3 +46,30 @@ export function evaluationAnswer(rows, name, today) {
       result.state === 'registrada' && result.result && 'Resultado: ' + result.result,result.nextStep && 'Próximo passo: ' + result.nextStep].filter(Boolean).join(' · ');
   }).join('\n');
 }
+
+
+export function evaluationWrite(text) {
+  const match = /^(registrar|corrigir) resultado da avalia[çc][ãa]o\s*:\s*([^|]+)\|\s*(hoje|\d{4}-\d{2}-\d{2})\s*\|\s*(.+)$/iu.exec(text);
+  return match && {type:'evaluation-write',correct:normalize(match[1]) === 'corrigir',name:normalize(match[2].trim()),
+    day:normalize(match[3]),result:match[4].trim()};
+}
+
+export async function prepareEvaluationWrite(ctx, action, plan) {
+  const rows = await ctx.planner.list('rituais');
+  const candidates = rows.filter(row=>row.kind === 'avaliacao-planejada' && normalize(row.name) === action.name);
+  if (candidates.length !== 1) throw new UserError('Informe o nome exato de uma avaliação prevista.');
+  const [schedule] = candidates;
+  const day = action.day === 'hoje' ? ctx.today : action.day;
+  const previous = rows.find(row=>row.kind === 'avaliacao-resultado' && row.evaluation === schedule.id && row.reviewDate === day);
+  if (Boolean(previous) !== action.correct) throw new UserError(previous
+    ? 'Já existe um resultado nessa data. Use “corrigir resultado da avaliação”.'
+    : 'Essa avaliação ainda está sem resultado. Use “registrar resultado da avaliação”.');
+  if (plan.changes.some(row=>row.fields.evaluation === schedule.id && row.fields.reviewDate === day)) {
+    throw new UserError('Envie um único resultado por avaliação e data.');
+  }
+  const patch = evaluationResultPatch(schedule,rows,day,{...previous,state:'registrada',result:action.result},ctx.today);
+  plan.changes.push(patch);
+  (plan.checks ??= []).push({kind:'rituais',before:schedule,undo:true});
+  plan.requiresConfirmation = true;
+  plan.steps.push((action.correct ? 'Corrigir' : 'Registrar') + ' resultado de ' + schedule.name + ' · ' + action.result);
+}

@@ -73,3 +73,21 @@ Para converter o arquivo definitivo, a proprietária deverá disponibilizar a vi
 - “Consultar avaliações do planejamento: trimestre”
 
 A Aurora usa o título exato para ligar uma prioridade a uma tarefa existente. Mover ou retirar uma prioridade exige confirmação. Isso altera a lista de prioridades do dia e preserva o prazo, o compromisso de Agenda e o histórico da tarefa.
+
+### Campos obrigatórios e confirmação de resultados
+
+O cabeçalho exige `format`, `version`, `year`, `key`, `vision`, `priorities` e `areas`. Cada área exige `key` e `name`. Cada item operacional exige `key`, `type` e `name`. As chaves usam letras minúsculas sem acento, números e hífens, com até 64 caracteres. Datas são ISO `AAAA-MM-DD` e pertencem ao ano do pacote. Horários usam `HH:MM` no fuso autenticado da conta. Valores são números JSON em reais.
+
+| Tipo | Dados requeridos além dos campos comuns |
+|---|---|
+| `meta` | Um `project` no modo `projetos` ou `habits` no modo `habitos`. |
+| `projeto` | Sem campos adicionais obrigatórios. `amount` representa orçamento previsto. |
+| `tarefa` | `project`. Cada dependência precisa existir e o grafo não pode conter ciclos. |
+| `agenda` | `date`, `time` e `minutes`. Uma série tem data final dentro do ano. |
+| `habito` | Sem campos adicionais para hábito diário. Frequências condicionais exigem `event`. |
+| `orçamento` | `category`, `month` no formato `AAAA-MM` e `amount` positivo. |
+| `acontecimento` | `condition`. A confirmação da ocorrência é posterior e explícita. |
+| `avaliacao` | `date`. A frequência é opcional e assume `unica` quando omitida. |
+| `prioridade` | `date` e `task`. Limite de três tarefas por dia. |
+
+A Aurora aceita “registrar resultado da avaliação: [nome exato] | hoje | [resultado]” e a mesma forma com “corrigir”. Também aceita a data ISO da ocorrência prevista. Ambas as operações exibem confirmação e admitem reversão pelo histórico. Corrigir conserva os demais campos da avaliação. Um texto de resultado informado não altera automaticamente o indicador numérico calculado.

@@ -1300,3 +1300,23 @@ input[type=file]::file-selector-button {
 .evolution-planning .life-compact-timeline li > small { align-self: start; color: var(--accent); }
 .evaluation-link { display: grid; gap: .22rem; padding: .6rem .75rem; background: var(--soft); border-radius: .8rem; overflow-wrap: anywhere; }
 .evaluation-link > span { color: var(--muted); }
+
+/* Acabamento editorial do acesso e dos painéis da candidata. */
+.login.access-screen .login-art { min-height: min(31rem, 70svh); }
+.login.access-screen .login-content { min-height: 0; padding: clamp(1.15rem,4vw,1.65rem); }
+.login.access-screen .login-content h2 { margin-block: .25rem .85rem; }
+.finance-flow > p { margin-block: .35rem; }
+.finance-distribution { display: grid; gap: .6rem; }
+.finance-distribution > h3 { margin-block: 0 .15rem; font-size: 1rem; }
+.finance-bar-caption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .15rem .55rem; font-size: .83rem; }
+.finance-bar-caption > span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.finance-distribution meter { display: block; width: 100%; block-size: .72rem; }
+.bowel-quick button { background: var(--paper); min-height: 3.7rem; gap: .12rem; }
+.bowel-quick svg { width: 1.85rem; height: 1.85rem; }
+.bowel-highlight { fill: none; stroke: #fff6f3; stroke-width: 1.35; stroke-linecap: round; }
+.reading-shelf { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; }
+.reading-shelf .private-cover, .reading-shelf .book-spine { border-radius: .2rem .55rem .55rem .2rem; box-shadow: inset 3px 0 var(--line); }
+.reading-progress { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+.family-portrait { border-radius: .9rem; padding: .75rem; margin-block: 0 .65rem; background: var(--soft); }
+.family-portrait .private-cover,.family-avatar { border: 2px solid var(--paper); }
+.family-roster .family-open:focus-visible { outline-offset: -3px; }

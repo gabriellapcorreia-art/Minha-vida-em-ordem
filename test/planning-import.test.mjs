@@ -193,3 +193,22 @@ test('Aurora consulta somente a visão, as prioridades e janeiro importados na c
   ctx.changeOwner('ficticia-b');
   assert.match((await prepareBatch(ctx,command)).reads[0],/Nenhum planejamento/);
 });
+
+test('Aurora confirma registro e correção de avaliação sem perder reflexão nem histórico',async()=>{
+  const {prepareBatch,executeBatch} = await import('../src/planner/aurora-executor.js');
+  const ctx = {...fixture(),today:'2027-01-08',enabledModules:['evolucao']};
+  const schedule = await ctx.planner.save('rituais',{kind:'avaliacao-planejada',name:'Revisão fictícia',
+    date:ctx.today,frequency:'unica',importYear:2027,indicator:'Sessões de estudo'});
+  const plan = await prepareBatch(ctx,'Registrar resultado da avaliação: Revisão fictícia | hoje | Três sessões');
+  await assert.rejects(executeBatch(ctx.planner,plan),/Confirme/);
+  await executeBatch(ctx.planner,plan,true);
+  const stored = (await ctx.planner.list('rituais')).find(row=>row.evaluation === schedule.id);
+  await ctx.planner.save('rituais',{reflection:'Rever o horário'},stored.id);
+  await assert.rejects(prepareBatch(ctx,'Registrar resultado da avaliação: Revisão fictícia | hoje | Quatro sessões'),/Já existe/);
+  const correction = await prepareBatch(ctx,'Corrigir resultado da avaliação: Revisão fictícia | hoje | Quatro sessões');
+  await executeBatch(ctx.planner,correction,true);
+  const corrected = (await ctx.planner.list('rituais')).find(row=>row.evaluation === schedule.id);
+  assert.deepEqual([corrected.id,corrected.result,corrected.reflection],[stored.id,'Quatro sessões','Rever o horário']);
+  await ctx.planner.undoAurora(correction.id);
+  assert.equal((await ctx.planner.list('rituais')).find(row=>row.id === stored.id).result,'Três sessões');
+});

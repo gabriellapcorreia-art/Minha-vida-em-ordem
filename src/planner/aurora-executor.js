@@ -1,5 +1,5 @@
 import { annualPlanCommand, prepareAnnualPlanCommand } from './annual-plan-commands.js';
-import { evaluationAnswer, evaluationQuery } from './evaluation-results.js';
+import { evaluationAnswer, evaluationQuery, evaluationWrite, prepareEvaluationWrite } from './evaluation-results.js';
 import { externalCommand, externalKind, prepareExternal } from './external-events.js';
 import { conditionalDeadline } from './deadline-options.js';
 import { routineCommand, prepareRoutine } from './routine-commands.js';
@@ -37,7 +37,7 @@ export function parseOperation(text) {
   if (/^quais projetos (?:estao )?aguardando (?:condicoes|condicao)[?!.]?$/.test(normalize(text))) return {type:'waiting-projects'};
   const annual = annualPlanCommand(text);
   if (annual) return annual;
-  const evaluation = evaluationQuery(text);
+  const evaluation = evaluationWrite(text) || evaluationQuery(text);
   if (evaluation) return evaluation;
   const external = externalCommand(text);
   if (external) return external;
@@ -124,7 +124,7 @@ export async function prepareBatch(ctx, input) {
   if (new Set(parts.map(normalize)).size !== parts.length) throw new UserError('Há comandos repetidos na mesma mensagem.');
   const specs = parts.map(part => {
     const parsed = parseOperation(part);
-    if (['annual-plan-read','annual-priority','external-event','routine-selection','routine-read','daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel','care-today','fitness-report','house-complete','care-edit','care-replan','finish-care','wish-forecast','wish-shopping','product-restock','document-reminder','diary-celebration','rename-custom-area'].includes(parsed?.type)) return parsed;
+    if (['evaluation-write','annual-plan-read','annual-priority','external-event','routine-selection','routine-read','daily','agenda-series','productivity','study','reading-local','achievement','finance-local','bowel','care-today','fitness-report','house-complete','care-edit','care-replan','finish-care','wish-forecast','wish-shopping','product-restock','document-reminder','diary-celebration','rename-custom-area'].includes(parsed?.type)) return parsed;
     const action = ctx.planner.canCommitMixed && legacyCommand(part, ctx.today);
     return action ? { type: 'legacy', action } : parsed;
   });
@@ -135,6 +135,10 @@ export async function prepareBatch(ctx, input) {
       case 'annual-plan-read':
       case 'annual-priority':
         await prepareAnnualPlanCommand(ctx,action,plan);
+        break;
+      case 'evaluation-write':
+        moduleEnabled(ctx,'evolucao');
+        await prepareEvaluationWrite(ctx,action,plan);
         break;
       case 'evaluation-query':
         if (!ctx.enabledModules.includes('evolucao')) throw new UserError('Ative Evolução para consultar avaliações.');

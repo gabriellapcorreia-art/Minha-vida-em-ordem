@@ -601,7 +601,7 @@ export function lifeView(group) {
       const balance = el('p',null,'cash-value');
       const accountBalances = el('ul');
       const balanceNote = el('small',null,'balance-note');
-      const movements = el('p');
+      const movements = el('div',null,'finance-flow');
       const distribution = el('div',null,'finance-distribution');
       const amounts = el('div',null,'finance-amounts');
       amounts.append(balance,balanceNote,movements,edit('Ver saldos por conta',accountBalances));
@@ -648,7 +648,9 @@ export function lifeView(group) {
             meter.value = amount;
             meter.setAttribute('aria-label',label);
             const share = new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:1}).format(amount / totalExpenses);
-            item.append(el('p',label + ' · ' + currency(amount) + ' · ' + share),meter);
+            const caption = el('div',null,'finance-bar-caption');
+            caption.append(el('strong',label),el('span',currency(amount) + ' · ' + share));
+            item.append(caption,meter);
             return item;
           }),...(expenses.length ? [] : [el('p','Sem saídas realizadas neste mês.','muted')]));
 

@@ -1,0 +1,9 @@
+{
+  "name": "mvo-homologacao-pessoal",
+  "compatibility_date": "2026-12-18",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "../dist-homologacao"
+  }
+}

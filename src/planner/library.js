@@ -123,7 +123,7 @@ export async function library(ctx) {
       progress.max = 100;
       progress.value = percentage;
       progress.setAttribute('aria-label','Progresso de ' + book.name);
-      tile.append(progress,el('small',percentage.toLocaleString('pt-BR') + '%'));
+      tile.append(progress,el('small',percentage.toLocaleString('pt-BR') + '% lido','reading-progress'));
     }
     shelf.append(tile);
   }

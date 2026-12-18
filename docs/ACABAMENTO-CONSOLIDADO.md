@@ -162,4 +162,8 @@ O checkpoint `bd06720` aprovou 301 testes e a integração autenticada de recorr
 
 Próxima retomada. Em `src/planner/annual-plan-commands.js`, realizar a homologação por ditado, testar rótulos ambíguos com a proprietária e incorporar o pacote aprovado somente após converter as áreas, prazos, orçamentos e indicadores entregues por ela. Verificar restauração e concorrência no ambiente privado autorizado depois da avaliação do PDF. Uso pessoal sujeito ao iPhone físico e à segurança.
 
-Checkpoint validado `e8cd130`. A suíte local e o GitHub Actions aprovaram 304 testes. A integração autenticada também passou com duas sessões, regras futuras, plano fictício, vínculos de tarefas e hábitos e consulta local. O PDF de revisão usa 93 capturas reais desta revisão em 33 páginas, renderizadas pelos três roteiros de captura e reunidas por `test/visual-review-pdf.py`. [Execução dos testes](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/50277804813)
+## Piloto após cb3240c
+
+A configuração preparada usa Cloudflare Workers Static Assets com Access em `workers.dev`, prévias desligadas e novo Supabase Free isolado. A Aurora local registra e corrige resultados de avaliações mediante confirmação, preservando os demais campos. A homologação fictícia verifica a restauração repetida, o indicador real e a consulta autenticada do resultado.
+
+Próxima retomada. Após a autorização explícita, configurar o ambiente privado gratuito seguindo a ordem do roteiro. Executar primeiro o teste anônimo de todos os endereços e arquivos estáticos. Só então seguir ao [passo a passo no iPhone](PILOTO-IPHONE-PASSO-A-PASSO.md).

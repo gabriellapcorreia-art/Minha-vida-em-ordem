@@ -314,6 +314,7 @@ export function aurora(ctx, { quick = false } = {}) {
     const undo = el('a','Revisar ou desfazer operações');
     undo.href = '#aurora-config';
 
+    if (ctx.enabledModules.includes('evolucao')) help.append(el('p','Exemplo: “registrar resultado da avaliação: Revisão mensal | hoje | concluí três etapas”.'));
     help.append(el('p','Informe qual registro e o que deve mudar. Exemplo: “corrigir hidratação: 250 ml para 300 ml”. Para reverter um lote, abra o histórico de operações.'));
     const tools = el('details',null,'chat-tools');
     tools.append(el('summary','Mais opções'),undo,help,button,history,settings,

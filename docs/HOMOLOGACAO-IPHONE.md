@@ -72,3 +72,19 @@ Antes de levar a prévia ao aparelho, acrescente a migração de importação an
 Inclua a migração de projeção de recorrências na pilha isolada. A Agenda aplica a proteção a séries reservadas e a propostas que cruzam uma série no futuro, sem exigir abertura da janela de calendário. A homologação deve incluir horário local, séries com exceção, disputa entre duas sessões e restauração ou reversão após materialização. Autorize o ambiente privado antes de provisionar qualquer recurso.
 
 Na candidata, valide também as consultas locais do planejamento e a confirmação ao mover prioridades. Se o dia tiver uma avaliação planejada, confirme que mudanças na rotina diária preservam a avaliação. Os resultados em Chromium e Postgres descartável antecedem o ensaio físico no Safari.
+
+## Opção preferencial verificada em 18/12/2026
+
+**Workers Static Assets no Workers Free, protegido pelo Cloudflare Access, com um novo Supabase Free.** A documentação atual permite proteger o endereço `workers.dev` inteiro, sem domínio próprio. O serviço permanece disponível sem um computador ligado. O Access restringe o acesso ao aplicativo e o Supabase exige uma segunda sessão, que identifica a conta e limita o banco e os arquivos por titular. A API pública do Supabase continua com autenticação e RLS; seu endereço e sua chave pública não substituem uma credencial administrativa.
+
+O modelo [Wrangler de homologação](../deploy/wrangler.homologacao.jsonc) desliga endereços de prévia. A pasta indicada deve conter apenas o pacote estático de homologação. Preserve CSP, manifesto, ícones e service worker produzidos pelo build. Não reutilize o endereço ou o banco atual da produção.
+
+Depois da autorização específica:
+
+1. Confirme que o painel mostra Workers Free, Zero Trust Free e uma vaga no Supabase Free. Se o painel indicar cobrança, pare antes de criar o recurso. Prepare primeiro uma página neutra sem dados nem configuração do banco.
+2. Ative **Access → Protect this Worker behind Access → All traffic**. Permita apenas os e-mails autorizados, sem bypass. Mantenha as URLs de versão desligadas e sem domínios adicionais.
+3. Teste em janela anônima a raiz e caminhos diretos dos arquivos, incluindo manifesto, JS, service worker e arquivos de instalação. Todos devem exigir Access. Confirme também que endereços de versão estão desabilitados. Só então disponibilize o pacote funcional.
+4. No novo Supabase, aplique o esquema no projeto isolado, feche cadastro público, use buckets privados e verifique a leitura anônima, o isolamento entre duas contas fictícias e a rejeição de arquivos de outro titular. Restrinja os redirecionamentos de autenticação ao endereço HTTPS autorizado.
+5. Faça login no Safari e novamente a partir do ícone de tela inicial. Verifique reautenticação no Access, sessão do Supabase, cache offline, troca de conta e revogação. A persistência da sessão no ícone do iPhone ainda requer homologação física.
+
+Workers Free documenta até 100.000 solicitações de Worker por dia e 20.000 arquivos estáticos por versão. Supabase Free informa 500 MB de banco, 1 GB de arquivos e possibilidade de pausa depois de uma semana sem atividade. A ativação real e a presença de vagas gratuitas dependem do painel da conta da proprietária. [Access para Workers](https://developers.cloudflare.com/workers/configuration/cloudflare-access/) · [Endereços workers.dev](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) · [Limites Workers](https://developers.cloudflare.com/workers/platform/limits/) · [Supabase Free](https://supabase.com/pricing)

@@ -1,4 +1,4 @@
-import { evaluationResultPatch } from '../../src/planner/evaluation-results.js';
+import { goalProgress } from '../../src/planner/rules.js';
 import { habitScheduled } from '../../src/planner/habit-schedule.js';
 import { prepareReviewActions } from '../../src/planner/review-actions.js';
 import { applyPlanningImport, preparePlanningImport } from '../../src/planner/planning-import.js';
@@ -452,13 +452,21 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   await assert.rejects(otherStore.add('agenda',{titulo:'Conflito futuro de teste',inicio:'2028-07-10T12:10:00Z',fim:'2028-07-10T12:20:00Z'}),/horário/i);
 
   const confirmedContext = {...fixtureContext,today:'2028-03-01',enabledModules:['agenda','habitos','evolucao']};
-  const evaluation = (await p1.list('rituais')).find(row=>row.kind === 'avaliacao-planejada' && row.goal);
-  const evaluationPatch = evaluationResultPatch(evaluation,[],'2028-03-01',{state:'registrada',baseline:'1 sessão',result:'3 sessões'},'2028-03-01');
-  const evaluationOp = crypto.randomUUID();
-  await p1.commitAurora(evaluationOp,[evaluationPatch]);
+  const goal = (await p2.list('goals')).find(row=>row.name === 'Meta fictícia de constância');
+  const indicator = async () => goalProgress(goal,{logs:[],tasks:[],habits:await otherStore.list('habitos'),
+    records:await otherStore.list('habitos_registros'),today:'2028-03-01'}).value;
+  assert.equal(await indicator(),0);
+  await core.record(importedHabit.id,'2028-01-15','concluido');
+  assert.equal(await indicator(),1);
+  const entry = await prepareBatch(confirmedContext,'Registrar resultado da avaliação: Avaliação fictícia do trimestre | hoje | 3 sessões');
+  await assert.rejects(executeBatch(p1,entry),/Confirme/);
+  await executeBatch(p1,entry,true);
   const consultation = await prepareBatch({...confirmedContext,planner:p2},'Consultar avaliações do planejamento: trimestre');
   assert.match(consultation.reads.join(' '),/3 sessões/);
-  await p2.undoAurora(evaluationOp);
+  const annualSnapshot = JSON.stringify(await p1.exportBackup());
+  await assert.rejects(pB.restoreBackup(annualSnapshot),/desta conta/);
+  assert.equal((await p2.restoreBackup(annualSnapshot)).added,0);
+  await p2.undoAurora(entry.id);
   await materializeAgenda({...confirmedContext,today:'2028-07-10'},{from:'2028-07-10',through:'2028-07-10'});
   const materialized = (await otherStore.list('agenda')).find(row=>row.titulo === 'Série semanal fictícia do ano');
   assert.ok(materialized);

@@ -23,10 +23,11 @@ function bowelCharacter(state) {
   if (state === 'neutro') return graphic;
   path('M9 27c-7 0-8-8-3-10-2-4 2-7 6-7-1-3 3-4 5-7 0 3 5 4 5 8 4 0 6 3 5 6 5 2 4 10-3 10Z','bowel-body');
   path(state === 'dificuldade' ? 'm10 16 3 2-3 1m12-3-3 2 3 1m-8 4h4' :
-    state === 'ausencia' ? 'M11 17v1m10-1v1m-8 6q3-4 6 0' : 'M11 16v1m10-1v1m-8 4q3 4 6 0','bowel-face');
+    state === 'ausencia' ? 'M11 17v1m10-1v1m-8 6q3-4 6 0' : 'M9 17q2-3 4 0m6 0q2-3 4 0m-10 4q3 5 6 0','bowel-face');
   if (state === 'dificuldade') path('M27 8q-5 6-1 6 4 0 1-6Z','bowel-drop');
   if (state === 'normal') path('M7 20h1m16 0h1','bowel-cheeks');
   if (state === 'ausencia') path('M8 14l4-2m8 0 4 2','bowel-face');
+  path('M6 22q0 3 4 3','bowel-highlight');
   return graphic;
 }
 const previous = day => new Date(Date.parse(day) - 86400000).toISOString().slice(0,10);
