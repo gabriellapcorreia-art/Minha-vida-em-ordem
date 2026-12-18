@@ -299,7 +299,9 @@ export function aurora(ctx, { quick = false } = {}) {
     const suggestions = el('div',null,'chat-suggestions');
     suggestions.setAttribute('aria-label','Sugestões de conversa');
     const prompts = ['Resumo de hoje','Como foi essa semana?'];
+    if (ctx.enabledModules.includes('projetos')) prompts.push('Minhas prioridades de hoje');
     if (ctx.enabledModules.includes('fitness')) prompts.push('Bebi 250 ml de água');
+    if (ctx.personal?.configured) help.append(el('p','Para consultar o plano anual já importado, diga “resuma meu planejamento de 2027”.'));
     for (const prompt of prompts) {
       const suggestion = el('button',prompt,'quiet');
       suggestion.type = 'button';
