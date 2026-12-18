@@ -76,6 +76,11 @@
       "key": "area-12",
       "name": "Lazer e viagens",
       "summary": "Área do plano fictício."
+    },
+    {
+      "key": "relacionamentos",
+      "name": "Relacionamentos",
+      "reserved": true
     }
   ],
   "routineDefaults": {

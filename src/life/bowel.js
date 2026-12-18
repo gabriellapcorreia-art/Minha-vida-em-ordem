@@ -1,4 +1,4 @@
-import { periodSwitch } from '../ui.js';
+import { periodSwitch, run } from '../ui.js';
 import { editorialCard, localDay, statTiles } from './highlights.js';
 import { UserError } from '../errors.js';
 import { nextDay, normalize } from '../domain.js';
@@ -308,15 +308,15 @@ export async function bowelView(ctx) {
     const button = el('button',null,'quiet');
     button.type = 'button';
     button.append(bowelCharacter(state),el('span',label));
-    button.onclick = () => {
-      registration.open = true;
-      const field = registration.querySelector('select[name=state]');
-      field.value = state;
-      field.focus();
-    };
+    button.onclick = () => run(button,async () => {
+      const others = [...quick.querySelectorAll('button')].filter(control=>control !== button);
+      others.forEach(control=>{ control.disabled = true; });
+      try { await save({day:ctx.today,state}); }
+      finally { others.forEach(control=>{ control.disabled = false; }); }
+    });
     quick.append(button);
   }
-  return editorialCard('Saúde Intestinal','saude',quick,registration,calendar,guide,
+  return editorialCard('Saúde Intestinal','saude',el('p','Toque em um personagem para registrar hoje. Use o formulário para incluir detalhes.'),quick,registration,calendar,guide,
     editor(line('Data de referência','day','date','required max="' + ctx.today + '"') +
       select('Período intestinal','period',{dia:'Dia',semana:'Semana até a data',mes:'Mês até a data'}),'Consultar calendário intestinal',
     {day:ctx.today,period:'mes'},data => draw(data.day,data.period)),...shortcut,...optIn,

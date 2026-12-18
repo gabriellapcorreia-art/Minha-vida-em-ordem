@@ -39,13 +39,14 @@ export async function planningImportView(ctx) {
       });
       output.append(el('h3','Prévia de ' + plan.year),el('p',plan.vision),
         el('p',[
-          countText(plan.areas.length,'área','áreas'),countText(plan.preview.length,'item','itens'),
+          countText(plan.areas.length,'área','áreas'),plan.reservedArea ? plan.reservedArea + ' reservada' : '',countText(plan.preview.length,'item','itens'),
           plan.projectedOccurrences ? countText(plan.projectedOccurrences,'horário previsto','horários previstos') : '',
         ].filter(Boolean).join(' · ')),breakdown,button);
     });
   const saved = packages.map(row => {
     const details = el('details');
     details.append(el('summary','Planejamento de ' + row.year),el('p',row.vision));
+    if (row.reservedArea) details.append(el('p',[row.reservedArea,'Área reservada',row.reservedAreaSummary].filter(Boolean).join(' · ')));
     for (const [heading,items] of [['Prioridades',row.priorities],['Áreas',row.areaNotes],['Janeiro',row.january],
       ['Regras de integração',row.rules],['Ritmos de revisão',row.review],['Rotinas',row.routineNotes],['Indicadores e evidências',row.metrics]]) {
       if (!items?.length) continue;

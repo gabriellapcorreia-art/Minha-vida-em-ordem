@@ -49,13 +49,23 @@ export async function preparePlanningImport(ctx, raw) {
   const vision = string(data.vision,4000);
   const priorities = array(data.priorities,5).map(value => string(value));
   const areaKeys = new Set();
+  let reservedArea;
   const areas = array(data.areas,60).map(area => {
-    object(area,['key','name','summary']);
+    object(area,['key','name','summary','reserved']);
     const key = scopeKey(area.key);
     if (areaKeys.has(key)) fail('Uma área aparece mais de uma vez.');
     areaKeys.add(key);
-    return [key,string(area.name),string(area.summary ?? '',2000,true)];
+    const name = string(area.name);
+    const summary = string(area.summary ?? '',2000,true);
+    if (area.reserved !== undefined && typeof area.reserved !== 'boolean') fail('Informe se a área é reservada.');
+    if (area.reserved) {
+      if (reservedArea || normalize(name) !== 'relacionamentos') fail('Reserve somente uma área de Relacionamentos.');
+      reservedArea = {key,name,summary};
+      return null;
+    }
+    return [key,name,summary];
   });
+  const developed = areas.filter(Boolean);
   const noteList = key => array(data[key] ?? [],100).map(value=>string(value,500));
   const review = array(data.review ?? [],12).map(value => {
     if (!['semanal','mensal','trimestral','anual'].includes(value)) fail('Confira as frequências de revisão.');
@@ -72,6 +82,7 @@ export async function preparePlanningImport(ctx, raw) {
     object(row,['key','type','name','area','description','deadline','project','dependencies','target','mode','period','dream','month','amount','category','date','time','minutes','condition','alternative','event','offset','versions','frequency','interval','weekdays','end','count','habitFrequency','task','goal','indicator','habits','unit']);
     const key = scopeKey(row.key);
     if (ids.has(key) || !['agenda','habito',...Object.keys(collectionByType)].includes(row.type)) fail('Confira os tipos e identificadores dos registros.');
+    if (row.area && row.area === reservedArea?.key) fail('A área reservada não recebe registros operacionais ou indicadores.');
     if (row.area && !areaKeys.has(row.area)) fail('Uma área referenciada está ausente.');
     ids.set(key,{row,id:crypto.randomUUID()});
   }
@@ -254,9 +265,9 @@ export async function preparePlanningImport(ctx, raw) {
   const id = crypto.randomUUID();
   const operation = crypto.randomUUID();
   changes.push({kind:'rituais',id,identity,before:null,fields:{id,...identity,importOperation:operation,importHash:hash,vision,priorities,
-    areaNotes:areas.map(parts=>parts.join(' · ')),january:noteList('january'),rules:noteList('rules'),metrics:noteList('metrics'),
+    reservedArea:reservedArea?.name ?? '',reservedAreaSummary:reservedArea?.summary ?? '',areaNotes:developed.map(parts=>parts.join(' · ')),january:noteList('january'),rules:noteList('rules'),metrics:noteList('metrics'),
     review,routineNotes}});
-  return {id:operation,owner:ctx.userId,year,vision,priorities,areas,preview,changes,legacy,
+  return {id:operation,owner:ctx.userId,year,vision,priorities,areas:developed,reservedArea:reservedArea?.name,preview,changes,legacy,
     agenda,habits,projectedOccurrences:stagedSlots.length,checks:known.map(([kind,rows])=>({kind,filter:{},rows}))};
 }
 

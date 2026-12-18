@@ -212,3 +212,14 @@ test('Aurora confirma registro e correção de avaliação sem perder reflexão 
   await ctx.planner.undoAurora(correction.id);
   assert.equal((await ctx.planner.list('rituais')).find(row=>row.id === stored.id).result,'Três sessões');
 });
+
+test('área reservada fica fora do total desenvolvido e de registros operacionais',async()=>{
+  const seed = {...input,areas:[...input.areas,{key:'relacionamentos',name:'Relacionamentos',reserved:true}]};
+  const ctx = fixture();
+  const plan = await preparePlanningImport(ctx,json(seed));
+  assert.equal(plan.areas.length,13);
+  assert.equal(plan.reservedArea,'Relacionamentos');
+  assert.equal(plan.changes.find(row=>row.fields.kind === 'planejamento-importado').fields.areaNotes.length,13);
+  seed.records = [...seed.records,{key:'meta-reservada',type:'meta',name:'Meta reservada',area:'relacionamentos'}];
+  await assert.rejects(preparePlanningImport(ctx,json(seed)),/área reservada/);
+});

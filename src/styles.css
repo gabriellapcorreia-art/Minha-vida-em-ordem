@@ -1320,3 +1320,13 @@ input[type=file]::file-selector-button {
 .family-portrait { border-radius: .9rem; padding: .75rem; margin-block: 0 .65rem; background: var(--soft); }
 .family-portrait .private-cover,.family-avatar { border: 2px solid var(--paper); }
 .family-roster .family-open:focus-visible { outline-offset: -3px; }
+
+form label:has(> input[type=checkbox]):not(.diary-moods label) { display:flex; align-items:center; gap:.5rem; min-height:44px; }
+form label > input[type=checkbox] { flex:none; margin:0; }
+.finance-balance .life-jumps > button { width:100%; min-height:44px; justify-content:flex-start; }
+.login.access-screen .login-art { background: radial-gradient(ellipse at 80% 20%,var(--soft),transparent 60%), var(--paper); }
+.login.access-screen .login-art h1 { font-size:clamp(1.9rem,8vw,2.85rem); }
+.login.access-screen .login-content { align-self:start; }
+.reference-workspace #view { scroll-padding-bottom:calc(5rem + env(safe-area-inset-bottom,0px)); }
+.family-portrait { background:linear-gradient(125deg,var(--soft),var(--paper)); }
+.reading-shelf li > progress { min-height:.48rem; }
