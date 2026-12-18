@@ -172,6 +172,28 @@ try {
   await page.getByText('2 conquistas registradas',{exact:true}).waitFor();
   await capture('05-pote-memorias',page.getByRole('heading',{name:'Memórias guardadas',exact:true}));
 
+  await page.evaluate(() => { location.hash = 'perfil'; });
+  await page.locator('#view[data-route=perfil]').waitFor();
+  const importPanel = page.locator('.review-planning').filter({hasText:'Importar um planejamento anual'});
+  await importPanel.getByText('Importar um planejamento anual',{exact:true}).click();
+  const fictitious = {
+    format:'mvo-planejamento',version:1,year:2027,key:'captura-ficticia',
+    vision:'Reservar tempo para aprender e cuidar de mim.',
+    priorities:['Estudar','Ler','Descansar','Criar','Planejar'],
+    areas:Array.from({length:13},(_,i)=>({key:'area-' + i,name:'Área fictícia ' + (i + 1)})),
+    records:[
+      {key:'aula',type:'projeto',name:'Curso de fotografia fictício',area:'area-0'},
+      {key:'meta',type:'meta',name:'Completar a formação fictícia',project:'aula',mode:'projetos',area:'area-0'},
+      {key:'avaliar',type:'avaliacao',name:'Revisar o primeiro trimestre',date:'2027-03-31',frequency:'trimestral',goal:'meta'},
+    ],
+  };
+  await importPanel.locator('input[type=file]').setInputFiles({name:'planejamento-ficticio.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify(fictitious))});
+  await button('Validar e visualizar',importPanel).click();
+  await importPanel.getByRole('heading',{name:'Prévia de 2027',exact:true}).waitFor();
+  await importPanel.getByText('Conferir registros do pacote',{exact:true}).click();
+  await capture('06-planejamento-previa',importPanel);
+
   await accountAction(page,'Sair');
   await enter('b','Lia',['Metas e sonhos']);
   for (const [route,file] of [['agenda','01-agenda-vazia'],['metas','03-metas-vazia'],['evolucao','04-evolucao-vazia'],['conquistas','05-pote-vazio']]) {

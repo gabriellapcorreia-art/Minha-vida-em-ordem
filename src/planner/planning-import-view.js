@@ -1,11 +1,17 @@
+import { countText } from '../domain.js';
+import { localDay } from '../life/highlights.js';
 import { UserError } from '../errors.js';
 import { el, form, run } from '../ui.js';
 import { applyPlanningImport, preparePlanningImport } from './planning-import.js';
 
+const kindLabels = {agenda:'Compromisso',habito:'Hábito',projeto:'Projeto',meta:'Meta',tarefa:'Tarefa',
+  orçamento:'Orçamento',acontecimento:'Acontecimento',avaliacao:'Avaliação',prioridade:'Prioridade'};
+
 export async function planningImportView(ctx) {
   const panel = el('details',null,'surface review-planning');
   panel.append(el('summary','Importar um planejamento anual'));
-  const output = el('div');
+  const output = el('div',null,'planning-import-preview');
+  output.setAttribute('aria-live','polite');
   const packages = (await ctx.planner.list('rituais')).filter(row=>row.kind === 'planejamento-importado');
   const formNode = form('<label>Arquivo de planejamento (JSON)<input name="file" type="file" required accept=".json,application/json"></label>',
     'Validar e visualizar',async data => {
@@ -18,8 +24,13 @@ export async function planningImportView(ctx) {
       }
       const breakdown = el('details');
       breakdown.append(el('summary','Conferir registros do pacote'));
-      const entries = el('ul');
-      entries.append(...plan.preview.map(item=>el('li',[item.name,item.type,item.when].filter(Boolean).join(' · '))));
+      const entries = el('ul',null,'entries life-compact-timeline');
+      entries.append(...plan.preview.map(item=>{
+        const row = el('li');
+        const when = item.when.length === 10 ? localDay(item.when) : item.when.split('-').reverse().join('/');
+        row.append(el('strong',item.name),el('small',[kindLabels[item.type],when].filter(Boolean).join(' · ')));
+        return row;
+      }));
       breakdown.append(entries);
       const button = el('button','Confirmar esta importação');
       button.onclick = () => run(button,async () => {
@@ -27,8 +38,10 @@ export async function planningImportView(ctx) {
         await ctx.saved('Planejamento importado.');
       });
       output.append(el('h3','Prévia de ' + plan.year),el('p',plan.vision),
-        el('p',plan.areas.length + ' áreas · ' + plan.preview.length + ' itens · ' + plan.legacy.length + ' gravações na Agenda e nos Hábitos'),breakdown,button);
-      output.setAttribute('aria-live','polite');
+        el('p',[
+          countText(plan.areas.length,'área','áreas'),countText(plan.preview.length,'item','itens'),
+          plan.legacy.length ? countText(plan.legacy.length,'gravação','gravações') + ' na Agenda e nos Hábitos' : '',
+        ].filter(Boolean).join(' · ')),breakdown,button);
     });
   const saved = packages.map(row => {
     const details = el('details');

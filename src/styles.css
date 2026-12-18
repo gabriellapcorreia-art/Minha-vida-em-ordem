@@ -1291,3 +1291,6 @@ input[type=file]::file-selector-button {
 .evolution-empty-areas ul { display: flex; flex-wrap: wrap; list-style: none; gap: .35rem; padding: 0; }
 .evolution-empty-areas li { padding: .22rem .5rem; background: var(--paper); border-radius: .4rem; }
 .evolution-planning > .review-planning > summary > svg { width: 1rem; height: 1rem; margin-inline-end: .45rem; vertical-align: -.15rem; }
+.planning-import-preview > h3 { font: 700 1rem var(--type-interface); }
+.planning-import-preview .entries > li { display: grid; gap: .15rem; }
+.planning-import-preview .entries small { color: var(--muted); }
