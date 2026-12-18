@@ -18,6 +18,7 @@ export async function prepareReviewActions(ctx, proposals, source) {
   const checks = [{kind:'personalInbox',filter:{},rows:inbox}, {kind:'tasks',filter:{},rows:tasks},
     {kind:'rituais',filter:{kind:'estrategia-projetos'},rows:rituals.filter(row => row.kind === 'estrategia-projetos')}];
   if (hasAgenda) checks.push({kind:'agendaRules',filter:{},rows:rules});
+  if (proposals.some(item => item.type === 'passo')) checks.push({kind:'projects',filter:{},rows:projects});
   const seenProjects = new Set();
   for (const item of proposals) {
     const name = item.name?.trim();
@@ -54,7 +55,7 @@ export async function prepareReviewActions(ctx, proposals, source) {
       const inicio = toInstant(item.date + 'T' + item.time,ctx.zone);
       const fim = new Date(Date.parse(inicio) + Number(item.minutes) * 60000).toISOString();
       const occurrences = await projectedAgenda(rules,calendar,item.date,item.date);
-      if ([...calendar,...occurrences,...legacy.map(entry => entry.fields)].some(row => row.inicio &&
+      if ([...occurrences,...legacy.map(entry => entry.fields)].some(row => !row.arquivado && row.status !== 'cancelado' && row.inicio &&
         Date.parse(row.inicio) < Date.parse(fim) && (row.fim ? Date.parse(row.fim) > Date.parse(inicio) : Date.parse(row.inicio) >= Date.parse(inicio)))) {
         throw new UserError('Já há um compromisso nesse horário. Escolha outro intervalo.');
       }

@@ -8,6 +8,9 @@ export function reviewActionsView(ctx, projects, tasks, getPeriod) {
   const panel = el('details',null,'surface review-planning');
   panel.append(el('summary','Planejar a partir da revisão'));
   const queued = [];
+  const proposalEditor = el('details');
+  proposalEditor.append(el('summary','Montar uma proposta'));
+  proposalEditor.open = true;
   const list = el('ul',null,'review-queue');
   const status = el('p','Monte as propostas e escolha quais deseja aplicar.');
   status.setAttribute('role','status');
@@ -21,7 +24,13 @@ export function reviewActionsView(ctx, projects, tasks, getPeriod) {
       check.type = 'checkbox';
       check.checked = item.selected;
       check.onchange = () => { item.selected = check.checked; confirm.disabled = !queued.some(row => row.selected); };
-      label.append(check, el('span', item.name + ' · ' + brDay(item.date) + (item.type === 'agenda' ? ' às ' + item.time + ' · ' + item.minutes + ' min' : '') + ' · ' + item.source));
+      const [period, date] = item.source.split(' · ');
+      const labelByPeriod = {semana:'Revisão semanal',mes:'Revisão mensal',trimestre:'Revisão trimestral'};
+      const description = el('span');
+      description.append(el('strong',item.name),el('small',brDay(item.date) +
+        (item.type === 'agenda' ? ' às ' + item.time + ' · ' + item.minutes + ' min' : '') + ' · ' +
+        labelByPeriod[period] + ' de ' + brDay(date)));
+      label.append(check,description);
       node.append(label);
       return node;
     }));
@@ -38,6 +47,7 @@ export function reviewActionsView(ctx, projects, tasks, getPeriod) {
     if (!/^(semana|mes|trimestre) · /.test(source)) throw new UserError('Escolha uma revisão semanal, mensal ou trimestral.');
     const task = tasks.find(row=>row.id === data.dependency);
     queued.push({...data,name:data.type === 'prioridade' && task ? task.name : data.name,selected:true,source});
+    proposalEditor.open = false;
     status.textContent = 'Proposta adicionada. Aplique quando estiver pronta.';
     draw();
   });
@@ -58,6 +68,7 @@ export function reviewActionsView(ctx, projects, tasks, getPeriod) {
     status.textContent = 'Monte as propostas e escolha quais deseja aplicar.';
     draw();
   };
-  panel.append(form,status,list,confirm,clear);
+  proposalEditor.append(form);
+  panel.append(proposalEditor,status,list,confirm,clear);
   return panel;
 }

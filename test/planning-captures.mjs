@@ -15,7 +15,7 @@ const browser = await chromium.launch({
 const origin = 'https://planejamento.example.invalid';
 const captured = [];
 try {
-  const page = await browser.newPage({ viewport:{width:390,height:844}, deviceScaleFactor:3, isMobile:true, hasTouch:true, reducedMotion:'reduce' });
+  const page = await browser.newPage({ viewport:{width:390,height:844}, deviceScaleFactor:3, locale:'pt-BR', isMobile:true, hasTouch:true, reducedMotion:'reduce' });
   await page.clock.setFixedTime(new Date('2027-01-08T13:00Z'));
   page.setDefaultTimeout(8000);
   await page.route('**/*', async route => {
