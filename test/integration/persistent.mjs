@@ -479,6 +479,21 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   assert.equal(racing.filter(result=>result.status === 'fulfilled').length,1);
   assert.match(racing.find(result=>result.status === 'rejected').reason.message,/horário/i);
   console.log('Inclusões simultâneas por sessões distintas respeitaram a reserva confirmada na gravação.');
+  const seriesRaceId = crypto.randomUUID();
+  const ruleId = crypto.randomUUID();
+  const seriesRace = Promise.allSettled([
+    p1.commitAurora(seriesRaceId,[{kind:'agendaRules',id:ruleId,before:null,fields:{
+      id:ruleId,name:'Série futura concorrente fictícia',frequency:'semanal',interval:1,weekdays:[],protected:true,
+      start:'2028-02-18',validFrom:'2028-02-18',end:'2028-12-15',time:'17:30',zone:fixtureContext.zone,duration:1800000,
+    }}]),
+    otherStore.add('agenda',{titulo:'Inclusão direta contra série fictícia',inicio:'2028-02-18T20:40:00Z',fim:'2028-02-18T21:10:00Z'}),
+  ]);
+  const seriesRaceResults = await seriesRace;
+  assert.equal(seriesRaceResults.filter(result=>result.status === 'fulfilled').length,1);
+  assert.match(seriesRaceResults.find(result=>result.status === 'rejected').reason.message,/horário/i);
+  if (seriesRaceResults[0].status === 'fulfilled') await p2.undoAurora(seriesRaceId);
+  console.log('Inclusão direta e série ainda não materializada concorreram sob a mesma trava no servidor.');
+
 
   await verifyProductivityMonth(pB, pB2, coreB, createStore(another, ownerB));
   assert.ok(!(await p1.list('projects')).some(row => row.name === 'Portfólio mensal'));

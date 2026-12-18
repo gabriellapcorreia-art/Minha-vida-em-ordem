@@ -1294,3 +1294,7 @@ input[type=file]::file-selector-button {
 .planning-import-preview > h3 { font: 700 1rem var(--type-interface); }
 .planning-import-preview .entries > li { display: grid; gap: .15rem; }
 .planning-import-preview .entries small { color: var(--muted); }
+
+.weekly-period-caption { color: var(--muted); margin-block: .28rem .5rem; font-size: .86rem; }
+.weekly-review > h2, .evolution-planning > .card > h2 { line-height: 1.19; }
+.evolution-planning .life-compact-timeline li > small { align-self: start; color: var(--accent); }

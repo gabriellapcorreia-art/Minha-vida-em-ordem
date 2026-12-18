@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPlanner } from '../src/planner/store.js';
-import { habitSummary, periodStart } from '../src/planner/evolution.js';
+import { habitSummary, periodStart, weeklyReviewWindow } from '../src/planner/evolution.js';
 import { makeCalendar, reminderOccurs } from '../src/planner/reminder-rules.js';
 import { applyPlan, interpretPlan } from '../src/planner/aurora-plan.js';
 import { annualNext, wishForecast } from '../src/planner/wellbeing.js';
@@ -76,4 +76,9 @@ test('mudar a data de um desejo atualiza a mesma previsão', async () => {
   assert.equal(items[0].date, '2027-03-05');
   await ctx.planner.save('movimentacoes', { status: 'realizado' }, items[0].id);
   await assert.rejects(wishForecast(ctx, row), /liquidado/);
+});
+
+test('revisão semanal compara apenas os dias transcorridos e separa a próxima semana',()=>{
+  assert.deepEqual(weeklyReviewWindow('2027-01-01'),{start:'2026-12-28',end:'2027-01-01',complete:false,nextStart:'2027-01-04',nextEnd:'2027-01-10'});
+  assert.deepEqual(weeklyReviewWindow('2027-01-03'),{start:'2026-12-28',end:'2027-01-03',complete:true,nextStart:'2027-01-04',nextEnd:'2027-01-10'});
 });

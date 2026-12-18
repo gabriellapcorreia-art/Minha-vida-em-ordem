@@ -1,3 +1,4 @@
+import { projectedAgenda } from './agenda-rules.js';
 import { evaluationsView } from './evaluation-results-view.js';
 import { externalEventsView } from './external-events-view.js';
 import { reviewActionsView } from './review-actions-view.js';
@@ -23,6 +24,12 @@ export function periodStart(today, period) {
   const date = new Date(today + 'T00:00Z');
   date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
   return date.toISOString().slice(0, 10);
+}
+
+export function weeklyReviewWindow(today) {
+  const start = periodStart(today,'semana');
+  const after = days => new Date(Date.parse(start) + days * 86400000).toISOString().slice(0,10);
+  return {start,end:today,complete:today === after(6),nextStart:after(7),nextEnd:after(13)};
 }
 
 export function previousComparable(today, period) {
@@ -144,6 +151,11 @@ export async function evolution(ctx) {
     (await Promise.all(kinds.map(kind => planner.list(kind)))).flat()]));
   const summaries = el('div', null, 'grid');
   const activeAgenda = agenda.filter(row => row.inicio && !row.arquivado && row.status !== 'cancelado');
+  const week = weeklyReviewWindow(today);
+  const upcomingAgenda = ctx.enabledModules.includes('agenda')
+    ? (await projectedAgenda(await planner.list('agendaRules'),agenda,week.nextStart,week.nextEnd))
+      .filter(row=>row.inicio && !row.arquivado && row.status !== 'cancelado')
+    : [];
   let selectedPeriod = 'semana';
   const reviewActions = reviewActionsView(ctx,projects,tasks,() => selectedPeriod + ' · ' + periodStart(today,selectedPeriod));
   const externalEvents = externalEventsView(ctx,rituals,[...goals,...projects]);
@@ -248,15 +260,14 @@ export async function evolution(ctx) {
     highlights.classList.add('goal-journey','goal-journey-editorial');
     const weekReview = [];
     if (period === 'semana') {
-      const upcomingStart = new Date(Date.parse(start) + 7 * 86400000).toISOString().slice(0,10);
-      const upcomingEnd = new Date(Date.parse(start) + 13 * 86400000).toISOString().slice(0,10);
+      const {nextStart:upcomingStart,nextEnd:upcomingEnd} = week;
       const dateOf = row => dayInZone(new Date(row.inicio),zone);
       const inNextWeek = date => date >= upcomingStart && date <= upcomingEnd;
       const priorities = [
-        ...activeAgenda.filter(row => row.status !== 'concluido' && inNextWeek(dateOf(row)))
+        ...upcomingAgenda.filter(row => row.status !== 'concluido' && inNextWeek(dateOf(row)))
           .map(row => ({title:row.titulo,day:dateOf(row),type:'Agenda',route:'agenda',id:row.id})),
         ...(ctx.enabledModules.includes('projetos') ? tasks.filter(row => ['aberta','em_andamento'].includes(row.state) && inNextWeek(row.deadline))
-          .filter(row => !activeAgenda.some(event => event.id === row.id && inNextWeek(dateOf(event))))
+          .filter(row => !upcomingAgenda.some(event => event.id === row.id && inNextWeek(dateOf(event))))
           .map(row => ({title:row.name,day:row.deadline,type:'Tarefa',route:'projetos'})) : []),
         ...(ctx.enabledModules.includes('metas') ? goals.filter(row => row.state === 'ativa')
           .map(row => ({title:row.name,day:conditionalDeadline(row,tasks,rituals).date,type:'Meta',route:'metas'})).filter(row => inNextWeek(row.day)) : []),
@@ -281,7 +292,8 @@ export async function evolution(ctx) {
         ...(ctx.enabledModules.includes('beleza') ? [['Cuidados realizados',care.filter(row => !row.archived && within(row.date) && row.status === 'realizado').length]] : []),
         ...(workouts ? [['Dias com treino',productivity.trainingDays]] : []),
       ];
-      const overview = card('Minha revisão semanal',el('p',localDay(start) + ' a ' + localDay(today),'muted'),
+      const overview = card('Minha revisão semanal',el('p',(week.complete ? 'Semana completa · ' : 'Semana em andamento · ') +
+        localDay(week.start) + ' a ' + localDay(week.end),'weekly-period-caption'),
         ...(tabs.length ? [edit('Ver indicadores por área',statTiles(tabs))] : []),
         ...(ctx.enabledModules.includes('habitos') ? [el('p',habit.nao_concluido + ' não realizados · ' +
           habit.nao_programado + ' não programados · ' + habit.nao_registrado + ' sem registro' +

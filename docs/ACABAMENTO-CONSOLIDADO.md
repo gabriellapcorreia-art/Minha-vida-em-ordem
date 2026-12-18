@@ -153,3 +153,5 @@ Próxima retomada. Validar a concorrência entre confirmação de propostas e s�
 A projeção de recorrências migrou para a validação de gravações no Postgres. Séries reservadas do plano anual persistem como regras, sem o lote de ocorrências materializadas para todo o ano. O arquivo fictício completo fica em `test/fixtures/planejamento-2027-ficticio.json`. Resultados de avaliações entram vinculados ao período e aparecem em Evolução e nas consultas locais da Aurora.
 
 Próxima retomada. Percorrer os módulos fora do recorte visual desta rodada e as diferenças do Safari e VoiceOver. Testar o arquivo fictício na homologação privada depois da autorização. Fechar a fila visual antes de gerar o PDF consolidado.
+
+A revisão semanal agora identifica a semana em andamento ou completa e exclui datas futuras do realizado. A próxima semana consulta também as regras recorrentes ainda sem uma linha de Agenda.
