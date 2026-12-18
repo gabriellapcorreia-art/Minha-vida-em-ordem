@@ -25,13 +25,14 @@ export async function habits(ctx) {
     '<label>Fase<select name="fase"><option value="implementacao">Implementação</option><option value="consolidacao">Consolidação</option><option value="manutencao">Manutenção</option></select></label>' : '';
   const editor = row => {
     const rule = row?.programacao?.at(-1);
+    const waiting = row?.programacao?.some(entry => entry.waitingEvent);
     return values(form(name + category + line('Horário', 'horario', 'time') +
     '<label>Período<select name="periodo"><option value="manha">Manhã</option><option value="tarde">Tarde</option><option value="noite">Noite</option><option value="livre">Livre</option></select></label>' +
-    scheduleFields + (schedules && !row ? line('Mês de início (opcional)','startMonth','month','min= + today.slice(0,7) + ') : '') + (row ? '<label class="check"><input type="checkbox" name="ativo"> Ativo</label>' : ''),
+    (waiting ? '<p>A frequência será aplicada quando o acontecimento vinculado for confirmado em Evolução.</p>' : scheduleFields) + (schedules && !row ? line('Mês de início (opcional)','startMonth','month','min= + today.slice(0,7) + ') : '') + (row ? '<label class="check"><input type="checkbox" name="ativo"> Ativo</label>' : ''),
   row ? 'Salvar hábito' : 'Criar hábito', async data => {
     const payload = { nome: required(data.nome), categoria: optional(data.categoria) ?? 'Pessoal',
       horario: data.horario || null, periodo: data.periodo };
-    if (schedules) {
+    if (schedules && !waiting) {
       if (data.startMonth && (!/^\d{4}-(0[1-9]|1[0-2])$/.test(data.startMonth) || data.startMonth < today.slice(0,7))) {
         throw new UserError('Escolha o mês atual ou um mês futuro.');
       }

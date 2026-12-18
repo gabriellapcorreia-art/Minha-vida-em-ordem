@@ -1,3 +1,4 @@
+import { icon } from '../icons.js';
 import { nextDay } from '../domain.js';
 import { UserError } from '../errors.js';
 import { run } from '../ui.js';
@@ -6,7 +7,9 @@ import { prepareReviewActions } from './review-actions.js';
 
 export function reviewActionsView(ctx, projects, tasks, getPeriod) {
   const panel = el('details',null,'surface review-planning');
-  panel.append(el('summary','Planejar a partir da revisão'));
+  const heading = el('summary','Planejar a partir da revisão');
+  heading.prepend(icon('checklists'));
+  panel.append(heading);
   const queued = [];
   const proposalEditor = el('details');
   proposalEditor.append(el('summary','Montar uma proposta'));
