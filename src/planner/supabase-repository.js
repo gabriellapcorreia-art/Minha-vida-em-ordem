@@ -6,6 +6,7 @@ export function supabaseRepository(db) {
     if (result.error && !result.error.code) result = await db.rpc(name, args);
     if (result.error) {
       if (result.error.code === '40001') return false;
+      if (result.error.code === '23P01') throw new UserError('A Agenda mudou. Escolha um horário disponível.');
       if (result.error.code === '23505') throw new UserError('Já existe um registro igual. Confira antes de tentar novamente.');
       if (result.error.code === '22023') throw new UserError('Revise os dados ou o tamanho do espaço antes de salvar.');
       throw result.error;
@@ -37,7 +38,8 @@ export function supabaseRepository(db) {
         operation_id:operation, new_records:records, expected_agenda:agenda });
     },
     commitMixed(owner, expected, operation, records, actions) {
-      return write('mvo_commit_mixed', { owner_id: owner, expected_revision: expected, operation_id: operation,
+      const command = actions.length > 16 && actions.every(row=>['agenda','habitos'].includes(row.table)) ? 'mvo_commit_annual_plan' : 'mvo_commit_mixed';
+      return write(command, { owner_id: owner, expected_revision: expected, operation_id: operation,
         new_records: records, legacy_actions: actions });
     },
     restore(owner, expected, writeId, records, legacy) {

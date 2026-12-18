@@ -353,7 +353,7 @@ export async function prepareBatch(ctx, input) {
         throw new UserError('Conclua esse compromisso pela agenda. Este lote local ainda não modifica registros da agenda.');
     }
   }
-  if (plan.legacy.length > 16) throw new UserError('Este lote excede o limite de vínculos. Nenhuma alteração foi gravada.');
+  if (plan.legacy.length > 16 && !(plan.legacy.length <= 800 && plan.legacy.every(row=>row.table === 'habitos' && Object.keys(row.fields).length === 1 && row.fields.programacao))) throw new UserError('Este lote excede o limite de vínculos. Nenhuma alteração foi gravada.');
   return plan;
 }
 

@@ -142,4 +142,8 @@ A preparação do planejamento anual usa um pacote JSON com prévia, dados de co
 
 Próxima retomada. Em `src/planner/planning-import.js`, ampliar o mapeamento de frequências, indicadores e avaliações, e a importação de calendários grandes sem perder validação e reversão integral. Em `src/planner/review-actions.js` e na transação mista, validar concorrência de horários com inclusão direta na Agenda. Completar a revisão visual da fila, gerar o PDF somente após o encerramento e seguir a homologação privada e física mediante autorização. Nenhum conteúdo pessoal foi inserido.
 
-Checkpoint validado: `0503741`. A suíte local e o GitHub Actions aprovaram 295 testes. O Actions também concluiu a jornada semanal e a importação autenticada, incluindo isolamento, segunda sessão e reversão de hábitos e compromissos. As capturas de 390 × 844 pertencem à revisão visual `481c222`; a correção posterior é do armazenamento e não muda sua apresentação. [Execução no GitHub Actions](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/50207645362)
+## Retomada após 77d0529
+
+O pacote anual passa por segmentos do lado do servidor em uma única transação, cobre rotinas com feriados, hábitos condicionais, séries anuais, prioridades por dia e avaliações com indicador. A Evolução agrupa áreas vazias e aproxima as propostas e os acontecimentos da revisão. A Agenda valida reservas de horários no banco em gravações de todos os caminhos que chegam à tabela.
+
+Próxima retomada. Validar a concorrência entre confirmação de propostas e séries ainda não materializadas em `src/planner/agenda-rules.js`; revisar a associação de resultados às avaliações planejadas; finalizar a fila visual nos demais módulos antes de consolidar o PDF. A homologação particular e física permanece condicionada à autorização.

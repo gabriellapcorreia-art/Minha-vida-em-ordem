@@ -54,3 +54,13 @@ Após 55ef122, a rotina por texto, a celebração vinculada e os prazos relativo
 | Autorização | Provisionamento privado e uso de dados reais reservados à proprietária | Aprovação visual, configuração privada e piloto fictício antes da liberação. |
 | Validação exclusivamente física | Safari, VoiceOver, ditado, Arquivos, notificações e comportamento com tela bloqueada | Ver o [roteiro físico](ROTEIRO-IPHONE-PESSOAL.md). |
 | Melhorias futuras | IA generativa e conversa externa autenticada | Avaliação opcional fora do critério de funcionamento local. |
+
+| Atualização da importação e Agenda | Estado |
+|---|---|
+| Pacote anual em transação segmentada, deduplicação por identidade, reprise após perda de resposta e reversão com isolamento | Implementado. Execução descartável cobre 13 áreas e cinco prioridades, séries, hábitos, avaliações e vínculos. |
+| Confirmação de horários com escrita direta, Aurora e outra sessão | A regra é aplicada no banco aos horários materializados. Séries sem ocorrência materializada ainda dependem da projeção da regra na prévia. |
+| Avaliações, indicadores e rotinas | Avaliações são previsões sem resultados inventados. Rotinas têm versões, feriados e padrões. Gatilho condicional ativa hábitos após confirmação. |
+| Acabamento | Evolução recolhe áreas vazias e diferencia ações e condições. Fila visual global e PDF consolidado aguardam a verificação das demais áreas. |
+| Aprovação da proprietária | Avaliação visual das capturas, escolha e autorização do ambiente privado, liberação de dados reais somente após homologação. |
+| iPhone físico | Instalação, VoiceOver, ditado, interrupção de rede, persistência, Arquivos e avisos com tela bloqueada. |
+| Aurora | Assistente local por regras e comandos previstos; modelo generativo, ferramentas externas e avaliação de qualidade dessa integração permanecem fora do piloto atual. |

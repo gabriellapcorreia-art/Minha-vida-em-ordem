@@ -43,7 +43,8 @@ test('planejamento anual pré-visualiza 13 áreas, mantém vínculos e reverte o
   assert.equal(goal.dreamBoard,true);
   assert.deepEqual(second.dependencies,[first.id]);
   assert.equal(conditionalDeadline(project,[],await ctx.planner.list('rituais')).waiting,true);
-  await assert.rejects(preparePlanningImport(ctx,json(input)),/já foi aplicado/);
+  assert.equal((await preparePlanningImport(ctx,json(input))).alreadyApplied,true);
+  await assert.rejects(preparePlanningImport(ctx,json({...input,vision:'Outra visão'})),/já foi aplicada/);
   await ctx.planner.undoAurora(plan.id);
   assert.deepEqual(await ctx.planner.list('projects'),[]);
   assert.deepEqual(await ctx.planner.list('orcamentos'),[]);
@@ -98,4 +99,35 @@ test('reversão aceita a representação equivalente de hora do PostgREST e recu
   original.inicio = time;
   await planner.undoAurora(plan.id);
   assert.equal(original.arquivado,true);
+});
+
+test('resposta perdida reenvia o lote segmentado com a mesma identidade',async()=>{
+  const {supabaseRepository} = await import('../src/planner/supabase-repository.js');
+  const sent = [];
+  const persisted = new Set();
+  const client = {rpc:async (name,args)=>{
+    sent.push([name,args]);
+    if (!persisted.has(args.operation_id)) {
+      persisted.add(args.operation_id);
+      return {error:{message:'Conexão interrompida após gravar'}};
+    }
+    return {error:null,data:2};
+  }};
+  const actions = Array.from({length:17},()=>({id:crypto.randomUUID(),table:'agenda',before:null,fields:{titulo:'Fictício'}}));
+  assert.equal(await supabaseRepository(client).commitMixed('titular',0,'operacao',{},actions),true);
+  assert.equal(persisted.size,1);
+  assert.deepEqual(sent[0],sent[1]);
+  assert.equal(sent[0][0],'mvo_commit_annual_plan');
+});
+
+test('cadências mensal, trimestral e anual conservam o dia de referência e ajustam o fim do mês',async()=>{
+  const {habitScheduled,newHabitSchedule} = await import('../src/planner/habit-schedule.js');
+  const schedule = mode=>({programacao:newHabitSchedule([],{frequency:mode},'2028-01-31')});
+  const zone = 'America/Sao_Paulo';
+  assert.equal(habitScheduled(schedule('mensal'),'2028-02-29',zone),true);
+  assert.equal(habitScheduled(schedule('trimestral'),'2028-02-29',zone),false);
+  assert.equal(habitScheduled(schedule('trimestral'),'2028-04-30',zone),true);
+  assert.equal(habitScheduled(schedule('anual'),'2029-01-31',zone),true);
+  const pending = {programacao:[{...schedule('trimestral').programacao[0],waitingEvent:'a',startsLater:true}]};
+  assert.equal(habitScheduled(pending,'2028-04-30',zone),false);
 });

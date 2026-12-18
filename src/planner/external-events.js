@@ -47,6 +47,22 @@ export async function prepareExternal(ctx, action, plan) {
       return;
     }
     if (plan.changes.some(item => item.id === row.id)) throw new UserError('Confirme cada acontecimento uma única vez.');
+    if (row.waitingHabits?.length) {
+      if (!ctx.planner.canCommitMixed) throw new UserError('Confirme no ambiente autenticado para ativar os hábitos vinculados.');
+      const selected = new Set(row.waitingHabits);
+      const habits = (await ctx.store.list('habitos')).filter(habit=>selected.has(habit.id));
+      for (const habit of habits) {
+        const current = habit.programacao ?? [];
+        const updated = current.map(rule=>{
+          if (rule.waitingEvent !== row.id) return rule;
+          const {waitingEvent,...ready} = rule;
+          return {...ready,from:occurred > rule.from ? occurred : rule.from};
+        });
+        if (current.some(rule=>rule.waitingEvent === row.id)) {
+          (plan.legacy ??= []).push({table:'habitos',id:habit.id,before:habit,fields:{programacao:updated}});
+        }
+      }
+    }
     plan.changes.push({kind:'rituais',id:row.id,before:row,fields:{occurred}});
     plan.requiresConfirmation = true;
     plan.steps.push('Confirmar ' + row.name + ' em ' + occurred);

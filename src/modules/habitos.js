@@ -19,7 +19,7 @@ export async function habits(ctx) {
     '<option value="' + value + '">' + label + '</option>').join('');
   const schedules = Boolean(ctx.planner?.canCommitMixed);
   const labels = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
-  const scheduleFields = schedules ? '<label>Frequência<select name="frequency"><option value="diaria">Diária</option><option value="semanal">Semanal</option><option value="quinzenal">Quinzenal</option><option value="mensal">Mensal</option><option value="alternada">Dias alternados</option><option value="dias">Dias específicos</option><option value="intervalo">Intervalo personalizado</option></select></label>' +
+  const scheduleFields = schedules ? '<label>Frequência<select name="frequency"><option value="diaria">Diária</option><option value="semanal">Semanal</option><option value="quinzenal">Quinzenal</option><option value="mensal">Mensal</option><option value="trimestral">Trimestral</option><option value="anual">Anual</option><option value="alternada">Dias alternados</option><option value="dias">Dias específicos</option><option value="intervalo">Intervalo personalizado</option></select></label>' +
     line('Intervalo em dias', 'interval', 'number', 'min="1" max="365"') +
     labels.map((label, index) => '<label><input type="checkbox" name="dia_' + index + '"> ' + label + '</label>').join('') +
     '<label>Fase<select name="fase"><option value="implementacao">Implementação</option><option value="consolidacao">Consolidação</option><option value="manutencao">Manutenção</option></select></label>' : '';

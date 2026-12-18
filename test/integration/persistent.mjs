@@ -1,3 +1,5 @@
+import { habitScheduled } from '../../src/planner/habit-schedule.js';
+import { prepareReviewActions } from '../../src/planner/review-actions.js';
 import { applyPlanningImport, preparePlanningImport } from '../../src/planner/planning-import.js';
 import { verifyTestAccess } from './test-access.mjs';
 import { openArea, accountAction } from '../navigation.cjs';
@@ -423,26 +425,60 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const fixtureContext = {planner:p1,store:core,userId:owner,enabledModules:['agenda','habitos'],zone:'America/Sao_Paulo'};
   const packagePlan = await preparePlanningImport(fixtureContext,JSON.stringify({
     format:'mvo-planejamento',version:1,year:2028,key:'homologacao-ficticia',vision:'Um passo por vez.',
-    priorities:['Estudar'],areas:[{key:'estudo',name:'Estudos'}],records:[
-      {key:'habito',type:'habito',name:'Revisar catálogo fictício'},
+    priorities:['Estudar','Descansar','Ler','Planejar','Criar'],
+    areas:Array.from({length:13},(_,i)=>({key:'area-' + i,name:'Área fictícia ' + i})),
+    routineDefaults:{util:'habitual',fim:'minima'},holidays:['2028-01-01'],review:['semanal','mensal','trimestral','anual'],
+    records:[
+      {key:'habito',type:'habito',name:'Revisar catálogo fictício',area:'area-0',frequency:'quinzenal',versions:['habitual','completa']},
+      {key:'habito-cond',type:'habito',name:'Hábito fictício após a prova',area:'area-1',frequency:'condicional',event:'prova',habitFrequency:'trimestral'},
+      ...['diaria','semanal','mensal','trimestral','anual','personalizada'].map((frequency,i)=>({key:'habito-' + i,type:'habito',name:'Hábito fictício anual ' + i,frequency,...frequency === 'personalizada' && {interval:10}})),
+      {key:'prova',type:'acontecimento',name:'Prova fictícia anual',condition:'Comparecer',date:'2028-03-01',area:'area-2'},
       {key:'agenda',type:'agenda',name:'Revisão de importação fictícia',date:'2028-01-08',time:'16:00',minutes:30},
-      {key:'projeto',type:'projeto',name:'Organização fictícia do ano'},
+      {key:'serie',type:'agenda',name:'Série semanal fictícia do ano',frequency:'semanal',date:'2028-01-10',time:'09:00',minutes:40},
+      {key:'projeto',type:'projeto',name:'Organização fictícia do ano',event:'prova',offset:2,area:'area-3'},
+      {key:'meta',type:'meta',name:'Meta do plano fictício',project:'projeto',mode:'projetos'},
+      {key:'avaliacao',type:'avaliacao',name:'Avaliação fictícia do trimestre',date:'2028-03-01',frequency:'trimestral',goal:'meta',indicator:'Etapas concluídas'},
+      {key:'prioridade',type:'prioridade',name:'Prioridade da semana',date:'2028-02-14',task:'tarefa'},
       {key:'tarefa',type:'tarefa',name:'Primeiro passo fictício do ano',project:'projeto'},
     ],
   }));
   await assert.rejects(applyPlanningImport({...fixtureContext,userId:ownerB,planner:pB},packagePlan,true),/conta/);
+  assert.equal(packagePlan.areas.length,13);
+  assert.ok(packagePlan.legacy.length > 50);
   await applyPlanningImport(fixtureContext,packagePlan,true);
+  assert.equal((await applyPlanningImport({...fixtureContext,planner:p2,store:otherStore},packagePlan,true)).duplicate,true);
   const projectImport = (await p2.list('projects')).find(row=>row.importPackage === 'homologacao-ficticia');
   assert.ok(projectImport);
   assert.ok(!(await pB.list('projects')).some(row=>row.id === projectImport.id));
   const importedEvent = (await otherStore.list('agenda')).find(row=>row.titulo === 'Revisão de importação fictícia');
   const importedHabit = (await otherStore.list('habitos')).find(row=>row.nome === 'Revisar catálogo fictício');
   assert.ok(importedEvent && importedHabit);
+  const waiting = (await core.list('habitos')).find(row=>row.nome === 'Hábito fictício após a prova');
+  assert.equal(habitScheduled(waiting,'2028-03-01',fixtureContext.zone),false);
+  assert.equal((await p2.list('agendaRules')).filter(row=>row.name === 'Série semanal fictícia do ano').length,1);
+  assert.ok((await p2.list('rituais')).some(row=>row.kind === 'avaliacao-planejada' && row.goal));
+  const confirmedContext = {...fixtureContext,today:'2028-03-01',enabledModules:['agenda','habitos','evolucao']};
+  const activation = await prepareBatch(confirmedContext,'Confirmar acontecimento: Prova fictícia anual | hoje');
+  await executeBatch(p1,activation,true);
+  const released = (await otherStore.list('habitos')).find(row=>row.id === waiting.id);
+  assert.equal(habitScheduled(released,'2028-03-01',fixtureContext.zone),true);
+  await p2.undoAurora(activation.id);
   await p2.undoAurora(packagePlan.id);
   assert.ok(!(await p1.list('projects')).some(row=>row.id === projectImport.id));
   assert.equal((await core.list('agenda')).find(row=>row.id === importedEvent.id)?.arquivado,true);
   assert.equal((await core.list('habitos')).find(row=>row.id === importedHabit.id)?.ativo,false);
-  console.log('Importação autenticada preservou a conta titular e reverteu compromissos e hábitos sem apagar registros.');
+  assert.equal((await p1.list('agendaRules')).filter(row=>row.name === 'Série semanal fictícia do ano').length,0);
+  console.log('Plano anual segmentado preservou vínculos, bloqueou repetição e reverteu compromissos, hábitos e séries na conta titular.');
+
+  const raceCtx = {...fixtureContext,today:'2028-01-08'};
+  const firstProposal = await prepareReviewActions(raceCtx,[{type:'agenda',name:'Reserva de teste concorrente',date:'2028-01-09',time:'17:00',minutes:30}],'semana · 2028-01-03');
+  const racing = await Promise.allSettled([
+    executeBatch(p1,firstProposal,true),
+    otherStore.add('agenda',{titulo:'Inclusão direta concorrente fictícia',inicio:'2028-01-09T20:10:00Z',fim:'2028-01-09T20:45:00Z'}),
+  ]);
+  assert.equal(racing.filter(result=>result.status === 'fulfilled').length,1);
+  assert.match(racing.find(result=>result.status === 'rejected').reason.message,/horário/i);
+  console.log('Inclusões simultâneas por sessões distintas respeitaram a reserva confirmada na gravação.');
 
   await verifyProductivityMonth(pB, pB2, coreB, createStore(another, ownerB));
   assert.ok(!(await p1.list('projects')).some(row => row.name === 'Portfólio mensal'));

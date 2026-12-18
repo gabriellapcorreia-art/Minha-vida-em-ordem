@@ -16,3 +16,11 @@ Use somente as duas contas fictícias e o endereço privado entregues para a hom
 Para o retorno, registre versão do iOS, modelo do aparelho, etapa e resultado. As falhas de privacidade, perda de dados ou aviso duplicado precisam ser resolvidas antes da liberação.
 
 Na conta A, importe o [planejamento fictício](IMPORTACAO-PLANEJAMENTO-2027.md). Antes da confirmação, confira se nenhum registro foi criado. Depois, confira um vínculo entre meta e projeto e procure os dados na conta B para validar o isolamento. Em Evolução, registre um acontecimento previsto e confira que o prazo dependente só aparece depois de confirmar a data real. Ao fim de uma revisão trimestral, selecione duas propostas e desmarque uma. Confira que apenas a selecionada foi aplicada.
+
+### Importação anual e Agenda
+
+1. Use o pacote fictício com mais de 16 gravações de Agenda e Hábitos. Com VoiceOver, abra a prévia e confira o total e os vínculos. Feche a tela sem confirmar e verifique que os dados seguem como estavam.
+2. Confirme e interrompa a conexão antes da resposta. Volte ao aplicativo, reconecte e selecione o mesmo arquivo. O app deve informar que ele já foi aplicado ou permitir confirmar novamente, conforme o resultado da primeira tentativa.
+3. Em outra sessão da conta A, tente incluir um compromisso no mesmo horário da proposta confirmada. Confira a mensagem e a existência de apenas uma reserva. Teste também na conta B, que deve manter uma agenda independente.
+4. Na conta A, confirme um acontecimento fictício e confira a ativação do hábito vinculado e o prazo dependente. Compare a data da primeira avaliação com a previsão em Evolução.
+5. Reverta o pacote. Confira que os hábitos foram desativados, as ocorrências arquivadas e os registros anteriores preservados. Repita o exercício com um horário modificado para verificar que a reversão é bloqueada.

@@ -58,6 +58,7 @@ async function database(t) {
   await db.exec(await readFile(new URL('../supabase/migrations/20261214193000_acervo_segmentado.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261214194000_acervo_backup.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261214195000_reserva_acervo_backup.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261218022500_planejamento_anual.sql', import.meta.url), 'utf8'));
   await db.query('insert into auth.users(id) values ($1), ($2)', [a, b]);
   // Concede SELECT para verificar a política em si, independentemente da configuração de grants do gateway.
   await db.exec('grant select on public.test_notes to anon');
@@ -330,4 +331,29 @@ test('plano semanal rejeita snapshot obsoleto da Agenda e reverte a revisão pri
   await asUser(db,a,"update agenda set inicio='2027-03-01T22:00Z' where id=$1",[event.id]);
   assert.equal(Number((await asUser(db,a,sql,[a,0,retry,records,agenda]))[0].revision),1);
   assert.deepEqual(await asUser(db,b,'select revision from mvo_workspaces'),[]);
+});
+
+test('plano segmentado reverte todos os segmentos diante de conflito e repete a operação uma só vez', async t=>{
+  const db = await database(t);
+  const ids = Array.from({length:20},()=>crypto.randomUUID());
+  const existing = await asUser(db,a,"insert into agenda(titulo,inicio,fim) values ('Fictício direto','2027-03-05 10:00Z','2027-03-05 11:00Z') returning id");
+  const late = {id:ids.at(-1),table:'agenda',before:null,fields:{titulo:'Proposta fictícia',inicio:'2027-03-05T10:30Z',fim:'2027-03-05T12:00Z',
+    descricao:'Proposta da revisão fictícia'}};
+  const actions = ids.slice(0,-1).map((id,i)=>({table:'habitos',id,before:null,fields:{nome:'Teste ' + i}}));
+  const op = crypto.randomUUID();
+  const sql = 'select mvo_commit_annual_plan($1,0,$2,$3::jsonb,$4::jsonb)';
+  const args = (actions)=>[a,op,'{"rituais":[]}',JSON.stringify(actions)];
+  await assert.rejects(asUser(db,a,sql,args([...actions,late])),{code:'23P01'});
+  assert.deepEqual(await asUser(db,a,'select id from habitos'),[]);
+  assert.deepEqual(await asUser(db,a,'select revision from mvo_workspaces'),[]);
+  await assert.rejects(asUser(db,b,sql,args(actions)),{code:'42501'});
+  await asUser(db,a,"update agenda set status='cancelado' where id=$1",[existing[0].id]);
+  await asUser(db,a,sql,args([...actions,late]));
+  await asUser(db,a,sql,args([...actions,late]));
+  assert.equal((await asUser(db,a,'select id from habitos')).length,19);
+  assert.deepEqual(await asUser(db,b,'select id from habitos'),[]);
+  await asUser(db,a,"update agenda set descricao='Observação editada' where id=$1",[late.id]);
+  await assert.rejects(asUser(db,a,"insert into agenda(titulo,inicio) values ('Conflito direto','2027-03-05T11:00Z')"),{code:'23P01'});
+  await assert.rejects(asUser(db,a,"update agenda set status='agendado' where id=$1",[existing[0].id]),{code:'23P01'});
+  await asUser(db,b,"insert into agenda(titulo,inicio) values ('Outro titular','2027-03-05T11:00Z')");
 });

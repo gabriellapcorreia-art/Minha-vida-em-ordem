@@ -6,12 +6,14 @@ export function habitScheduled(habit, day, zone) {
   const origin = habit.created_at ? dayInZone(new Date(habit.created_at), zone) : day;
   if (day < origin) return false;
   const changes = Array.isArray(habit.programacao) ? habit.programacao : [];
-  const rule = changes.filter(row => row.from <= day).sort((a, b) => a.from.localeCompare(b.from)).at(-1);
+  const rule = changes.filter(row => !row.waitingEvent && row.from <= day).sort((a, b) => a.from.localeCompare(b.from)).at(-1);
   if (!rule) return !changes.some(row => row.startsLater) && (!habit.frequencia || ['diaria', 'diária'].includes(habit.frequencia));
   const distance = (Date.parse(day) - Date.parse(rule.from)) / 86400000;
-  if (rule.mode === 'mensal') {
+  if (['mensal','trimestral','anual'].includes(rule.mode)) {
     const current = new Date(day + 'T00:00Z');
     const last = new Date(Date.UTC(current.getUTCFullYear(),current.getUTCMonth()+1,0)).getUTCDate();
+    const months = (current.getUTCFullYear() - Number(rule.from.slice(0,4))) * 12 + current.getUTCMonth() + 1 - Number(rule.from.slice(5,7));
+    if (months % rule.interval !== 0) return false;
     return current.getUTCDate() === Math.min(Number(rule.from.slice(-2)),last);
   }
   if (rule.mode === 'dias') return rule.days.includes(new Date(day + 'T00:00Z').getUTCDay());
@@ -20,7 +22,7 @@ export function habitScheduled(habit, day, zone) {
 
 export function newHabitSchedule(previous, input, effective, origin = effective, {startsLater = false} = {}) {
   const mode = input.frequency;
-  const interval = { diaria: 1, semanal: 7, quinzenal: 14, mensal: 1, alternada: 2, intervalo: Number(input.interval), dias: 1 }[mode];
+  const interval = { diaria: 1, semanal: 7, quinzenal: 14, mensal: 1, trimestral:3, anual:12, alternada: 2, intervalo: Number(input.interval), dias: 1 }[mode];
   const days = Array.from({ length: 7 }, (_, index) => index).filter(index => input['dia_' + index]);
   if (!Number.isInteger(interval) || interval < 1 || interval > 365 || mode === 'dias' && !days.length) {
     throw new UserError('Confira a frequência, os dias e o intervalo.');

@@ -12,15 +12,22 @@ export async function planningImportView(ctx) {
       output.replaceChildren();
       if (data.file.size > 256 * 1024) throw new UserError('Escolha um JSON de até 256 KB.');
       const plan = await preparePlanningImport(ctx,await data.file.text());
+      if (plan.alreadyApplied) {
+        output.append(el('p','Este arquivo já foi aplicado nesta conta. Confira o planejamento salvo abaixo.'));
+        return;
+      }
+      const breakdown = el('details');
+      breakdown.append(el('summary','Conferir registros do pacote'));
       const entries = el('ul');
       entries.append(...plan.preview.map(item=>el('li',[item.name,item.type,item.when].filter(Boolean).join(' · '))));
+      breakdown.append(entries);
       const button = el('button','Confirmar esta importação');
       button.onclick = () => run(button,async () => {
         await applyPlanningImport(ctx,plan,true);
         await ctx.saved('Planejamento importado.');
       });
       output.append(el('h3','Prévia de ' + plan.year),el('p',plan.vision),
-        el('p',plan.areas.length + ' áreas · ' + plan.preview.length + ' registros operacionais'),entries,button);
+        el('p',plan.areas.length + ' áreas · ' + plan.preview.length + ' itens · ' + plan.legacy.length + ' gravações na Agenda e nos Hábitos'),breakdown,button);
       output.setAttribute('aria-live','polite');
     });
   const saved = packages.map(row => {

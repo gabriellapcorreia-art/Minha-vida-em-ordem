@@ -2,12 +2,12 @@ import { externalKind, prepareExternal } from './external-events.js';
 import { area, brDay, editForm, el, entry, line, list, titleField } from './fields.js';
 
 export function externalEventsView(ctx, rows, dependents) {
-  const panel = el('details',null,'surface review-planning');
+  const panel = el('details',null,'surface review-planning conditional-events');
   panel.append(el('summary','Acontecimentos que mudam o planejamento'));
   const apply = async action => {
     const plan = {changes:[],steps:[]};
     await prepareExternal(ctx,action,plan);
-    if (plan.changes.length) await ctx.planner.commitAurora(crypto.randomUUID(),plan.changes);
+    if (plan.changes.length) await ctx.planner.commitAurora(crypto.randomUUID(),plan.changes,plan.legacy ?? []);
     await ctx.saved(action.action === 'confirm' ? 'Ocorrência confirmada.' : 'Acontecimento registrado.');
   };
   panel.append(list(rows.filter(row => row.kind === externalKind),'Nenhum acontecimento acompanhado.',row => {

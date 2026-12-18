@@ -5,6 +5,12 @@ import { UserError } from '../errors.js';
 
 export const collections = new Set(['checklists', 'checklistItems', 'checklistMarks', 'goals', 'progress', 'projects', 'tasks', 'courses', 'subjects', 'topics', 'sessions', 'books', 'quotes', 'readingGoals', 'rituais', 'reminders', 'reminderMarks', 'auroraHistory', 'auroraOperations', 'auroraPreferences', 'auroraMemory', 'auroraAlerts', 'experience', 'moduleLabels', 'customAreas', 'customFields', 'customEntries', 'personalInbox', 'agendaRules', 'careerRecords', 'studyAssessments', 'studyPlanning', ...Object.keys(templates)]);
 
+function stableJson(value) {
+  if (Array.isArray(value)) return value.map(stableJson);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(key=>[key,stableJson(value[key])]));
+  return value;
+}
+
 function reversibleLegacy(rows) {
   const inverses = [];
   for (const row of rows) {
@@ -12,6 +18,8 @@ function reversibleLegacy(rows) {
     if (row.table === 'habitos' && row.before && keys.every(key => Object.is(row.before[key], row.fields[key]))) continue;
     if (!row.before && row.table === 'habitos' && row.fields.ativo === true) {
       inverses.push({ ...row, restore: { ativo:false } });
+    } else if (row.table === 'habitos' && row.before && keys.length === 1 && keys[0] === 'programacao') {
+      inverses.push({...row,restore:{programacao:row.before.programacao}});
     } else if (row.table === 'habitos_registros' && keys.every(key => ['habito_id','data','status'].includes(key))) {
       inverses.push({ ...row, restore: { status: row.before?.status ?? 'nao_registrado' } });
     } else if (!row.before && row.fields.revisao_origem === 0 && row.table === 'compras') {
@@ -164,7 +172,7 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
           if (step.table === 'agenda' && ['inicio','fim'].includes(key) && expected[key] && original[key]) {
             return Date.parse(expected[key]) !== Date.parse(original[key]);
           }
-          return JSON.stringify(expected[key]) !== JSON.stringify(original[key]);
+          return JSON.stringify(stableJson(expected[key])) !== JSON.stringify(stableJson(original[key]));
         })) {
           throw new UserError('Há alterações posteriores. Nenhum registro foi desfeito.');
         }

@@ -34,6 +34,7 @@ export function createStore(db, expectedUserId, onSessionRejected) {
   }
 
   function unwrap(result) {
+    if (result.error?.code === '23P01') throw new UserError('Já existe um compromisso nesse horário. Escolha outro intervalo.');
     if (result.error) throw result.error;
     return result.data;
   }

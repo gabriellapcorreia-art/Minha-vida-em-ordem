@@ -1,3 +1,4 @@
+import { ruleDates } from './agenda-rules.js';
 import { externalEventsView } from './external-events-view.js';
 import { reviewActionsView } from './review-actions-view.js';
 import { conditionalDeadline } from './deadline-options.js';
@@ -144,6 +145,25 @@ export async function evolution(ctx) {
   const summaries = el('div', null, 'grid');
   const activeAgenda = agenda.filter(row => row.inicio && !row.arquivado && row.status !== 'cancelado');
   let selectedPeriod = 'semana';
+  const reviewActions = reviewActionsView(ctx,projects,tasks,() => selectedPeriod + ' · ' + periodStart(today,selectedPeriod));
+  const externalEvents = externalEventsView(ctx,rituals,[...goals,...projects]);
+  const planning = el('div',null,'evolution-planning');
+  planning.append(reviewActions,externalEvents);
+  const evaluations = rituals.filter(row=>row.kind === 'avaliacao-planejada').flatMap(row=>{
+    const limit = new Date(Date.parse(today) + 45 * 86400000).toISOString().slice(0,10);
+    const frequency = {trimestral:'mensal',unica:'diaria'}[row.frequency] ?? row.frequency;
+    const dates = ruleDates({start:row.date,end:row.importYear + '-12-31',frequency,interval:row.frequency === 'trimestral' ? 3 : 1,
+      count:row.frequency === 'unica' ? 1 : null},today,limit);
+    return dates.map(date=>({...row,date}));
+  }).sort((left,right)=>left.date.localeCompare(right.date));
+  if (evaluations.length) {
+    const pending = list(evaluations.slice(0,5),'',row=>{
+      const node = entry(row.name);
+      node.append(el('p',[localDay(row.date),goals.find(goal=>goal.id === row.goal)?.name,row.indicator].filter(Boolean).join(' · ')));
+      return node;
+    },'entries life-compact-timeline');
+    planning.append(card('Avaliações previstas',pending));
+  }
   function draw(period) {
     selectedPeriod = period;
     const start = periodStart(today, period);
@@ -184,7 +204,16 @@ export async function evolution(ctx) {
       li.append(el('p', value === null ? 'Ative Fitness para acompanhar' : target ? value + ' de ' + target + ' ' + unit : 'Sem indicador registrado.'));
       return li;
     });
-    const metric = (name, rows, count) => card(name, el('p', rows.length ? count(rows) : 'Sem registro no período.'));
+    const emptyAreas = [];
+    const metric = (name, rows, count) => {
+      if (!rows.length) {
+        emptyAreas.push(name);
+        return [];
+      }
+      const node = card(name,el('p',count(rows)));
+      node.classList.add('evolution-metric');
+      return [node];
+    };
     const trajectory = [];
     const featured = [];
     if (ctx.enabledModules.includes('habitos')) {
@@ -306,7 +335,7 @@ export async function evolution(ctx) {
       next.classList.add('weekly-review');
       weekReview.push(overview,next);
     }
-    summaries.replaceChildren(...weekReview,
+    summaries.replaceChildren(...weekReview,planning,
       ...(trajectory.length ? [highlights] : []),...featured,
 
       card('Período anterior comparável', el('p', localDay(prior.start) + ' a ' + localDay(prior.end)),
@@ -315,13 +344,13 @@ export async function evolution(ctx) {
         el('p', countText(productivity.career,'registro de carreira','registros de carreira') + ' · ' + countText(productivity.missed,'dia informado sem estudo','dias informados sem estudo')))] : []),
       card('Hábitos', el('p', countText(habit.concluido,'concluído','concluídos') + ' · ' + countText(habit.nao_concluido,'não realizado','não realizados')),
         el('p', habit.nao_registrado + ' sem registro · ' + countText(habit.nao_programado,'não programado','não programados'), 'muted')),
-      metric('Estudos', study, rows => rows.reduce((n, row) => n + row.minutes, 0) + ' min em ' + countText(rows.length,'sessão','sessões')),
+      ...metric('Estudos', study, rows => rows.reduce((n, row) => n + row.minutes, 0) + ' min em ' + countText(rows.length,'sessão','sessões')),
       ...(ctx.enabledModules.includes('estudos') ? [comparison('Comparação de estudos',
         report.current.minutes, report.previous.minutes, 'min'),
         ...(period === 'mes' ? [card('Estudos por semana', studySeries)] : [])] : []),
       ...(ctx.enabledModules.includes('biblioteca') ? [comparison('Comparação de leitura',
         report.current.books, report.previous.books, 'livro concluído','livros concluídos')] : []),
-      metric('Conquistas', grat, rows => countText(rows.length,'conquista registrada','conquistas registradas')),
+      ...metric('Conquistas', grat, rows => countText(rows.length,'conquista registrada','conquistas registradas')),
       ...(ctx.enabledModules.includes('conquistas') ? [comparison('Comparação de conquistas', grat.length,
         report.previous.wins, 'conquista','conquistas')] : []),
       card('Metas · posição atual', goalList),
@@ -330,22 +359,28 @@ export async function evolution(ctx) {
       ...(ctx.enabledModules.includes('projetos') ? [card('Projetos no período',
         el('p', countText(productivity.projects,'projeto concluído','projetos concluídos') + ' · ' + countText(productivity.tasks,'tarefa concluída','tarefas concluídas')),
         ...(productivity.overdue ? [el('p', countText(productivity.overdue,'tarefa em atraso','tarefas em atraso') + '. Revise prioridades e dependências antes de reagendar.')] : []))] : []),
-      ...(workouts ? [metric('Atividade Física', workouts.filter(row => within(row.date)), rows =>
+      ...(workouts ? metric('Atividade Física', workouts.filter(row => within(row.date)), rows =>
         countText(report.current.trainingDays,'dia com treino realizado','dias com treino realizado') + ' · ' +
         countText(rows.filter(row => row.status === 'previsto').length,'planejado','planejados') + ' · ' +
-        countText(rows.filter(row => row.status === 'cancelado').length,'cancelado','cancelados'))] : []),
-      metric('Hidratação', hydration.filter(row => !row.archived && within(row.date)), rows => rows.reduce((n, row) => n + row.volume, 0) + ' ml registrados'),
-      metric('Desenvolvimento pessoal', diary.filter(row => !row.archived && within(row.date)), rows => countText(rows.length,'registro','registros')),
-      metric('Autocuidado', care.filter(row => within(row.date)), rows => countText(rows.filter(row => row.status === 'realizado').length,'realizado','realizados') + ' de ' + countText(rows.length,'registro','registros')),
-      metric('Casa', home.filter(row => within(row.date)), rows => countText(rows.filter(row => row.status === 'realizado').length,'realizado','realizados') + ' de ' + countText(rows.length,'registro','registros')),
-      ...bundles.map(([name, rows]) => metric(name, rows.filter(row => within(row.date || row.due)), values => countText(values.length,'registro','registros'))),
+        countText(rows.filter(row => row.status === 'cancelado').length,'cancelado','cancelados')) : []),
+      ...metric('Hidratação', hydration.filter(row => !row.archived && within(row.date)), rows => rows.reduce((n, row) => n + row.volume, 0) + ' ml registrados'),
+      ...metric('Desenvolvimento pessoal', diary.filter(row => !row.archived && within(row.date)), rows => countText(rows.length,'registro','registros')),
+      ...metric('Autocuidado', care.filter(row => within(row.date)), rows => countText(rows.filter(row => row.status === 'realizado').length,'realizado','realizados') + ' de ' + countText(rows.length,'registro','registros')),
+      ...metric('Casa', home.filter(row => within(row.date)), rows => countText(rows.filter(row => row.status === 'realizado').length,'realizado','realizados') + ' de ' + countText(rows.length,'registro','registros')),
+      ...bundles.flatMap(([name, rows]) => metric(name, rows.filter(row => within(row.date || row.due)), values => countText(values.length,'registro','registros'))),
     );
+    if (emptyAreas.length) {
+      const empty = el('details',null,'evolution-empty-areas');
+      const names = el('ul');
+      names.append(...emptyAreas.map(name=>el('li',name)));
+      empty.append(el('summary','Áreas sem registros neste período (' + emptyAreas.length + ')'),names);
+      summaries.append(empty);
+    }
   }
   draw('semana');
   const {group} = periodSwitch([['dia','Dia'],['semana','Semana'],['mes','Mês'],['trimestre','Trimestre'],['ano','Ano']],
     'Período do balanço','semana',draw);
   const controls = card('Período do balanço',group);
   controls.classList.add('evolution-period');
-  return [controls, summaries, reviewActionsView(ctx,projects,tasks,() => selectedPeriod + ' · ' + periodStart(today,selectedPeriod)),
-    externalEventsView(ctx,rituals,[...goals,...projects])];
+  return [controls, summaries];
 }
