@@ -170,6 +170,9 @@ export function agendaRulePatch(rules, rule, changes, today, effective = today) 
   const current = rules.find(row => (row.root ?? row.id) === root && row.validFrom === validFrom);
   const { id, ...fields } = rule;
   const version = { ...fields, ...changes, root, validFrom };
+  if (version.protected && (!version.end || ordinal(version.end) - ordinal(validFrom) > 366)) {
+    throw new UserError('Mantenha uma data final de até um ano para a série reservada.');
+  }
   if (!version.name || version.name.length > 150) throw new UserError('Informe um título de até 150 caracteres.');
   const validated = agendaRule({ titulo: version.name, inicio: toInstant(version.start + 'T12:00', version.zone) },
     version.zone, version);

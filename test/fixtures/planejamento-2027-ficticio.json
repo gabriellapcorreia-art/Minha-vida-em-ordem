@@ -1,0 +1,400 @@
+{
+  "format": "mvo-planejamento",
+  "version": 1,
+  "year": 2027,
+  "key": "homologacao-ficticia",
+  "vision": "Reservar tempo para cuidar de mim, aprender e descansar.",
+  "priorities": [
+    "Estudar",
+    "Descansar",
+    "Ler",
+    "Planejar",
+    "Criar"
+  ],
+  "areas": [
+    {
+      "key": "area-0",
+      "name": "Minha rotina",
+      "summary": "Área do plano fictício."
+    },
+    {
+      "key": "area-1",
+      "name": "Desenvolvimento pessoal",
+      "summary": "Área do plano fictício."
+    },
+    {
+      "key": "area-2",
+      "name": "Família",
+      "summary": "Área do plano fictício."
+    },
+    {
+      "key": "area-3",
+      "name": "Saúde",
+      "summary": "Área do plano fictício."
+    },
+    {
+      "key": "area-4",
+      "name": "Atividade física",
+      "summary": "Área do plano fictício."
+    },
+    {
+      "key": "area-5",
+      "name": "Autocuidado",
+      "summary": "Área do plano fictício."
+    },
+    {
+      "key": "area-6",
+      "name": "Casa",
+      "summary": "Área do plano fictício."
+    },
+    {
+      "key": "area-7",
+      "name": "Finanças",
+      "summary": "Área do plano fictício."
+    },
+    {
+      "key": "area-8",
+      "name": "Estudos",
+      "summary": "Área do plano fictício."
+    },
+    {
+      "key": "area-9",
+      "name": "Carreira",
+      "summary": "Área do plano fictício."
+    },
+    {
+      "key": "area-10",
+      "name": "Biblioteca",
+      "summary": "Área do plano fictício."
+    },
+    {
+      "key": "area-11",
+      "name": "Espiritualidade",
+      "summary": "Área do plano fictício."
+    },
+    {
+      "key": "area-12",
+      "name": "Lazer e viagens",
+      "summary": "Área do plano fictício."
+    }
+  ],
+  "routineDefaults": {
+    "util": "habitual",
+    "fim": "minima",
+    "feriado": "completa"
+  },
+  "holidays": [
+    "2027-01-01"
+  ],
+  "review": [
+    "semanal",
+    "mensal",
+    "trimestral",
+    "anual"
+  ],
+  "metrics": [
+    "Etapas concluídas por trimestre"
+  ],
+  "january": [
+    "Iniciar a rotina mínima",
+    "Rever o orçamento do mês",
+    "Reservar tempo para o curso"
+  ],
+  "rules": [
+    "Aguardar a confirmação da prova antes do prazo do projeto"
+  ],
+  "routines": {
+    "minima": "Tarefas essenciais",
+    "habitual": "Dia a dia",
+    "completa": "Acompanhamento ampliado"
+  },
+  "records": [
+    {
+      "key": "habito",
+      "type": "habito",
+      "name": "Revisar catálogo fictício",
+      "area": "area-0",
+      "frequency": "quinzenal",
+      "versions": [
+        "habitual",
+        "completa"
+      ]
+    },
+    {
+      "key": "habito-cond",
+      "type": "habito",
+      "name": "Hábito fictício após a prova",
+      "area": "area-1",
+      "frequency": "condicional",
+      "event": "prova",
+      "habitFrequency": "trimestral"
+    },
+    {
+      "key": "habito-0",
+      "type": "habito",
+      "name": "Hábito fictício anual 0",
+      "frequency": "diaria",
+      "area": "area-2",
+      "versions": [
+        "minima",
+        "habitual",
+        "completa"
+      ]
+    },
+    {
+      "key": "habito-1",
+      "type": "habito",
+      "name": "Hábito fictício anual 1",
+      "frequency": "semanal",
+      "area": "area-3",
+      "versions": [
+        "habitual",
+        "completa"
+      ]
+    },
+    {
+      "key": "habito-2",
+      "type": "habito",
+      "name": "Hábito fictício anual 2",
+      "frequency": "mensal",
+      "area": "area-4",
+      "versions": [
+        "completa"
+      ]
+    },
+    {
+      "key": "habito-3",
+      "type": "habito",
+      "name": "Hábito fictício anual 3",
+      "frequency": "trimestral",
+      "area": "area-5",
+      "versions": [
+        "minima",
+        "habitual",
+        "completa"
+      ]
+    },
+    {
+      "key": "habito-4",
+      "type": "habito",
+      "name": "Hábito fictício anual 4",
+      "frequency": "anual",
+      "area": "area-6",
+      "versions": [
+        "habitual",
+        "completa"
+      ]
+    },
+    {
+      "key": "habito-5",
+      "type": "habito",
+      "name": "Hábito fictício anual 5",
+      "frequency": "personalizada",
+      "area": "area-7",
+      "versions": [
+        "completa"
+      ],
+      "interval": 10
+    },
+    {
+      "key": "habito-6",
+      "type": "habito",
+      "name": "Hábito fictício anual 6",
+      "frequency": "diaria",
+      "area": "area-8",
+      "versions": [
+        "minima",
+        "habitual",
+        "completa"
+      ]
+    },
+    {
+      "key": "habito-7",
+      "type": "habito",
+      "name": "Hábito fictício anual 7",
+      "frequency": "diaria",
+      "area": "area-9",
+      "versions": [
+        "habitual",
+        "completa"
+      ]
+    },
+    {
+      "key": "habito-8",
+      "type": "habito",
+      "name": "Hábito fictício anual 8",
+      "frequency": "semanal",
+      "area": "area-10",
+      "versions": [
+        "completa"
+      ]
+    },
+    {
+      "key": "habito-9",
+      "type": "habito",
+      "name": "Hábito fictício anual 9",
+      "frequency": "quinzenal",
+      "area": "area-11",
+      "versions": [
+        "minima",
+        "habitual",
+        "completa"
+      ]
+    },
+    {
+      "key": "habito-10",
+      "type": "habito",
+      "name": "Hábito fictício anual 10",
+      "frequency": "mensal",
+      "area": "area-12",
+      "versions": [
+        "habitual",
+        "completa"
+      ]
+    },
+    {
+      "key": "habito-11",
+      "type": "habito",
+      "name": "Hábito fictício anual 11",
+      "frequency": "diaria",
+      "area": "area-0",
+      "versions": [
+        "completa"
+      ]
+    },
+    {
+      "key": "habito-12",
+      "type": "habito",
+      "name": "Hábito fictício anual 12",
+      "frequency": "semanal",
+      "area": "area-1",
+      "versions": [
+        "minima",
+        "habitual",
+        "completa"
+      ]
+    },
+    {
+      "key": "bloco-0",
+      "type": "agenda",
+      "name": "Bloco diário fictício 1",
+      "frequency": "diaria",
+      "date": "2027-01-01",
+      "time": "06:00",
+      "minutes": 20,
+      "area": "area-0"
+    },
+    {
+      "key": "bloco-1",
+      "type": "agenda",
+      "name": "Bloco diário fictício 2",
+      "frequency": "diaria",
+      "date": "2027-01-01",
+      "time": "07:00",
+      "minutes": 20,
+      "area": "area-0"
+    },
+    {
+      "key": "bloco-2",
+      "type": "agenda",
+      "name": "Bloco diário fictício 3",
+      "frequency": "diaria",
+      "date": "2027-01-01",
+      "time": "08:00",
+      "minutes": 20,
+      "area": "area-0"
+    },
+    {
+      "key": "prova",
+      "type": "acontecimento",
+      "name": "Prova fictícia anual",
+      "condition": "Comparecer",
+      "date": "2027-03-01",
+      "area": "area-8"
+    },
+    {
+      "key": "agenda",
+      "type": "agenda",
+      "name": "Revisão de importação fictícia",
+      "date": "2027-01-08",
+      "time": "16:00",
+      "minutes": 30
+    },
+    {
+      "key": "serie",
+      "type": "agenda",
+      "name": "Série semanal fictícia do ano",
+      "frequency": "semanal",
+      "date": "2027-01-10",
+      "time": "09:00",
+      "minutes": 40
+    },
+    {
+      "key": "serie2",
+      "type": "agenda",
+      "name": "Revisão financeira mensal fictícia",
+      "frequency": "mensal",
+      "date": "2027-01-15",
+      "time": "18:00",
+      "minutes": 30,
+      "area": "area-7"
+    },
+    {
+      "key": "projeto",
+      "type": "projeto",
+      "name": "Organização fictícia do ano",
+      "event": "prova",
+      "offset": 2,
+      "area": "area-3"
+    },
+    {
+      "key": "meta",
+      "type": "meta",
+      "name": "Meta do plano fictício",
+      "project": "projeto",
+      "mode": "projetos"
+    },
+    {
+      "key": "avaliacao",
+      "type": "avaliacao",
+      "name": "Avaliação fictícia do trimestre",
+      "date": "2027-03-01",
+      "frequency": "trimestral",
+      "goal": "meta",
+      "project": "projeto",
+      "indicator": "Etapas concluídas"
+    },
+    {
+      "key": "prioridade",
+      "type": "prioridade",
+      "name": "Prioridade da semana",
+      "date": "2027-02-14",
+      "task": "tarefa"
+    },
+    {
+      "key": "tarefa",
+      "type": "tarefa",
+      "name": "Primeiro passo fictício do ano",
+      "project": "projeto"
+    },
+    {
+      "key": "tarefa2",
+      "type": "tarefa",
+      "name": "Segunda etapa fictícia",
+      "project": "projeto",
+      "dependencies": [
+        "tarefa"
+      ],
+      "area": "area-8"
+    },
+    {
+      "key": "orcamento",
+      "type": "orçamento",
+      "name": "Orçamento fictício de janeiro",
+      "category": "Formação",
+      "month": "2027-01",
+      "amount": 250,
+      "area": "area-7"
+    }
+  ]
+}

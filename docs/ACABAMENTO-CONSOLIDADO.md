@@ -148,4 +148,8 @@ O pacote anual passa por segmentos do lado do servidor em uma única transação
 
 Próxima retomada. Validar a concorrência entre confirmação de propostas e séries ainda não materializadas em `src/planner/agenda-rules.js`; revisar a associação de resultados às avaliações planejadas; finalizar a fila visual nos demais módulos antes de consolidar o PDF. A homologação particular e física permanece condicionada à autorização.
 
-A validação funcional de `69b670d` passou pelos 298 testes e pela integração completa no GitHub Actions. O ensaio autenticado exercitou o plano anual segmentado, uma confirmação em disputa com inclusão direta, reversão e isolamento. As revisões seguintes são de apresentação e de preservação da condição na edição de hábitos. [Execução de integração](https://github.com/gabriellapcorreia-art/Minha-vida-em-ordem/actions/runs/50210096597)
+## Retomada após 5f96c83
+
+A projeção de recorrências migrou para a validação de gravações no Postgres. Séries reservadas do plano anual persistem como regras, sem o lote de ocorrências materializadas para todo o ano. O arquivo fictício completo fica em `test/fixtures/planejamento-2027-ficticio.json`. Resultados de avaliações entram vinculados ao período e aparecem em Evolução e nas consultas locais da Aurora.
+
+Próxima retomada. Percorrer os módulos fora do recorte visual desta rodada e as diferenças do Safari e VoiceOver. Testar o arquivo fictício na homologação privada depois da autorização. Fechar a fila visual antes de gerar o PDF consolidado.

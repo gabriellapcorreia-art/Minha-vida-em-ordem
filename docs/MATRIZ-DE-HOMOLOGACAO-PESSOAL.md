@@ -64,3 +64,10 @@ Após 55ef122, a rotina por texto, a celebração vinculada e os prazos relativo
 | Aprovação da proprietária | Avaliação visual das capturas, escolha e autorização do ambiente privado, liberação de dados reais somente após homologação. |
 | iPhone físico | Instalação, VoiceOver, ditado, interrupção de rede, persistência, Arquivos e avisos com tela bloqueada. |
 | Aurora | Assistente local por regras e comandos previstos; modelo generativo, ferramentas externas e avaliação de qualidade dessa integração permanecem fora do piloto atual. |
+
+| Atualização desta rodada | Estado |
+|---|---|
+| Proteção de séries | Projeção no Postgres com vigência, fuso, exceções e cancelamentos. Horários comuns continuam com a política anterior de sobreposição quando nenhuma das partes é uma reserva. |
+| Planejamento anual | Arquivo fictício versionado com recorrências armazenadas em regras, uma única importação e reversão que preserva ocorrências alteradas. |
+| Resultados de avaliações | Registro por data prevista, vínculo a meta ou projeto, histórico de períodos e consulta local pela Aurora. |
+| Visual | Evolução e prévia de importação refinadas. Revisão visual de todas as áreas e PDF consolidado continuam na fila. |

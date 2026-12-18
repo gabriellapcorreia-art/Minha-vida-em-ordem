@@ -17,6 +17,7 @@ function naturalKey(kind, row) {
     if (row.kind === 'planejamento-importado') return row.kind + ':' + row.year + ':' + row.packageKey;
     if (row.kind === 'acontecimento-externo') return row.kind + ':' + row.eventKey;
     if (row.kind === 'revisao-projeto') return 'revisao-projeto:' + row.project + ':' + row.period + ':' + row.periodStart;
+    if (row.kind === 'avaliacao-resultado') return row.kind + ':' + row.evaluation + ':' + row.reviewDate;
     if (row.kind === 'autoavaliacao') return 'autoavaliacao:' + row.effective + ':' + row.dimensionKey;
     return row.date;
   }

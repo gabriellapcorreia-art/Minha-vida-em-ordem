@@ -59,6 +59,7 @@ async function database(t) {
   await db.exec(await readFile(new URL('../supabase/migrations/20261214194000_acervo_backup.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261214195000_reserva_acervo_backup.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261218022500_planejamento_anual.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261218050500_agenda_projecao.sql', import.meta.url), 'utf8'));
   await db.query('insert into auth.users(id) values ($1), ($2)', [a, b]);
   // Concede SELECT para verificar a política em si, independentemente da configuração de grants do gateway.
   await db.exec('grant select on public.test_notes to anon');
@@ -356,4 +357,27 @@ test('plano segmentado reverte todos os segmentos diante de conflito e repete a 
   await assert.rejects(asUser(db,a,"insert into agenda(titulo,inicio) values ('Conflito direto','2027-03-05T11:00Z')"),{code:'23P01'});
   await assert.rejects(asUser(db,a,"update agenda set status='agendado' where id=$1",[existing[0].id]),{code:'23P01'});
   await asUser(db,b,"insert into agenda(titulo,inicio) values ('Outro titular','2027-03-05T11:00Z')");
+});
+
+test('protege série não materializada e respeita cancelamento ou mudança individual',async t=>{
+  const db = await database(t);
+  const id = crypto.randomUUID();
+  const rule = {id,name:'Série fictícia',start:'2027-01-04',validFrom:'2027-01-04',end:'2027-12-31',
+    time:'09:00',zone:'America/Sao_Paulo',frequency:'semanal',interval:2,count:16,weekdays:[1,3],duration:3600000,protected:true};
+  const save = (revision,rules)=>asUser(db,a,'select mvo_commit_workspace($1,$2,$3,$4)',[a,revision,crypto.randomUUID(),JSON.stringify({agendaRules:rules})]);
+  const add = (owner,day)=>asUser(db,owner,"insert into agenda(titulo,inicio) values ('Teste direto',$1) returning id",[day]);
+  await save(0,[rule]);
+  await assert.rejects(add(a,'2027-01-20 12:30Z'),{code:'23P01'});
+  await add(b,'2027-01-20 12:30Z');
+  // Uma ocorrência normal continua bloqueada fora das 30 datas projetadas no cliente.
+  await assert.rejects(add(a,'2027-02-17 12:30Z'),{code:'23P01'});
+  await add(a,'2027-02-10 12:30Z');
+  // O cancelamento individual impede a projeção daquele dia.
+  await asUser(db,a,"insert into agenda(titulo,inicio,status,serie_id,serie_ocorrencia,serie_excecao) values ('Cancelado','2027-01-20 12:00Z','cancelado',$1,'2027-01-20',true)",[id]);
+  await add(a,'2027-01-20 12:30Z');
+  const version = {...rule,id:crypto.randomUUID(),root:id,validFrom:'2027-02-01',time:'15:00'};
+  await save(1,[rule,version]);
+  await add(a,'2027-02-17 12:45Z');
+  await assert.rejects(add(a,'2027-02-17 18:15Z'),{code:'23P01'});
+  await assert.rejects(save(2,[rule,version,{...rule,id:crypto.randomUUID(),name:'Outra série'}]),{code:'23P01'});
 });

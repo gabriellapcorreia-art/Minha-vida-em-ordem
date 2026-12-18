@@ -1,3 +1,4 @@
+import { evaluationAnswer, evaluationQuery } from './evaluation-results.js';
 import { externalCommand, externalKind, prepareExternal } from './external-events.js';
 import { conditionalDeadline } from './deadline-options.js';
 import { routineCommand, prepareRoutine } from './routine-commands.js';
@@ -33,6 +34,8 @@ const frequencies = { diariamente: 'diaria', semanalmente: 'semanal', mensalment
 export function parseOperation(text) {
   text = normalizeSpokenMoney(text);
   if (/^quais projetos (?:estao )?aguardando (?:condicoes|condicao)[?!.]?$/.test(normalize(text))) return {type:'waiting-projects'};
+  const evaluation = evaluationQuery(text);
+  if (evaluation) return evaluation;
   const external = externalCommand(text);
   if (external) return external;
   const selection = routineCommand(text);
@@ -126,6 +129,10 @@ export async function prepareBatch(ctx, input) {
   const plan = { id: uuid(), requiresConfirmation: false, steps: [], changes: [], legacy: [] };
   for (const action of specs) {
     switch (action.type) {
+      case 'evaluation-query':
+        if (!ctx.enabledModules.includes('evolucao')) throw new UserError('Ative Evolução para consultar avaliações.');
+        (plan.reads ??= []).push(evaluationAnswer(await ctx.planner.list('rituais'),action.name,ctx.today));
+        break;
       case 'external-event':
         await prepareExternal(ctx,action,plan);
         break;

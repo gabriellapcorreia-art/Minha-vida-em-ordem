@@ -1,4 +1,4 @@
-import { ruleDates } from './agenda-rules.js';
+import { evaluationsView } from './evaluation-results-view.js';
 import { externalEventsView } from './external-events-view.js';
 import { reviewActionsView } from './review-actions-view.js';
 import { conditionalDeadline } from './deadline-options.js';
@@ -149,21 +149,8 @@ export async function evolution(ctx) {
   const externalEvents = externalEventsView(ctx,rituals,[...goals,...projects]);
   const planning = el('div',null,'evolution-planning');
   planning.append(reviewActions,externalEvents);
-  const evaluations = rituals.filter(row=>row.kind === 'avaliacao-planejada').flatMap(row=>{
-    const limit = new Date(Date.parse(today) + 45 * 86400000).toISOString().slice(0,10);
-    const frequency = {trimestral:'mensal',unica:'diaria'}[row.frequency] ?? row.frequency;
-    const dates = ruleDates({start:row.date,end:row.importYear + '-12-31',frequency,interval:row.frequency === 'trimestral' ? 3 : 1,
-      count:row.frequency === 'unica' ? 1 : null},today,limit);
-    return dates.map(date=>({...row,date}));
-  }).sort((left,right)=>left.date.localeCompare(right.date));
-  if (evaluations.length) {
-    const pending = list(evaluations.slice(0,5),'',row=>{
-      const node = entry(row.name);
-      node.append(el('p',[localDay(row.date),goals.find(goal=>goal.id === row.goal)?.name,row.indicator].filter(Boolean).join(' · ')));
-      return node;
-    },'entries life-compact-timeline');
-    planning.append(card('Avaliações previstas',pending));
-  }
+  const evaluationCard = evaluationsView(ctx,rituals,goals,projects);
+  if (evaluationCard) planning.append(evaluationCard);
   function draw(period) {
     selectedPeriod = period;
     const start = periodStart(today, period);

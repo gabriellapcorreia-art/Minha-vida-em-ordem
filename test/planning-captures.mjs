@@ -189,7 +189,7 @@ try {
   };
   await importPanel.locator('input[type=file]').setInputFiles({name:'planejamento-ficticio.json',mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify(fictitious))});
-  await button('Validar e visualizar',importPanel).click();
+  await button('Conferir planejamento',importPanel).click();
   await importPanel.getByRole('heading',{name:'Prévia de 2027',exact:true}).waitFor();
   await importPanel.getByText('Conferir registros do pacote',{exact:true}).click();
   await capture('06-planejamento-previa',importPanel);

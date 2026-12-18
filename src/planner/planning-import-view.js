@@ -13,8 +13,8 @@ export async function planningImportView(ctx) {
   const output = el('div',null,'planning-import-preview');
   output.setAttribute('aria-live','polite');
   const packages = (await ctx.planner.list('rituais')).filter(row=>row.kind === 'planejamento-importado');
-  const formNode = form('<label>Arquivo de planejamento (JSON)<input name="file" type="file" required accept=".json,application/json"></label>',
-    'Validar e visualizar',async data => {
+  const formNode = form('<label>Arquivo do seu planejamento<input name="file" type="file" required accept=".json,application/json"><small>Formato aceito: JSON</small></label>',
+    'Conferir planejamento',async data => {
       output.replaceChildren();
       if (data.file.size > 256 * 1024) throw new UserError('Escolha um JSON de até 256 KB.');
       const plan = await preparePlanningImport(ctx,await data.file.text());
@@ -40,7 +40,7 @@ export async function planningImportView(ctx) {
       output.append(el('h3','Prévia de ' + plan.year),el('p',plan.vision),
         el('p',[
           countText(plan.areas.length,'área','áreas'),countText(plan.preview.length,'item','itens'),
-          plan.legacy.length ? countText(plan.legacy.length,'gravação','gravações') + ' na Agenda e nos Hábitos' : '',
+          plan.projectedOccurrences ? countText(plan.projectedOccurrences,'horário previsto','horários previstos') : '',
         ].filter(Boolean).join(' · ')),breakdown,button);
     });
   const saved = packages.map(row => {

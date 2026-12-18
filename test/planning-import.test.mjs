@@ -131,3 +131,16 @@ test('cadências mensal, trimestral e anual conservam o dia de referência e aju
   const pending = {programacao:[{...schedule('trimestral').programacao[0],waitingEvent:'a',startsLater:true}]};
   assert.equal(habitScheduled(pending,'2028-04-30',zone),false);
 });
+
+test('resultado de avaliação usa a data da série, conserva a origem e a Aurora distingue falta de registro',async()=>{
+  const {evaluationResultPatch,evaluationAnswer,evaluationQuery} = await import('../src/planner/evaluation-results.js');
+  const row = {kind:'avaliacao-planejada',id:'a',name:'Avaliação trimestral',date:'2027-01-31',frequency:'trimestral',importYear:2027,goal:'meta',project:'projeto',indicator:'Sessões'};
+  assert.match(evaluationAnswer([row],null,'2027-01-31'),/sem resultado/);
+  assert.throws(()=>evaluationResultPatch(row,[],'2027-02-01',{state:'registrada',result:'2'},'2027-03-01'),/prevista/);
+  const patch = evaluationResultPatch(row,[],'2027-01-31',{state:'registrada',baseline:'2 sessões',result:'4 sessões',nextStep:'Manter a rotina'},'2027-02-01');
+  assert.equal(patch.fields.goal,'meta');
+  assert.equal(patch.fields.project,'projeto');
+  assert.equal(evaluationQuery('Consultar avaliações: trimestral').name,'trimestral');
+  assert.match(evaluationAnswer([row,patch.fields],'trimestral','2027-02-01'),/4 sessões/);
+  assert.match(evaluationAnswer([row,{...patch.fields,state:'dispensada',result:''}],null,'2027-02-01'),/Dispensada/);
+});

@@ -1,3 +1,4 @@
+import { evaluationResultPatch } from '../../src/planner/evaluation-results.js';
 import { habitScheduled } from '../../src/planner/habit-schedule.js';
 import { prepareReviewActions } from '../../src/planner/review-actions.js';
 import { applyPlanningImport, preparePlanningImport } from '../../src/planner/planning-import.js';
@@ -423,28 +424,13 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   await verifyDailyWeek(pB, pB2, coreB, today, async () => { unlock(await another.auth.refreshSession()); });
   console.log('Semana fictícia passou em duas sessões com reconexão, correções e balanço diário.');
   const fixtureContext = {planner:p1,store:core,userId:owner,enabledModules:['agenda','habitos'],zone:'America/Sao_Paulo'};
-  const packagePlan = await preparePlanningImport(fixtureContext,JSON.stringify({
-    format:'mvo-planejamento',version:1,year:2028,key:'homologacao-ficticia',vision:'Um passo por vez.',
-    priorities:['Estudar','Descansar','Ler','Planejar','Criar'],
-    areas:Array.from({length:13},(_,i)=>({key:'area-' + i,name:'Área fictícia ' + i})),
-    routineDefaults:{util:'habitual',fim:'minima'},holidays:['2028-01-01'],review:['semanal','mensal','trimestral','anual'],
-    records:[
-      {key:'habito',type:'habito',name:'Revisar catálogo fictício',area:'area-0',frequency:'quinzenal',versions:['habitual','completa']},
-      {key:'habito-cond',type:'habito',name:'Hábito fictício após a prova',area:'area-1',frequency:'condicional',event:'prova',habitFrequency:'trimestral'},
-      ...['diaria','semanal','mensal','trimestral','anual','personalizada'].map((frequency,i)=>({key:'habito-' + i,type:'habito',name:'Hábito fictício anual ' + i,frequency,...frequency === 'personalizada' && {interval:10}})),
-      {key:'prova',type:'acontecimento',name:'Prova fictícia anual',condition:'Comparecer',date:'2028-03-01',area:'area-2'},
-      {key:'agenda',type:'agenda',name:'Revisão de importação fictícia',date:'2028-01-08',time:'16:00',minutes:30},
-      {key:'serie',type:'agenda',name:'Série semanal fictícia do ano',frequency:'semanal',date:'2028-01-10',time:'09:00',minutes:40},
-      {key:'projeto',type:'projeto',name:'Organização fictícia do ano',event:'prova',offset:2,area:'area-3'},
-      {key:'meta',type:'meta',name:'Meta do plano fictício',project:'projeto',mode:'projetos'},
-      {key:'avaliacao',type:'avaliacao',name:'Avaliação fictícia do trimestre',date:'2028-03-01',frequency:'trimestral',goal:'meta',indicator:'Etapas concluídas'},
-      {key:'prioridade',type:'prioridade',name:'Prioridade da semana',date:'2028-02-14',task:'tarefa'},
-      {key:'tarefa',type:'tarefa',name:'Primeiro passo fictício do ano',project:'projeto'},
-    ],
-  }));
+  const example = await readFile(new URL('../fixtures/planejamento-2027-ficticio.json',import.meta.url),'utf8');
+  const packagePlan = await preparePlanningImport(fixtureContext,example.replaceAll('2027','2028'));
   await assert.rejects(applyPlanningImport({...fixtureContext,userId:ownerB,planner:pB},packagePlan,true),/conta/);
   assert.equal(packagePlan.areas.length,13);
-  assert.ok(packagePlan.legacy.length > 50);
+  assert.ok(packagePlan.projectedOccurrences > 1000);
+  assert.equal(packagePlan.legacy.filter(row=>row.table === 'habitos').length,15);
+  assert.equal(packagePlan.legacy.filter(row=>row.table === 'agenda').length,1);
   await applyPlanningImport(fixtureContext,packagePlan,true);
   assert.equal((await applyPlanningImport({...fixtureContext,planner:p2,store:otherStore},packagePlan,true)).duplicate,true);
   const projectImport = (await p2.list('projects')).find(row=>row.importPackage === 'homologacao-ficticia');
@@ -457,7 +443,20 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   assert.equal(habitScheduled(waiting,'2028-03-01',fixtureContext.zone),false);
   assert.equal((await p2.list('agendaRules')).filter(row=>row.name === 'Série semanal fictícia do ano').length,1);
   assert.ok((await p2.list('rituais')).some(row=>row.kind === 'avaliacao-planejada' && row.goal));
+  assert.ok(!(await core.list('agenda')).some(row=>row.titulo === 'Série semanal fictícia do ano'));
+  await assert.rejects(otherStore.add('agenda',{titulo:'Conflito futuro de teste',inicio:'2028-07-10T12:10:00Z',fim:'2028-07-10T12:20:00Z'}),/horário/i);
+
   const confirmedContext = {...fixtureContext,today:'2028-03-01',enabledModules:['agenda','habitos','evolucao']};
+  const evaluation = (await p1.list('rituais')).find(row=>row.kind === 'avaliacao-planejada' && row.goal);
+  const evaluationPatch = evaluationResultPatch(evaluation,[],'2028-03-01',{state:'registrada',baseline:'1 sessão',result:'3 sessões'},'2028-03-01');
+  const evaluationOp = crypto.randomUUID();
+  await p1.commitAurora(evaluationOp,[evaluationPatch]);
+  const consultation = await prepareBatch({...confirmedContext,planner:p2},'Consultar avaliações: trimestre');
+  assert.match(consultation.reads.join(' '),/3 sessões/);
+  await p2.undoAurora(evaluationOp);
+  await materializeAgenda({...confirmedContext,today:'2028-07-10'},{from:'2028-07-10',through:'2028-07-10'});
+  const materialized = (await otherStore.list('agenda')).find(row=>row.titulo === 'Série semanal fictícia do ano');
+  assert.ok(materialized);
   const activation = await prepareBatch(confirmedContext,'Confirmar acontecimento: Prova fictícia anual | hoje');
   await executeBatch(p1,activation,true);
   const released = (await otherStore.list('habitos')).find(row=>row.id === waiting.id);
@@ -468,6 +467,7 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   assert.equal((await core.list('agenda')).find(row=>row.id === importedEvent.id)?.arquivado,true);
   assert.equal((await core.list('habitos')).find(row=>row.id === importedHabit.id)?.ativo,false);
   assert.equal((await p1.list('agendaRules')).filter(row=>row.name === 'Série semanal fictícia do ano').length,0);
+  assert.equal((await core.list('agenda')).find(row=>row.id === materialized.id)?.arquivado,true);
   console.log('Plano anual segmentado preservou vínculos, bloqueou repetição e reverteu compromissos, hábitos e séries na conta titular.');
 
   const raceCtx = {...fixtureContext,today:'2028-01-08'};

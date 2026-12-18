@@ -102,15 +102,15 @@ export async function preparePlanningImport(ctx, raw) {
   const series = [];
   const startDay = year + '-01-01';
   const endDay = year + '-12-31';
-  const agendaChanges = () => legacy.filter(step=>step.table === 'agenda').map(step=>step.fields);
-  const reserve = (fields,id,committed) => {
-    if ([...committed,...agendaChanges()].some(item=>!item.arquivado && item.status !== 'cancelado' &&
+  const stagedSlots = [];
+  const reserve = (fields,id,committed,projected = false) => {
+    if ([...committed,...stagedSlots].some(item=>!item.arquivado && item.status !== 'cancelado' &&
         Date.parse(item.inicio) < Date.parse(fields.fim) &&
         (item.fim ? Date.parse(item.fim) > Date.parse(fields.inicio) : Date.parse(item.inicio) >= Date.parse(fields.inicio)))) {
       fail('Há um conflito de horário com o compromisso ' + fields.titulo + '.');
     }
-    if (legacy.length >= maxLegacy) fail('O pacote excede 800 compromissos e hábitos. Reduza o período das séries.');
-    legacy.push({table:'agenda',id,before:null,fields:{...fields,status:'agendado',revisao_origem:0}});
+    stagedSlots.push(fields);
+    if (!projected) legacy.push({table:'agenda',id,before:null,fields:{...fields,status:'agendado',revisao_origem:0}});
   };
   for (const {row,id} of ids.values()) {
     const name = string(row.name);
@@ -161,7 +161,7 @@ export async function preparePlanningImport(ctx, raw) {
       if (!['semanal','mensal','trimestral','anual','unica'].includes(row.frequency ?? 'unica')) fail('Confira a frequência da avaliação.');
       Object.assign(fields,{kind:'avaliacao-planejada',date:yearDay(row.date,year),
         frequency:row.frequency ?? 'unica',goal:row.goal ? ref(row.goal,'meta') : '',
-        indicator:string(row.indicator ?? '',500,true),description});
+        project,indicator:string(row.indicator ?? '',500,true),description});
     } else if (row.type === 'prioridade') {
       const date = yearDay(row.date,year);
       const task = ref(row.task,'tarefa');
@@ -198,7 +198,7 @@ export async function preparePlanningImport(ctx, raw) {
       } else {
         const frequency = {quinzenal:'semanal',trimestral:'mensal',personalizada:'diaria'}[row.frequency] ?? row.frequency;
         const interval = (row.interval ?? 1) * ({quinzenal:2,trimestral:3}[row.frequency] ?? 1);
-        const rule = {id,...agendaRule(event,ctx.zone,{frequency,interval,count:row.count,
+        const rule = {id,protected:true,...agendaRule(event,ctx.zone,{frequency,interval,count:row.count,
           weekdays:array(row.weekdays ?? [],7),end:row.end ? yearDay(row.end,year) : endDay})};
         series.push(rule);
         changes.push({kind:'agendaRules',id,before:null,fields:rule});
@@ -212,7 +212,7 @@ export async function preparePlanningImport(ctx, raw) {
       const from = year + '-' + String(month).padStart(2,'0') + '-01';
       const through = new Date(Date.UTC(year,month,0)).toISOString().slice(0,10);
       const committed = await projectedAgenda(agendaRules,agenda,from,through);
-      for (const occurrence of await agendaWindowActions(series,[],from,through)) reserve(occurrence.fields,occurrence.id,committed);
+      for (const occurrence of await agendaWindowActions(series,[],from,through)) reserve(occurrence.fields,occurrence.id,committed,true);
     }
   }
   for (const [date,priorityTasks] of priorityDays) {
@@ -226,6 +226,7 @@ export async function preparePlanningImport(ctx, raw) {
   }
   const tasks = changes.filter(item=>item.kind === 'tasks').map(item=>item.fields);
   for (const row of tasks) taskDependency(row,tasks);
+  if (series.length && (!ctx.planner.canCommitMixed || !ctx.enabledModules.includes('agenda'))) fail('Ative a Agenda na versão autenticada para importar séries.');
   if (legacy.length > maxLegacy || legacy.length && (!ctx.planner.canCommitMixed ||
       legacy.some(step=>!ctx.enabledModules.includes(step.table)))) {
     fail('Agenda e hábitos exigem ambiente autenticado, módulos ativos e até 800 registros combinados por pacote.');
@@ -242,7 +243,7 @@ export async function preparePlanningImport(ctx, raw) {
     areaNotes:areas.map(parts=>parts.join(' · ')),january:noteList('january'),rules:noteList('rules'),metrics:noteList('metrics'),
     review,routineNotes}});
   return {id:operation,owner:ctx.userId,year,vision,priorities,areas,preview,changes,legacy,
-    agenda,habits,checks:known.map(([kind,rows])=>({kind,filter:{},rows}))};
+    agenda,habits,projectedOccurrences:stagedSlots.length,checks:known.map(([kind,rows])=>({kind,filter:{},rows}))};
 }
 
 export async function applyPlanningImport(ctx, plan, confirmed) {
