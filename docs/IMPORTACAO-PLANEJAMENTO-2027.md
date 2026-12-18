@@ -43,3 +43,33 @@ A Agenda aceita `frequency` diária, semanal, quinzenal, mensal, trimestral, anu
 Use `routineDefaults` para definir a versão de dias úteis (`util`), fins de semana (`fim`) e feriados (`feriado`). Cadastre as datas em `holidays` e associe cada hábito às suas `versions`. Um pacote não substitui uma rotina já configurada. Para uma prioridade do dia, use um item do tipo `prioridade` com `date` e chave `task`, respeitando o limite de três e preservando prioridades existentes. Para uma avaliação planejada, use `avaliacao` com `date`, `frequency`, `indicator` e, se pertinente, `goal`. A Evolução exibe datas previstas e registra resultados informados pela cliente, associados à meta ou ao projeto pelas chaves opcionais `goal` e `project`. Nenhuma nota nem progresso é criada automaticamente. A Aurora consulta com “minhas avaliações” ou “consultar avaliações do planejamento: trimestre”.
 
 Visão, prioridades centrais, janeiro e regras permanecem consultáveis no Perfil. Metas, tarefas, orçamentos e avaliações vinculadas aparecem nas áreas correspondentes. Acontecimentos condicionam metas, projetos e hábitos. Acionar automaticamente um convite ou compromisso a partir de uma condição e importar a movimentação financeira detalhada permanecem fora deste formato.
+
+## Contrato de conversão do planejamento aprovado
+
+O pacote é identificado pela combinação de conta autenticada, `year` e `key`. Preserve as chaves ao corrigir o arquivo antes de importá-lo. O arquivo de teste é o [Planejamento 2027 fictício completo](../test/fixtures/planejamento-2027-ficticio.json).
+
+| Dados do planejamento | Campo ou tipo operacional |
+|---|---|
+| Visão de vida e até cinco prioridades centrais | `vision` e `priorities`. Permanecem no Perfil e podem ser consultadas pela Aurora. |
+| Treze áreas e plano de janeiro | `areas` com `key`, `name` e `summary`. `january` com as ações de início do ano. Itens operacionais de janeiro usam datas em `records`. |
+| Sonhos e metas | Tipo `meta`, opção `dream`, `period`, `target` e `unit`. Para progresso por projeto, use `mode: "projetos"` e `project`. Para progresso por conclusão de hábitos, use `mode: "habitos"` e as chaves em `habits`. |
+| Projetos e tarefas | Tipo `projeto`, com orçamento previsto opcional em `amount`. Tipo `tarefa`, com a chave `project` e as dependências em `dependencies`. |
+| Calendário Mestre | Tipo `agenda`, com `date`, `time` e `minutes`. Uma ocorrência avulsa pode usar `task` para compartilhar o identificador com a tarefa. Séries usam as regras documentadas acima. |
+| Finanças | Tipo `orçamento`, com categoria, valor e competência em `category`, `amount` e `month`. Valores previstos do projeto ficam no projeto. Extratos e movimentos efetivos usam a área Finanças. |
+| Condições de início e prazo | Tipo `acontecimento`, com `condition`, previsão e alternativa. Um prazo relativo aponta para `event` e `offset`. |
+| Atividades recorrentes e rotinas | Tipo `habito`, com frequência, data inicial e versões da rotina. Padrões e feriados ficam em `routineDefaults` e `holidays`. |
+| Autoavaliações e evolução | Tipo `avaliacao`, com data inicial, cadência e indicador de referência. Pode apontar para uma meta ou projeto. O resultado real entra em Evolução. |
+| Regras, cadências e evidências | `rules`, `review` e `metrics` descrevem o acompanhamento. Registre autoestima, autoconfiança, disciplina e constância por indicadores definidos pela proprietária. As conquistas entram no Pote a partir de realizações registradas. |
+
+Para converter o arquivo definitivo, a proprietária deverá disponibilizar a visão aprovada, as prioridades, os títulos e resumos das 13 áreas, as datas, frequências e condições, o orçamento por competência, o roteiro de janeiro e os indicadores de avaliação. Também são necessárias as relações desejadas entre metas, projetos, tarefas e hábitos. Use o fuso definido na conta. Registros históricos, conquistas, reflexões e resultados pessoais precisam ser distinguidos de projeções antes da conversão. Este procedimento usa dados fictícios até que a importação real seja autorizada.
+
+### Comandos locais da Aurora
+
+- “Resuma meu planejamento de 2027”
+- “Quais são minhas prioridades de hoje?”
+- “Priorize Preparar o curso hoje”
+- “Mova Preparar o curso de hoje para amanhã”
+- “Retire Preparar o curso das prioridades de amanhã”
+- “Consultar avaliações do planejamento: trimestre”
+
+A Aurora usa o título exato para ligar uma prioridade a uma tarefa existente. Mover ou retirar uma prioridade exige confirmação. Isso altera a lista de prioridades do dia e preserva o prazo, o compromisso de Agenda e o histórico da tarefa.

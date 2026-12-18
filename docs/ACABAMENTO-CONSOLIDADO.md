@@ -155,3 +155,9 @@ A projeção de recorrências migrou para a validação de gravações no Postgr
 Próxima retomada. Percorrer os módulos fora do recorte visual desta rodada e as diferenças do Safari e VoiceOver. Testar o arquivo fictício na homologação privada depois da autorização. Fechar a fila visual antes de gerar o PDF consolidado.
 
 A revisão semanal agora identifica a semana em andamento ou completa e exclui datas futuras do realizado. A próxima semana consulta também as regras recorrentes ainda sem uma linha de Agenda.
+
+## Retomada após bd06720
+
+O checkpoint `bd06720` aprovou 301 testes e a integração autenticada de recorrências futuras, concorrência e avaliação. A nova rodada ligou metas a hábitos e tarefas a compromissos importados, incorporou consultas e reorganização de prioridades à Aurora local e separou o registro diário das avaliações na mesma data.
+
+Próxima retomada. Em `src/planner/annual-plan-commands.js`, realizar a homologação por ditado, testar rótulos ambíguos com a proprietária e incorporar o pacote aprovado somente após converter as áreas, prazos, orçamentos e indicadores entregues por ela. Verificar restauração e concorrência no ambiente privado autorizado depois da avaliação do PDF. Uso pessoal sujeito ao iPhone físico e à segurança.

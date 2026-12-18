@@ -1,3 +1,4 @@
+import { ritualDay, ritualDayPatch } from './ritual-day.js';
 import { projectedAgenda } from './agenda-rules.js';
 import { normalize, toInstant } from '../domain.js';
 import { UserError } from '../errors.js';
@@ -40,7 +41,7 @@ export async function prepareReviewActions(ctx, proposals, source) {
     } else if (item.type === 'prioridade') {
       const task = tasks.find(row => row.id === item.dependency && !['concluida','cancelada','arquivada'].includes(row.state));
       if (!task) throw new UserError('Escolha uma tarefa em aberto para priorizar.');
-      const current = rituals.find(row => row.date === item.date);
+      const current = ritualDay(rituals,item.date);
       const day = days.get(item.date) ?? {current, picks:[...(current?.priorityTasks ?? [])]};
       if (day.picks.includes(task.id)) throw new UserError('Essa tarefa já foi escolhida para o dia.');
       if (day.picks.length >= 3) throw new UserError('O dia já tem três prioridades.');
@@ -72,9 +73,6 @@ export async function prepareReviewActions(ctx, proposals, source) {
       throw new UserError('Escolha uma ação compatível com a revisão.');
     }
   }
-  for (const [date,{current,picks}] of days) {
-    const id = current?.id ?? crypto.randomUUID();
-    changes.push({kind:'rituais',id,identity:{date},before:current ?? null,fields:{id,date,priorityTasks:picks}});
-  }
+  for (const [date,{picks}] of days) changes.push(ritualDayPatch(rituals,date,{priorityTasks:picks}));
   return {id:crypto.randomUUID(),changes,checks,legacy,calendar, schedule,requiresConfirmation:true};
 }

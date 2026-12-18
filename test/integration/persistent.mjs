@@ -439,6 +439,11 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const importedEvent = (await otherStore.list('agenda')).find(row=>row.titulo === 'Revisão de importação fictícia');
   const importedHabit = (await otherStore.list('habitos')).find(row=>row.nome === 'Revisar catálogo fictício');
   assert.ok(importedEvent && importedHabit);
+  assert.equal((await p2.list('tasks')).find(row=>row.name === 'Primeiro passo fictício do ano').id,importedEvent.id);
+  assert.equal((await p2.list('goals')).find(row=>row.name === 'Meta fictícia de constância').habits[0],importedHabit.id);
+  const annual = await prepareBatch({...fixtureContext,today:'2028-01-08'},'Resuma meu planejamento de 2028');
+  assert.match(annual.reads.join(' '),/Prioridades centrais.*Janeiro/s);
+
   const waiting = (await core.list('habitos')).find(row=>row.nome === 'Hábito fictício após a prova');
   assert.equal(habitScheduled(waiting,'2028-03-01',fixtureContext.zone),false);
   assert.equal((await p2.list('agendaRules')).filter(row=>row.name === 'Série semanal fictícia do ano').length,1);

@@ -144,3 +144,52 @@ test('resultado de avaliação usa a data da série, conserva a origem e a Auror
   assert.match(evaluationAnswer([row,patch.fields],'trimestral','2027-02-01'),/4 sessões/);
   assert.match(evaluationAnswer([row,{...patch.fields,state:'dispensada',result:''}],null,'2027-02-01'),/Dispensada/);
 });
+
+test('Aurora compõe prioridades e rotina no mesmo dia sem capturar a avaliação importada',async()=>{
+  const {prepareBatch,executeBatch} = await import('../src/planner/aurora-executor.js');
+  const ctx = {...fixture(),today:'2027-01-08',enabledModules:['projetos','checklists']};
+  await ctx.planner.save('rituais',{kind:'avaliacao-planejada',date:ctx.today,name:'Primeira revisão'});
+  await ctx.planner.save('tasks',{name:'Preparar o curso',state:'aberta'});
+  const plan = await prepareBatch(ctx,'Hoje quero fazer minha rotina mínima; Priorize Preparar o curso hoje; Quais são minhas prioridades de hoje?');
+  assert.equal(plan.changes.length,1);
+  assert.match(plan.reads.join(' '),/Preparar o curso/);
+  await executeBatch(ctx.planner,plan);
+  const rows = await ctx.planner.list('rituais');
+  assert.equal(rows.length,2);
+  assert.equal(rows.find(row=>row.kind === 'dia').adaptableRoutine.version,'minima');
+  assert.equal(rows.find(row=>row.kind === 'avaliacao-planejada').priorityTasks,undefined);
+  const move = await prepareBatch(ctx,'Mova Preparar o curso de hoje para amanhã');
+  await assert.rejects(executeBatch(ctx.planner,move),/Confirme/);
+  await executeBatch(ctx.planner,move,true);
+  const updated = await ctx.planner.list('rituais');
+  assert.deepEqual(updated.find(row=>row.kind === 'dia' && row.date === ctx.today).priorityTasks,[]);
+  assert.equal(updated.find(row=>row.date === '2027-01-09').priorityTasks.length,1);
+});
+
+test('meta importada conta a conclusão do próprio hábito sem duplicar a atividade',async()=>{
+  const {goalProgress} = await import('../src/planner/rules.js');
+  const ctx = {...fixture(),enabledModules:['habitos'],store:{list:async()=>[]}};
+  ctx.planner.canCommitMixed = true;
+  const records = [
+    {key:'leitura',type:'habito',name:'Leitura sintética',frequency:'diaria'},
+    {key:'ler',type:'meta',name:'Leitura constante',mode:'habitos',habits:['leitura'],target:10},
+  ];
+  const plan = await preparePlanningImport(ctx,json({...input,records}));
+  const goal = plan.changes.find(row=>row.kind === 'goals').fields;
+  const habit = plan.legacy[0];
+  const completion = {habito_id:habit.id,data:'2027-02-01',status:'concluido'};
+  assert.equal(goal.habits[0],habit.id);
+  assert.equal(goalProgress(goal,{logs:[],tasks:[],records:[completion,completion],habits:[habit],today:'2027-02-01'}).value,1);
+});
+
+test('Aurora consulta somente a visão, as prioridades e janeiro importados na conta',async()=>{
+  const {prepareBatch} = await import('../src/planner/aurora-executor.js');
+  const ctx = {...fixture(),today:'2027-01-08'};
+  const command = 'Resuma meu planejamento de 2027';
+  assert.match((await prepareBatch(ctx,command)).reads[0],/Nenhum planejamento/);
+  const plan = await preparePlanningImport(ctx,json(input));
+  await applyPlanningImport(ctx,plan,true);
+  assert.match((await prepareBatch(ctx,command)).reads[0],/Reservar tempo para aprender.*Prioridades centrais.*Janeiro/s);
+  ctx.changeOwner('ficticia-b');
+  assert.match((await prepareBatch(ctx,command)).reads[0],/Nenhum planejamento/);
+});

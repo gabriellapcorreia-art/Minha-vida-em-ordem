@@ -1,3 +1,4 @@
+import { ritualDay } from './ritual-day.js';
 import { projectedAgenda } from './agenda-rules.js';
 import { evaluationsView } from './evaluation-results-view.js';
 import { externalEventsView } from './external-events-view.js';
@@ -314,7 +315,7 @@ export async function evolution(ctx) {
         countText(habit.concluido,'realizado','realizados') + ' na semana');
       if (ctx.enabledModules.includes('estudos') && productivity.sessions) highlight('estudos','Tempo dedicado aos estudos',productivity.minutes + ' min registrados');
       if (highlights.childElementCount) overview.insertBefore(highlights,overview.querySelector('details') ?? null);
-      const reflection = rituals.find(row => row.date === start)?.weeklyReflection;
+      const reflection = ritualDay(rituals,start)?.weeklyReflection;
       overview.append(editForm('Minha reflexão da semana',area('O que quero lembrar?','reflection') +
         area('O que quero priorizar na próxima semana?','next'),'Guardar reflexão',reflection ?? {},async data => {
           await planner.saveDay(start,{weeklyReflection:{reflection:data.reflection.trim().slice(0,2000),

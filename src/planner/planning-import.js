@@ -1,3 +1,4 @@
+import { ritualDay, ritualDayPatch } from './ritual-day.js';
 import { agendaRule, agendaWindowActions, projectedAgenda } from './agenda-rules.js';
 import { normalize, toInstant } from '../domain.js';
 import { UserError } from '../errors.js';
@@ -68,7 +69,7 @@ export async function preparePlanningImport(ctx, raw) {
   const records = array(data.records ?? [],maxEntries);
   const ids = new Map();
   for (const row of records) {
-    object(row,['key','type','name','area','description','deadline','project','dependencies','target','mode','period','dream','month','amount','category','date','time','minutes','condition','alternative','event','offset','versions','frequency','interval','weekdays','end','count','habitFrequency','task','goal','indicator']);
+    object(row,['key','type','name','area','description','deadline','project','dependencies','target','mode','period','dream','month','amount','category','date','time','minutes','condition','alternative','event','offset','versions','frequency','interval','weekdays','end','count','habitFrequency','task','goal','indicator','habits','unit']);
     const key = scopeKey(row.key);
     if (ids.has(key) || !['agenda','habito',...Object.keys(collectionByType)].includes(row.type)) fail('Confira os tipos e identificadores dos registros.');
     if (row.area && !areaKeys.has(row.area)) fail('Uma área referenciada está ausente.');
@@ -100,6 +101,7 @@ export async function preparePlanningImport(ctx, raw) {
   const duplicates = new Set();
   const priorityDays = new Map();
   const series = [];
+  const taskSlots = new Map();
   const startDay = year + '-01-01';
   const endDay = year + '-12-31';
   const stagedSlots = [];
@@ -136,12 +138,15 @@ export async function preparePlanningImport(ctx, raw) {
       const mode = row.mode ?? 'manual';
       const target = row.target ?? 100;
       const horizon = row.period ?? 'anual';
-      if (!Object.hasOwn(goalModes,mode) || !['manual','numerico','projetos'].includes(mode) ||
-          mode === 'projetos' && !project || !Number.isFinite(target) || target <= 0 ||
+      const linkedHabits = [...new Set(array(row.habits ?? [],30).map(key=>ref(key,'habito')))];
+      if (!Object.hasOwn(goalModes,mode) || !['manual','numerico','projetos','habitos'].includes(mode) ||
+          mode === 'projetos' && !project || mode === 'habitos' && !linkedHabits.length || !Number.isFinite(target) || target <= 0 ||
           !['mensal','trimestral','anual','livre'].includes(horizon)) fail('Confira o indicador e o período da meta.');
-      Object.assign(fields,deadlineLink(),{description,mode,target,horizon,createdDay:year + '-01-01',state:'ativa',dreamBoard:row.dream === true,projects:project ? [project] : []});
+      Object.assign(fields,deadlineLink(),{description,mode,target,horizon,createdDay:year + '-01-01',state:'ativa',dreamBoard:row.dream === true,projects:project ? [project] : [],habits:linkedHabits,unit:string(row.unit ?? '',80,true)});
     } else if (row.type === 'projeto') {
-      Object.assign(fields,deadlineLink(),{description,state:'planejado',priority:'normal',budget:0,createdDay:year + '-01-01'});
+      const budget = row.amount ?? 0;
+      if (!Number.isFinite(budget) || budget < 0 || budget > 1000000000) fail('Confira o orçamento previsto do projeto.');
+      Object.assign(fields,deadlineLink(),{description,state:'planejado',priority:'normal',budget,createdDay:year + '-01-01'});
     } else if (row.type === 'tarefa') {
       if (!project) fail('Associe a tarefa a um projeto do pacote.');
       Object.assign(fields,{project,deadline,description,state:'aberta',priority:'normal',dependencies:array(row.dependencies ?? [],30).map(key=>ref(key,'tarefa'))});
@@ -166,7 +171,7 @@ export async function preparePlanningImport(ctx, raw) {
       const date = yearDay(row.date,year);
       const task = ref(row.task,'tarefa');
       const current = priorityDays.get(date) ?? [];
-      if (existing.get(kind).some(value=>value.date === date && value.priorityTasks?.length) ||
+      if (ritualDay(existing.get(kind),date)?.priorityTasks?.length ||
           current.length >= 3 || current.includes(task)) fail('Confira as prioridades duplicadas ou o limite de três por dia.');
       priorityDays.set(date,[...current,task]);
     } else if (row.type === 'habito') {
@@ -194,8 +199,14 @@ export async function preparePlanningImport(ctx, raw) {
       const event = {titulo:name,descricao:('Planejamento anual · ' + packageKey + ' · ' + description).trim(),
         categoria:'Planejamento',inicio,fim};
       if (!row.frequency) {
-        reserve(event,id,await projectedAgenda(agendaRules,agenda,day,day));
+        const linkedTask = row.task ? ref(row.task,'tarefa') : null;
+        if (linkedTask) {
+          if (taskSlots.has(linkedTask)) fail('Vincule apenas um compromisso avulso a cada tarefa.');
+          taskSlots.set(linkedTask,{day,time:row.time});
+        }
+        reserve(event,linkedTask ?? id,await projectedAgenda(agendaRules,agenda,day,day));
       } else {
+        if (row.task) fail('Uma série recorrente não pode apontar para uma única tarefa.');
         const frequency = {quinzenal:'semanal',trimestral:'mensal',personalizada:'diaria'}[row.frequency] ?? row.frequency;
         const interval = (row.interval ?? 1) * ({quinzenal:2,trimestral:3}[row.frequency] ?? 1);
         const rule = {id,protected:true,...agendaRule(event,ctx.zone,{frequency,interval,count:row.count,
@@ -215,17 +226,20 @@ export async function preparePlanningImport(ctx, raw) {
       for (const occurrence of await agendaWindowActions(series,[],from,through)) reserve(occurrence.fields,occurrence.id,committed,true);
     }
   }
-  for (const [date,priorityTasks] of priorityDays) {
-    const before = existing.get('rituais').find(row=>row.date === date) ?? null;
-    const id = before?.id ?? crypto.randomUUID();
-    changes.push({kind:'rituais',id,identity:{date},before,fields:{id,date,priorityTasks}});
-  }
+  for (const [date,priorityTasks] of priorityDays) changes.push(ritualDayPatch(existing.get('rituais'),date,{priorityTasks}));
   for (const entry of changes.filter(item=>item.fields.kind === 'acontecimento-externo')) {
     entry.fields.waitingHabits = legacy.filter(item=>item.table === 'habitos' &&
       item.fields.programacao[0].waitingEvent === entry.id).map(item=>item.id);
   }
   const tasks = changes.filter(item=>item.kind === 'tasks').map(item=>item.fields);
-  for (const row of tasks) taskDependency(row,tasks);
+  for (const row of tasks) {
+    const slot = taskSlots.get(row.id);
+    if (slot) {
+      if (row.deadline && row.deadline !== slot.day) fail('O prazo de uma tarefa diverge do compromisso vinculado.');
+      Object.assign(row,{deadline:slot.day,agendaTime:slot.time,agendaPending:false});
+    }
+    taskDependency(row,tasks);
+  }
   if (series.length && (!ctx.planner.canCommitMixed || !ctx.enabledModules.includes('agenda'))) fail('Ative a Agenda na versão autenticada para importar séries.');
   if (legacy.length > maxLegacy || legacy.length && (!ctx.planner.canCommitMixed ||
       legacy.some(step=>!ctx.enabledModules.includes(step.table)))) {

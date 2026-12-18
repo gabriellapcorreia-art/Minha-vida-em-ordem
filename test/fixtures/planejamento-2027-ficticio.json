@@ -318,7 +318,8 @@
       "name": "Revisão de importação fictícia",
       "date": "2027-01-08",
       "time": "16:00",
-      "minutes": 30
+      "minutes": 30,
+      "task": "tarefa"
     },
     {
       "key": "serie",
@@ -345,7 +346,8 @@
       "name": "Organização fictícia do ano",
       "event": "prova",
       "offset": 2,
-      "area": "area-3"
+      "area": "area-3",
+      "amount": 250
     },
     {
       "key": "meta",
@@ -395,6 +397,18 @@
       "month": "2027-01",
       "amount": 250,
       "area": "area-7"
+    },
+    {
+      "key": "meta-habito",
+      "type": "meta",
+      "name": "Meta fictícia de constância",
+      "mode": "habitos",
+      "target": 24,
+      "unit": "registros",
+      "habits": [
+        "habito"
+      ],
+      "area": "area-0"
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { ritualDay } from './ritual-day.js';
 import { normalize } from '../domain.js';
 import { templates } from '../life/catalog.js';
 import { mergeBackup, readBackup } from './backup.js';
@@ -245,9 +246,9 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
     saveDay(date, fields) {
       return change(data => {
         const days = bucket(data, 'rituais');
-        const current = days.find(row => row.date === date);
+        const current = ritualDay(days,date);
         if (current) Object.assign(current, fields);
-        else days.push({ id: crypto.randomUUID(), date, ...fields });
+        else days.push({ id: crypto.randomUUID(), date, ...fields, kind:'dia' });
       });
     },
     markReminder(reminder, date, done) {

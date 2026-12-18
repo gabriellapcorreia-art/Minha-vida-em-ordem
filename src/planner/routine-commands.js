@@ -1,3 +1,5 @@
+import { projectedAgenda } from './agenda-rules.js';
+import { stageRitualDay } from './ritual-day.js';
 import { dayInZone, localDateTime, nextDay, normalize } from '../domain.js';
 import { UserError } from '../errors.js';
 import { habitScheduled } from './habit-schedule.js';
@@ -22,9 +24,7 @@ export async function prepareRoutine(ctx,action,plan) {
     if (plan.routineSelections.has(day)) throw new UserError('Escolha uma única versão por dia.');
     const defaults = rituals.find(row => row.kind === 'rotina-adaptavel');
     const adaptableRoutine = routineSnapshot(defaults?.settings,action.version);
-    const before = rituals.find(row => row.date === day) ?? null;
-    const id = before?.id ?? crypto.randomUUID();
-    plan.changes.push({kind:'rituais',id,identity:{date:day},before,fields:{id,date:day,adaptableRoutine}});
+    stageRitualDay(plan,rituals,day,{adaptableRoutine});
     (plan.checks ??= []).push({kind:'rituais',filter:{kind:'rotina-adaptavel'},rows:defaults ? [defaults] : []});
     plan.routineSelections.set(day,adaptableRoutine);
     plan.steps.push('Usar a rotina ' + routineVersions[action.version].toLowerCase() + (action.tomorrow ? ' amanhã' : ' hoje'));
@@ -39,7 +39,9 @@ export async function prepareRoutine(ctx,action,plan) {
     ctx.planner.list('checklistItems'),ctx.planner.list('checklists'),ctx.planner.list('checklistMarks'),
   ]);
   const selection = plan.routineSelections?.get(day) ?? chooseRoutine(rituals,day,ctx.today);
-  const appointments = events.filter(row => !row.arquivado && !['cancelado','concluido'].includes(row.status) &&
+  const calendar = ctx.enabledModules.includes('agenda')
+    ? await projectedAgenda(await ctx.planner.list('agendaRules'),events,day,day) : events;
+  const appointments = calendar.filter(row => !row.arquivado && !['cancelado','concluido'].includes(row.status) &&
     eventOnDay(row,day,value => dayInZone(new Date(value),ctx.zone)))
     .sort((a,b) => a.inicio.localeCompare(b.inicio));
   const remaining = habits.filter(row => habitScheduled(row,day,ctx.zone) && routineState(selection,'habit:' + row.id,

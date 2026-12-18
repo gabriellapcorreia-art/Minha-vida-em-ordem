@@ -1,0 +1,80 @@
+import { nextDay, normalize } from '../domain.js';
+import { UserError } from '../errors.js';
+import { ritualDay, stageRitualDay, stagedRitualDay } from './ritual-day.js';
+
+const closed = new Set(['concluida','cancelada','arquivada']);
+
+export function annualPlanCommand(text) {
+  const query = normalize(text).replace(/[?.!]+$/,'');
+  const annual = /^(?:(?:consulte|resuma|como esta|me mostre) (?:o |meu )?)?planejamento(?: de)? (\d{4})$/.exec(query);
+  if (annual) return {type:'annual-plan-read',year:Number(annual[1])};
+  const priorities = /^(?:quais sao minhas|minhas|mostre minhas) prioridades (?:de )?(hoje|amanha)$/.exec(query);
+  if (priorities) return {type:'annual-priority',verb:'read',day:priorities[1]};
+  const selection = /^(?:priorize|coloque como prioridade) (.+) (hoje|amanha)$/.exec(query);
+  if (selection) return {type:'annual-priority',verb:'add',task:selection[1],day:selection[2]};
+  const remove = /^retire (.+) das prioridades (?:de )?(hoje|amanha)$/.exec(query);
+  if (remove) return {type:'annual-priority',verb:'remove',task:remove[1],day:remove[2]};
+  const move = /^mova (?:a prioridade )?(.+) de (hoje|amanha) para (hoje|amanha)$/.exec(query);
+  return move ? {type:'annual-priority',verb:'move',task:move[1],day:move[2],target:move[3]} : null;
+}
+
+export async function prepareAnnualPlanCommand(ctx,action,plan) {
+  const rituals = await ctx.planner.list('rituais');
+  plan.reads ??= [];
+  if (action.type === 'annual-plan-read') {
+    const packages = rituals.filter(row=>row.kind === 'planejamento-importado' && row.year === action.year);
+    if (!packages.length) plan.reads.push('Nenhum planejamento de ' + action.year + ' foi importado nesta conta.');
+    for (const row of packages.slice(0,5)) {
+      const lines = [row.vision, row.priorities?.length && 'Prioridades centrais: ' + row.priorities.join(' · '),
+        row.areaNotes?.length && 'Áreas cadastradas: ' + row.areaNotes.length,
+        row.january?.length && 'Janeiro: ' + row.january.slice(0,5).join(' · '),
+        row.review?.length && 'Ritmos de revisão: ' + row.review.join(' · ')];
+      plan.reads.push(lines.filter(Boolean).join('\n'));
+    }
+    return;
+  }
+
+  if (!ctx.enabledModules.includes('projetos')) throw new UserError('Ative Projetos para usar prioridades de tarefas.');
+  const scope = day=>day === 'amanha' ? nextDay(ctx.today) : ctx.today;
+  const day = scope(action.day);
+  const tasks = await ctx.planner.list('tasks');
+  const byId = new Map(tasks.map(row=>[row.id,row]));
+  for (const proposed of plan.changes.filter(row=>row.kind === 'tasks')) {
+    byId.set(proposed.id,{...byId.get(proposed.id),...proposed.fields,id:proposed.id});
+  }
+  const open = [...byId.values()].filter(row=>!closed.has(row.state));
+  const picks = date=>stagedRitualDay(plan,date)?.fields.priorityTasks ?? ritualDay(rituals,date)?.priorityTasks ?? [];
+  const current = picks(day);
+  if (action.verb === 'read') {
+    const selected = current.flatMap(id=>open.filter(row=>row.id === id).map(row=>row.name));
+    plan.reads.push(selected.length ? 'Prioridades ' + (action.day === 'hoje' ? 'de hoje: ' : 'de amanhã: ') + selected.join(' · ') :
+      'Nenhuma prioridade em aberto foi escolhida para ' + (action.day === 'hoje' ? 'hoje.' : 'amanhã.'));
+    return;
+  }
+  const matches = open.filter(row=>normalize(row.name) === action.task);
+  if (matches.length !== 1) throw new UserError('Informe o nome de uma única tarefa em aberto.');
+  const [task] = matches;
+  const before = tasks.find(row=>row.id === task.id);
+  if (before) (plan.checks ??= []).push({kind:'tasks',before});
+  if (action.verb === 'add') {
+    if (current.includes(task.id)) throw new UserError('Essa tarefa já é prioridade nesse dia.');
+    if (current.length >= 3) throw new UserError('O dia já tem três prioridades.');
+    stageRitualDay(plan,rituals,day,{priorityTasks:[...current,task.id]});
+    plan.steps.push('Priorizar ' + task.name);
+    return;
+  }
+  if (!current.includes(task.id)) throw new UserError('Essa tarefa ainda não é prioridade no dia indicado.');
+  if (action.verb === 'move') {
+    const target = scope(action.target);
+    const destination = picks(target);
+    if (target === day || destination.includes(task.id) || destination.length >= 3) {
+      throw new UserError('Escolha outro dia disponível para a prioridade.');
+    }
+    stageRitualDay(plan,rituals,target,{priorityTasks:[...destination,task.id]});
+    plan.steps.push('Mover a prioridade ' + task.name + ' para ' + (action.target === 'amanha' ? 'amanhã' : 'hoje'));
+  } else {
+    plan.steps.push('Retirar a prioridade ' + task.name);
+  }
+  stageRitualDay(plan,rituals,day,{priorityTasks:current.filter(id=>id !== task.id)});
+  plan.requiresConfirmation = true;
+}

@@ -1,3 +1,4 @@
+import { ritualDay } from '../planner/ritual-day.js';
 import { chooseRoutine, routineState } from '../planner/routine-versions.js';
 import { habitSummary } from '../planner/evolution.js';
 import { materializeAgenda } from '../planner/agenda-rules.js';
@@ -67,7 +68,7 @@ export async function home(ctx) {
       'Torne-se a mulher que você prometeu ser.',
     ];
     const phrase = lines[Math.floor(Date.parse(today + 'T00:00Z') / 86400000) % lines.length];
-    const now = rituals.find(row => row.date === today);
+    const now = ritualDay(rituals,today);
     const editRitual = (key, title) => editor(area(title, key), 'Salvar ' + title.toLowerCase(), { [key]: now?.[key] }, async data => {
       await ctx.planner.saveDay(today, { [key]: data[key].trim() });
       await ctx.saved('Registro do dia salvo.');

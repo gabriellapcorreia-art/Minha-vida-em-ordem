@@ -71,3 +71,9 @@ Após 55ef122, a rotina por texto, a celebração vinculada e os prazos relativo
 | Planejamento anual | Arquivo fictício versionado com recorrências armazenadas em regras, uma única importação e reversão que preserva ocorrências alteradas. |
 | Resultados de avaliações | Registro por data prevista, vínculo a meta ou projeto, histórico de períodos e consulta local pela Aurora. |
 | Visual | Evolução e prévia de importação refinadas. Revisão visual de todas as áreas e PDF consolidado continuam na fila. |
+
+| Continuidade do planejamento | Estado |
+|---|---|
+| Consulta local do planejamento, prioridade do dia e reorganização | Visão, prioridades centrais, janeiro e ritmos de revisão podem ser consultados por linguagem natural. Mover ou retirar uma prioridade solicita confirmação e preserva prazo e Agenda. |
+| Integração de registros | Meta por hábitos usa a conclusão do próprio hábito. Compromisso avulso vinculado compartilha o identificador da tarefa. As avaliações têm registros próprios e não ocupam o espaço da rotina diária. |
+| Material visual | PDF de avaliação em Chromium móvel por revisão de código. Aprovação visual da proprietária e validação física em Safari e VoiceOver são etapas separadas. |

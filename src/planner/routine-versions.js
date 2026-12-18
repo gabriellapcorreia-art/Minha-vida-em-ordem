@@ -1,3 +1,4 @@
+import { ritualDay } from './ritual-day.js';
 import { run } from '../ui.js';
 import { icon } from '../icons.js';
 import { UserError } from '../errors.js';
@@ -10,7 +11,7 @@ const validDay = day => /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.
   new Date(day).toISOString().slice(0,10) === day;
 
 export function chooseRoutine(rows,date,today) {
-  const saved = rows.find(row => row.date === date)?.adaptableRoutine;
+  const saved = ritualDay(rows,date)?.adaptableRoutine;
   if (validVersion(saved?.version)) return saved;
   if (date < today) return {version:'completa',excluded:[]};
   const settings = rows.find(row => row.kind === 'rotina-adaptavel')?.settings;
