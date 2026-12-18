@@ -140,7 +140,7 @@ test('resultado de avaliação usa a data da série, conserva a origem e a Auror
   const patch = evaluationResultPatch(row,[],'2027-01-31',{state:'registrada',baseline:'2 sessões',result:'4 sessões',nextStep:'Manter a rotina'},'2027-02-01');
   assert.equal(patch.fields.goal,'meta');
   assert.equal(patch.fields.project,'projeto');
-  assert.equal(evaluationQuery('Consultar avaliações: trimestral').name,'trimestral');
+  assert.equal(evaluationQuery('Consultar avaliações do planejamento: trimestral').name,'trimestral');
   assert.match(evaluationAnswer([row,patch.fields],'trimestral','2027-02-01'),/4 sessões/);
   assert.match(evaluationAnswer([row,{...patch.fields,state:'dispensada',result:''}],null,'2027-02-01'),/Dispensada/);
 });

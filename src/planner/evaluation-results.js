@@ -31,7 +31,7 @@ export function evaluationResultPatch(schedule, existing, day, data, today) {
 }
 
 export function evaluationQuery(text) {
-  const match = /^(?:consultar|minhas) avaliac(?:ao|oes)(?:\s*:\s*(.+?))?[?.!]?$/.exec(normalize(text));
+  const match = /^(?:consultar avaliacoes do planejamento|minhas avaliacoes)(?:\s*:\s*(.+?))?[?.!]?$/.exec(normalize(text));
   return match && {type:'evaluation-query',name:match[1]};
 }
 
@@ -42,7 +42,7 @@ export function evaluationAnswer(rows, name, today) {
     const result = rows.filter(row=>row.kind === 'avaliacao-resultado' && row.evaluation === schedule.id && row.reviewDate <= today)
       .sort((a,b)=>b.reviewDate.localeCompare(a.reviewDate))[0];
     if (!result) return schedule.name + ' · Ainda sem resultado registrado.';
-    return [schedule.name,result.reviewDate,evaluationStates[result.state],result.baseline && 'Ponto de partida: ' + result.baseline,
-      result.result && 'Resultado: ' + result.result,result.nextStep && 'Próximo passo: ' + result.nextStep].filter(Boolean).join(' · ');
+    return [schedule.name,result.reviewDate,evaluationStates[result.state],result.state === 'registrada' && result.baseline && 'Ponto de partida: ' + result.baseline,
+      result.state === 'registrada' && result.result && 'Resultado: ' + result.result,result.nextStep && 'Próximo passo: ' + result.nextStep].filter(Boolean).join(' · ');
   }).join('\n');
 }

@@ -1,3 +1,4 @@
+import { linkedEvaluation } from './evaluation-results-view.js';
 import { externalKind } from './external-events.js';
 import { celebrateCompleted } from './achievement-commands.js';
 import { deadlineDescription, deadlineFields, deadlineOptions, validateDeadlineTrigger } from './deadline-options.js';
@@ -47,7 +48,8 @@ export async function goals(ctx) {
     ? (await planner.list('documentos')).filter(row => !row.archived && (row.image || /[.](jpg|png)$/i.test(row.attachment ?? ''))) : [];
   const covers = new Map(documents.map(row => [row.id,row]));
   const activeHabits = options(habits, 'nome');
-  const events = (await planner.list('rituais')).filter(row => row.kind === externalKind);
+  const rituals = await planner.list('rituais');
+  const events = rituals.filter(row => row.kind === externalKind);
   const modes = Object.fromEntries(Object.entries(goalModes).filter(([mode]) =>
     mode === 'projetos' ? ctx.enabledModules.includes('projetos') :
       mode === 'habitos' ? ctx.enabledModules.includes('habitos') : mode === 'treinos' ? ctx.enabledModules.includes('fitness') : true));
@@ -123,6 +125,8 @@ export async function goals(ctx) {
       el('p', row.description));
     const deadline = deadlineDescription(row,tasks,events);
     if (deadline) node.append(el('p',deadline));
+    const evaluation = ctx.enabledModules.includes('evolucao') && linkedEvaluation(rituals,'goal',row.id);
+    if (evaluation) node.append(evaluation);
     if (row.horizon && row.horizon !== 'livre') node.append(el('p', horizons[row.horizon]));
     const parent = goals.find(goal => goal.id === row.parentGoal);
     if (parent) node.append(el('p', 'Etapa de ' + parent.name));

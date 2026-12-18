@@ -451,7 +451,7 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const evaluationPatch = evaluationResultPatch(evaluation,[],'2028-03-01',{state:'registrada',baseline:'1 sessão',result:'3 sessões'},'2028-03-01');
   const evaluationOp = crypto.randomUUID();
   await p1.commitAurora(evaluationOp,[evaluationPatch]);
-  const consultation = await prepareBatch({...confirmedContext,planner:p2},'Consultar avaliações: trimestre');
+  const consultation = await prepareBatch({...confirmedContext,planner:p2},'Consultar avaliações do planejamento: trimestre');
   assert.match(consultation.reads.join(' '),/3 sessões/);
   await p2.undoAurora(evaluationOp);
   await materializeAgenda({...confirmedContext,today:'2028-07-10'},{from:'2028-07-10',through:'2028-07-10'});

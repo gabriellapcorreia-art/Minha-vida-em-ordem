@@ -184,7 +184,7 @@ try {
     records:[
       {key:'aula',type:'projeto',name:'Curso de fotografia fictício',area:'area-0'},
       {key:'meta',type:'meta',name:'Completar a formação fictícia',project:'aula',mode:'projetos',area:'area-0'},
-      {key:'avaliar',type:'avaliacao',name:'Revisar o primeiro trimestre',date:'2027-03-31',frequency:'trimestral',goal:'meta'},
+      {key:'avaliar',type:'avaliacao',name:'Revisar o começo do ano',date:'2027-01-08',frequency:'trimestral',goal:'meta'},
     ],
   };
   await importPanel.locator('input[type=file]').setInputFiles({name:'planejamento-ficticio.json',mimeType:'application/json',
@@ -193,6 +193,21 @@ try {
   await importPanel.getByRole('heading',{name:'Prévia de 2027',exact:true}).waitFor();
   await importPanel.getByText('Conferir registros do pacote',{exact:true}).click();
   await capture('06-planejamento-previa',importPanel);
+  await button('Confirmar esta importação',importPanel).click();
+  await page.getByText('Planejamento importado.',{exact:true}).waitFor();
+  await visit('evolucao');
+  const evaluations = page.getByRole('heading',{name:'Avaliações do planejamento',exact:true}).locator('..');
+  await evaluations.getByText('Histórico e próximas datas',{exact:true}).click();
+  await evaluations.getByText('Registrar avaliação',{exact:true}).click();
+  await label('Ponto de partida',evaluations).fill('Uma sessão por semana');
+  await label('Resultado',evaluations).fill('Três sessões nesta semana');
+  await label('Próximo passo',evaluations).fill('Manter o bloco de estudo de sexta');
+  await button('Salvar avaliação',evaluations).click();
+  await page.getByText('Avaliação salva.',{exact:true}).waitFor();
+  await evaluations.getByText('Histórico e próximas datas',{exact:true}).click();
+  await evaluations.getByText(/Três sessões nesta semana/).waitFor();
+  await capture('07-avaliacao-resultado',evaluations);
+
 
   await accountAction(page,'Sair');
   await enter('b','Lia',['Metas e sonhos']);

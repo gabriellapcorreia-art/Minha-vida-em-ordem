@@ -23,9 +23,9 @@ export function evaluationsView(ctx, rows, goals, projects) {
       projects.find(project=>project.id === row.project)?.name].filter(Boolean).join(' · ')),
       el('small',result ? evaluationStates[result.state] : date > ctx.today ? 'Prevista' : 'Sem registro'));
     for (const [label,key] of [['Ponto de partida','baseline'],['Resultado','result'],['Reflexão','reflection'],['Dificuldade','difficulty'],['Conquista','achievement'],['Próximo passo','nextStep']]) {
-      if (result?.[key]) item.append(el('p',label + ' · ' + result[key]));
+      if (result?.[key] && (result.state === 'registrada' || !['baseline','result'].includes(key))) item.append(el('p',label + ' · ' + result[key]));
     }
-    if (previous?.result && result?.result) item.append(el('small','Resultado anterior em ' + localDay(previous.reviewDate) + ' · ' + previous.result));
+    if (previous?.result && result?.state === 'registrada' && result.result) item.append(el('small','Resultado anterior em ' + localDay(previous.reviewDate) + ' · ' + previous.result));
     if (date <= ctx.today) {
       item.append(editForm(result ? 'Editar avaliação' : 'Registrar avaliação',select('Situação','state',evaluationStates) +
         area('Ponto de partida','baseline') + area('Resultado','result') + area('Reflexão','reflection') +
@@ -41,4 +41,17 @@ export function evaluationsView(ctx, rows, goals, projects) {
   const history = el('details');
   history.append(el('summary','Histórico e próximas datas'),list(values,'Nenhuma data próxima ou avaliação registrada.',make,'entries life-compact-timeline'));
   return card('Avaliações do planejamento',history);
+}
+
+
+export function linkedEvaluation(rows, field, id) {
+  const evaluation = rows.filter(row=>row.kind === 'avaliacao-resultado' && row[field] === id)
+    .sort((left,right)=>right.reviewDate.localeCompare(left.reviewDate))[0];
+  if (!evaluation) return null;
+  const parent = el('p',null,'evaluation-link');
+  const link = el('a','Ver avaliações em Evolução','home-shortcut');
+  link.href = '#evolucao';
+  parent.append(el('strong','Última avaliação · ' + localDay(evaluation.reviewDate)),
+    el('span',evaluation.state === 'registrada' && evaluation.result ? evaluation.result : evaluationStates[evaluation.state]),link);
+  return parent;
 }

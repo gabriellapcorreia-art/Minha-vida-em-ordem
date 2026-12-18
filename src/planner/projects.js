@@ -1,3 +1,4 @@
+import { linkedEvaluation } from './evaluation-results-view.js';
 import { externalKind } from './external-events.js';
 import { periodStart } from './evolution.js';
 import { celebrateCompleted } from './achievement-commands.js';
@@ -75,6 +76,8 @@ export async function projects(ctx) {
         money(cost) + (project.budget == null ? ' previsto' : ' de ' + money(project.budget))),
       editForm('Editar projeto', projectFields(project), 'Salvar projeto', project, data => saveProject(data, project)));
     const spend = expenses.filter(row => row.project === 'projetos:' + project.id && row.type === 'despesa' && row.status === 'realizado');
+    const evaluation = ctx.enabledModules.includes('evolucao') && linkedEvaluation(rituals,'project',project.id);
+    if (evaluation) node.append(evaluation);
     if (spend.length) node.append(el('p', 'Despesas realizadas vinculadas · ' + money(spend.reduce((sum, row) => sum + row.value, 0))));
     const refs = documents.filter(row => row.related === 'projetos:' + project.id);
     if (refs.length) node.append(el('p', 'Documentos privados vinculados · ' + refs.map(row => row.name).join(', ')));
