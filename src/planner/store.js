@@ -160,7 +160,12 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
         if (!step.before && step.table === 'compras' && (original?.comprado || original?.arquivado)) {
           throw new UserError('A reposição já foi atendida ou arquivada. Nenhum registro foi desfeito.');
         }
-        if (!original || Object.keys(expected).some(key => JSON.stringify(expected[key]) !== JSON.stringify(original[key]))) {
+        if (!original || Object.keys(expected).some(key => {
+          if (step.table === 'agenda' && ['inicio','fim'].includes(key) && expected[key] && original[key]) {
+            return Date.parse(expected[key]) !== Date.parse(original[key]);
+          }
+          return JSON.stringify(expected[key]) !== JSON.stringify(original[key]);
+        })) {
           throw new UserError('Há alterações posteriores. Nenhum registro foi desfeito.');
         }
         inverses.push({ table: step.table, id: step.id, before: original, fields: step.restore });

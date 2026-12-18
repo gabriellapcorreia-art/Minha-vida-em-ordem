@@ -72,3 +72,30 @@ test('reversão do planejamento preserva registros que passaram a usar uma orige
   await assert.rejects(ctx.planner.undoAurora(plan.id),/Outros registros/);
   assert.equal((await ctx.planner.list('projects')).length,1);
 });
+
+test('reversão aceita a representação equivalente de hora do PostgREST e recusa hora alterada',async()=>{
+  const owner = 'ficticia-postgrest';
+  let records = {};
+  let original;
+  const repository = {
+    read: async()=>({records:structuredClone(records),revision:1}),
+    readLegacy: async()=>structuredClone(original),
+    commitMixed: async (_owner,_revision,_operation,next,actions)=>{
+      records = next;
+      const fields = actions[0].fields;
+      original = {...original,...fields,...(fields.inicio && {inicio:fields.inicio.replace('.000Z','+00:00')})};
+      return true;
+    },
+  };
+  const planner = createPlanner(null,async()=>owner,null,repository);
+  const ctx = {userId:owner,planner,store:{list:async()=>[]},zone:'America/Sao_Paulo',enabledModules:['agenda']};
+  const agenda = {key:'agenda',type:'agenda',name:'Compromisso fictício',date:'2027-03-10',time:'09:00',minutes:30};
+  const plan = await preparePlanningImport(ctx,json({...input,records:[agenda]}));
+  await applyPlanningImport(ctx,plan,true);
+  const time = original.inicio;
+  original.inicio = '2027-03-10T15:00:00+00:00';
+  await assert.rejects(planner.undoAurora(plan.id),/alterações posteriores/);
+  original.inicio = time;
+  await planner.undoAurora(plan.id);
+  assert.equal(original.arquivado,true);
+});
