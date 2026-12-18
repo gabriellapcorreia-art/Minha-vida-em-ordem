@@ -14,3 +14,5 @@ Use somente as duas contas fictícias e o endereço privado entregues para a hom
 | Isolamento | Saia da conta A e entre na B. Procure um nome de teste da primeira conta e tente validar a cópia da A usando a B. | A busca não mostra os dados da A e a cópia é recusada. |
 
 Para o retorno, registre versão do iOS, modelo do aparelho, etapa e resultado. As falhas de privacidade, perda de dados ou aviso duplicado precisam ser resolvidas antes da liberação.
+
+Na conta A, importe o [planejamento fictício](IMPORTACAO-PLANEJAMENTO-2027.md). Antes da confirmação, confira se nenhum registro foi criado. Depois, confira um vínculo entre meta e projeto e procure os dados na conta B para validar o isolamento. Em Evolução, registre um acontecimento previsto e confira que o prazo dependente só aparece depois de confirmar a data real. Ao fim de uma revisão trimestral, selecione duas propostas e desmarque uma. Confira que apenas a selecionada foi aplicada.

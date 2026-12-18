@@ -146,6 +146,23 @@ try {
   await button('Mês',page.locator('.evolution-period')).click();
   assert.equal(await button('Mês',page.locator('.evolution-period')).getAttribute('aria-pressed'),'true');
   await capture('04-evolucao-mensal');
+  const proposal = page.locator('.review-planning').filter({hasText:'Planejar a partir da revisão'});
+  await proposal.getByText('Planejar a partir da revisão',{exact:true}).click();
+  await label('Ação',proposal).fill('Rever prioridades de janeiro');
+  await button('Adicionar à revisão',proposal).click();
+  await proposal.getByRole('checkbox').waitFor();
+  assert.equal(await page.locator('html').getAttribute('data-palette'),'rose');
+  await capture('04-revisao-proposta',proposal);
+  const events = page.locator('.review-planning').filter({hasText:'Acontecimentos que mudam o planejamento'});
+  await events.getByText('Acontecimentos que mudam o planejamento',{exact:true}).click();
+  await events.getByText('Acompanhar um acontecimento',{exact:true}).click();
+  await label('Nome',events).fill('Resultado de uma prova fictícia');
+  await label('Condição esperada',events).fill('Receber o resultado oficial');
+  await button('Acompanhar',events).click();
+  await events.getByText('Acontecimentos que mudam o planejamento',{exact:true}).click();
+  await events.getByText('Resultado de uma prova fictícia',{exact:true}).waitFor();
+  await capture('04-acontecimento-aguardando',events);
+
   await page.getByRole('link',{name:'Abrir meu Pote das Conquistas',exact:true}).click();
   await page.locator('#view[data-route=conquistas] .achievement-feature').waitFor();
   await capture('05-pote-preenchido');

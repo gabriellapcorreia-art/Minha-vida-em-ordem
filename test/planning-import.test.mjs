@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {createPlanner} from '../src/planner/store.js';
+import {applyPlanningImport,preparePlanningImport} from '../src/planner/planning-import.js';
+import {conditionalDeadline} from '../src/planner/deadline-options.js';
+
+const input = {
+  format:'mvo-planejamento',version:1,year:2027,key:'roteiro-ficticio',vision:'Reservar tempo para aprender.',
+  priorities:['Aprender','Descansar','Organizar','Movimentar','Planejar'],
+  areas:Array.from({length:13},(_,i)=>({key:'area-' + i,name:'Área fictícia ' + i,summary:'Intenção'})),
+  january:['Organizar horários'],rules:['Usar uma origem por ação'],review:['semanal','mensal'],
+  metrics:['Sessões registradas'],routines:{minima:'Leitura',habitual:'Leitura e revisão',completa:'Estudo'},
+  records:[
+    {key:'prova',type:'acontecimento',name:'Prova fictícia',condition:'Comparecer',date:'2027-01-18'},
+    {key:'curso',type:'projeto',name:'Curso fictício',event:'prova',offset:1},
+    {key:'primeiro',type:'tarefa',name:'Inscrição fictícia',project:'curso'},
+    {key:'segundo',type:'tarefa',name:'Revisão fictícia',project:'curso',dependencies:['primeiro']},
+    {key:'meta',type:'meta',name:'Aprender algo novo',mode:'projetos',project:'curso',dream:true,area:'area-1'},
+    {key:'orc',type:'orçamento',name:'Planejamento de janeiro',category:'Cursos',month:'2027-01',amount:200},
+  ],
+};
+const json = value => JSON.stringify(value);
+
+function fixture() {
+  const storage = new Map();
+  let owner = 'ficticia-a';
+  const planner = createPlanner({getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)}, async()=>owner);
+  return {planner,userId:owner,enabledModules:[],changeOwner:value=>{ owner = value; }};
+}
+
+test('planejamento anual pré-visualiza 13 áreas, mantém vínculos e reverte o lote sem somar progresso',async()=>{
+  const ctx = fixture();
+  const plan = await preparePlanningImport(ctx,json(input));
+  assert.equal(plan.areas.length,13);
+  assert.equal(plan.preview.length,6);
+  assert.deepEqual(await ctx.planner.list('goals'),[]);
+  await assert.rejects(applyPlanningImport(ctx,plan,false),/Confirme/);
+  await applyPlanningImport(ctx,plan,true);
+  const [goal] = await ctx.planner.list('goals');
+  const [project] = await ctx.planner.list('projects');
+  const [first,second] = await ctx.planner.list('tasks');
+  assert.deepEqual(goal.projects,[project.id]);
+  assert.equal(goal.dreamBoard,true);
+  assert.deepEqual(second.dependencies,[first.id]);
+  assert.equal(conditionalDeadline(project,[],await ctx.planner.list('rituais')).waiting,true);
+  await assert.rejects(preparePlanningImport(ctx,json(input)),/já foi aplicado/);
+  await ctx.planner.undoAurora(plan.id);
+  assert.deepEqual(await ctx.planner.list('projects'),[]);
+  assert.deepEqual(await ctx.planner.list('orcamentos'),[]);
+});
+
+test('planejamento recusa troca de sessão e dados concorrentes ou cíclicos',async()=>{
+  const ctx = fixture();
+  const plan = await preparePlanningImport(ctx,json(input));
+  ctx.changeOwner('ficticia-b');
+  await assert.rejects(applyPlanningImport(ctx,plan,true),/sessão mudou/);
+  assert.deepEqual(await ctx.planner.list('rituais'),[]);
+  ctx.changeOwner(ctx.userId);
+  await ctx.planner.save('goals',{name:'Meta de outra sessão'});
+  await assert.rejects(applyPlanningImport(ctx,plan,true),/mudou/);
+  const cycle = structuredClone(input);
+  cycle.records[2].dependencies = ['segundo'];
+  await assert.rejects(preparePlanningImport(ctx,json(cycle)),/sem ciclos/);
+});

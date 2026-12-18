@@ -133,3 +133,11 @@ Metas e projetos com tarefa vinculada calculam um prazo relativo apenas quando a
 A interface da rotina usa três cartões. A revisão semanal destaca conquistas, hábitos e estudo registrado, com resumos expansíveis e gráficos já existentes. A fila continua aberta. Próxima retomada: registrar confirmação estruturada de acontecimentos externos, validar os intervalos de autoavaliação e configurar lembretes opcionais, integrar prioridades das revisões à Agenda com proposta confirmada e concluir o acabamento. Permanecem homologação física e aprovação visual. O PDF consolidado aguarda o fechamento da fila.
 
 A autoavaliação permite frequência semanal, mensal, trimestral ou nenhuma. Com registro anterior, mostra a próxima data sugerida. A preferência não ativa notificações.
+
+## Retomada após 58fa6de
+
+O checkpoint `29ca6a7` registrou acontecimentos externos, prazos relativos e propostas de revisão. GitHub Actions aprovou a suíte e a integração descartável. O roteiro semanal cobre rotina mínima, dispensas, falta explícita, ausência de registro, estudo, leitura, finanças, conquistas, replanejamento e reconexão autenticada.
+
+A preparação do planejamento anual usa um pacote JSON com prévia, dados de contexto, registros operacionais, vínculos e confirmação na conta titular. O primeiro formato não sobrescreve configurações e usa o histórico existente para reverter o lote. Acentos da interface e capturas principais usam Rosé & Amora.
+
+Próxima retomada. Em `src/planner/planning-import.js`, ampliar o mapeamento de frequências, indicadores e avaliações, e a importação de calendários grandes sem perder validação e reversão integral. Em `src/planner/review-actions.js` e na transação mista, validar concorrência de horários com inclusão direta na Agenda. Completar a revisão visual da fila, gerar o PDF somente após o encerramento e seguir a homologação privada e física mediante autorização. Nenhum conteúdo pessoal foi inserido.

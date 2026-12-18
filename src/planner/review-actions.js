@@ -1,3 +1,4 @@
+import { projectedAgenda } from './agenda-rules.js';
 import { normalize, toInstant } from '../domain.js';
 import { UserError } from '../errors.js';
 import { validDate } from '../life/operations.js';
@@ -10,10 +11,13 @@ export async function prepareReviewActions(ctx, proposals, source) {
   const legacy = [];
   const days = new Map();
   const schedule = async () => (await ctx.store.list('agenda')).filter(row => !row.arquivado && row.status !== 'cancelado');
-  const calendar = proposals.some(item => item.type === 'agenda') ? await schedule() : [];
+  const hasAgenda = proposals.some(item => item.type === 'agenda');
+  const calendar = hasAgenda ? await schedule() : [];
+  const rules = hasAgenda ? await ctx.planner.list('agendaRules') : [];
   const strategy = rituals.find(row => row.kind === 'estrategia-projetos');
   const checks = [{kind:'personalInbox',filter:{},rows:inbox}, {kind:'tasks',filter:{},rows:tasks},
     {kind:'rituais',filter:{kind:'estrategia-projetos'},rows:rituals.filter(row => row.kind === 'estrategia-projetos')}];
+  if (hasAgenda) checks.push({kind:'agendaRules',filter:{},rows:rules});
   const seenProjects = new Set();
   for (const item of proposals) {
     const name = item.name?.trim();
@@ -49,7 +53,8 @@ export async function prepareReviewActions(ctx, proposals, source) {
           Number(item.minutes) < 5 || Number(item.minutes) > 240) throw new UserError('Informe um horário e uma duração de 5 a 240 minutos.');
       const inicio = toInstant(item.date + 'T' + item.time,ctx.zone);
       const fim = new Date(Date.parse(inicio) + Number(item.minutes) * 60000).toISOString();
-      if ([...calendar,...legacy.map(entry => entry.fields)].some(row => row.inicio &&
+      const occurrences = await projectedAgenda(rules,calendar,item.date,item.date);
+      if ([...calendar,...occurrences,...legacy.map(entry => entry.fields)].some(row => row.inicio &&
         Date.parse(row.inicio) < Date.parse(fim) && (row.fim ? Date.parse(row.fim) > Date.parse(inicio) : Date.parse(row.inicio) >= Date.parse(inicio)))) {
         throw new UserError('Já há um compromisso nesse horário. Escolha outro intervalo.');
       }

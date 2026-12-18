@@ -1,3 +1,4 @@
+import { applyPlanningImport, preparePlanningImport } from '../../src/planner/planning-import.js';
 import { verifyTestAccess } from './test-access.mjs';
 import { openArea, accountAction } from '../navigation.cjs';
 import { workspaceDocumentStage } from '../../src/planner/document-restore.js';
@@ -419,6 +420,30 @@ export async function verifyPersistent(config, accounts, env = process.env) {
   const pB2 = make(another, createStore(another, ownerB));
   await verifyDailyWeek(pB, pB2, coreB, today, async () => { unlock(await another.auth.refreshSession()); });
   console.log('Semana fictícia passou em duas sessões com reconexão, correções e balanço diário.');
+  const fixtureContext = {planner:p1,store:core,userId:owner,enabledModules:['agenda','habitos'],zone:'America/Sao_Paulo'};
+  const packagePlan = await preparePlanningImport(fixtureContext,JSON.stringify({
+    format:'mvo-planejamento',version:1,year:2028,key:'homologacao-ficticia',vision:'Um passo por vez.',
+    priorities:['Estudar'],areas:[{key:'estudo',name:'Estudos'}],records:[
+      {key:'habito',type:'habito',name:'Revisar catálogo fictício'},
+      {key:'agenda',type:'agenda',name:'Revisão de importação fictícia',date:'2028-01-08',time:'16:00',minutes:30},
+      {key:'projeto',type:'projeto',name:'Organização fictícia do ano'},
+      {key:'tarefa',type:'tarefa',name:'Primeiro passo fictício do ano',project:'projeto'},
+    ],
+  }));
+  await assert.rejects(applyPlanningImport({...fixtureContext,userId:ownerB,planner:pB},packagePlan,true),/conta/);
+  await applyPlanningImport(fixtureContext,packagePlan,true);
+  const projectImport = (await p2.list('projects')).find(row=>row.importPackage === 'homologacao-ficticia');
+  assert.ok(projectImport);
+  assert.ok(!(await pB.list('projects')).some(row=>row.id === projectImport.id));
+  const importedEvent = (await otherStore.list('agenda')).find(row=>row.titulo === 'Revisão de importação fictícia');
+  const importedHabit = (await otherStore.list('habitos')).find(row=>row.nome === 'Revisar catálogo fictício');
+  assert.ok(importedEvent && importedHabit);
+  await p2.undoAurora(packagePlan.id);
+  assert.ok(!(await p1.list('projects')).some(row=>row.id === projectImport.id));
+  assert.equal((await core.list('agenda')).find(row=>row.id === importedEvent.id)?.arquivado,true);
+  assert.equal((await core.list('habitos')).find(row=>row.id === importedHabit.id)?.ativo,false);
+  console.log('Importação autenticada preservou a conta titular e reverteu compromissos e hábitos sem apagar registros.');
+
   await verifyProductivityMonth(pB, pB2, coreB, createStore(another, ownerB));
   assert.ok(!(await p1.list('projects')).some(row => row.name === 'Portfólio mensal'));
   console.log('Mês fictício de produtividade passou em duas sessões isoladas.');

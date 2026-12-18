@@ -2,7 +2,7 @@ import { externalKind, prepareExternal } from './external-events.js';
 import { area, brDay, editForm, el, entry, line, list, titleField } from './fields.js';
 
 export function externalEventsView(ctx, rows, dependents) {
-  const panel = el('details');
+  const panel = el('details',null,'surface review-planning');
   panel.append(el('summary','Acontecimentos que mudam o planejamento'));
   const apply = async action => {
     const plan = {changes:[],steps:[]};

@@ -1269,3 +1269,12 @@ input[type=file]::file-selector-button {
 .routine-choice small { font-size:.7rem; }
 .weekly-highlights { padding:0; margin:.6rem 0; list-style:none; }
 .weekly-highlights > li { display:grid; grid-template-columns:1.65rem minmax(0,1fr); gap:.3rem; padding:.45rem 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+
+.review-planning { min-width: 0; padding: .2rem .85rem; }
+.review-planning > summary { min-height: 44px; align-content: center; color: var(--accent); font-weight: 700; }
+.review-planning > form { margin-block: .45rem .75rem; }
+.review-planning li { overflow-wrap: anywhere; }
+.review-planning .review-queue { padding: 0; list-style: none; }
+.review-queue label { display: flex; align-items: center; gap: .55rem; min-height: 44px; border-bottom: 1px solid var(--line); }
+.review-queue input { flex: 0 0 auto; }
+.review-planning > button { margin-block: .3rem; margin-inline-end: .4rem; }

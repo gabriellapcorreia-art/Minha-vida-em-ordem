@@ -41,3 +41,16 @@ Para o Planejamento 2027, consulte o quadro de compatibilidade e o ponto de reto
 | Evolução e Pote | Dispensas, reflexão da semana e lembrança aleatória | Continuar acabamento visual e comprovar redução de movimento no aparelho |
 
 Após 55ef122, a rotina por texto, a celebração vinculada e os prazos relativos derivados de conclusão entraram em validação automatizada. A notificação opcional da avaliação periódica pessoal, a ativação de dependências externas, a criação confirmada de compromissos a partir da revisão e a aprovação física continuam na [fila única](ACABAMENTO-CONSOLIDADO.md#retomada-após-55ef122).
+
+## Compatibilidade com o Planejamento 2027
+
+| Item | Estado em desenvolvimento | Evidência ou próxima verificação |
+|---|---|---|
+| Rotinas, hábitos, Agenda e Aurora | Exercitado em jornada fictícia autenticada de sete dias | Alternância de versões, dispensa, omissão explícita, falta de registro, recorrência e reconexão. |
+| Metas, projetos e acontecimentos | Implementado com confirmação explícita | Previsão e data alternativa são informativas. A ação dependente aguarda data real; faltam gatilhos pelo encerramento de projeto sem etapa equivalente e automação de reavaliação. |
+| Revisões semanais, mensais e trimestrais | Propostas selecionáveis de captura, compromisso, prioridade e próximo passo | Validação de conflito e limites no planejamento. Encerrar proteção contra sobreposição em inclusões simultâneas que ignorem essa prévia. |
+| Autoavaliações e evidências | Autoavaliação e reflexão persistidas, com frequência sugerida; vínculo de conquistas com metas e projetos | Falta transformar automaticamente lembretes de autoavaliação e evidências planejadas em registros operacionais. |
+| Importação anual | Prévia, confirmação, registros integrados e reversão na conta titular | Exercitar pacotes maiores em ambiente descartável. Confirmar mapeamento de áreas e finanças quando chegarem os dados definitivos. |
+| Autorização | Provisionamento privado e uso de dados reais reservados à proprietária | Aprovação visual, configuração privada e piloto fictício antes da liberação. |
+| Validação exclusivamente física | Safari, VoiceOver, ditado, Arquivos, notificações e comportamento com tela bloqueada | Ver o [roteiro físico](ROTEIRO-IPHONE-PESSOAL.md). |
+| Melhorias futuras | IA generativa e conversa externa autenticada | Avaliação opcional fora do critério de funcionamento local. |

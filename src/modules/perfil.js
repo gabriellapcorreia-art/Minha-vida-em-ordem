@@ -1,10 +1,11 @@
+import { planningImportView } from '../planner/planning-import-view.js';
 import { editorialCard } from '../life/highlights.js';
 import { UserError } from '../errors.js';
 import { dayInZone } from '../domain.js';
 import { el, form, edit, values, required, photo } from '../ui.js';
 import { line, file } from './fields.js';
 
-export function profile(ctx) {
+export async function profile(ctx) {
   const row = ctx.profile;
   const themeChoice = ctx.personal?.configured ? '' : '<label>Tema<select name="tema"><option value="automatico">Automático</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></label>';
   const editor = values(form(line('Nome de exibição', 'nome_exibicao', 'text', 'required maxlength="80"') +
@@ -29,5 +30,5 @@ export function profile(ctx) {
     links.append(link);
   }
   return editorialCard('Meu perfil','perfil', photo(ctx.store, 'fotos-perfil', row.foto_path, 'Foto do perfil', 'avatar'),
-    ...(row.nome_exibicao ? [el('p',row.nome_exibicao,'profile-display-name')] : []),edit('Editar perfil',editor),links);
+    ...(row.nome_exibicao ? [el('p',row.nome_exibicao,'profile-display-name')] : []),edit('Editar perfil',editor),links,...(ctx.planner ? [await planningImportView(ctx)] : []));
 }

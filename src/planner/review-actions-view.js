@@ -8,7 +8,7 @@ export function reviewActionsView(ctx, projects, tasks, getPeriod) {
   const panel = el('details',null,'surface review-planning');
   panel.append(el('summary','Planejar a partir da revisão'));
   const queued = [];
-  const list = el('ul');
+  const list = el('ul',null,'review-queue');
   const status = el('p','Monte as propostas e escolha quais deseja aplicar.');
   status.setAttribute('role','status');
   const confirm = el('button','Aplicar propostas selecionadas');
@@ -34,7 +34,10 @@ export function reviewActionsView(ctx, projects, tasks, getPeriod) {
     select('Tarefa vinculada','dependency',options(tasks),'Sem tarefa') + '</details>',
   'Adicionar à revisão',{date:nextDay(ctx.today)},async data => {
     if (queued.length >= 12) throw new UserError('Aplique ou limpe as propostas antes de criar outro lote.');
-    queued.push({...data,selected:true,source:getPeriod()});
+    const source = getPeriod();
+    if (!/^(semana|mes|trimestre) · /.test(source)) throw new UserError('Escolha uma revisão semanal, mensal ou trimestral.');
+    const task = tasks.find(row=>row.id === data.dependency);
+    queued.push({...data,name:data.type === 'prioridade' && task ? task.name : data.name,selected:true,source});
     status.textContent = 'Proposta adicionada. Aplique quando estiver pronta.';
     draw();
   });

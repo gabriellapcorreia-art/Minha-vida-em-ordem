@@ -10,7 +10,9 @@ function reversibleLegacy(rows) {
   for (const row of rows) {
     const keys = Object.keys(row.fields);
     if (row.table === 'habitos' && row.before && keys.every(key => Object.is(row.before[key], row.fields[key]))) continue;
-    if (row.table === 'habitos_registros' && keys.every(key => ['habito_id','data','status'].includes(key))) {
+    if (!row.before && row.table === 'habitos' && row.fields.ativo === true) {
+      inverses.push({ ...row, restore: { ativo:false } });
+    } else if (row.table === 'habitos_registros' && keys.every(key => ['habito_id','data','status'].includes(key))) {
       inverses.push({ ...row, restore: { status: row.before?.status ?? 'nao_registrado' } });
     } else if (!row.before && row.fields.revisao_origem === 0 && row.table === 'compras') {
       inverses.push({ ...row, restore: { arquivado:true } });
@@ -103,11 +105,12 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
         }
       }, (owner, revision, operation, records) => repository.commitMixed(owner, revision, operation, records, actions));
     },
-    commitAurora(operation, changes, legacy = [], checks = [], agendaVersion) {
+    commitAurora(operation, changes, legacy = [], checks = [], agendaVersion, expectedOwner) {
       if (legacy.length && !repository?.commitMixed) throw new UserError('Use a prévia autenticada para executar este lote com a agenda ou registros antigos.');
       if (agendaVersion && repository && !repository.commitStudyPlan) throw new UserError('Planejamento autenticado indisponível.');
       if (agendaVersion && legacy.length) throw new UserError('Aplique as mudanças da Agenda antes de propor um estudo.');
-      return change(data => {
+      return change((data,owner) => {
+        if (expectedOwner && owner !== expectedOwner) throw new UserError('A sessão mudou desde a prévia.');
         const operations = bucket(data, 'auroraOperations');
         if (operations.some(row => row.id === operation)) return { applied: 0, duplicate: true };
         for (const check of checks) {
@@ -172,6 +175,14 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
           if (JSON.stringify(bucket(data,check.kind).find(row => row.id === check.before.id)) !== JSON.stringify(check.before)) {
             throw new UserError('A origem mudou depois da conclusão. Nenhum registro foi desfeito.');
           }
+        }
+        if (audit.journal.some(patch => patch.kind === 'rituais' && patch.after.kind === 'planejamento-importado')) {
+          const refs = new Set([...audit.journal,...(audit.legacyUndo ?? [])].map(row=>row.id));
+          const referencesImport = value => typeof value === 'string' && refs.has(value.split(':').at(-1));
+          const hasNewLink = Object.entries(data).some(([kind,rows]) =>
+            !['auroraOperations','auroraHistory'].includes(kind) && rows.some(row => !refs.has(row.id) &&
+              Object.values(row).some(value => referencesImport(value) || Array.isArray(value) && value.some(referencesImport))));
+          if (hasNewLink) throw new UserError('Outros registros já usam este planejamento. Nenhuma alteração foi desfeita.');
         }
         for (const patch of [...audit.journal].reverse()) {
           const rows = bucket(data, patch.kind);
