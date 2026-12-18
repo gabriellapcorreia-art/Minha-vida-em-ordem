@@ -62,3 +62,13 @@ test('planejamento recusa troca de sessão e dados concorrentes ou cíclicos',as
   cycle.records[2].dependencies = ['segundo'];
   await assert.rejects(preparePlanningImport(ctx,json(cycle)),/sem ciclos/);
 });
+
+test('reversão do planejamento preserva registros que passaram a usar uma origem importada',async()=>{
+  const ctx = fixture();
+  const plan = await preparePlanningImport(ctx,json(input));
+  await applyPlanningImport(ctx,plan,true);
+  const [project] = await ctx.planner.list('projects');
+  await ctx.planner.save('tasks',{name:'Nova ação',project:project.id});
+  await assert.rejects(ctx.planner.undoAurora(plan.id),/Outros registros/);
+  assert.equal((await ctx.planner.list('projects')).length,1);
+});

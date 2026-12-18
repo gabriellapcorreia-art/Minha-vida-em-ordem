@@ -27,7 +27,7 @@ export function supabaseRepository(db) {
       return write('mvo_commit_workspace', { owner_id: owner, expected_revision: expected, operation_id: writeId, new_records: records });
     },
     async readLegacy(owner, name, id) {
-      if (!['habitos_registros','agenda','compras'].includes(name)) throw new UserError('Origem indisponível.');
+      if (!['habitos','habitos_registros','agenda','compras'].includes(name)) throw new UserError('Origem indisponível.');
       const { data, error } = await db.from(name).select('*').eq('user_id', owner).eq('id', id).maybeSingle();
       if (error) throw error;
       return data;
