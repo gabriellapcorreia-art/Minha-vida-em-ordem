@@ -4,6 +4,7 @@ const digest = value => createHash('sha256').update(value).digest();
 const equal = (a,b) => timingSafeEqual(digest(a),digest(b));
 const passwordFormat = /^[!-~]{20,128}$/;
 const sessionName = '__Host-mvo-piloto';
+const formName = '__Host-mvo-piloto-form';
 const loginPath = '/__pilot/login';
 const sessionSeconds = 8 * 60 * 60;
 
@@ -13,7 +14,8 @@ function gateResponse(status, message, headers = {}) {
   }});
 }
 
-function loginPage(status = 401, retry = false) {
+function loginPage(status = 401, feedback = '') {
+  const nonce = randomBytes(16).toString('base64url');
   return gateResponse(status,'<!doctype html><html lang="pt-BR"><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<title>Acesso à homologação</title><style>' +
@@ -22,14 +24,16 @@ function loginPage(status = 401, retry = false) {
     'input,button{font:inherit;min-height:48px;border:1px solid #623858;border-radius:.7rem;padding:.75rem;margin:.4rem 0 1rem}' +
     'button{background:#623858;color:#FCF6F1}</style><main><h1>Acesso à homologação</h1>' +
     '<p>Use a senha de acesso que você guardou para o usuário piloto.</p>' +
-    (retry ? '<p role="alert">A senha não conferiu. Tente novamente.</p>' : '') +
+    (feedback ? '<p role="alert">' + feedback + '</p>' : '') +
     '<form method="post" action="' + loginPath + '">' +
+    '<input name="form" type="hidden" value="' + nonce + '">' +
     '<label for="pilot-password">Senha de acesso</label>' +
     '<input id="pilot-password" name="password" type="password" autocomplete="current-password" maxlength="128" required>' +
     '<button>Entrar</button></form></main></html>',{
       'Content-Type':'text/html; charset=utf-8',
       'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
-      'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow',
+      'Set-Cookie':formName + '=' + nonce + '; Max-Age=600; Path=/; Secure; HttpOnly; SameSite=Strict',
+      'Referrer-Policy':'same-origin','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow',
     });
 }
 
@@ -37,25 +41,56 @@ function signature(payload,password) {
   return createHmac('sha256',password).update('mvo-pilot-session:' + payload).digest('base64url');
 }
 
+function cookieValue(request,name) {
+  return (request.headers.get('Cookie') ?? '').split(/;\s*/)
+    .find(value => value.startsWith(name + '='))?.slice(name.length + 1) ?? '';
+}
+
 function validSession(request,password) {
-  const cookie = (request.headers.get('Cookie') ?? '').split(/;\s*/)
-    .find(value => value.startsWith(sessionName + '='));
-  const match = /^(\d{10})\.([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{43})$/.exec(cookie?.slice(sessionName.length + 1) ?? '');
+  const match = /^(\d{10})\.([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{43})$/.exec(cookieValue(request,sessionName));
   if (!match) return false;
   const now = Math.floor(Date.now() / 1000);
   const expires = Number(match[1]);
   return expires > now && expires <= now + sessionSeconds && equal(match[3],signature(match[1] + '.' + match[2],password));
 }
 
-async function openSession(request,url,password) {
-  if (request.method !== 'POST') return gateResponse(405,'Método não permitido.',{Allow:'POST'});
-  const length = Number(request.headers.get('Content-Length'));
-  if (request.headers.get('Origin') !== url.origin || !Number.isInteger(length) || length < 1 || length > 1024 ||
-      !/^application\/x-www-form-urlencoded(?:;|$)/i.test(request.headers.get('Content-Type') ?? '')) {
-    return gateResponse(403,'Solicitação inválida.');
+async function readForm(request) {
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+  const body = new Uint8Array(1024);
+  let length = 0;
+  while (true) {
+    const {done,value} = await reader.read();
+    if (done) break;
+    if (length + value.byteLength > body.length) {
+      await reader.cancel();
+      return null;
+    }
+    body.set(value,length);
+    length += value.byteLength;
   }
-  const submitted = new URLSearchParams(await request.text()).get('password') ?? '';
-  if (!passwordFormat.test(submitted) || !equal(submitted,password)) return loginPage(401,true);
+  return new URLSearchParams(new TextDecoder().decode(body.subarray(0,length)));
+}
+
+async function openSession(request,url,password) {
+  if (request.method === 'GET') return loginPage();
+  if (request.method !== 'POST') return gateResponse(405,'Método não permitido.',{Allow:'GET, POST'});
+  const origin = request.headers.get('Origin');
+  if ((origin && origin !== 'null' && origin !== url.origin) ||
+      request.headers.get('Sec-Fetch-Site') === 'cross-site' ||
+      !/^application\/x-www-form-urlencoded(?:;|$)/i.test(request.headers.get('Content-Type') ?? '')) {
+    return loginPage(403,'Reabra a tela de acesso e tente novamente.');
+  }
+  const form = await readForm(request);
+  const nonce = form?.get('form') ?? '';
+  const expectedNonce = cookieValue(request,formName);
+  if (!/^[A-Za-z0-9_-]{22}$/.test(nonce) || !equal(nonce,expectedNonce)) {
+    return loginPage(403,'Esta tela de acesso expirou. Digite a senha novamente.');
+  }
+  const submitted = form.get('password') ?? '';
+  if (!passwordFormat.test(submitted) || !equal(submitted,password)) {
+    return loginPage(401,'A senha não conferiu. Tente novamente.');
+  }
   const expires = Math.floor(Date.now() / 1000) + sessionSeconds;
   const payload = expires + '.' + randomBytes(16).toString('base64url');
   const cookie = sessionName + '=' + payload + '.' + signature(payload,password) +

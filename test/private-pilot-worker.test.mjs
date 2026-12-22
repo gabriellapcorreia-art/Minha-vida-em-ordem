@@ -59,18 +59,23 @@ test('navegação do iPhone abre formulário e libera arquivos somente com sess�
   const landing = await worker.fetch(new Request(url,{headers:{Accept:'text/html'}}),env);
   assert.equal(landing.status,401);
   assert.equal(landing.headers.get('WWW-Authenticate'),null);
-  assert.match(await landing.text(),/Senha de acesso/);
+  const html = await landing.text();
+  assert.match(html,/Senha de acesso/);
+  const nonce = /name="form" type="hidden" value="([^"]+)"/.exec(html)[1];
+  const formCookie = landing.headers.get('Set-Cookie').split(';')[0];
   assert.equal(calls.length,0);
 
-  const attempt = (value,origin = url) => {
-    const body = new URLSearchParams({password:value}).toString();
+  const attempt = (value,origin = url,form = nonce) => {
+    const body = new URLSearchParams({password:value,form}).toString();
     return new Request(url + '/__pilot/login',{method:'POST',body,headers:{
-      Origin:origin,'Content-Type':'application/x-www-form-urlencoded','Content-Length':String(body.length),
+      Origin:origin,Cookie:formCookie,'Content-Type':'application/x-www-form-urlencoded',
     }});
   };
   assert.equal((await worker.fetch(attempt(password,'https://ficticio.example'),env)).status,403);
   assert.equal((await worker.fetch(attempt('x'.repeat(43)),env)).status,401);
-  const granted = await worker.fetch(attempt(password),env);
+  assert.equal((await worker.fetch(attempt(password,'null',''),env)).status,403);
+  assert.equal((await worker.fetch(attempt('x'.repeat(1025),'null'),env)).status,403);
+  const granted = await worker.fetch(attempt(password,'null'),env);
   assert.equal(granted.status,303);
   assert.equal(granted.headers.get('Location'),'/');
   const cookie = granted.headers.get('Set-Cookie');
