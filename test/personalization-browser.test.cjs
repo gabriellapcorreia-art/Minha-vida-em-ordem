@@ -118,7 +118,7 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
   const petPreference = page.locator('.settings-area').filter({hasText:'Cuidados com pets'});
   await petPreference.getByRole('button',{name:'Favorita',exact:true}).click();
   await page.locator('#view [aria-busy=true]').waitFor({state:'detached'});
-  assert.equal(await petPreference.getByRole('button',{name:'Favorita',exact:true}).getAttribute('aria-pressed'),'true');
+  await petPreference.getByRole('button',{name:'Favorita',exact:true,pressed:true}).waitFor();
   await nav('inicio');
   await page.locator('#view').getByRole('link',{name:'Cuidados com pets',exact:true}).waitFor();
   await page.reload();

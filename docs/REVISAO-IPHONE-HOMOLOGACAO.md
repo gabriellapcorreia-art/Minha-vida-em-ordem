@@ -29,4 +29,4 @@ A medição cobre a camada de dados. Não inclui rede real, tempo de inicializa�
 
 ## Ponto de retomada
 
-Medir abertura fria e navegação com o pacote real em Safari, com uma conta fictícia preenchida e uma conexão móvel. Depois, tratar os principais módulos de acordo com a ordem da fila consolidada, começando por Início, Agenda, Aurora e Evolução. Permanecem também o fuso e a prévia de foto no Perfil, as sugestões locais para áreas próprias, a revisão do Pote, a auditoria completa de contraste e VoiceOver e a restauração pela interface no iPhone.
+Medir abertura fria e navegação com o pacote real em Safari, com uma conta fictícia preenchida e uma conexão móvel. Depois, tratar os principais módulos de acordo com a ordem da fila consolidada, começando por Início, Agenda, Aurora e Evolução. O Perfil oferece indicação do fuso, escolha do fuso do dispositivo e prévia local de JPEG, PNG e WebP. HEIC/HEIF original continua pendente de conversão e validação física. Permanecem também as sugestões locais para áreas próprias, a revisão do Pote, a auditoria completa de contraste e VoiceOver e a restauração pela interface no iPhone.
