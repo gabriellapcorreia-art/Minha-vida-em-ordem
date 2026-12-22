@@ -2,7 +2,11 @@ name: Homologação privada
 on:
   push:
     branches: [desenvolvimento-2027]
-    paths: [.github/workflows/homologacao-privada.yml]
+    paths:
+      - '.github/workflows/homologacao-privada.yml'
+      - 'server/app-icon.mjs'
+      - 'test/homologation-build.mjs'
+      - 'public/manifest.webmanifest'
   workflow_dispatch:
 permissions:
   contents: read

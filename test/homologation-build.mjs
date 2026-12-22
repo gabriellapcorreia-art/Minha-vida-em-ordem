@@ -68,11 +68,18 @@ mount(db,undefined,{plannerRepository:supabaseRepository(db),onboarding:true,wel
 void registerPwa().catch(() => {});
 `);
   await emit('src/styles.css',await read('src/styles.css'));
+  const appleIcon = appIcon(180);
+  const appleIconData = 'data:image/png;base64,' + appleIcon.toString('base64');
   const index = (await read('index.html')).toString().replace('</head>',
-    '<link rel="icon" href="/icon-192.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"></head>');
+    '<link rel="icon" href="/icon-192.png"><link rel="manifest" href="/manifest.webmanifest">' +
+    '<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">' +
+    `<link rel="apple-touch-icon" sizes="180x180" href="${appleIconData}"></head>`);
   await emit('index.html',index);
   await emit('offline.html',await read('public/offline.html'));
-  await emit('manifest.webmanifest',await read('public/manifest.webmanifest'));
+  const manifest = JSON.parse((await read('public/manifest.webmanifest')).toString());
+  manifest.icons.push({src:appleIconData,sizes:'180x180',type:'image/png'});
+  await emit('manifest.webmanifest',JSON.stringify(manifest));
+  await emit('apple-touch-icon.png',appleIcon);
   const paths = ['/offline.html','/src/styles.css','/src/planner/offline-screen.js','/src/planner/offline-vault.js',
     '/src/planner/encrypted-queue.js','/src/planner/encrypted-backup.js','/src/errors.js'];
   for (const font of ['playfairdisplay','plusjakartasans']) {

@@ -17,6 +17,15 @@ test('pacote de homologação rejeita chaves administrativas e exclui arquivos d
   const out = await buildHomologation({out:join(dir,'static'),url:'https://ficticio.supabase.co',key:'sb_publishable_teste',version:'v1'});
   const files = await readdir(out,{recursive:true});
   assert.ok(files.includes('_headers'));
+  const appleIcon = await readFile(join(out,'apple-touch-icon.png'));
+  assert.equal(appleIcon.readUInt32BE(16),180);
+  assert.equal(appleIcon.readUInt32BE(20),180);
+  const iconData = 'data:image/png;base64,' + appleIcon.toString('base64');
+  const html = await readFile(join(out,'index.html'),'utf8');
+  assert.ok(html.includes('sizes="180x180" href="/apple-touch-icon.png"'));
+  assert.ok(html.includes(iconData));
+  const manifest = JSON.parse(await readFile(join(out,'manifest.webmanifest'),'utf8'));
+  assert.ok(manifest.icons.some(icon => icon.sizes === '180x180' && icon.src === iconData));
   for (const font of ['playfairdisplay','plusjakartasans']) {
     const data = await readFile(join(out,'public/fonts',font + '.woff2'));
     assert.equal(data.subarray(0,4).toString(),'wOF2');
