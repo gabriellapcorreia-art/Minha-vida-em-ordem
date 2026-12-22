@@ -875,8 +875,13 @@ async function verifyMobile(config, account, otherDevice, otherStore, stranger) 
     const packageManifest = await (await page.request.get(origin + '/manifest.webmanifest',{ignoreHTTPSErrors:true})).json();
     assert.deepEqual([packageManifest.start_url,packageManifest.scope,packageManifest.display],['/','/','standalone']);
     for (const icon of packageManifest.icons) {
-      const bytes = await (await page.request.get(origin + icon.src,{ignoreHTTPSErrors:true})).body();
-      assert.equal(bytes.readUInt32BE(16),Number(icon.sizes.split('x')[0]));
+      const embedded = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(icon.src);
+      assert.ok(embedded || icon.src.startsWith('/'));
+      const response = await page.request.get(origin + (embedded ? '/apple-touch-icon.png' : icon.src),{ignoreHTTPSErrors:true});
+      assert.equal(response.status(),200);
+      const bytes = await response.body();
+      if (embedded) assert.deepEqual(bytes,Buffer.from(embedded[1],'base64'));
+      assert.deepEqual([bytes.readUInt32BE(16),bytes.readUInt32BE(20)],icon.sizes.split('x').map(Number));
     }
     assert.equal((await page.request.get(origin + '/src/deployment.js',{ignoreHTTPSErrors:true})).status(),404);
     await page.getByRole('link',{name:'Começar minha jornada',exact:true}).click();

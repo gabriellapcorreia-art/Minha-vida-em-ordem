@@ -42,7 +42,7 @@ const handler = async (request, response) => {
     const font = /^\/public\/fonts\/(playfairdisplay|plusjakartasans)\.woff2$/.test(path);
     if (packageRoot) {
       const file = isIndex ? 'index.html' : path.slice(1);
-      if (!font && !/^(?:(?:src\/(?:(?:modules|planner|life)\/)?[a-z-]+|offline|mvo-sw|manifest|icon-(?:192|512)|(?:591\.)?supabase)\.(?:html|js|css|webmanifest|png)|index\.html)$/.test(file)) {
+      if (!font && !/^(?:(?:src\/(?:(?:modules|planner|life)\/)?[a-z-]+|offline|mvo-sw|manifest|apple-touch-icon|icon-(?:192|512)|(?:591\.)?supabase)\.(?:html|js|css|webmanifest|png)|index\.html)$/.test(file)) {
         response.writeHead(404).end();
         return;
       }
