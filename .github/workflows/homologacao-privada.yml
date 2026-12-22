@@ -1,0 +1,77 @@
+name: Homologação privada
+on:
+  push:
+    branches: [desenvolvimento-2027]
+    paths: [.github/workflows/homologacao-privada.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mvo-homologacao-pessoal
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/desenvolvimento-2027'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_ACCOUNT_ID: '738256bf5f0e936c25a2420d12c8e2cb'
+      PILOT_WORKER: mvo-homologacao-pessoal
+      PILOT_HOST: mvo-homologacao-pessoal.gabriellaportella05.workers.dev
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+      - name: Preparar e testar proteção
+        env:
+          MVO_BUILD_OUTPUT: dist-homologacao
+          MVO_PUBLIC_SUPABASE_URL: https://sfthvlosfeqnjiowvrnj.supabase.co
+          MVO_PUBLIC_SUPABASE_KEY: sb_publishable_utXyXMCXqPMSHRw05GHEpA_1odR_ULf
+        run: |
+          set -euo pipefail
+          export MVO_BUILD_VERSION="${GITHUB_SHA:0:12}"
+          node --test test/private-pilot-worker.test.mjs test/homologation-build.test.mjs
+          npm run build:homologacao
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const config = JSON.parse(readFileSync('deploy/wrangler.piloto-senha.jsonc'));
+          assert.equal(config.name, process.env.PILOT_WORKER);
+          assert.equal(config.main, './private-pilot-worker.mjs');
+          assert.equal(config.preview_urls, false);
+          assert.equal(config.assets.run_worker_first, true);
+          assert.equal(config.assets.binding, 'ASSETS');
+          assert.equal(config.assets.directory, '../dist-homologacao');
+          assert.equal(config.route, undefined);
+          assert.equal(config.routes, undefined);
+          JS
+          test "$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' "https://$PILOT_HOST/")" = 401
+          npx --yes wrangler@4.54.0 deploy --dry-run --config deploy/wrangler.piloto-senha.jsonc
+      - name: Conferir prévias e implantar exclusivamente no Worker de homologação
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          endpoint="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$PILOT_WORKER/subdomain"
+          check_subdomain() {
+            curl -fsS --max-time 15 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$endpoint" |
+              jq -e '.success == true and .result.enabled == true and .result.previews_enabled == false' >/dev/null
+          }
+          check_subdomain
+          npx --yes wrangler@4.54.0 deploy --config deploy/wrangler.piloto-senha.jsonc --keep-vars
+          check_subdomain
+      - name: Verificar bloqueio HTTPS de todos os arquivos emitidos
+        run: |
+          set -euo pipefail
+          { printf '/\n/rota-inexistente\n'; find dist-homologacao -type f ! -name '_headers' -printf '/%P\n'; } |
+            while IFS= read -r path; do
+              status=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' "https://$PILOT_HOST$path")
+              if [[ "$status" != 401 ]]; then
+                printf 'Falha de proteção em %s (HTTP %s)\n' "$path" "$status"
+                exit 1
+              fi
+            done
+          printf 'Raiz, rota inexistente e todos os arquivos emitidos exigem autenticação.\n'
