@@ -343,49 +343,45 @@ export function aurora(ctx, { quick = false } = {}) {
 
 function addLocalDictation(editor,send) {
   const Recognition = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition;
-  if (typeof Recognition?.available !== 'function' || !('processLocally' in Recognition.prototype)) return;
-  const options = {langs:['pt-BR'],processLocally:true};
-  void Promise.resolve().then(() => Recognition.available(options)).then(availability => {
-    if (availability !== 'available' || !editor.isConnected) return;
-    const control = el('button',null,'quiet chat-dictation');
-    control.type = 'button';
-    control.append(icon('microfone'));
-    control.setAttribute('aria-label','Ditar mensagem');
-    const state = el('span',null,'chat-dictation-status');
-    state.setAttribute('role','status');
-    const input = editor.elements.comando;
-    control.onclick = () => {
-      const recognition = new Recognition();
-      recognition.lang = 'pt-BR';
-      recognition.processLocally = true;
-      const watch = new MutationObserver(() => {
-        if (!editor.isConnected) {
-          watch.disconnect();
-          recognition.abort();
-        }
-      });
-      recognition.onresult = event => {
-        if (!editor.isConnected) return;
-        const text = event.results[0]?.[0]?.transcript;
-        if (text) input.value = [input.value.trim(),text.trim()].filter(Boolean).join(' ').slice(0,input.maxLength);
-        input.focus();
-      };
-      recognition.onerror = () => { state.textContent = 'Ditado indisponível. Você pode usar o teclado.'; };
-      recognition.onend = () => {
+  if (!Recognition || !('processLocally' in Recognition.prototype)) return;
+  const control = el('button',null,'quiet chat-dictation');
+  control.type = 'button';
+  control.append(icon('microfone'));
+  control.setAttribute('aria-label','Ditar mensagem');
+  const state = el('span',null,'chat-dictation-status');
+  state.setAttribute('role','status');
+  const input = editor.elements.comando;
+  control.onclick = () => {
+    const recognition = new Recognition();
+    recognition.lang = 'pt-BR';
+    recognition.processLocally = true;
+    const watch = new MutationObserver(() => {
+      if (!editor.isConnected) {
         watch.disconnect();
-        control.disabled = false;
-        if (state.textContent === 'Ouvindo…') state.textContent = '';
-      };
-      try {
-        recognition.start();
-        watch.observe(document.body,{childList:true,subtree:true});
-        control.disabled = true;
-        state.textContent = 'Ouvindo…';
-      } catch {
-        state.textContent = 'Ditado indisponível. Você pode usar o teclado.';
+        recognition.abort();
       }
+    });
+    recognition.onresult = event => {
+      if (!editor.isConnected) return;
+      const text = event.results[0]?.[0]?.transcript;
+      if (text) input.value = [input.value.trim(),text.trim()].filter(Boolean).join(' ').slice(0,input.maxLength);
+      input.focus();
     };
-    send.before(control);
-    editor.append(state);
-  }).catch(() => {});
+    recognition.onerror = () => { state.textContent = 'Ditado indisponível. Você pode usar o teclado.'; };
+    recognition.onend = () => {
+      watch.disconnect();
+      control.disabled = false;
+      if (state.textContent === 'Ouvindo…') state.textContent = '';
+    };
+    try {
+      recognition.start();
+      watch.observe(document.body,{childList:true,subtree:true});
+      control.disabled = true;
+      state.textContent = 'Ouvindo…';
+    } catch {
+      state.textContent = 'Ditado indisponível. Você pode usar o teclado.';
+    }
+  };
+  send.before(control);
+  editor.append(state);
 }

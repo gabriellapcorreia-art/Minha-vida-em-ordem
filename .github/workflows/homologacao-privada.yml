@@ -6,6 +6,7 @@ on:
       - '.github/workflows/homologacao-privada.yml'
       - 'server/app-icon.mjs'
       - 'src/modules/perfil.js'
+      - 'src/modules/aurora.js'
       - 'src/planner/custom-areas.js'
       - 'deploy/private-pilot-worker.mjs'
       - 'test/private-pilot-worker.test.mjs'
