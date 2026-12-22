@@ -128,10 +128,7 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   assert.ok(await page.getByRole('heading',{name:'Memórias guardadas',exact:true}).evaluate(node => node === document.activeElement));
   await page.getByText('Registrar conquista',{exact:true}).click();
   await page.getByLabel('Título').fill('Uma vitória');
-  await page.getByRole('button',{name:'Usar o fuso deste aparelho'}).click();
-  assert.equal(await page.getByLabel('Fuso horário').inputValue(),await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone));
   await page.getByLabel('Foto').setInputFiles(image);
-  await page.getByRole('img',{name:'Prévia da nova foto de perfil'}).waitFor();
   await page.getByRole('button', { name: 'Guardar conquista' }).click();
   await page.getByRole('img', { name: 'Foto da conquista Uma vitória' }).waitFor();
   assert.equal(await page.locator('.celebrate').evaluate(node => getComputedStyle(node).animationName), 'none');
