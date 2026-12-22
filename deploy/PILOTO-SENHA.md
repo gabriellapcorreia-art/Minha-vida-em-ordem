@@ -9,3 +9,11 @@ Antes de entregar o endereço, confira o bloqueio anônimo da raiz, manifesto, J
 Cada conta fictícia ainda entra individualmente no Supabase isolado. Mantenha cadastro público desligado, RLS e buckets privados. A senha do Worker só libera os arquivos do aplicativo.
 
 [Limites e cobrança de arquivos estáticos](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/)
+
+## Retomada da homologação hospedada
+
+O Supabase isolado recebeu `20261218022500_planejamento_anual` e `20261218050500_agenda_projecao`. O histórico do conector registra os nomes originais com prefixo `mvo_` e carimbos próprios. Antes de aplicar qualquer arquivo, confira o histórico por nome.
+
+`20261214195000_reserva_acervo_backup` continua pendente. O conector retornou confirmação expirada e a função de reserva não existe no banco. Após aplicar o SQL original pelo fluxo de autorização do conector, valide a reserva, a expiração e a restauração de um anexo fictício com duas contas de Auth. O teste SQL transacional de Agenda com dois titulares confirmou bloqueio cruzado de leitura, alteração e inclusão. O teste foi revertido. Ele não substitui login real nem persistência entre sessões. Todas as tabelas públicas estavam com RLS e os três buckets eram privados.
+
+O Worker neutro retornou 401 sem credencial em `/`, `/index.html`, `/manifest.webmanifest`, `/mvo-sw.js`, `/src/bootstrap.js` e `/icon-192.png`. Ainda é necessário autenticar a implantação na Cloudflare, rever a configuração de prévias e repetir os testes depois de carregar os arquivos reais. Nenhuma implantação do aplicativo foi executada neste checkpoint.
