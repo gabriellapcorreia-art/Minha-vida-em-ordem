@@ -23,6 +23,16 @@ export function renameCustomArea(row,newName) {
   }};
 }
 
+function goalFields(form) {
+  const { kind, target, progress } = form.elements;
+  const update = () => {
+    for (const field of [target,progress]) field.closest('label').hidden = kind.value !== 'meta';
+  };
+  kind.addEventListener('change',update);
+  update();
+  return form;
+}
+
 function validateCustomField(row,list) {
   const siblings = list('customFields').filter(field => field.area === row.area && field.id !== row.id);
   if (siblings.length >= 8) throw new UserError('Use até oito campos personalizados por área.');
@@ -47,13 +57,14 @@ export function customAreaView(areaId) {
       const name = required(data.name);
       validateCustomEntry(data);
       await planner.save('customEntries', { ...data, name, area: areaId, done: old?.done ?? false }, old?.id);
+      if (!old) create.open = false;
       await saved('Item salvo.');
     }
     const active = rows.filter(row => !row.archived);
     const due = active.filter(row => row.kind === 'lembrete' && row.day <= ctx.today && !row.done);
     const dashboard = el('div',null,'custom-area-dashboard');
     for (const [symbol,value,label] of [['menu',active.length,'Registros'],
-      ['habitos',active.filter(row => row.done).length,'Concluídos'],['lembretes',due.length,'Lembretes em aberto']]) {
+      ['habitos',active.filter(row => row.done).length,'Concluídos'],['lembretes',due.length,'Lembretes até hoje']]) {
       const metric = el('div');
       metric.append(icon(symbol),el('strong',String(value)),el('span',label));
       dashboard.append(metric);
@@ -61,7 +72,7 @@ export function customAreaView(areaId) {
     const create = el('details',null,'settings-group');
     create.append(el('summary','Novo item'));
     const createBody = el('div',null,'settings-group-body');
-    createBody.append(editor(markup,'Adicionar item',{},data => save(data)));
+    createBody.append(goalFields(editor(markup,'Adicionar item',{},data => save(data))));
     create.append(createBody);
     const preferences = card('Configuração da área',editForm('Renomear área',
       line('Nome da área','name','text','required maxlength="80"'),'Salvar nome',current,async data => {
@@ -85,6 +96,7 @@ export function customAreaView(areaId) {
           await planner.commitAurora(crypto.randomUUID(),archivePrivateRecord('customEntries',row,!row.archived,ctx.today));
           await saved(row.archived ? 'Item reativado.' : 'Item arquivado.');
         }),editForm('Editar item', markup, 'Salvar item', {...row,kind:row.kind ?? 'registro'}, data => save(data, row)));
+        goalFields(node.querySelector('form:has(select[name=kind])'));
         return node;
       })),preferences,
       card('Campos da área', list(fields,'Sem campos adicionais.',field => {
