@@ -23,6 +23,8 @@ Node.js 24, doze execuções com dados fictícios e 75 ms por resposta simulada.
 | Downloads do documento de trabalho | 4 | 1 |
 | Leituras legadas | 3 | 3 |
 
+Para repetir o cenário no checkpoint atual, use `node test/navigation-performance.mjs` com Node.js 24. No checkpoint anterior, execute o mesmo script apontando para as versões anteriores de `src/store.js` e `src/planner/store.js`.
+
 A medição cobre a camada de dados. Não inclui rede real, tempo de inicialização, parse e layout do navegador nem o tempo fim a fim no Safari. O custo de carregamento do grafo inicial de JavaScript, as leituras paginadas da Agenda e o comportamento de redes móveis precisam de medição separada. As metas físicas de 500 ms, 1 s e 3 s ainda não ficam homologadas.
 
 ## Ponto de retomada
