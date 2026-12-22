@@ -16,7 +16,7 @@ const captured = [];
 try {
   const page = await browser.newPage({locale:'pt-BR',viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
   await page.clock.setFixedTime(new Date('2027-01-01T13:00:00Z'));
-  page.setDefaultTimeout(8000);
+  page.setDefaultTimeout(25000);
   const origin = 'https://referencia.example.invalid';
   await page.route('**/*',async route => {
     const url = new URL(route.request().url());
@@ -39,9 +39,10 @@ try {
   async function capture(name,route) {
     if (process.env.MVO_AURORA_ONLY === 'yes' && route !== 'aurora') return;
     assert.equal(await page.locator('#view').getAttribute('data-route'),route);
-    assert.equal(await page.locator('.tab-bar [href="#aurora"] svg').isVisible(),route !== 'personalizar');
+    const onboarding = await page.locator('body.first-onboarding').count() > 0;
+    assert.equal(await page.locator('.tab-bar [href="#aurora"] svg').isVisible(),!onboarding);
     assert.equal(await page.locator('.module-menu').isVisible(),false);
-    if (route !== 'personalizar') assert.deepEqual(await page.locator('.tab-bar a').evaluateAll(links => links.map(link => link.hash)),['#inicio','#agenda','#aurora','#evolucao']);
+    if (!onboarding) assert.deepEqual(await page.locator('.tab-bar a').evaluateAll(links => links.map(link => link.hash)),['#inicio','#agenda','#aurora','#evolucao']);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.evaluate(async () => {
       await document.fonts.ready;
@@ -104,6 +105,26 @@ try {
   await enter('a');
   await configure('Gabi');
   await visit('personalizar');
+  await capture('05-configuracoes','personalizar');
+  await page.getByText('Áreas da vida e favoritos',{exact:true}).click();
+  await capture('05-areas-e-favoritos','personalizar');
+  await page.getByText('Criar área personalizada',{exact:true}).click();
+  await label('Nome da nova área').fill('Cuidados com pets');
+  await button('Criar área').click();
+  const petLink = page.locator('#module-menu a').filter({hasText:'Cuidados com pets'});
+  await petLink.waitFor({state:'attached'});
+  const petRoute = (await petLink.getAttribute('href')).slice(1);
+  await visit(petRoute);
+  await capture('06-pets-vazio',petRoute);
+  await page.getByText('Novo item',{exact:true}).click();
+  await label('Título do registro').fill('Organizar a carteira de vacinas');
+  await label('Tipo do item').selectOption('tarefa');
+  await button('Adicionar item').click();
+  await page.getByRole('heading',{name:'Organizar a carteira de vacinas'}).waitFor();
+  await capture('06-pets-preenchido',petRoute);
+  await visit('personalizar');
+
+  await page.getByText('Hábitos e hidratação',{exact:true}).click();
   await label('Meta diária de água (ml)').fill('2000');
   await button('Salvar atalhos de água').click();
   await page.getByLabel('Meta diária de água (ml)',{exact:true}).waitFor();

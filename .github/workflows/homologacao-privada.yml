@@ -38,7 +38,7 @@ jobs:
         run: |
           set -euo pipefail
           export MVO_BUILD_VERSION="${GITHUB_SHA:0:12}"
-          node --test test/private-pilot-worker.test.mjs test/homologation-build.test.mjs
+          node --test test/private-pilot-worker.test.mjs test/homologation-build.test.mjs test/store.test.mjs test/planning-import.test.mjs
           npm run build:homologacao
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';

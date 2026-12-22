@@ -1,5 +1,7 @@
 # Preparação e importação do planejamento anual
 
+O [esquema estrutural JSON v1](planejamento-anual-v1.schema.json) serve para preparar o arquivo. A [validação do aplicativo](../src/planner/planning-import.js) é a referência para datas no ano, recorrências, vínculos, conflitos, duplicidades e permissões. Um arquivo incompatível é recusado antes da confirmação. O importador não faz aplicação parcial de itens inválidos. Movimentações financeiras efetivas e configurações que não pertencem ao formato devem ser tratadas pelos fluxos próprios do aplicativo.
+
 1. Faça uma cópia de segurança cifrada da conta fictícia de homologação.
 2. Prepare um JSON UTF-8 do formato `mvo-planejamento`, versão 1, com até 256 KB. Use uma chave permanente para cada área e registro. O exemplo adiante usa somente dados fictícios.
 3. Entre na conta de destino. Em **Perfil → Importar um planejamento anual**, selecione o arquivo e toque em **Validar e visualizar**. Confira ano, visão, número de áreas, nomes e prazos.

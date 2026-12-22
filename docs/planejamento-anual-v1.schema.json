@@ -1,0 +1,465 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Minha Vida em Ordem — Planejamento anual v1",
+  "description": "Esquema estrutural para preparar pacotes. A prévia autenticada valida vínculos, calendário, recorrências, conflitos, duplicidades e limites efetivos.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "mvo-planejamento"
+    },
+    "version": {
+      "const": 1
+    },
+    "year": {
+      "type": "integer",
+      "minimum": 2000,
+      "maximum": 2100
+    },
+    "key": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+    },
+    "vision": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+    },
+    "priorities": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 150
+      }
+    },
+    "areas": {
+      "type": "array",
+      "maxItems": 60,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 2000
+          },
+          "reserved": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ]
+      }
+    },
+    "january": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      }
+    },
+    "rules": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      }
+    },
+    "review": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "enum": [
+          "semanal",
+          "mensal",
+          "trimestral",
+          "anual"
+        ]
+      }
+    },
+    "metrics": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      }
+    },
+    "routines": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "minima": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "habitual": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "completa": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        }
+      },
+      "required": []
+    },
+    "routineDefaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "util": {
+          "enum": [
+            "minima",
+            "habitual",
+            "completa"
+          ]
+        },
+        "fim": {
+          "enum": [
+            "minima",
+            "habitual",
+            "completa"
+          ]
+        },
+        "feriado": {
+          "enum": [
+            "minima",
+            "habitual",
+            "completa"
+          ]
+        }
+      },
+      "required": []
+    },
+    "holidays": {
+      "type": "array",
+      "maxItems": 120,
+      "items": {
+        "type": "string",
+        "format": "date"
+      }
+    },
+    "records": {
+      "type": "array",
+      "maxItems": 600,
+      "items": {
+        "$ref": "#/$defs/registro"
+      }
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "year",
+    "key",
+    "vision",
+    "priorities",
+    "areas"
+  ],
+  "$defs": {
+    "registro": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        "type": {
+          "enum": [
+            "meta",
+            "projeto",
+            "tarefa",
+            "agenda",
+            "habito",
+            "orçamento",
+            "acontecimento",
+            "avaliacao",
+            "prioridade"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "area": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 2000
+        },
+        "deadline": {
+          "type": "string",
+          "format": "date"
+        },
+        "project": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        "dependencies": {
+          "type": "array",
+          "maxItems": 30,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          }
+        },
+        "target": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "mode": {
+          "enum": [
+            "manual",
+            "numerico",
+            "projetos",
+            "habitos"
+          ]
+        },
+        "period": {
+          "enum": [
+            "mensal",
+            "trimestral",
+            "anual",
+            "livre"
+          ]
+        },
+        "dream": {
+          "type": "boolean"
+        },
+        "month": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+        },
+        "amount": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "time": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "minutes": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 720
+        },
+        "condition": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "alternative": {
+          "type": "string",
+          "format": "date"
+        },
+        "event": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 365
+        },
+        "versions": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "enum": [
+              "minima",
+              "habitual",
+              "completa"
+            ]
+          }
+        },
+        "frequency": {
+          "type": "string"
+        },
+        "interval": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "weekdays": {
+          "type": "array",
+          "maxItems": 7,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6
+          }
+        },
+        "end": {
+          "type": "string",
+          "format": "date"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "habitFrequency": {
+          "type": "string"
+        },
+        "task": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        "goal": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        "indicator": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "habits": {
+          "type": "array",
+          "maxItems": 30,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          }
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        }
+      },
+      "required": [
+        "key",
+        "type",
+        "name"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "tarefa"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "project"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "agenda"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "date",
+              "time",
+              "minutes"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "orçamento"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "category",
+              "month",
+              "amount"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "acontecimento"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "condition"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "avaliacao"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "date"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "prioridade"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "date",
+              "task"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

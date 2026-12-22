@@ -1,7 +1,7 @@
 import { UserError } from '../errors.js';
 import { normalize } from '../domain.js';
 
-export const fixedRoutes = ['inicio', 'agenda', 'aurora', 'evolucao', 'personalizar'];
+export const fixedRoutes = ['inicio', 'agenda', 'aurora', 'evolucao', 'personalizar', 'perfil', 'aurora-config', 'backup'];
 export const palettes = { neutra: 'Neutra', rose: 'Rosé & Amora', oceano: 'Oceano', bosque: 'Bosque' };
 export const themes = { automatico: 'Automático', claro: 'Claro', escuro: 'Escuro' };
 export const styles = { direto: 'Direto', acolhedor: 'Acolhedor', detalhado: 'Detalhado' };

@@ -1,4 +1,5 @@
 import { normalize } from '../domain.js';
+import { icon } from '../icons.js';
 import { archivePrivateRecord } from '../life/private-diary.js';
 import { UserError } from '../errors.js';
 import { el, card, list, required, run } from '../ui.js';
@@ -50,12 +51,25 @@ export function customAreaView(areaId) {
     }
     const active = rows.filter(row => !row.archived);
     const due = active.filter(row => row.kind === 'lembrete' && row.day <= ctx.today && !row.done);
-    return [card('Configuração da área',editForm('Renomear área',
+    const dashboard = el('div',null,'custom-area-dashboard');
+    for (const [symbol,value,label] of [['menu',active.length,'Registros'],
+      ['habitos',active.filter(row => row.done).length,'Concluídos'],['lembretes',due.length,'Lembretes em aberto']]) {
+      const metric = el('div');
+      metric.append(icon(symbol),el('strong',String(value)),el('span',label));
+      dashboard.append(metric);
+    }
+    const create = el('details',null,'settings-group');
+    create.append(el('summary','Novo item'));
+    const createBody = el('div',null,'settings-group-body');
+    createBody.append(editor(markup,'Adicionar item',{},data => save(data)));
+    create.append(createBody);
+    const preferences = card('Configuração da área',editForm('Renomear área',
       line('Nome da área','name','text','required maxlength="80"'),'Salvar nome',current,async data => {
         await planner.commitAurora(crypto.randomUUID(),[renameCustomArea(current,data.name)]);
         await saved('Área renomeada.');
-      })),card('Indicadores', el('p', active.length + ' item(ns) · ' + active.filter(row => row.done).length + ' concluído(s) · ' + due.length + ' lembrete(s) em aberto')),
-      card('Itens de ' + current.name, list(rows, 'Nenhum item nesta área.', row => {
+      }));
+    return [dashboard,create,card('Itens de ' + current.name,
+      list(rows, 'Comece com um registro, uma tarefa ou um lembrete que faça sentido para esta área.', row => {
         const node = entry(row.name);
         node.append(el('p', [recordTypes[row.kind ?? 'registro'], row.category, row.day, row.done && 'Concluído'].filter(Boolean).join(' · ')));
         if (row.kind === 'meta') node.append(el('p', (row.progress || '0') + ' de ' + row.target));
@@ -72,7 +86,7 @@ export function customAreaView(areaId) {
           await saved(row.archived ? 'Item reativado.' : 'Item arquivado.');
         }),editForm('Editar item', markup, 'Salvar item', {...row,kind:row.kind ?? 'registro'}, data => save(data, row)));
         return node;
-      }), editor(markup, 'Adicionar item', {}, data => save(data))),
+      })),preferences,
       card('Campos da área', list(fields,'Sem campos adicionais.',field => {
         const node = entry(field.name);
         node.append(el('p',types[field.type]),editForm('Renomear campo',line('Nome do campo','name','text','required maxlength="60"'),

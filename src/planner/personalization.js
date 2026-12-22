@@ -1,7 +1,6 @@
-import { editorialCard } from '../life/highlights.js';
 import { icon } from '../icons.js';
-import { el, card, run, list, required } from '../ui.js';
-import { line, select, area, editor, editForm, entry } from './fields.js';
+import { el, card, run, required } from '../ui.js';
+import { line, select, area, editor, editForm } from './fields.js';
 import { activity, fixedRoutes, palettes, starter, styles, themes } from './experience.js';
 
 const lifeGroups = [
@@ -100,27 +99,6 @@ function showPaletteChoices(form) {
 export function personalization(ctx) {
   const profile = ctx.personal;
   const chosen = new Set(profile.configured ? profile.enabled : starter.filter(key => ctx.moduleCatalog.has(key)));
-  const grid = el('div', null, 'grid module-picker');
-  for (const [key, name] of ctx.moduleCatalog) {
-    if (!profile.configured || fixedRoutes.includes(key)) continue;
-    const section = el('section',null,'entry');
-    const title = ctx.moduleLabels[key] || name;
-    const toggle = el('button', '', 'quiet');
-    toggle.type = 'button';
-    toggle.setAttribute('aria-label', title);
-    const state = () => {
-      toggle.textContent = chosen.has(key) ? 'Selecionado' : 'Adicionar';
-      toggle.setAttribute('aria-pressed', String(chosen.has(key)));
-    };
-    toggle.onclick = () => {
-      if (chosen.has(key)) chosen.delete(key);
-      else chosen.add(key);
-      state();
-    };
-    state();
-    section.append(el('h3',title),toggle);
-    grid.append(section);
-  }
   const identity = editor(
     line('Nome ou apelido', 'nickname', 'text', 'maxlength="60"') +
     line('Nome da assistente', 'assistant', 'text', 'required maxlength="60"') +
@@ -130,43 +108,84 @@ export function personalization(ctx) {
     profile.configured ? 'Salvar personalização' : 'Começar minha jornada', profile, data => ctx.saveExperience({
       ...data, nickname: data.nickname.trim(), assistant: required(data.assistant), enabled: [...chosen], configured: true,
     }, !profile.configured));
-  const missing = identity.elements.missing.closest('label');
   const paletteChoices = showPaletteChoices(identity);
   const stylePreview = communicationPreview(identity);
-  if (profile.configured) identity.insertBefore(grid,missing);
-  else configureSteps(identity,groupPicker(ctx.moduleCatalog,chosen),paletteChoices,stylePreview);
-  const groups = [profile.configured ? editorialCard('Sua experiência','perfil',identity) :
-    card('Comece pelo que faz sentido para você',identity)];
-  if (!profile.configured) groups[0].classList.add('onboarding-reference');
-  if (profile.configured) {
-    if (profile.enabled.includes('fitness')) {
-      const presets = profile.waterShortcuts ?? [];
-      const fields = line('Meta diária de água (ml)','waterGoal','number','min="1" max="10000" step="1"') + [1,2,3].map(slot => line('Atalho ' + slot + ' (ml)','volume' + slot,'number','min="1" max="10000" step="1"')).join('');
-      groups.push(card('Atalhos de hidratação',editor(fields,'Salvar atalhos de água',
-        {waterGoal:profile.waterGoal,volume1:presets[0],volume2:presets[1],volume3:presets[2]},data =>
-          ctx.setWaterShortcuts([data.volume1,data.volume2,data.volume3],data.waterGoal))));
-    }
-    groups.push(card('Organizar áreas', list(profile.enabled, 'Nenhuma área opcional selecionada.', key => {
-      const node = entry(ctx.moduleLabels[key] || ctx.moduleCatalog.get(key) || key);
-      node.append(editForm('Renomear ou mover', line('Novo nome da área', 'label', 'text', 'maxlength="60"') +
-        line('Nova posição', 'position', 'number', 'min="1"'), 'Salvar posição e nome',
-      { label: ctx.moduleLabels[key], position: profile.enabled.indexOf(key) + 1 }, data =>
-        ctx.configureModule(key, { label: data.label, index: Number(data.position) - 1 })));
-      const hide = el('button', 'Ocultar área', 'quiet');
-      hide.onclick = () => run(hide, () => ctx.configureModule(key, { enabled: false }));
-      const isFavorite = profile.favorites?.includes(key);
-      const favorite = el('button',isFavorite ? 'Remover dos favoritos' : 'Favoritar área','quiet');
-      favorite.type = 'button';
-      favorite.setAttribute('aria-pressed',String(Boolean(isFavorite)));
-      favorite.onclick = () => run(favorite,() => ctx.toggleFavorite(key));
-      node.append(favorite,hide);
-      return node;
-    })), card('Área personalizada', editor(line('Nome da nova área', 'name', 'text', 'required maxlength="80"'),
-      'Criar área', {}, data => ctx.addArea(data.name))));
+  if (!profile.configured) {
+    configureSteps(identity,groupPicker(ctx.moduleCatalog,chosen),paletteChoices,stylePreview);
+    const onboarding = card('Comece pelo que faz sentido para você',identity);
+    onboarding.classList.add('onboarding-reference');
+    return onboarding;
   }
-  return groups;
+
+  const control = name => identity.elements.namedItem(name).closest('label');
+  identity.prepend(
+    settingGroup('Perfil','perfil',control('nickname')),
+    settingGroup('Aparência e paletas','personalizar',control('palette'),paletteChoices,control('theme')),
+    settingGroup('Comunicação da assistente','aurora',control('assistant'),control('style'),stylePreview,control('proactivity'),control('missing')),
+  );
+  const areas = el('div',null,'settings-areas');
+  for (const [key,name] of ctx.moduleCatalog) {
+    if (fixedRoutes.includes(key)) continue;
+    const title = ctx.moduleLabels[key] || name;
+    const position = profile.enabled.indexOf(key);
+    const enabled = position !== -1;
+    const row = el('div',null,'settings-area');
+    const summary = el('div',null,'settings-area-summary');
+    const toggle = el('button',enabled ? 'Visível' : 'Oculta','quiet');
+    toggle.type = 'button';
+    toggle.setAttribute('aria-label',title + ' no menu');
+    toggle.setAttribute('aria-pressed',String(enabled));
+    toggle.onclick = () => run(toggle,() => ctx.configureModule(key,{enabled:!enabled}));
+    summary.append(icon(key),el('span',title),toggle);
+    row.append(summary);
+    if (enabled) {
+      const actions = el('details',null,'settings-area-actions');
+      actions.append(el('summary','Organizar ' + title));
+      const favorite = el('button','Favorita','quiet');
+      favorite.type = 'button';
+      favorite.setAttribute('aria-pressed',String(Boolean(profile.favorites?.includes(key))));
+      favorite.onclick = () => run(favorite,() => ctx.toggleFavorite(key));
+      actions.append(favorite,editForm('Nome e posição',
+        line('Nome da área','label','text','maxlength="60"') + line('Posição','position','number','min="1"'),
+        'Salvar',{label:ctx.moduleLabels[key],position:position + 1},data =>
+          ctx.configureModule(key,{label:data.label,index:Number(data.position) - 1})));
+      row.append(actions);
+    }
+    areas.append(row);
+  }
+  const custom = editor(line('Nome da nova área','name','text','required maxlength="80"'),'Criar área',{},data => ctx.addArea(data.name));
+  const volumes = profile.waterShortcuts ?? [];
+  const waterFields = line('Meta diária de água (ml)','waterGoal','number','min="1" max="10000" step="1"') +
+    [1,2,3].map(slot => line('Atalho ' + slot + ' (ml)','volume' + slot,'number','min="1" max="10000" step="1"')).join('');
+  const water = editor(waterFields,'Salvar atalhos de água',{waterGoal:profile.waterGoal,
+    volume1:volumes[0],volume2:volumes[1],volume3:volumes[2]},data =>
+    ctx.setWaterShortcuts([data.volume1,data.volume2,data.volume3],data.waterGoal));
+  const shortcuts = el('div',null,'settings-shortcuts');
+  for (const [key,label] of [['perfil','Foto, fuso horário e privacidade'],['aurora-config','Configuração da assistente'],
+    ['lembretes','Notificações'],['backup','Exportação e backup'],['perfil','Importar planejamento']]) {
+    if (!ctx.enabledModules.includes(key)) continue;
+    const link = el('a',label);
+    link.href = '#' + key;
+    link.prepend(icon(key));
+    shortcuts.append(link);
+  }
+  const panel = el('div',null,'settings-panel stack');
+  panel.append(identity,settingGroup('Áreas da vida e favoritos','menu',
+    el('p','As áreas ocultas guardam seus registros.','muted'),areas,
+    settingGroup('Criar área personalizada','menu',custom)),
+    settingGroup('Hábitos e hidratação','habitos',water),shortcuts);
+  return panel;
 }
 
+function settingGroup(title,symbol,...children) {
+  const detail = el('details',null,'settings-group');
+  const summary = el('summary');
+  summary.append(icon(symbol),el('span',title));
+  const content = el('div',null,'settings-group-body');
+  content.append(...children);
+  detail.append(summary,content);
+  return detail;
+}
 
 function configureSteps(form,grid,paletteChoices,stylePreview) {
   const control = name => form.elements.namedItem(name).closest('label');

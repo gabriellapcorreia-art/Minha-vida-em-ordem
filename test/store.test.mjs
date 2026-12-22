@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStore } from '../src/store.js';
+import { createPlanner } from '../src/planner/store.js';
 
 test('paginação mantém o filtro de usuário e recupera notas antigas', async () => {
   const requests = [];
@@ -70,4 +71,35 @@ test('a assinatura binária deve corresponder ao tipo de foto declarado', async 
   const path = await store.upload('fotos-perfil', new Blob([image], { type: 'image/png' }));
   assert.match(path, /^a\/[a-f0-9-]+\.png$/);
   assert.deepEqual(uploads, [{ bucket: 'fotos-perfil', path, options: { upsert: false, contentType: 'image/png' } }]);
+});
+
+test('consultas simultâneas compartilham apenas a autenticação em andamento', async () => {
+  let calls = 0;
+  let account = 'a';
+  const store = createStore({auth:{async getUser() {
+    calls++;
+    return {data:{user:{id:account}}};
+  }}},'a');
+  assert.deepEqual(await Promise.all([store.verifySession(),store.verifySession()]),['a','a']);
+  assert.equal(calls,1);
+  account = 'b';
+  await assert.rejects(store.verifySession(),/Sessão inválida/);
+  assert.equal(calls,2);
+});
+
+test('listas paralelas usam a mesma resposta sem compartilhar objetos editáveis', async () => {
+  let reads = 0;
+  let account = 'a';
+  const planner = createPlanner(null,async () => account,undefined,{async read(owner) {
+    reads++;
+    return {revision:1,records:{goals:[{id:owner}],tasks:[]}};
+  }});
+  const [goals, second, tasks] = await Promise.all([planner.list('goals'),planner.list('goals'),planner.list('tasks')]);
+  assert.equal(reads,1);
+  goals[0].id = 'alterado';
+  assert.deepEqual(second,[{id:'a'}]);
+  assert.deepEqual(tasks,[]);
+  account = 'b';
+  assert.deepEqual(await planner.list('goals'),[{id:'b'}]);
+  assert.equal(reads,2);
 });

@@ -18,7 +18,13 @@ async function declaredImageMatches(file) {
 
 
 export function createStore(db, expectedUserId, onSessionRejected) {
-  async function owner() {
+  let pendingOwner;
+  function owner() {
+    pendingOwner ??= verifyOwner().finally(() => { pendingOwner = undefined; });
+    return pendingOwner;
+  }
+
+  async function verifyOwner() {
     const { data, error } = await db.auth.getUser();
     if (error && !sessionRejected(error)) throw error;
     if (!data?.user || (expectedUserId && data.user.id !== expectedUserId) || error) {

@@ -182,17 +182,26 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       heading.append(el('p','Sua assistente pessoal · local','assistant-mode'));
     }
     appNav.select(route);
-    const reference = ['inicio','aurora','habitos','checklists','agenda','metas','evolucao','conquistas','financeiro','saude','fitness','beleza','estudos','biblioteca','filhos','pessoal','espiritualidade','social','viagens','casa','desejos','documentos','perfil','projetos','compras','lembretes','aurora-config','backup','notas'].includes(route) || route === 'personalizar';
+    const reference = ['inicio','aurora','habitos','checklists','agenda','metas','evolucao','conquistas','financeiro','saude','fitness','beleza','estudos','biblioteca','filhos','pessoal','espiritualidade','social','viagens','casa','desejos','documentos','perfil','projetos','compras','lembretes','aurora-config','backup','notas'].includes(route) || route === 'personalizar' || custom.has(route);
     workspace.classList.toggle('reference-workspace',reference);
     document.body.classList.toggle('reference-active',reference);
     document.body.classList.toggle('first-onboarding',setupRequired);
     byId('navigation').hidden = setupRequired;
-    if (view.dataset.route !== route) sessionSettings.open = !reference;
+    const sameRoute = view.dataset.route === route;
+    if (!sameRoute) sessionSettings.open = !reference;
     view.dataset.route = route;
-    const body = el('div', null, 'stack');
+    const previousBody = sameRoute ? view.querySelector(':scope > .stack') : null;
+    const body = previousBody ?? el('div', null, 'stack');
     body.setAttribute('aria-busy', 'true');
-    body.append(el('p', 'Carregando…'));
-    view.replaceChildren(heading, body);
+    if (previousBody) {
+      body.inert = true;
+      view.firstElementChild.replaceWith(heading);
+    } else {
+      const loading = el('p','Preparando esta área…','route-loading');
+      loading.setAttribute('role','status');
+      body.append(loading);
+      view.replaceChildren(heading,body);
+    }
     if (focusHeading) title.focus();
     say();
     const catalog = new Map([...available, ...custom].map(([key, item]) => [key, item.label]));
@@ -303,7 +312,13 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       }
       const result = await createView(ctx);
       if (!stillHere()) return;
+      const openSettings = new Set([...body.querySelectorAll(':is(.settings-group,.settings-area-actions)[open] > summary')]
+        .map(summary => summary.textContent));
       body.replaceChildren(...[result].flat());
+      for (const group of body.querySelectorAll('details:is(.settings-group,.settings-area-actions)')) {
+        if (openSettings.has(group.firstElementChild.textContent)) group.open = true;
+      }
+      body.inert = false;
       body.removeAttribute('aria-busy');
       if (message) say(message);
     } catch {
@@ -311,6 +326,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       const retry = el('button', 'Tentar novamente', 'quiet');
       retry.onclick = () => void render();
       body.replaceChildren(el('p', 'Não foi possível carregar esta área.'), retry);
+      body.inert = false;
       body.removeAttribute('aria-busy');
       say(message);
     }
@@ -332,26 +348,25 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
 
   async function establish(version, expected) {
     try {
-      const { data, error } = await db.auth.getUser();
-      if (version !== authVersion) return;
-      if (error || data.user?.id !== expected) throw new Error('Sessão inválida');
       const nextStore = createStore(db, expected, () => {
         if (store === nextStore || version === authVersion) expireSession();
       });
-      try {
-        const rows = await nextStore.list('perfil');
-        if (version !== authVersion) return;
-        profile = normalizeProfile(rows[0]);
-      } catch {
-        if (version !== authVersion) return;
-        profileFailed = true;
-      }
+      const nextPlanner = plannerStorage || plannerRepository
+        ? createPlanner(plannerStorage, nextStore.verifySession, globalThis.navigator?.locks, plannerRepository)
+        : undefined;
+      const verified = nextStore.verifySession();
+      const [rows, settings] = await Promise.all([
+        nextStore.list('perfil').catch(() => null),
+        nextPlanner && readWorkspaceSettings(nextPlanner),
+        verified,
+      ]);
+      if (version !== authVersion) return;
+      profileFailed = rows === null;
+      if (rows) profile = normalizeProfile(rows[0]);
       store = nextStore;
-      if (plannerStorage || plannerRepository) {
-        planner = createPlanner(plannerStorage, store.verifySession, globalThis.navigator?.locks, plannerRepository);
+      planner = nextPlanner;
+      if (planner) {
         const activePlanner = planner;
-        const settings = await readWorkspaceSettings(planner);
-        if (version !== authVersion) return;
         applyWorkspaceSettings(settings);
         const tick = () => {
           if (plannerRepository || planner !== activePlanner || !available.has('aurora-config') || personal.configured && personal.proactivity === 'desligada') return;

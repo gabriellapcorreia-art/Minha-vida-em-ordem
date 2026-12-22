@@ -43,6 +43,18 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
   async function read(owner) {
     return repository ? (await repository.read(owner)).records : JSON.parse(storage.getItem(key(owner)) ?? '{}');
   }
+  const pendingLists = new Map();
+  function listSnapshot(owner) {
+    if (!repository) return read(owner);
+    let pending = pendingLists.get(owner);
+    if (!pending) {
+      pending = read(owner).finally(() => {
+        if (pendingLists.get(owner) === pending) pendingLists.delete(owner);
+      });
+      pendingLists.set(owner,pending);
+    }
+    return pending;
+  }
   async function change(apply, commit) {
     const owner = await verifyOwner();
     if (repository) {
@@ -52,7 +64,10 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
         const { revision, records } = await repository.read(owner);
         const result = apply(records, owner);
         if (await verifyOwner() !== owner) throw new UserError('Sessão inválida.');
-        if (await (commit ?? repository.commit)(owner, revision, id, records)) return result;
+        if (await (commit ?? repository.commit)(owner, revision, id, records)) {
+          pendingLists.delete(owner);
+          return result;
+        }
       }
       throw new UserError('O espaço mudou em outro dispositivo. Atualize e tente novamente.');
     }
@@ -92,7 +107,11 @@ export function createPlanner(storage, verifyOwner, locks = globalThis.navigator
     restoreBackup(raw) {
       return change((current, owner) => mergeBackup(current, readBackup(raw, owner, collections)));
     },
-    async list(name) { return bucket(await read(await verifyOwner()), name); },
+    async list(name) {
+      if (!collections.has(name)) throw new UserError('Módulo indisponível.');
+      const snapshot = await listSnapshot(await verifyOwner());
+      return structuredClone(snapshot[name] ?? []);
+    },
     save(name, fields, id, validate) {
       return change(data => {
         const rows = bucket(data, name);

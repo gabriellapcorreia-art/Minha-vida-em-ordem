@@ -55,12 +55,15 @@ try {
   });
   await task('area_e_campo', async () => {
     await nav('personalizar');
+    await page.getByText('Áreas da vida e favoritos',{exact:true}).click();
+    await page.getByText('Criar área personalizada',{exact:true}).click();
     await type(field('Nome da nova área'), 'Horta fictícia');
     await button('Criar área').click();
     await button('Menu').click();
     await page.getByRole('link', { name: 'Horta fictícia', exact: true }).click();
     await type(field('Nome do campo'), 'Data de plantio');
     await button('Adicionar campo').click();
+    await page.getByText('Novo item',{exact:true}).click();
     await page.getByLabel('Data de plantio', { exact: true }).waitFor();
   });
   await task('rotina_aprovada', async () => {
@@ -87,13 +90,6 @@ try {
     await heading('separar caderno').waitFor();
   });
   await task('alerta_financeiro', async () => {
-    await nav('personalizar');
-    const alerts = button('Configurar Aurora');
-    if (await alerts.getAttribute('aria-pressed') === 'false') {
-      await alerts.click();
-      await button('Salvar personalização').click();
-      await page.getByText('Personalização salva.',{exact:true}).waitFor();
-    }
     await nav('aurora-config');
     await page.getByLabel('Ativar verificações').check();
     await field('A partir de').fill('00:00');

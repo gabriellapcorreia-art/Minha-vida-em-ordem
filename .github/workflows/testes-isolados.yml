@@ -40,6 +40,19 @@ jobs:
       - run: npm test
         env:
           CHROMIUM_PATH: ''
+      - name: Capturar revisão mobile com dados fictícios
+        env:
+          MVO_CAPTURE_SHA: ${{ github.sha }}
+          MVO_CAPTURE_DIR: capturas-revisao-iphone
+        run: |
+          export CHROMIUM_PATH="$(node -e "process.stdout.write(require('playwright').chromium.executablePath())")"
+          node test/reference-captures.mjs
+      - name: Disponibilizar capturas da revisão
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: capturas-revisao-iphone
+          path: capturas-revisao-iphone
+          retention-days: 14
       - if: ${{ github.event_name == 'push' || inputs.supabase }}
         uses: supabase/setup-cli@v1
         with:

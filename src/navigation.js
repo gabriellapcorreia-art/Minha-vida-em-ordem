@@ -8,7 +8,8 @@ const sections = [
   ['Minha organização','habitos checklists lembretes compras casa'],
   ['Meu bem-estar','saude fitness beleza pessoal'],
   ['Minha evolução','metas projetos estudos biblioteca conquistas financeiro'],
-  ['Minha vida pessoal','filhos casa espiritualidade relacionamentos viagens desejos documentos personalizar perfil aurora-config backup notas'],
+  ['Minha vida pessoal','filhos casa espiritualidade relacionamentos viagens desejos documentos notas'],
+  ['Configurações','personalizar perfil aurora-config backup'],
 ];
 function addIcon(node,key) {
   const graphic = el('span',null,'app-icon');
