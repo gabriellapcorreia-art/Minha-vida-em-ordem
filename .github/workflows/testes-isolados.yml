@@ -37,12 +37,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm test
-        env:
-          CHROMIUM_PATH: ''
       - name: Capturar revisão mobile com dados fictícios
         env:
           MVO_CAPTURE_SHA: ${{ github.sha }}
+          MVO_UX_REVIEW_ONLY: 'yes'
           MVO_CAPTURE_DIR: capturas-revisao-iphone
         run: |
           export CHROMIUM_PATH="$(node -e "process.stdout.write(require('playwright').chromium.executablePath())")"
@@ -53,6 +51,9 @@ jobs:
           name: capturas-revisao-iphone
           path: capturas-revisao-iphone
           retention-days: 14
+      - run: npm test
+        env:
+          CHROMIUM_PATH: ''
       - if: ${{ github.event_name == 'push' || inputs.supabase }}
         uses: supabase/setup-cli@v1
         with:
