@@ -11,14 +11,19 @@ export function waterProgress(ctx,hydration) {
   return {amount,goal,label:goal ? volume(amount) + ' ml / ' + volume(goal) + ' ml' : amount ? volume(amount) + ' ml registrados hoje' : 'Sem registro hoje'};
 }
 
-export function waterTile(ctx,hydration) {
-  const {amount,goal,label} = waterProgress(ctx,hydration);
+export function waterGlass(amount,goal) {
   const glass = el('div',null,'water-glass');
   glass.title = goal ? 'Progresso da meta individual' : 'Escala visual até 1 litro, sem meta automática';
   glass.setAttribute('aria-hidden','true');
   const band = el('span');
   band.style.setProperty('--water-level',Math.min(100,amount / (goal || 1000) * 100) + '%');
   glass.append(band);
+  return glass;
+}
+
+export function waterTile(ctx,hydration) {
+  const {amount,goal,label} = waterProgress(ctx,hydration);
+  const glass = waterGlass(amount,goal);
   const addWater = editor(line('Quantidade de água (ml)','volume','number','required min="1" max="10000" step="1"'),
     'Registrar água',{volume:250},async data => {
       const notice = await executeCommand(ctx,'registrar hidratação ' + data.volume + ' ml');

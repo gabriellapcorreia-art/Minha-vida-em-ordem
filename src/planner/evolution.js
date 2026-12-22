@@ -133,12 +133,6 @@ export function weeklyStudyTotals(sessions, start, end) {
 
 export async function evolution(ctx) {
   const { planner, today, zone } = ctx;
-  const [habits, records, wins, goals, tasks, logs, sessions, workouts, hydration, diary, care, home, books, projects, history, career, agenda, rituals] = await Promise.all([
-    fromStore(ctx, 'habitos', 'habitos'), fromStore(ctx, 'habitos_registros', 'habitos'), fromStore(ctx, 'conquistas', 'conquistas'),
-    planner.list('goals'), planner.list('tasks'), planner.list('progress'), planner.list('sessions'), ctx.enabledModules.includes('fitness') ? planner.list('treinos') : undefined,
-    planner.list('hidratacao'), planner.list('diario'), planner.list('cuidados'), planner.list('tarefasdomesticas'), ctx.enabledModules.includes('biblioteca') ? planner.list('books') : [],
-    planner.list('projects'), planner.list('auroraHistory'), ctx.enabledModules.includes('estudos') ? planner.list('careerRecords') : [], fromStore(ctx,'agenda','agenda'), planner.list('rituais'),
-  ]);
   const areas = [
     ['Saúde', 'saude', ['atendimentos', 'tratamentos', 'sintomas']],
     ['Espiritualidade', 'espiritualidade', ['espiritual']],
@@ -148,13 +142,19 @@ export async function evolution(ctx) {
     ['Filhos', 'filhos', ['familia']],
     ['Central financeira', 'financeiro', ['movimentacoes']],
   ].filter(([, route]) => ctx.enabledModules.includes(route));
-  const bundles = await Promise.all(areas.map(async ([name, , kinds]) => [name,
-    (await Promise.all(kinds.map(kind => planner.list(kind)))).flat()]));
+  const [habits, records, wins, goals, tasks, logs, sessions, workouts, hydration, diary, care, home, books, projects, history, career, agenda, rituals, bundles, agendaRules] = await Promise.all([
+    fromStore(ctx, 'habitos', 'habitos'), fromStore(ctx, 'habitos_registros', 'habitos'), fromStore(ctx, 'conquistas', 'conquistas'),
+    planner.list('goals'), planner.list('tasks'), planner.list('progress'), planner.list('sessions'), ctx.enabledModules.includes('fitness') ? planner.list('treinos') : undefined,
+    planner.list('hidratacao'), planner.list('diario'), planner.list('cuidados'), planner.list('tarefasdomesticas'), ctx.enabledModules.includes('biblioteca') ? planner.list('books') : [],
+    planner.list('projects'), planner.list('auroraHistory'), ctx.enabledModules.includes('estudos') ? planner.list('careerRecords') : [], fromStore(ctx,'agenda','agenda'), planner.list('rituais'),
+    Promise.all(areas.map(async ([name, , kinds]) => [name,(await Promise.all(kinds.map(kind => planner.list(kind)))).flat()])),
+    ctx.enabledModules.includes('agenda') ? planner.list('agendaRules') : [],
+  ]);
   const summaries = el('div', null, 'grid');
   const activeAgenda = agenda.filter(row => row.inicio && !row.arquivado && row.status !== 'cancelado');
   const week = weeklyReviewWindow(today);
   const upcomingAgenda = ctx.enabledModules.includes('agenda')
-    ? (await projectedAgenda(await planner.list('agendaRules'),agenda,week.nextStart,week.nextEnd))
+    ? (await projectedAgenda(agendaRules,agenda,week.nextStart,week.nextEnd))
       .filter(row=>row.inicio && !row.arquivado && row.status !== 'cancelado')
     : [];
   let selectedPeriod = 'semana';

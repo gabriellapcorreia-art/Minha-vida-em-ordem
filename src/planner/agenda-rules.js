@@ -148,14 +148,25 @@ export async function projectedAgenda(rules, existing, from, through = civil(ord
   return [...current.values()];
 }
 
-export async function materializeAgenda(ctx, { from = ctx.today, through = civil(ordinal(from) + 30) } = {}) {
-  if (!ctx.planner?.canCommitMixed || !ctx.enabledModules.includes('agenda')) return;
+export async function materializeAgenda(ctx, { from = ctx.today, through = civil(ordinal(from) + 30), snapshot = false } = {}) {
+  const enabled = ctx.enabledModules.includes('agenda');
+  if (!ctx.planner?.canCommitMixed || !enabled) {
+    if (snapshot) return { rules: [], items: enabled ? await ctx.store.list('agenda') : [] };
+    return;
+  }
   for (let attempt = 0; attempt < 2; attempt++) {
-    const rules = await ctx.planner.list('agendaRules');
-    if (!rules.length) return;
-    const actions = await agendaWindowActions(rules, await ctx.store.list('agenda'), from, through);
+    const [rules, items] = snapshot
+      ? await Promise.all([ctx.planner.list('agendaRules'),ctx.store.list('agenda')])
+      : [await ctx.planner.list('agendaRules')];
+    if (!rules.length) return snapshot ? { rules,items } : undefined;
+    const actions = await agendaWindowActions(rules,items ?? await ctx.store.list('agenda'),from,through);
     try {
-      for (let index = 0; index < actions.length; index += 16) await ctx.planner.materializeAgenda(actions.slice(index, index + 16), rules);
+      for (let index = 0; index < actions.length; index += 16) await ctx.planner.materializeAgenda(actions.slice(index,index + 16),rules);
+      if (snapshot) {
+        if (!actions.length) return { rules,items };
+        const [freshRules,freshItems] = await Promise.all([ctx.planner.list('agendaRules'),ctx.store.list('agenda')]);
+        return { rules:freshRules,items:freshItems };
+      }
       return;
     } catch (error) {
       if (attempt || !/outro dispositivo|outra sessão/.test(error.message)) throw error;

@@ -8,8 +8,9 @@ import { title, category, line, area, optional, dateTime, entry } from './fields
 
 export async function agenda(ctx) {
   const { store: db, today, zone, saved } = ctx;
-  await materializeAgenda(ctx);
-  const [items, tasks] = await Promise.all([db.list('agenda'), ctx.planner ? ctx.planner.list('tasks') : []]);
+  const [{items,rules},tasks] = await Promise.all([
+    materializeAgenda(ctx,{snapshot:true}), ctx.planner ? ctx.planner.list('tasks') : [],
+  ]);
   const taskIds = new Set(tasks.map(row => row.id));
   const status = { agendado: 'Agendado', concluido: 'Concluído', cancelado: 'Cancelado' };
   const fields = title + category +
@@ -18,7 +19,6 @@ export async function agenda(ctx) {
     line('Fim', 'fim', 'date') + line('Hora de fim', 'hora_fim', 'time') +
     line('Local', 'local', 'text', 'maxlength="150"') + area('Descrição', 'descricao');
   const capable = Boolean(ctx.planner?.canCommitMixed);
-  const rules = capable ? await ctx.planner.list('agendaRules') : [];
   const editor = row => {
     const node = form(fields + (!row && capable ? '<label>Repetição<select name="recorrencia" aria-label="Repetição"><option value="">Uma vez</option><option value="diaria">Diária</option><option value="semanal">Semanal</option><option value="mensal">Mensal</option><option value="anual">Anual</option></select></label>' + line('Número de ocorrências', 'quantas', 'number', 'min="1" max="3660"') +
         line('Até', 'serie_ate', 'date') + line('Intervalo da repetição', 'serie_intervalo', 'number', 'min="1" max="365"') +

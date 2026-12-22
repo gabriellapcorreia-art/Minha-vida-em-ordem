@@ -5,10 +5,10 @@ const primary = [
   ['inicio','Início'], ['agenda','Agenda'], ['aurora','Aurora'], ['evolucao','Evolução'],
 ];
 const sections = [
-  ['Minha organização','habitos checklists lembretes compras casa'],
-  ['Meu bem-estar','saude fitness beleza pessoal'],
-  ['Minha evolução','metas projetos estudos biblioteca conquistas financeiro'],
-  ['Minha vida pessoal','filhos casa espiritualidade relacionamentos viagens desejos documentos notas'],
+  ['Organização','habitos checklists lembretes compras casa projetos'],
+  ['Bem-estar','saude fitness beleza pessoal'],
+  ['Metas e progresso','metas estudos biblioteca conquistas financeiro'],
+  ['Vida pessoal','filhos espiritualidade relacionamentos social viagens desejos documentos notas'],
   ['Configurações','personalizar perfil aurora-config backup'],
 ];
 function addIcon(node,key) {
@@ -21,6 +21,8 @@ export function appNavigation(root) {
   const tabs = el('div',null,'tab-bar');
   const panel = el('div',null,'module-menu');
   panel.id = 'module-menu';
+  panel.setAttribute('role','region');
+  panel.setAttribute('aria-labelledby','module-menu-title');
   panel.hidden = true;
   const menu = el('button','Menu','tab-menu');
   menu.type = 'button';
@@ -31,6 +33,7 @@ export function appNavigation(root) {
     panel.hidden = !open;
     menu.setAttribute('aria-expanded',String(open));
     if (open) {
+      panel.scrollTop = 0;
       const field = panel.querySelector('input');
       field.value = '';
       field.dispatchEvent(new Event('input'));
@@ -48,6 +51,7 @@ export function appNavigation(root) {
   function link(key,label) {
     const node = el('a',label);
     node.href = '#' + key;
+    node.dataset.area = key;
     addIcon(node,key);
     node.addEventListener('click',() => toggle(false));
     return node;
@@ -90,10 +94,20 @@ export function appNavigation(root) {
         }
         empty.hidden = matched > 0;
       };
-      panel.replaceChildren(el('h2','Meu Universo'),search,empty,...[...groups]
+      const heading = el('header',null,'menu-heading');
+      const title = el('h2','Meu Universo');
+      title.id = 'module-menu-title';
+      const close = el('button',null,'quiet menu-close');
+      close.type = 'button';
+      close.setAttribute('aria-label','Fechar menu');
+      close.append(icon('fechar'));
+      close.onclick = () => toggle(false,true);
+      heading.append(title,close);
+      panel.replaceChildren(heading,search,empty,...[...groups]
         .filter(([,items]) => items.length).map(([name,items]) => {
           const section = el('section',null,'menu-group');
           const grid = el('div',null,'menu-grid');
+          if (name === 'Configurações') section.classList.add('menu-settings');
           if (name === 'Favoritos') {
             section.classList.add('menu-favorites');
             for (const item of items) {

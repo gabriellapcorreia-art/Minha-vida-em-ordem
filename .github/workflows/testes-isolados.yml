@@ -40,7 +40,7 @@ jobs:
       - name: Capturar revisão mobile com dados fictícios
         env:
           MVO_CAPTURE_SHA: ${{ github.sha }}
-          MVO_UX_REVIEW_ONLY: 'yes'
+          MVO_PREMIUM_CAPTURE: 'yes'
           MVO_CAPTURE_DIR: capturas-revisao-iphone
         run: |
           export CHROMIUM_PATH="$(node -e "process.stdout.write(require('playwright').chromium.executablePath())")"

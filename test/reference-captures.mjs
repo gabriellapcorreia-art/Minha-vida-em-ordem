@@ -18,12 +18,16 @@ try {
   await page.clock.setFixedTime(new Date('2027-01-01T13:00:00Z'));
   page.setDefaultTimeout(25000);
   const origin = 'https://referencia.example.invalid';
+  const premiumOnly = process.env.MVO_PREMIUM_CAPTURE === 'yes';
   await page.route('**/*',async route => {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
     const path = url.pathname;
     if (path === '/src/bootstrap.js') return route.fulfill({contentType:'text/javascript',body:
-      "import {mount} from './app.js'; import {createClient} from '/test/fake-supabase.mjs'; mount(createClient(),undefined,{plannerStorage:localStorage,onboarding:true});"});
+      "import {mount} from './app.js'; import {createClient} from '/test/fake-supabase.mjs';" +
+      "const db = createClient(); const getUser = db.auth.getUser;" +
+      "db.auth.getUser = () => window.reviewRead ? window.reviewRead(getUser) : getUser();" +
+      "mount(db,undefined,{plannerStorage:localStorage,onboarding:true});"});
     if (path === '/') return route.fulfill({path:resolve('index.html')});
     if (/^\/src\/[a-z/-]+\.(?:js|css)$/.test(path) || path === '/test/fake-supabase.mjs') return route.fulfill({path:resolve('.' + path)});
     if (/^\/public\/fonts\/[a-z]+\.woff2$/.test(path)) return route.fulfill({path:resolve('.' + path),contentType:'font/woff2'});
@@ -36,12 +40,13 @@ try {
     await page.locator('#view[data-route="' + route + '"]').waitFor();
     await page.locator('#view [aria-busy=true]').waitFor({state:'detached'});
   }
-  async function capture(name,route) {
+  async function capture(name,route,{menu = false, fullPage = false} = {}) {
+    if (premiumOnly && !['inicio','aurora'].includes(route)) return;
     if (process.env.MVO_AURORA_ONLY === 'yes' && route !== 'aurora') return;
     assert.equal(await page.locator('#view').getAttribute('data-route'),route);
     const onboarding = await page.locator('body.first-onboarding').count() > 0;
     assert.equal(await page.locator('.tab-bar [href="#aurora"] svg').isVisible(),!onboarding);
-    assert.equal(await page.locator('.module-menu').isVisible(),false);
+    assert.equal(await page.locator('.module-menu').isVisible(),menu);
     if (!onboarding) assert.deepEqual(await page.locator('.tab-bar a').evaluateAll(links => links.map(link => link.hash)),['#inicio','#agenda','#aurora','#evolucao']);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.evaluate(async () => {
@@ -50,7 +55,7 @@ try {
     });
     const file = name + '-' + commit.slice(0,7) + '.png';
     const path = resolve(output,file);
-    await page.screenshot({path,animations:'disabled'});
+    await page.screenshot({path,animations:'disabled',fullPage});
     captured.push({file,route,sha256:createHash('sha256').update(await readFile(path)).digest('hex')});
   }
   async function enter(account) {
@@ -103,7 +108,7 @@ try {
     }));
   });
   await enter('a');
-  await configure('Gabi');
+  await configure('Clara');
   await visit('personalizar');
   await capture('05-configuracoes','personalizar');
   await page.getByText('Áreas da vida e favoritos',{exact:true}).click();
@@ -122,7 +127,7 @@ try {
   await button('Adicionar item').click();
   await page.getByRole('heading',{name:'Organizar a carteira de vacinas'}).waitFor();
   await capture('06-pets-preenchido',petRoute);
-  if (process.env.MVO_UX_REVIEW_ONLY !== 'yes') {
+  if (process.env.MVO_UX_REVIEW_ONLY !== 'yes' || premiumOnly) {
     await visit('personalizar');
 
     await page.getByText('Hábitos e hidratação',{exact:true}).click();
@@ -140,7 +145,7 @@ try {
     await visit('aurora');
     await say('Bebi 500 ml de água e li 10 páginas do meu livro.','Prontinho! Registrei os dois.');
     await page.getByText('Leitura +10 páginas',{exact:true}).waitFor();
-    await capture('02-aurora-preenchida','aurora');
+    await capture('02-aurora-preenchida','aurora',{fullPage:true});
     await visit('habitos');
     await button('+250 ml').click();
     await page.getByText('750 ml / 2.000 ml',{exact:true}).waitFor();
@@ -156,7 +161,59 @@ try {
     await label('Leitura').check();
     await visit('inicio');
     await page.getByText('1.000 ml / 2.000 ml',{exact:true}).waitFor();
-    await capture('01-inicio-preenchido','inicio');
+    await capture('01-inicio-preenchido','inicio',{fullPage:true});
+    if (premiumOnly) await capture('01-inicio-primeiro-quadro','inicio');
+    if (premiumOnly) {
+      const ratios = await page.evaluate(() => {
+        const colors = getComputedStyle(document.documentElement);
+        const luminance = value => {
+          const hex = value.trim().replace(/^#/,'');
+          const channels = (hex.length === 3 ? [...hex].map(char => char + char) : hex.match(/../g))
+            .map(channel => Number.parseInt(channel,16) / 255)
+            .map(channel => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4);
+          return channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722;
+        };
+        return [['--brand-perola','--brand-amora'],['--muted','--paper'],['--ink','--paper']]
+          .map(([a,b]) => [a,b].map(token => luminance(colors.getPropertyValue(token))).sort((x,y) => x - y))
+          .map(([dark,light]) => (light + .05) / (dark + .05));
+      });
+      assert.ok(ratios.every(ratio => ratio >= 4.5), 'Contraste dos pares de texto: ' + ratios.join(', '));
+    }
+    if (premiumOnly) {
+      await visit('personalizar');
+      await page.getByText('Áreas da vida e favoritos',{exact:true}).click();
+      await page.getByText('Organizar Cuidados com pets',{exact:true}).click();
+      const petPreference = page.locator('.settings-area').filter({hasText:'Cuidados com pets'});
+      await petPreference.getByRole('button',{name:'Favorita',exact:true}).click();
+      await petPreference.getByRole('button',{name:'Favorita',exact:true,pressed:true}).waitFor();
+      await visit('inicio');
+      await button('Menu').click();
+      const menu = page.locator('#module-menu');
+      await menu.getByRole('link',{name:'Cuidados com pets',exact:true}).waitFor();
+      await capture('03-menu-favoritos','inicio',{menu:true});
+      await menu.getByText('Configurações',{exact:true}).scrollIntoViewIfNeeded();
+      await capture('03-menu-configuracoes','inicio',{menu:true});
+      await label('Pesquisar área').fill('nenhum módulo fictício');
+      await menu.getByText('Nenhuma área corresponde à pesquisa.').waitFor();
+      await capture('03-menu-busca-vazia','inicio',{menu:true});
+      await button('Fechar menu').click();
+      await visit('aurora');
+      await page.evaluate(() => {
+        window.reviewRead = () => new Promise(resolve => { window.finishReviewRead = resolve; });
+        location.hash = '#inicio';
+      });
+      await page.locator('#view[data-route=inicio] .route-skeleton').waitFor();
+      assert.equal(await page.locator('#view [aria-busy=true]').count(),1);
+      await capture('01-inicio-carregando','inicio');
+      await page.evaluate(() => {
+        delete window.reviewRead;
+        window.finishReviewRead({data:null,error:{status:503}});
+      });
+      await button('Tentar novamente').waitFor();
+      await capture('01-inicio-erro','inicio');
+      await button('Tentar novamente').click();
+      await page.locator('.premium-home').waitFor();
+    }
     await page.locator('#session-settings > summary').click();
     await capture('01-inicio-menu-da-conta','inicio');
     await accountAction(page,'Sair');
@@ -164,13 +221,13 @@ try {
     await configure('');
     await visit('inicio');
     await visit('aurora');
-    await capture('02-aurora-vazia','aurora');
+    await capture('02-aurora-vazia','aurora',{fullPage:true});
     await button('Resumo de hoje').click();
     assert.equal(await label('Comando').inputValue(),'Resumo de hoje');
     await capture('02-aurora-sugestao-selecionada','aurora');
     await visit('inicio');
     await page.getByText('Sem compromisso registrado para hoje.',{exact:true}).waitFor();
-    await capture('01-inicio-vazio','inicio');
+    await capture('01-inicio-vazio','inicio',{fullPage:true});
     await visit('habitos');
     await page.getByText('Sem hábitos programados neste dia.',{exact:true}).waitFor();
     await capture('04-rituais-vazios','habitos');

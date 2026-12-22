@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { agendaRule, ruleDates, agendaWindowActions, projectedAgenda } from '../src/planner/agenda-rules.js';
+import { agendaRule, ruleDates, agendaWindowActions, projectedAgenda, materializeAgenda } from '../src/planner/agenda-rules.js';
 
 const zone = 'America/Sao_Paulo';
 const anchor = { titulo: 'Exemplo', inicio: '2027-01-31T15:00:00Z' };
@@ -68,4 +68,19 @@ test('lembrete da série mantém a fila por ocorrência e acompanha horário ou 
   const changed = desiredReminderDeliveries(config);
   assert.equal(changed.size, 1);
   assert.equal(changed.get([...initial.keys()][0]).toISOString(), '2027-02-01T18:30:00.000Z');
+});
+
+test('abertura da Agenda reutiliza a primeira leitura se a janela já estiver atualizada', async () => {
+  const rule = {...agendaRule(anchor,zone,{frequency:'diaria',count:2}),id:crypto.randomUUID()};
+  const items = await projectedAgenda([rule],[], '2027-01-31','2027-02-01');
+  const calls = [];
+  const ctx = {
+    today:'2027-01-31',enabledModules:['agenda'],
+    store:{async list(name) { calls.push(name); return items; }},
+    planner:{canCommitMixed:true,async list(name) { calls.push(name); return [rule]; },
+      async materializeAgenda() { assert.fail('A janela já está materializada.'); }},
+  };
+  const snapshot = await materializeAgenda(ctx,{snapshot:true,through:'2027-02-01'});
+  assert.deepEqual(snapshot,{items,rules:[rule]});
+  assert.deepEqual(calls,['agendaRules','agenda']);
 });

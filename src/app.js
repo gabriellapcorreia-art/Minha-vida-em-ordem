@@ -159,6 +159,18 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     accountTrigger.classList.toggle('has-initials',Boolean(accountTrigger.textContent));
     if (!accountTrigger.textContent) accountTrigger.append(icon('perfil'));
     if (route === 'inicio') {
+      heading.classList.add('home-heading');
+      if (profile.foto_path) {
+        const avatar = el('img',null,'home-profile-photo');
+        avatar.alt = '';
+        avatar.referrerPolicy = 'no-referrer';
+        avatar.addEventListener('load',() => {
+          if (stillHere()) accountTrigger.replaceChildren(avatar);
+        },{once:true});
+        void activeStore.photo('fotos-perfil',profile.foto_path).then(url => {
+          if (stillHere()) avatar.src = url;
+        }).catch(() => {});
+      }
       const day = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: zone }).format(new Date());
       const hour = Number(new Intl.DateTimeFormat('pt-BR',{timeZone:zone,hour:'numeric',hourCycle:'h23'}).format(new Date()));
       const greeting = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
@@ -176,10 +188,11 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     if (route === 'habitos') heading.append(el('p','Pequenas escolhas, grandes mudanças.','context-date'));
     if (route === 'aurora') {
       heading.classList.add('assistant-heading');
-      const symbol = el('span',null,'brand-mark assistant-avatar');
+      const symbol = el('span',null,'assistant-avatar');
+      symbol.append(icon('aurora'));
       symbol.setAttribute('aria-hidden','true');
       heading.prepend(symbol);
-      heading.append(el('p','Sua assistente pessoal · local','assistant-mode'));
+      heading.append(el('p','Assistente pessoal · processamento local','assistant-mode'));
     }
     appNav.select(route);
     const reference = ['inicio','aurora','habitos','checklists','agenda','metas','evolucao','conquistas','financeiro','saude','fitness','beleza','estudos','biblioteca','filhos','pessoal','espiritualidade','social','viagens','casa','desejos','documentos','perfil','projetos','compras','lembretes','aurora-config','backup','notas'].includes(route) || route === 'personalizar' || custom.has(route);
@@ -197,8 +210,13 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       body.inert = true;
       view.firstElementChild.replaceWith(heading);
     } else {
-      const loading = el('p','Preparando esta área…','route-loading');
+      const loading = el('div',null,'route-loading');
       loading.setAttribute('role','status');
+      const label = el('span','Preparando esta área…','route-loading-label');
+      const skeleton = el('div',null,'route-skeleton');
+      skeleton.setAttribute('aria-hidden','true');
+      skeleton.append(el('span'),el('span'),el('span'));
+      loading.append(label,skeleton);
       body.append(loading);
       view.replaceChildren(heading,body);
     }

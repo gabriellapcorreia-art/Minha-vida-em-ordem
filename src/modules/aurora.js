@@ -100,7 +100,12 @@ export function aurora(ctx, { quick = false } = {}) {
     const greeting = el('div',null,'chat-introduction');
     const salutation = new Intl.DateTimeFormat('pt-BR',{timeZone:ctx.zone,hour:'numeric',hourCycle:'h23'}).format(new Date());
     const hour = Number(salutation);
-    greeting.append(el('strong',hour < 12 ? 'Bom dia!' : hour < 18 ? 'Boa tarde!' : 'Boa noite!'),el('span','Como posso te ajudar hoje?'));
+    const mark = el('span',null,'chat-intro-mark');
+    mark.append(icon('aurora'));
+    const introduction = el('div');
+    introduction.append(el('strong',hour < 12 ? 'Bom dia!' : hour < 18 ? 'Boa tarde!' : 'Boa noite!'),
+      el('span','Como posso te ajudar hoje?'));
+    greeting.append(mark,introduction);
     transcript.append(greeting,historyMessages,latest);
     reply.hidden = true;
     const observer = new MutationObserver(() => {
@@ -125,7 +130,8 @@ export function aurora(ctx, { quick = false } = {}) {
     }
     latest.replaceChildren(el('p',prompt,'chat-user'),reply);
     reply.classList.remove('chat-saved','chat-summary');
-    reply.textContent = 'Um instante…';
+    reply.classList.add('chat-processing');
+    reply.textContent = 'Estou conferindo…';
   }
   function showCommit(result) {
     if (quick || !result.applied || result.duplicate) return;
@@ -253,6 +259,8 @@ export function aurora(ctx, { quick = false } = {}) {
     } catch (error) {
       if (!quick) reply.textContent = error instanceof UserError ? error.message : 'Não consegui concluir. Tente novamente.';
       throw error;
+    } finally {
+      reply.classList.remove('chat-processing');
     }
   });
   if (quick) {
@@ -267,7 +275,8 @@ export function aurora(ctx, { quick = false } = {}) {
   const send = editor.querySelector('button');
   send.setAttribute('aria-label','Enviar');
   send.replaceChildren(icon('enviar'));
-  editor.elements.comando.placeholder = 'Converse comigo…';
+  editor.elements.comando.placeholder = 'Escreva uma mensagem…';
+  addLocalDictation(editor,send);
   const history = el('div');
   if (ctx.planner) {
     const button = el('button', 'Mostrar alterações da Aurora', 'quiet');
@@ -319,7 +328,7 @@ export function aurora(ctx, { quick = false } = {}) {
     const tools = el('details',null,'chat-tools');
     tools.append(el('summary','Mais opções'),undo,help,button,history,settings,
       ...(ctx.planner.canCommitMixed && ctx.userId ? [queueCard(ctx)] : []));
-    const chat = el('section',null,'chat-card chat-reference');
+    const chat = el('section',null,'chat-card chat-reference premium-chat');
     chat.append(el('h2','Comandos da ' + name),transcript,suggestions,actions,tools,editor);
     const syncSuggestions = () => { suggestions.hidden = turns.length > 0; };
     syncSuggestions();
@@ -327,7 +336,56 @@ export function aurora(ctx, { quick = false } = {}) {
 
     return chat;
   }
-  const chat = el('section',null,'chat-card chat-reference');
+  const chat = el('section',null,'chat-card chat-reference premium-chat');
   chat.append(el('h2','Comandos da Aurora'),transcript,editor);
   return chat;
+}
+
+function addLocalDictation(editor,send) {
+  const Recognition = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition;
+  if (typeof Recognition?.available !== 'function' || !('processLocally' in Recognition.prototype)) return;
+  const options = {langs:['pt-BR'],processLocally:true};
+  void Promise.resolve().then(() => Recognition.available(options)).then(availability => {
+    if (availability !== 'available' || !editor.isConnected) return;
+    const control = el('button',null,'quiet chat-dictation');
+    control.type = 'button';
+    control.append(icon('microfone'));
+    control.setAttribute('aria-label','Ditar mensagem');
+    const state = el('span',null,'chat-dictation-status');
+    state.setAttribute('role','status');
+    const input = editor.elements.comando;
+    control.onclick = () => {
+      const recognition = new Recognition();
+      recognition.lang = 'pt-BR';
+      recognition.processLocally = true;
+      const watch = new MutationObserver(() => {
+        if (!editor.isConnected) {
+          watch.disconnect();
+          recognition.abort();
+        }
+      });
+      recognition.onresult = event => {
+        if (!editor.isConnected) return;
+        const text = event.results[0]?.[0]?.transcript;
+        if (text) input.value = [input.value.trim(),text.trim()].filter(Boolean).join(' ').slice(0,input.maxLength);
+        input.focus();
+      };
+      recognition.onerror = () => { state.textContent = 'Ditado indisponível. Você pode usar o teclado.'; };
+      recognition.onend = () => {
+        watch.disconnect();
+        control.disabled = false;
+        if (state.textContent === 'Ouvindo…') state.textContent = '';
+      };
+      try {
+        recognition.start();
+        watch.observe(document.body,{childList:true,subtree:true});
+        control.disabled = true;
+        state.textContent = 'Ouvindo…';
+      } catch {
+        state.textContent = 'Ditado indisponível. Você pode usar o teclado.';
+      }
+    };
+    send.before(control);
+    editor.append(state);
+  }).catch(() => {});
 }
