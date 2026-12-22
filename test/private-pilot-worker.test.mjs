@@ -53,3 +53,32 @@ test('aceita a credencial forte já configurada no piloto e rejeita senhas curta
   assert.equal((await worker.fetch(request,pilot)).status,200);
   assert.equal((await worker.fetch(request,{...pilot,PILOT_PASSWORD:'curta'})).status,503);
 });
+
+test('navegação do iPhone abre formulário e libera arquivos somente com sessão válida',async()=>{
+  const {env,calls} = fixture();
+  const landing = await worker.fetch(new Request(url,{headers:{Accept:'text/html'}}),env);
+  assert.equal(landing.status,401);
+  assert.equal(landing.headers.get('WWW-Authenticate'),null);
+  assert.match(await landing.text(),/Senha de acesso/);
+  assert.equal(calls.length,0);
+
+  const attempt = (value,origin = url) => {
+    const body = new URLSearchParams({password:value}).toString();
+    return new Request(url + '/__pilot/login',{method:'POST',body,headers:{
+      Origin:origin,'Content-Type':'application/x-www-form-urlencoded','Content-Length':String(body.length),
+    }});
+  };
+  assert.equal((await worker.fetch(attempt(password,'https://ficticio.example'),env)).status,403);
+  assert.equal((await worker.fetch(attempt('x'.repeat(43)),env)).status,401);
+  const granted = await worker.fetch(attempt(password),env);
+  assert.equal(granted.status,303);
+  assert.equal(granted.headers.get('Location'),'/');
+  const cookie = granted.headers.get('Set-Cookie');
+  assert.match(cookie,/Max-Age=28800; Path=\/; Secure; HttpOnly; SameSite=Strict/);
+  const session = cookie.split(';')[0];
+  const file = value => new Request(url + '/manifest.webmanifest',{headers:{Cookie:value}});
+  assert.equal((await worker.fetch(file(session),env)).status,200);
+  assert.equal((await worker.fetch(file(session + '!'),env)).status,401);
+  assert.equal((await worker.fetch(file(session),{...env,PILOT_PASSWORD:randomBytes(32).toString('base64url')})).status,401);
+  assert.equal(calls[0].headers.get('Cookie'),null);
+});

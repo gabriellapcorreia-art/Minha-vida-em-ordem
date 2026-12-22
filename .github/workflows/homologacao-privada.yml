@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/homologacao-privada.yml'
       - 'server/app-icon.mjs'
+      - 'deploy/private-pilot-worker.mjs'
+      - 'test/private-pilot-worker.test.mjs'
       - 'test/homologation-build.mjs'
       - 'public/manifest.webmanifest'
   workflow_dispatch:
