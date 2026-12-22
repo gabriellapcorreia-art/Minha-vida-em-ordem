@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 
 const digest = value => createHash('sha256').update(value).digest();
-const passwordFormat = /^[A-Za-z0-9_-]{43}$/;
+const passwordFormat = /^[!-~]{20,128}$/;
 
 function gateResponse(status, message, headers = {}) {
   return new Response(message,{status,headers:{
@@ -12,7 +12,7 @@ function gateResponse(status, message, headers = {}) {
 export default {
   async fetch(request, env) {
     if (new URL(request.url).protocol !== 'https:') return gateResponse(403,'Use HTTPS.');
-    const password = env.PILOT_PASSWORD;
+    const password = env.PILOT_PASSWORD ?? env["PILOT_PASSWORD."];
     if (typeof password !== 'string' || !passwordFormat.test(password) || !env.ASSETS?.fetch) {
       return gateResponse(503,'Homologação indisponível.');
     }

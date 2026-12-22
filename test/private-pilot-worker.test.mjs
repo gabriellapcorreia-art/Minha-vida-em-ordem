@@ -44,3 +44,12 @@ test('entrega somente por HTTPS com credencial correta e sem cache compartilhado
   assert.equal((await worker.fetch(new Request('http://mvo.example/',{headers}),env)).status,403);
   assert.equal(calls.length,2);
 });
+
+test('aceita a credencial forte já configurada no piloto e rejeita senhas curtas',async()=>{
+  const {env} = fixture();
+  const savedPassword = randomBytes(15).toString('base64url');
+  const request = new Request(url,{headers:{Authorization:'Basic ' + btoa('piloto:' + savedPassword)}});
+  const pilot = {'PILOT_PASSWORD.':savedPassword,ASSETS:env.ASSETS};
+  assert.equal((await worker.fetch(request,pilot)).status,200);
+  assert.equal((await worker.fetch(request,{...pilot,PILOT_PASSWORD:'curta'})).status,503);
+});
