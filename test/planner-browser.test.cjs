@@ -256,6 +256,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await field('Buscar por título, pessoa ou categoria').fill('pessoa de teste');
   await heading('Foto fictícia da evolução').waitFor();
   await field('Buscar por título, pessoa ou categoria').fill('');
+  await box('Acervo da conta').getByText('Filtrar por pessoa ou categoria',{exact:true}).click();
   await box('Acervo da conta').locator('select').nth(1).selectOption('Biblioteca');
   await heading('Capa · Livro Fictício').waitFor();
   await heading('Foto fictícia da evolução').waitFor({state:'hidden'});
