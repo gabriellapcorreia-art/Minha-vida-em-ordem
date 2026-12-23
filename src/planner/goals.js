@@ -39,16 +39,17 @@ export function goalCorrection(goal, original, value, reason) {
 
 export async function goals(ctx) {
   const { planner, today, saved } = ctx;
-  const [goals, logs, projects, tasks, habits, records, workouts] = await Promise.all([
+  const canChoosePhoto = ctx.moduleCatalog.has('documentos');
+  const [goals, logs, projects, tasks, habits, records, workouts, documents, rituals] = await Promise.all([
     planner.list('goals'), planner.list('progress'), planner.list('projects'), planner.list('tasks'),
     fromStore(ctx, 'habitos', 'habitos'), fromStore(ctx, 'habitos_registros', 'habitos'), ctx.enabledModules.includes('fitness') ? planner.list('treinos') : undefined,
+    canChoosePhoto ? planner.list('documentos') : [], planner.list('rituais'),
   ]);
-  const canChoosePhoto = ctx.moduleCatalog.has('documentos');
-  const documents = canChoosePhoto
-    ? (await planner.list('documentos')).filter(row => !row.archived && (row.image || /[.](jpg|png)$/i.test(row.attachment ?? ''))) : [];
-  const covers = new Map(documents.map(row => [row.id,row]));
+  const covers = new Map();
+  for (const row of documents) {
+    if (!row.archived && (row.image || /[.](jpg|png)$/i.test(row.attachment ?? ''))) covers.set(row.id,row);
+  }
   const activeHabits = options(habits, 'nome');
-  const rituals = await planner.list('rituais');
   const events = rituals.filter(row => row.kind === externalKind);
   const modes = Object.fromEntries(Object.entries(goalModes).filter(([mode]) =>
     mode === 'projetos' ? ctx.enabledModules.includes('projetos') :
@@ -56,7 +57,7 @@ export async function goals(ctx) {
   const horizons = { livre: 'Sem período fixo', mensal: 'Mensal', trimestral: 'Trimestral', anual: 'Anual' };
   const photoFields = item => {
     if (!canChoosePhoto) return '';
-    const choices = options(documents);
+    const choices = options([...covers.values()]);
     if (item.dreamPhoto && !choices.has(item.dreamPhoto)) choices.set(item.dreamPhoto,'Foto vinculada');
     return select('Foto privada do mural','dreamPhoto',choices,'Sem foto') +
       (planner.canRestoreLegacy ? attachmentField('dreamFile','Enviar foto privada',true) : line('Enviar foto PNG ou JPEG (até 256 KB)','dreamFile','file','accept="image/png,image/jpeg"'));
@@ -116,7 +117,7 @@ export async function goals(ctx) {
     await saved('Meta salva.');
   }
   const create = actionCard('Nova meta','Adicionar meta',editor(fields(), 'Criar meta', { horizon: 'livre' }, (data, form) => save(data, undefined, form)));
-  return [...goalOverview(ctx,goals,covers,{logs,tasks,records,habits,workouts,today}),create,card('Minhas metas', list(goals, 'Nenhuma meta cadastrada.', row => {
+  const portfolio = card('Minhas metas', list(goals, 'Nenhuma meta cadastrada.', row => {
     const node = entry(row.name);
     node.id = 'goal-detail-' + row.id;
     node.tabIndex = -1;
@@ -184,7 +185,27 @@ export async function goals(ctx) {
     }
     node.append(...celebrateCompleted(ctx,'goals',row));
     return node;
-  }))];
+  },'entries goal-portfolio'));
+  const [journey,mural] = goalOverview(ctx,goals,covers,{logs,tasks,records,habits,workouts,today});
+  const links = el('div',null,'lot-two-links');
+  links.setAttribute('role','group');
+  links.setAttribute('aria-label','Seções de metas e sonhos');
+  for (const [label,section] of [['Vision board',mural],['Minhas metas',portfolio],['Criar uma meta',create]]) {
+    const button = el('button',label,'quiet');
+    button.type = 'button';
+    button.onclick = () => {
+      if (section === create) {
+        create.querySelector('details').open = true;
+        create.querySelector('input').focus();
+      } else {
+        const heading = section.querySelector('h2');
+        heading.tabIndex = -1;
+        heading.focus();
+      }
+    };
+    links.append(button);
+  }
+  return [journey,links,mural,create,portfolio];
 }
 
 
@@ -210,10 +231,10 @@ function goalOverview(ctx,goals,covers,source) {
   const board = el('div',null,'dream-board');
   for (const row of goals.filter(item => item.dreamBoard && item.state !== 'arquivada')) {
     const tile = el('article',null,'dream-tile');
-    const cover = privateCover(ctx,covers.get(row.dreamPhoto),'');
+    const cover = privateCover(ctx,covers.get(row.dreamPhoto),'Foto de referência para ' + row.name);
     const artwork = el('div',null,'dream-art');
     const symbol = el('div',null,'dream-symbol');
-    symbol.append(icon('aurora'));
+    symbol.append(icon('metas'),el('small','Sem imagem'));
     artwork.append(symbol);
     if (cover) artwork.append(cover);
     const detail = el('a',row.name,'dream-title');
@@ -237,8 +258,12 @@ function goalOverview(ctx,goals,covers,source) {
     }
     board.append(tile);
   }
-  const mural = card('Meu mural dos sonhos',board.childElementCount ? board :
-    el('p','Escolha quais metas mostrar no mural ao criá-las ou editá-las.','muted'));
+  if (!board.childElementCount) {
+    const placeholder = el('div',null,'dream-empty');
+    placeholder.append(icon('metas'),el('p','Seu mural começa com uma meta. Marque a opção de exibi-la aqui e adicione uma foto quando quiser.'));
+    board.append(placeholder);
+  }
+  const mural = card('Meu mural dos sonhos',board);
   mural.classList.add('dream-feature');
   return [journey,mural];
 }

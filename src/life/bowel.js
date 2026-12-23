@@ -190,7 +190,11 @@ const checks = [['effort','Esforço'],['pain','Dor'],['bloating','Distensão'],[
   .map(([key,label]) => '<label><input type="checkbox" name="' + key + '"> ' + label + '</label>').join('');
 
 export async function bowelView(ctx) {
-  const [rows, related] = await Promise.all([ctx.planner.list('intestino'),concurrentRecords(ctx)]);
+  const [rows, related, preferenceRows, reminders] = await Promise.all([
+    ctx.planner.list('intestino'), concurrentRecords(ctx), ctx.planner.list('experience'),
+    ctx.enabledModules.includes('lembretes') ? ctx.planner.list('reminders') : [],
+  ]);
+  const [preferences] = preferenceRows;
   const fields = line('Data do registro intestinal','day','date','required max="' + ctx.today + '"') +
     select('Estado intestinal','state',states) + line('Hora opcional','time','time') + select('Escala de Bristol','bristol',bristolOptions,'Não informar') +
     checks + area('Observação privada','note');
@@ -267,14 +271,12 @@ export async function bowelView(ctx) {
     show(summary.days.at(-1));
   }
   draw(ctx.today,'mes');
-  const [preferences] = await ctx.planner.list('experience');
   const shortcut = [editor('<label><input type="checkbox" name="shortcut"> Mostrar atalho discreto no início</label>',
     'Salvar preferência do atalho',{shortcut:ctx.profile?.preferencias?.bowelShortcut ?? preferences?.bowelShortcut},async data => {
       const [profile] = await ctx.store.list('perfil');
       const updated = await ctx.store.profile({preferencias:{...profile?.preferencias,bowelShortcut:Boolean(data.shortcut)}});
       await ctx.profileSaved(updated);
     })];
-  const reminders = ctx.enabledModules.includes('lembretes') ? await ctx.planner.list('reminders') : [];
   const source = 'personal:bowel-checkin';
   const old = reminders.find(row => row.source === source);
   const optIn = ctx.enabledModules.includes('lembretes') ? [editForm('Lembrete opcional',
@@ -304,9 +306,10 @@ export async function bowelView(ctx) {
   guide.append(el('summary','Guia visual da escala de Bristol'),scale);
   const registration = editForm('Registrar ocorrência',fields,'Guardar registro intestinal',{day:ctx.today,state:'normal'},data => save(data));
   const quick = el('div',null,'bowel-quick');
-  for (const [state,label] of Object.entries({normal:'Normal',dificuldade:'Com dificuldade',ausencia:'Sem evacuação'})) {
+  for (const [state,label] of Object.entries({normal:'Tudo certo',dificuldade:'Com esforço',ausencia:'Não consegui'})) {
     const button = el('button',null,'quiet');
     button.type = 'button';
+    button.setAttribute('aria-label',label + ' · ' + states[state]);
     button.append(bowelCharacter(state),el('span',label));
     button.onclick = () => run(button,async () => {
       const others = [...quick.querySelectorAll('button')].filter(control=>control !== button);
@@ -316,9 +319,11 @@ export async function bowelView(ctx) {
     });
     quick.append(button);
   }
-  return editorialCard('Saúde Intestinal','saude',el('p','Toque em um personagem para registrar hoje. Use o formulário para incluir detalhes.'),quick,registration,calendar,guide,
+  const section = editorialCard('Saúde Intestinal','saude',el('p','Toque em um personagem para registrar hoje. Use o formulário para incluir detalhes.'),quick,registration,calendar,guide,
     editor(line('Data de referência','day','date','required max="' + ctx.today + '"') +
       select('Período intestinal','period',{dia:'Dia',semana:'Semana até a data',mes:'Mês até a data'}),'Consultar calendário intestinal',
     {day:ctx.today,period:'mes'},data => draw(data.day,data.period)),...shortcut,...optIn,
     el('p','Procure orientação de saúde se os sintomas persistirem ou preocuparem. Sangue, dor intensa ou piora acentuada merecem avaliação prontamente.'));
+  section.classList.add('health-bowel');
+  return section;
 }

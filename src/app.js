@@ -141,14 +141,14 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     const version = ++renderVersion;
     const stillHere = () => store === activeStore && renderVersion === version;
     const hash = location.hash.slice(1);
-    const requested = setupRequired ? 'personalizar' : hash === 'antonella' ? 'filhos' : hash;
+    const requested = setupRequired ? 'personalizar' : hash === 'antonella' ? 'filhos' : hash === 'conquistas/nova' ? 'conquistas' : hash;
     const route = requested === 'menu' || routes.has(requested) ? requested : 'inicio';
     const { label, render: createView } = route === 'menu' ? {label:'Meu universo',render:appNav.page} : routes.get(route);
     const zone = profile.fuso_horario;
     const today = dayInZone(new Date(), zone);
     const heading = el('header', null, 'hero');
     const displayName = personal.nickname || profile.nome_exibicao;
-    const captions = {agenda:'Minha agenda',metas:'Minha melhor versão',evolucao:'Minha evolução'};
+    const captions = {agenda:'Minha agenda',metas:'Metas e sonhos',evolucao:'Minha evolução',financeiro:'Minha vida financeira',saude:'Minha saúde',conquistas:'Pote das Conquistas'};
     const headingText = route === 'inicio' && displayName ? 'Olá, ' + displayName : route === 'inicio' && personal.configured ? 'Seu dia' : route === 'habitos' ? 'Meus rituais' : labels[route] || captions[route] || label;
     const title = el('h1', headingText);
     title.tabIndex = -1;
@@ -173,7 +173,13 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
         heading.append(alerts);
       }
     }
-    if (route === 'metas') heading.append(el('p','A vida que sonho começa hoje.','context-date'));
+    const sectionIntro = {
+      metas:'Construindo a vida que desejo viver.',
+      evolucao:'Reconheça o quanto você já caminhou.',
+      saude:'Cuidar de mim também é prioridade.',
+      conquistas:'Guarde o que você quer lembrar.',
+    };
+    if (Object.hasOwn(sectionIntro,route)) heading.append(el('p',sectionIntro[route],'context-date'));
     if (route === 'habitos') heading.append(el('p','Pequenas escolhas, grandes mudanças.','context-date'));
     if (route === 'aurora') {
       heading.classList.add('assistant-heading');
@@ -276,7 +282,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       await configureModule(key, { enabled: true });
     };
     const ctx = {
-      userId, pushKey, personal, conversation, moduleCatalog: catalog, moduleLabels: labels, saveExperience, configureModule: planner && configureModule, addArea,
+      userId, pushKey, personal, conversation, openAchievementEditor: hash === 'conquistas/nova' && !highlight, moduleCatalog: catalog, moduleLabels: labels, saveExperience, configureModule: planner && configureModule, addArea,
       availableModules: [...available.keys()],
       store: activeStore, planner, profile, zone, today, date: selectedDate && selectedDate <= today ? selectedDate : today, highlight, enabledModules: [...routes.keys()],
       toggleFavorite: key => {

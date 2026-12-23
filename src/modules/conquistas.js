@@ -6,13 +6,31 @@ import { el, form, card, actionCard, list, edit, values, required, photo } from 
 import { title, category, line, area, file, optional, newest, brDay, entry } from './fields.js';
 
 export function jarIllustration(rows, highlighted) {
-  const illustration = el('div',null,'achievement-jar');
+  const illustration = el('div',null,'achievement-jar jar-illustration');
   illustration.setAttribute('aria-hidden','true');
-  for (const row of rows.slice(0,8)) {
-    const paper = el('span',null,'jar-note');
-    if (row.id === highlighted) paper.classList.add('jar-note-new');
-    illustration.append(paper);
+  const graphic = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  graphic.setAttribute('viewBox','0 0 150 110');
+  graphic.innerHTML = `
+    <path class="jar-glass" d="M48 23h54v8l8 8c5 5 6 10 6 17v30c0 13-9 18-22 18H56c-13 0-22-5-22-18V56c0-7 1-12 6-17l8-8z"/>
+    <rect class="jar-lid" x="44" y="13" width="62" height="12" rx="5"/>
+    <path class="jar-shine" d="M44 57v24c0 6 1 9 4 12m-3-43v2m10-34h40m12 20c3 4 4 8 4 16"/>
+    <path class="jar-sparkle" d="M20 40q0 7-7 7 7 0 7 7 0-7 7-7-7 0-7-7Zm112-19q0 4-4 4 4 0 4 5 0-5 5-5-5 0-5-4Z"/>
+  `;
+  const slots = [[52,86,-12],[73,85,10],[91,83,-8],[62,71,13],[86,66,-16],[53,56,9],[96,53,14],[74,49,-10]];
+  const ordered = [...rows].sort((a,b) => Number(b.id === highlighted) - Number(a.id === highlighted) ||
+    (b.data_conquista || '').localeCompare(a.data_conquista || ''));
+  for (const [index,row] of ordered.slice(0,slots.length).entries()) {
+    const [x,y,angle] = slots[index];
+    const position = document.createElementNS(graphic.namespaceURI,'g');
+    position.setAttribute('transform','translate(' + x + ' ' + y + ') rotate(' + angle + ')');
+    const paper = document.createElementNS(graphic.namespaceURI,'path');
+    paper.setAttribute('d','M-9-5H5l4 4v6H-9z');
+    paper.classList.add('jar-paper');
+    if (row.id === highlighted) paper.classList.add('jar-paper-new');
+    position.append(paper);
+    graphic.append(position);
   }
+  illustration.append(graphic);
   return illustration;
 }
 
@@ -127,10 +145,16 @@ export async function achievements(ctx) {
     const row = currentSelection[Math.floor(Math.random() * currentSelection.length)];
     if (row) document.getElementById('conquista-' + row.id)?.focus();
   };
+  const actions = el('div',null,'jar-actions');
+  actions.append(open,...(visible.length ? [surprise] : []));
   const pot = card('Sua coleção',illustration,
-    el('p',visible.length ? visible.length + (visible.length === 1 ? ' conquista guardada' : ' conquistas guardadas') : 'Guarde uma lembrança que você quer revisitar.'),open,...(visible.length ? [surprise] : []));
+    el('p',visible.length ? visible.length + (visible.length === 1 ? ' conquista guardada' : ' conquistas guardadas') : 'Guarde uma lembrança que você quer revisitar.'),actions);
   pot.classList.add('achievement-feature');
-  return [pot, actionCard('Nova conquista','Registrar conquista',editor()), memoriesCard, actionCard('Celebração do pote','Preferências de animação',settings),
+  const create = actionCard('Nova conquista','Registrar conquista',editor());
+  if (ctx.openAchievementEditor) create.querySelector('details').open = true;
+  const preferences = actionCard('Celebração do pote','Preferências de animação',settings);
+  preferences.classList.add('achievement-preferences');
+  return [pot,create,memoriesCard,preferences,
     ...(capable ? [card('Conquistas arquivadas', list(rows.filter(row => row.arquivado), 'Nenhuma conquista arquivada.', row => {
       const node = entry(row.titulo);
       node.append(form('', 'Reativar conquista', async () => {

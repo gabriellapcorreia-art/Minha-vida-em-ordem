@@ -39,9 +39,12 @@ function dateFeature(row,empty) {
 }
 
 export function lifeHighlight(group,data,today,ctx,canonical,openFamilyMember) {
-  if (group === 'saude') return editorialCard('Carteira de saúde','saude',
-    dateFeature(upcoming(data.atendimentos,today),'Organize consultas e retornos e acompanhe seus registros privados.'),
-    statTiles([['Atendimentos',present(data.atendimentos).length],['Orientações registradas',present(data.tratamentos).length]]));
+  if (group === 'saude') {
+    const feature = editorialCard('Próximo compromisso','saude',
+      dateFeature(upcoming(data.atendimentos,today),'Nenhum atendimento marcado. Organize consultas e exames no seu histórico.'));
+    feature.classList.add('health-upcoming');
+    return feature;
+  }
   if (group === 'fitness') {
     const start = new Date(today + 'T12:00Z');
     start.setUTCDate(start.getUTCDate() - (start.getUTCDay() + 6) % 7);

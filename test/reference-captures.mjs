@@ -196,7 +196,7 @@ try {
       await label('Pesquisar área').fill('nenhum módulo fictício');
       await menu.getByText('Nenhuma área corresponde à pesquisa.').waitFor();
       await capture('03-menu-busca-vazia','inicio',{menu:true});
-      await button('Fechar menu').click();
+      await page.keyboard.press('Escape');
       await visit('aurora');
       await page.evaluate(() => {
         window.reviewRead = () => new Promise(resolve => { window.finishReviewRead = resolve; });

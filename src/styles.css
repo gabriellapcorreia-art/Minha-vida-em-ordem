@@ -1670,3 +1670,133 @@ form label > input[type=checkbox] { flex:none; margin:0; }
 }
 .manual-v2 .ritual-overview .habit-ring span { background: var(--accent); color: var(--on-accent); }
 #view[data-route=menu] .menu-label { font-size: .72rem; }
+
+/* Manual Visual 2.0 — segundo lote */
+#view[data-route=menu] .menu-label {
+  overflow-wrap: normal;
+  white-space: normal;
+}
+#view[data-route=menu] a[data-area=espiritualidade][title="Espiritualidade"] .menu-label {
+  width: max-content;
+  max-width: none;
+  font-size: clamp(.56rem,2.65vw,.72rem);
+}
+
+#view:is([data-route=metas],[data-route=evolucao],[data-route=conquistas],[data-route=financeiro],[data-route=saude]) > .hero h1 {
+  font-size: clamp(1.6rem,7.35vw,1.875rem);
+  line-height: 1.13;
+}
+#view:is([data-route=metas],[data-route=evolucao],[data-route=conquistas],[data-route=saude]) > .hero .context-date {
+  margin-block: .3rem 0;
+}
+#view:is([data-route=metas],[data-route=evolucao],[data-route=conquistas],[data-route=financeiro],[data-route=saude]) > .stack {
+  gap: .85rem;
+}
+.lot-two-links { display: flex; flex-wrap: wrap; gap: .35rem; }
+.lot-two-links button { min-height: 44px; padding: .35rem .6rem; font-size: .76rem; }
+#view[data-route=metas] .goal-journey-editorial { border: 0; border-radius: 1.15rem; box-shadow: none; }
+#view[data-route=metas] .dream-feature { padding: 0; }
+.dream-board > .dream-empty {
+  grid-column: 1/-1;
+  min-height: 7rem;
+  padding: 1rem;
+  border: 1px dashed var(--line);
+  border-radius: .85rem;
+  background: var(--soft);
+  color: var(--muted);
+}
+.dream-empty svg { width: 1.7rem; height: 1.7rem; color: var(--accent); }
+.dream-tile { border-radius: .85rem; }
+.dream-tile .dream-title { min-height: 44px; align-content: center; padding: .35rem .62rem; font-weight: 700; }
+.dream-art { aspect-ratio: 1.52; }
+.dream-art .dream-symbol { align-content: center; gap: .25rem; }
+.dream-tile .dream-symbol small { padding: 0 .25rem; text-align: center; color: var(--muted); }
+.goal-portfolio > li { padding-inline: 0; border: 0; border-block-end: 1px solid var(--line); background: transparent; }
+.goal-portfolio > li:last-child { border: 0; }
+.goal-portfolio progress { width: 100%; }
+.goal-portfolio summary, #view[data-route=conquistas] summary { min-height: 44px; align-content: center; }
+
+#view[data-route=evolucao] .evolution-period .segmented { margin-block-end: 0; }
+#view[data-route=evolucao] .evolution-period .segmented button { font-size: clamp(.64rem,2.7vw,.8rem); }
+#view[data-route=evolucao] .constancy-chart { grid-template-columns: repeat(auto-fit,minmax(1.1rem,1fr)); gap: .15rem; }
+#view[data-route=evolucao] .constancy-rail { width: 58%; height: 2.1rem; }
+#view[data-route=evolucao] .constancy-column { font-variant-numeric: tabular-nums; font-size: .66rem; }
+.evolution-pot-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4rem; }
+.evolution-pot-actions > a { min-height: 44px; font-size: .76rem; }
+#view[data-route=evolucao] .evolution-pot { background: var(--soft); border-radius: 1.15rem; }
+.achievement-feature .jar-illustration {
+  display: block; width: min(11rem,65%); min-height: 0;
+  margin: .1rem 0; padding: 0; background: none; border: 0;
+}
+.jar-illustration::before,.achievement-feature .jar-illustration::after { content: none; }
+.jar-illustration svg { width: 100%; height: auto; display: block; }
+.jar-glass { fill: color-mix(in srgb,var(--paper) 82%,var(--soft)); stroke: var(--accent); stroke-width: 1.3; }
+.jar-lid { fill: var(--accent); }
+.jar-shine { fill: none; stroke: var(--on-accent); stroke-width: 1.6; stroke-linecap: round; }
+.jar-sparkle { fill: var(--accent); opacity: .65; }
+.jar-paper { fill: var(--brand-rose); stroke: var(--accent); stroke-width: .55; stroke-linejoin: round; }
+.jar-illustration g:nth-of-type(3n+2) .jar-paper { fill: var(--brand-lavanda); }
+.jar-illustration g:nth-of-type(3n+3) .jar-paper { fill: var(--brand-nude); }
+@media (prefers-reduced-motion: no-preference) {
+  .jar-paper-new { animation: jar-paper-drop .5s ease-out both; }
+}
+@keyframes jar-paper-drop {
+  from { transform: translate(0,-2rem) rotate(-12deg); opacity: .15; }
+  to { transform: translate(0,0); opacity: 1; }
+}
+
+#view[data-route=financeiro] .finance-balance {
+  padding: 1.05rem; border: 0; border-radius: 1.15rem; box-shadow: none;
+}
+.finance-balance .finance-period-caption { margin: 0; font-size: .79rem; }
+.finance-balance .finance-amounts .life-stats {
+  grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; margin-block: .65rem .3rem;
+}
+.finance-balance .finance-amounts .life-stats > div {
+  background: color-mix(in srgb,var(--on-accent) 12%,transparent); border: 0;
+}
+.finance-balance .finance-amounts .life-stats :is(dd,dt) { color: var(--on-accent); overflow-wrap: anywhere; }
+.finance-balance .finance-eye { min-width: 44px; min-height: 44px; }
+.finance-balance .finance-mask { margin: .5rem 0 0; font: 500 1.4rem var(--type-editorial); }
+.finance-access,.finance-editorial-flow { padding: .85rem 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.finance-access .life-jumps,.health-upcoming .life-jumps { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .4rem; }
+:is(.finance-access,.health-upcoming) .life-jumps button {
+  display: flex; align-items: center; gap: .4rem; min-height: 44px; text-align: start; font-size: .75rem;
+}
+:is(.finance-access,.health-upcoming) .life-jumps svg { width: 1rem; height: 1rem; flex: none; }
+.finance-editorial-flow meter { accent-color: var(--accent); }
+.finance-editorial-flow summary,.finance-amounts summary { min-height: 44px; align-content: center; }
+
+#view[data-route=saude] .health-upcoming { border-radius: 1.1rem; background: var(--soft); border: 0; box-shadow: none; }
+#view[data-route=saude] .health-bowel { border-radius: 1.1rem; box-shadow: none; }
+.health-bowel .bowel-quick { margin-block: .7rem; gap: .35rem; }
+.health-bowel .bowel-quick button { min-height: 72px; align-content: center; font-size: .73rem; }
+.health-bowel .bowel-quick svg { width: 2.15rem; height: 2.15rem; }
+.health-bowel .bowel-grid button { min-height: 44px; }
+.health-bowel .bowel-timeline { margin-block: .55rem; }
+.health-bowel summary { min-height: 44px; align-content: center; }
+.health-history-heading { margin: .25rem 0 0; }
+
+.jar-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem; }
+.jar-actions button { min-height: 44px; font-size: .79rem; }
+.achievement-feature .jar-illustration { box-shadow: none; }
+.evolution-pot-actions .home-shortcut { display: inline-flex; gap: .35rem; line-height: 1.25; }
+.evolution-pot-actions svg { width: 1rem; height: 1rem; flex: none; }
+#view[data-route=financeiro] .finance-balance .cash-value { font-size: clamp(1.65rem,7.4vw,2.35rem); line-height: 1.16; }
+.finance-amounts summary,.finance-amounts li { color: var(--on-accent); }
+.finance-access summary {
+  min-height: 44px; align-content: center; margin-block-start: .25rem;
+  color: var(--accent); font-size: .8rem;
+}
+.finance-access .life-jumps button { width: 100%; justify-content: flex-start; }
+.finance-distribution p { margin: 0; font-size: .83rem; }
+.finance-distribution meter::-webkit-meter-bar { background: var(--soft); border: 0; }
+.finance-distribution meter::-webkit-meter-optimum-value { background: var(--accent); }
+.finance-distribution meter::-moz-meter-bar { background: var(--accent); }
+.finance-reserve-summary progress { width: 100%; }
+.finance-reserve-summary p { margin-block: .25rem; }
+#view[data-route=saude] .health-upcoming .life-jumps { grid-template-columns: repeat(3,minmax(0,1fr)); }
+#view[data-route=saude] .health-upcoming .life-jumps button { padding: .3rem; gap: .18rem; font-size: .71rem; }
+@media (max-width: 350px) {
+  #view[data-route=saude] .health-upcoming .life-jumps button { display: grid; gap: .22rem; min-height: 52px; }
+}

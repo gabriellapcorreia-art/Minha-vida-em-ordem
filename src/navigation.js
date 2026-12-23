@@ -95,12 +95,7 @@ export function appNavigation(root) {
       const heading = el('header',null,'menu-heading');
       const title = el('h2','Meu Universo');
       title.id = 'module-menu-title';
-      const close = el('button',null,'quiet menu-close');
-      close.type = 'button';
-      close.setAttribute('aria-label','Fechar menu');
-      close.append(icon('fechar'));
-      close.onclick = closeMenu;
-      heading.append(title,close);
+      heading.append(title);
       panel.replaceChildren(heading,search,empty,...[...groups]
         .filter(([,items]) => items.length).map(([name,items]) => {
           const section = el('section',null,'menu-group');

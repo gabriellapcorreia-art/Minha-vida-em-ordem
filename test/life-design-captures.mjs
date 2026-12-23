@@ -7,6 +7,9 @@ import { openArea, accountAction } from './navigation.cjs';
 
 const commit = process.env.MVO_CAPTURE_SHA;
 const output = process.env.MVO_CAPTURE_DIR;
+const project = process.env.MVO_CAPTURE_PROJECT ?? process.cwd();
+const lot = process.env.MVO_CAPTURE_LOTE2;
+const timings = [];
 if (!/^[a-f0-9]{40}$/.test(commit ?? '') || !output) throw new Error('Informe o SHA completo e um diretório novo.');
 await mkdir(output);
 const browser = await chromium.launch({
@@ -15,7 +18,7 @@ const browser = await chromium.launch({
 const origin = 'https://areas.example.invalid';
 const captured = [];
 try {
-  const page = await browser.newPage({ locale:'pt-BR',viewport:{width:390,height:844}, deviceScaleFactor:3, isMobile:true, hasTouch:true, reducedMotion:'reduce' });
+  const page = await browser.newPage({ locale:'pt-BR',viewport:{width:390,height:844}, deviceScaleFactor:lot ? 1 : 3, isMobile:true, hasTouch:true, reducedMotion:'reduce' });
   await page.clock.setFixedTime(new Date('2027-01-08T13:00Z'));
   page.setDefaultTimeout(8000);
   await page.route('**/*', async route => {
@@ -24,19 +27,26 @@ try {
     const path = url.pathname;
     if (path === '/src/bootstrap.js') return route.fulfill({contentType:'text/javascript',body:
       "import {mount} from './app.js'; import {createClient} from '/test/fake-supabase.mjs'; mount(createClient(),undefined,{plannerStorage:localStorage,onboarding:true});"});
-    if (path === '/') return route.fulfill({path:resolve('index.html')});
-    if (/^\/src\/[a-z/-]+\.(?:js|css)$/.test(path) || path === '/test/fake-supabase.mjs') return route.fulfill({path:resolve('.' + path)});
-    if (/^\/public\/fonts\/[a-z]+\.woff2$/.test(path)) return route.fulfill({path:resolve('.' + path),contentType:'font/woff2'});
+    if (path === '/') return route.fulfill({path:resolve(project,'index.html')});
+    if (/^\/src\/[a-z/-]+\.(?:js|css)$/.test(path) || path === '/test/fake-supabase.mjs') return route.fulfill({path:resolve(project,'.' + path)});
+    if (/^\/public\/fonts\/[a-z]+\.woff2$/.test(path)) return route.fulfill({path:resolve(project,'.' + path),contentType:'font/woff2'});
     return route.fulfill({status:404});
   });
   // Attribution for the optional demonstration photograph is in the visual review document.
   const file = process.env.MVO_DEMO_PHOTO;
   const image = file ? 'data:image/jpeg;base64,' + (await readFile(file)).toString('base64') : '';
-  await page.addInitScript(image => {
+  await page.addInitScript(({image,lot}) => {
     const enabled = ['financeiro','saude','fitness','beleza','estudos','biblioteca','filhos','casa','desejos',
       'pessoal','espiritualidade','social','viagens','documentos','perfil','projetos','compras','habitos','lembretes','checklists'];
+    if (lot) enabled.push('metas','conquistas');
     if (!localStorage.getItem('test-db')) {
-      localStorage.setItem('test-db',JSON.stringify({ agenda:[],habitos:[],habitos_registros:[],conquistas:[],test_notes:[],
+      const common = {user_id:'a',created_at:'2027-01-01T12:00Z'};
+      localStorage.setItem('test-db',JSON.stringify({ agenda:[],test_notes:[],
+        habitos:lot ? [{...common,id:'habit',nome:'Ler dez páginas',ativo:true,periodo:'manha'}] : [],
+        habitos_registros:lot ? ['04','05','06','07','08'].map((day,index) => ({...common,id:'record-' + day,habito_id:'habit',
+          data:'2027-01-' + day,status:index === 2 ? 'nao_concluido' : 'concluido'})) : [],
+        conquistas:lot ? ['Iniciei minha rotina de leitura','Completei um curso','Preparei meu cantinho de estudos'].map((titulo,index) =>
+          ({...common,id:'win-' + index,titulo,data_conquista:'2027-01-0' + (8-index),categoria:'Vida pessoal'})) : [],
         compras:[{id:'compra-1',user_id:'a',nome:'Café',categoria:'Despensa',quantidade:1,unidade:'pacote',comprado:false}],
         perfil:[{id:'perfil-a',user_id:'a',nome_exibicao:'Clara Fictícia',tema:'claro',fuso_horario:'America/Sao_Paulo'}] }));
     }
@@ -46,11 +56,23 @@ try {
       const experience = [{id:'prefs',configured:true,nickname:owner === 'a' ? 'Clara' : 'Lia',assistant:'Aurora',
         palette:'rose',theme:'claro',style:'acolhedor',proactivity:'discreta',enabled}];
       const filled = {
+        ...(lot ? {
+          goals:[
+            {id:'g1',name:'Cultivar meu jardim',state:'ativa',mode:'numerico',target:10,unit:'plantas',deadline:'2027-09-30',dreamBoard:true,dreamPhoto:'paisagem'},
+            {id:'g2',name:'Ler mais neste ano',state:'ativa',mode:'habitos',target:45,habits:['habit'],deadline:'2027-12-31',dreamBoard:true},
+            {id:'g3',name:'Organizar meu espaço',state:'ativa',mode:'projetos',projects:['pr'],createdDay:'2027-01-01',dreamBoard:true},
+            {id:'g4',name:'Planejar a próxima viagem',state:'ativa',mode:'manual',createdDay:'2027-01-04',dreamBoard:true},
+            {id:'g5',name:'Começar uma nova rotina',state:'concluida',mode:'manual',createdDay:'2027-01-01',completedDay:'2027-01-05'},
+          ],
+          progress:[{id:'prog',goal:'g1',date:'2027-01-08',value:3}],
+          reservas:[{id:'res',name:'Reserva de emergência',scope:'pessoal',type:'reserva',total:8000,current:2400}],
+        } : {}),
         orcamentos:[{id:'orc',name:'Alimentação',category:'Alimentação',scope:'pessoal',month:'2027-01',value:500}],
         saldos:[{id:'conta',name:'Conta do cotidiano',scope:'pessoal',value:3450,date:'2027-01-01',balanceType:'credor'}],
         movimentacoes:[
           {id:'m1',name:'Renda de janeiro',date:'2027-01-03',type:'receita',value:1500,status:'realizado',scope:'pessoal',bank:'saldos:conta'},
           {id:'m2',name:'Feira da semana',date:'2027-01-06',type:'despesa',value:176.4,status:'realizado',scope:'pessoal',category:'Alimentação',bank:'saldos:conta'},
+          ...(lot ? [{id:'m3',name:'Passagens urbanas',date:'2027-01-07',type:'despesa',value:85,status:'realizado',scope:'pessoal',category:'Transporte',bank:'saldos:conta'}] : []),
         ],
         atendimentos:[{id:'consulta',name:'Consulta de rotina',date:'2027-01-12',time:'09:30',status:'previsto',type:'consulta',specialty:'Clínica geral'}],
         intestino:[{id:'int-1',day:'2027-01-06',state:'normal',bristol:4},{id:'int-2',day:'2027-01-07',state:'ausencia'},{id:'int-3',day:'2027-01-08',state:'dificuldade'}],
@@ -92,8 +114,11 @@ try {
       };
       localStorage.setItem(key,JSON.stringify(owner === 'a' ? {experience,...filled} : {experience}));
     }
-  },image);
-  const screens = [
+  },{image,lot});
+  const screens = lot ? [
+    ['metas','metas'],['evolucao','evolucao'],['conquistas','pote'],
+    ['financeiro','financas'],['saude','saude'],['saude','saude-intestinal','Saúde Intestinal'],
+  ] : [
     ['financeiro','financas'],['saude','saude'],['saude','saude-intestinal','Saúde Intestinal'],
     ['fitness','atividade-fisica'],['beleza','autocuidado'],['estudos','estudos'],['estudos','carreira','Formação e carreira'],
     ['biblioteca','biblioteca'],['filhos','familia'],['pessoal','diario'],['espiritualidade','espiritualidade'],
@@ -121,10 +146,13 @@ try {
     await page.locator('#workspace').waitFor();
     for (const [route,name,target] of screens) {
       if (captureOnly && !captureOnly.includes(name)) continue;
+      const started = performance.now();
       await openArea(page,route);
       await page.locator('#view[data-route="' + route + '"]').waitFor();
       await page.locator('#view [aria-busy=true]').waitFor({state:'detached'});
       assert.equal(await page.getByText('Não foi possível carregar esta área.',{exact:true}).count(),0,route);
+      timings.push({name,state,ms:Math.round(performance.now()-started)});
+      if (lot && route === 'metas' && owner === 'a' && image) await page.waitForFunction(() => document.querySelector('.dream-art img')?.naturalWidth > 0);
       if (owner === 'a' && image && route === 'desejos') {
         await page.waitForFunction(() => [...document.images].some(img =>
           img.alt === 'Foto vinculada a Quadro de paisagem' && img.naturalWidth > 0));
@@ -133,6 +161,52 @@ try {
       if (owner === 'a' && image && route === 'biblioteca') await page.waitForFunction(() => [...document.images].some(img => img.alt.startsWith('Capa de ') && img.naturalWidth > 0));
       if (route === 'biblioteca') assert.equal(await page.locator('.reading-shelf > li').count(),owner === 'a' ? 2 : 0);
       await capture(name + '-' + state,target);
+      if (lot) {
+        if (owner === 'a' && name === 'metas') await capture('metas-vision-board','Meu mural dos sonhos');
+        if (lot === 'validar' && owner === 'b' && name === 'metas') assert.equal(await page.locator('.dream-art img').count(),0);
+        if (lot === 'validar' && owner === 'a' && name === 'evolucao') {
+          const chart = page.locator('.constancy-chart');
+          await page.getByRole('button',{name:'Mês',exact:true}).click();
+          assert.equal(await chart.getAttribute('aria-label'),'Constância por semanas');
+          assert.equal(await chart.locator('li').count(),2);
+          await page.getByRole('button',{name:'Ano',exact:true}).click();
+          assert.equal(await chart.getAttribute('aria-label'),'Constância por meses');
+          assert.equal(await chart.locator('li').count(),1);
+          await page.getByRole('link',{name:'Nova conquista',exact:true}).click();
+          await page.locator('#view[data-route=conquistas] .action-card details[open]').waitFor();
+        }
+        if (lot === 'validar' && owner === 'a' && name === 'financas') {
+          const expense = page.getByRole('heading',{name:'Feira da semana',exact:true});
+          await expense.waitFor();
+          await page.getByRole('button',{name:'Ocultar valores do painel'}).click();
+          await expense.waitFor({state:'hidden'});
+          await page.getByText('Valores ocultos',{exact:true}).waitFor();
+          assert.equal(await page.locator('.finance-distribution meter:visible').count(),0);
+          await capture('financas-valores-ocultos');
+          await openArea(page,'inicio');
+          await openArea(page,'financeiro');
+          await page.getByText('Valores ocultos',{exact:true}).waitFor();
+          await page.getByRole('button',{name:'Mostrar valores do painel'}).click();
+          await expense.waitFor();
+        }
+        if (lot === 'validar' && owner === 'a' && name === 'saude') {
+          await page.locator('.health-upcoming').getByRole('button',{name:'Exames',exact:true}).click();
+          const filter = page.getByRole('button',{name:'Exames',exact:true,pressed:true});
+          await filter.waitFor();
+          const appointment = page.getByRole('heading',{name:'Consultas, exames e retornos',exact:true});
+          assert.ok(await appointment.evaluate(node => document.activeElement === node));
+        }
+        if (lot === 'validar' && owner === 'a' && name === 'saude-intestinal') {
+          const grid = page.locator('.bowel-grid');
+          assert.equal(await grid.locator('[data-state=ausencia]').count(),1);
+          assert.equal(await grid.locator('[data-state=dificuldade]').count(),1);
+          assert.ok(await grid.locator('[data-state=neutro]').count() > 0);
+        }
+        await page.setViewportSize({width:320,height:640});
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name + ' em 320 px');
+        await page.setViewportSize({width:390,height:844});
+        continue;
+      }
       if (name === 'financas' && owner === 'a') {
         await page.getByRole('button',{name:'Registrar despesa',exact:true}).click();
         const form = page.getByRole('heading',{name:'Receitas e despesas',exact:true}).locator('..');
@@ -178,9 +252,30 @@ try {
     await page.setViewportSize({width:320,height:640});
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.setViewportSize({width:390,height:844});
+    if (lot === 'validar') {
+      await page.getByRole('button',{name:'Menu',exact:true}).click();
+      const spirituality = page.locator('#module-menu').getByRole('link',{name:'Espiritualidade',exact:true});
+      await spirituality.waitFor();
+      for (const width of [390,320]) {
+        await page.setViewportSize({width,height:844});
+        assert.ok(await spirituality.locator('.menu-label').evaluate(node =>
+          node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().width <= node.closest('a').clientWidth + 2));
+      }
+      await page.setViewportSize({width:390,height:844});
+      assert.equal(await page.getByRole('button',{name:'Fechar menu'}).count(),0);
+      if (owner === 'a') {
+        await spirituality.scrollIntoViewIfNeeded();
+        const name = 'meu-universo-' + commit.slice(0,7) + '.png';
+        const path = resolve(output,name);
+        await page.screenshot({path,animations:'disabled'});
+        captured.push({file:name,sha256:createHash('sha256').update(await readFile(path)).digest('hex')});
+      }
+      await page.keyboard.press('Escape');
+      await page.locator('.tab-menu[aria-expanded=false]:focus').waitFor();
+    }
     await accountAction(page,'Sair');
   }
-  await writeFile(resolve(output,'MANIFESTO.json'),JSON.stringify({commit,viewport:[390,844],captured},null,2) + '\n');
+  await writeFile(resolve(output,'MANIFESTO.json'),JSON.stringify({commit,viewport:[390,844],captured,...(lot ? {timings} : {})},null,2) + '\n');
 } finally {
   await browser.close();
 }

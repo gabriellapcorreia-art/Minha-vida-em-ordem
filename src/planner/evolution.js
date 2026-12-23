@@ -227,22 +227,29 @@ export async function evolution(ctx) {
         'Ainda não há ocorrências de hábitos neste período.'),...(recorded ? [progress] : []));
       if (recorded && period !== 'dia') {
         const graph = el('ol',null,'constancy-chart');
-        graph.setAttribute('aria-label','Constância nos últimos sete dias do período');
-        const date = new Date(today + 'T12:00Z');
-        date.setUTCDate(date.getUTCDate()-6);
-        for (let day = date.toISOString().slice(0,10); day <= today; day = nextDay(day)) {
-          if (day < start) continue;
-          const daily = habitSummary(habits,records,day,day,zone,{rows:rituals,today});
-          const scheduled = daily.concluido + daily.nao_concluido + daily.nao_registrado;
+        const grouping = period === 'mes' ? 'semanas' : period === 'semana' ? 'dias' : 'meses';
+        graph.setAttribute('aria-label','Constância por ' + grouping);
+        const monthLabel = new Intl.DateTimeFormat('pt-BR',{month:'short',timeZone:'UTC'});
+        const shortLabel = value => value.slice(-2);
+        for (let first = start; first <= today;) {
+          const date = new Date(first + 'T12:00Z');
+          if (grouping === 'semanas') date.setUTCDate(date.getUTCDate() + 6 - (date.getUTCDay() + 6) % 7);
+          if (grouping === 'meses') date.setUTCMonth(date.getUTCMonth() + 1,0);
+          const last = [date.toISOString().slice(0,10),today].sort()[0];
+          const bucket = habitSummary(habits,records,first,last,zone,{rows:rituals,today});
+          const scheduled = bucket.concluido + bucket.nao_concluido + bucket.nao_registrado;
           const item = el('li',null,'constancy-column');
           const rail = el('span',null,'constancy-rail');
           const bar = el('span');
-          bar.style.setProperty('--bar-height',(scheduled ? 100 * daily.concluido / scheduled : 0) + '%');
+          bar.style.setProperty('--bar-height',(scheduled ? 100 * bucket.concluido / scheduled : 0) + '%');
           rail.append(bar);
-          const dayNumber = day.slice(-2);
-          item.setAttribute('aria-label',dayNumber + ': ' + (scheduled ? daily.concluido + ' de ' + scheduled + ' realizados' : 'sem hábitos programados'));
-          item.append(rail,el('span',dayNumber));
+          const range = first === last ? localDay(first) : localDay(first) + ' a ' + localDay(last);
+          const label = grouping === 'meses' ? monthLabel.format(date).replace('.','') :
+            grouping === 'semanas' && first !== last ? shortLabel(first) + '–' + shortLabel(last) : shortLabel(first);
+          item.setAttribute('aria-label',range + ': ' + (scheduled ? bucket.concluido + ' de ' + scheduled + ' realizados' : 'sem hábitos programados'));
+          item.append(rail,el('span',label));
           graph.append(item);
+          first = nextDay(last);
         }
         trajectory.push(graph);
       }
@@ -250,9 +257,13 @@ export async function evolution(ctx) {
     if (ctx.enabledModules.includes('conquistas')) {
       const link = el('a','Abrir meu Pote das Conquistas','home-shortcut');
       link.href = '#conquistas';
+      const add = el('a','Nova conquista','button-link');
+      add.href = '#conquistas/nova';
+      const actions = el('div',null,'evolution-pot-actions');
+      actions.append(link,add);
       const pot = card('Pote das Conquistas',jarIllustration(grat),
         el('p',grat.length === 1 ? '1 conquista no período' : grat.length ? grat.length + ' conquistas no período' : 'Um espaço para guardar o que merece ser lembrado.'),
-        link);
+        actions);
       pot.classList.add('achievement-feature','evolution-pot');
       link.prepend(icon('conquista'));
       featured.push(pot);
@@ -335,8 +346,8 @@ export async function evolution(ctx) {
       next.classList.add('weekly-review');
       weekReview.push(overview,next);
     }
-    summaries.replaceChildren(...weekReview,planning,
-      ...(trajectory.length ? [highlights] : []),...featured,
+    summaries.replaceChildren(
+      ...(trajectory.length ? [highlights] : []),...featured,...weekReview,planning,
 
       card('Período anterior comparável', el('p', localDay(prior.start) + ' a ' + localDay(prior.end)),
         ...comparisonLines(report,ctx.enabledModules).map(line => el('p',line))),
