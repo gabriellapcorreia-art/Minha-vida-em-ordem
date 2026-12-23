@@ -3,8 +3,10 @@ import { agendaRule, agendaRulePatch, materializeAgenda, recentAgendaRules, vali
 import { seriesUpdates } from '../planner/agenda-series.js';
 import { UserError } from '../errors.js';
 import { localDateTime, toInstant } from '../domain.js';
-import { el, form, card, actionCard, list, edit, values, required } from '../ui.js';
+import { el, form, card, list, edit, values, required } from '../ui.js';
 import { title, category, line, area, optional, dateTime, entry } from './fields.js';
+
+const selections = new WeakMap();
 
 export async function agenda(ctx) {
   const { store: db, today, zone, saved } = ctx;
@@ -12,7 +14,7 @@ export async function agenda(ctx) {
     materializeAgenda(ctx,{snapshot:true}), ctx.planner ? ctx.planner.list('tasks') : [],
   ]);
   const taskIds = new Set(tasks.map(row => row.id));
-  const status = { agendado: 'Agendado', concluido: 'Concluído', cancelado: 'Cancelado' };
+  if (!selections.has(db)) selections.set(db,{});
   const fields = title + category +
     '<label class="check"><input type="checkbox" name="dia_inteiro"> Dia inteiro</label>' +
     line('Início', 'inicio', 'date', 'required') + line('Hora de início', 'hora_inicio', 'time') +
@@ -45,6 +47,7 @@ export async function agenda(ctx) {
           await ctx.planner.save('agendaRules', rule, undefined, validateAgendaRuleCreation);
         }
         else await db.add('agenda', payload);
+        if (!row) create.close();
         await saved('Compromisso salvo.');
       });
     const [inicio, hora_inicio] = row ? localDateTime(row.inicio, zone).split('T') : [today, '09:00'];
@@ -70,24 +73,29 @@ export async function agenda(ctx) {
   });
   const ordered = [...items].sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio));
   const createForm = editor();
-  const create = actionCard('Novo compromisso','Criar compromisso',createForm);
+  const create = el('dialog',null,'agenda-create');
+  create.setAttribute('aria-labelledby','agenda-create-title');
+  const createTitle = el('h2','Novo compromisso');
+  createTitle.id = 'agenda-create-title';
+  const close = el('button','Fechar','quiet');
+  close.type = 'button';
+  close.onclick = () => create.close();
+  create.append(createTitle,createForm,close);
   const openCreate = date => {
     createForm.elements.inicio.value = date;
-    create.querySelector('details').open = true;
+    create.showModal();
     createForm.elements.titulo.focus();
   };
-  return [
-    agendaOverview(ordered,today,zone,ctx.personal?.assistant,rules,{colors:ctx.personal?.agendaColors,
-      save:ctx.personal?.configured ? ctx.setAgendaColor : null,create:openCreate}),
-    create,
-    card('Compromissos', list(ordered.filter(row => !row.arquivado), 'Sua agenda está vazia.', row => {
-      const node = entry(row.titulo);
-      const start = dateTime(row.inicio, zone, row.dia_inteiro);
-      const end = row.fim ? ' até ' + dateTime(row.fim, zone, row.dia_inteiro) : '';
+  const recordsById = new Map(ordered.map(row => [row.id,row]));
+  const details = id => {
+    const row = recordsById.get(id);
+    if (!row || row.arquivado) return null;
+      const node = el('div',null,'agenda-event-actions');
       const taskLink = el('a', 'Editar tarefa em Projetos');
       taskLink.href = '#projetos';
-      node.append(el('p', [start + end, row.dia_inteiro && 'Dia inteiro', row.categoria, row.local, Object.hasOwn(status, row.status) ? status[row.status] : row.status].filter(Boolean).join(' · ')),
-        el('p', row.descricao), taskIds.has(row.id) ? taskLink : edit('Editar compromisso', editor(row)));
+      if (row.fim) node.append(el('p', 'Até ' + dateTime(row.fim, zone, row.dia_inteiro)));
+      if (row.descricao) node.append(el('p', row.descricao));
+      node.append(taskIds.has(row.id) ? taskLink : edit('Editar compromisso', editor(row)));
       if (capable && !taskIds.has(row.id)) {
         node.append(edit('Arquivamento', archive(row)));
         if (row.serie_id && !rules.some(rule => (rule.root ?? rule.id) === row.serie_id)) node.append(edit('Editar próximas ocorrências da série', form(
@@ -115,7 +123,11 @@ export async function agenda(ctx) {
         }
       }
       return node;
-    })),
+  };
+  return [
+    agendaOverview(ordered,today,zone,ctx.personal?.assistant,rules,{selection:selections.get(db),colors:ctx.personal?.agendaColors,
+      save:ctx.personal?.configured ? ctx.setAgendaColor : null,create:openCreate,details}),
+    create,
     ...(rules.length ? [card('Séries da Agenda', list(recentAgendaRules(rules), 'Nenhuma série.', rule => {
       const node = entry(rule.name);
       node.append(edit('Editar próximas ocorrências', values(form(line('Título da série', 'name', 'text', 'required maxlength="150"') +

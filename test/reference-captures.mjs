@@ -43,7 +43,7 @@ try {
   async function capture(name,route,{menu = false, fullPage = false} = {}) {
     if (premiumOnly && !['inicio','aurora'].includes(route)) return;
     if (process.env.MVO_AURORA_ONLY === 'yes' && route !== 'aurora') return;
-    assert.equal(await page.locator('#view').getAttribute('data-route'),route);
+    assert.equal(await page.locator('#view').getAttribute('data-route'),menu ? 'menu' : route);
     const onboarding = await page.locator('body.first-onboarding').count() > 0;
     assert.equal(await page.locator('.tab-bar [href="#aurora"] svg').isVisible(),!onboarding);
     assert.equal(await page.locator('.module-menu').isVisible(),menu);

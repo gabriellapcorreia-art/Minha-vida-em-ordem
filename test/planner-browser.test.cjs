@@ -53,8 +53,8 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await click('Criar hábito');
   await page.locator('.ritual-period[data-period=manha] > summary').click();
   await field('Alongamento').waitFor();
-  await nav('agenda', 'Novo compromisso');
-  await page.getByText('Criar compromisso',{exact:true}).click();
+  await nav('agenda', 'Seu calendário');
+  await page.getByRole('button',{name:'Adicionar à agenda'}).click();
   await field('Título').fill('Rotina na agenda');
   await click('Adicionar compromisso');
   await heading('Rotina na agenda').waitFor();
@@ -106,6 +106,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await heading('Reservar espaço').waitFor();
   const task = box('Reservar espaço');
   await nav('agenda', 'Compromissos');
+  if (await page.getByRole('button',{name:'Todos os compromissos'}).isVisible()) await page.getByRole('button',{name:'Todos os compromissos'}).click();
   await heading('Reservar espaço').waitFor();
   assert.equal(await heading('Reservar espaço').count(), 1);
   await nav('projetos', 'Novo projeto');
@@ -115,7 +116,8 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await click('Salvar tarefa', task);
   await page.getByText('Tarefa salva.', { exact: true }).waitFor();
   await nav('agenda', 'Compromissos');
-  await box('Reservar espaço').getByText(/04\/04\/2027 às 14:00/).waitFor();
+  if (await page.getByRole('button',{name:'Todos os compromissos'}).isVisible()) await page.getByRole('button',{name:'Todos os compromissos'}).click();
+  await heading('Reservar espaço').locator('xpath=../..').getByText(/4 de abr.*14:00/).waitFor();
   assert.equal(await heading('Reservar espaço').count(), 1);
 
   await nav('metas', 'Nova meta');
@@ -143,6 +145,7 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await nav('metas', 'Nova meta');
   await box('Entregar feira').getByText(/1 de 1 tarefas/).waitFor();
   await nav('agenda', 'Compromissos');
+  if (await page.getByRole('button',{name:'Todos os compromissos'}).isVisible()) await page.getByRole('button',{name:'Todos os compromissos'}).click();
   await box('Reservar espaço').getByText(/Concluído/).waitFor();
   await nav('projetos', 'Novo projeto');
   await task.getByText('Editar tarefa', { exact: true }).click();

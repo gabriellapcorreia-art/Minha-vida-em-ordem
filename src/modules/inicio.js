@@ -149,7 +149,7 @@ export async function home(ctx) {
     if (running('habitos')) {
       const habitsToday = habitSummary(habits,records,today,today,zone);
       const scheduled = habitsToday.concluido + habitsToday.nao_concluido + habitsToday.nao_registrado;
-      metric('Hábitos','habitos','habitos',scheduled ? habitsToday.concluido + '/' + scheduled + ' concluídos' : 'Sem programação',
+      metric('Hábitos','habitos','habitos',scheduled ? habitsToday.concluido + '/' + scheduled + (scheduled === 1 ? ' concluído' : ' concluídos') : 'Sem programação',
         dailyProgress(habitsToday.concluido,scheduled,'Hábitos concluídos hoje'));
     }
     if (running('fitness')) {

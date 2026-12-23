@@ -96,8 +96,10 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
   await page.locator('#view [aria-busy=true]').waitFor({state:'detached'});
   const menu = button('Menu');
   await menu.press('Enter');
+  await page.locator('#view[data-route=menu] #module-menu').waitFor();
   assert.equal(await menu.getAttribute('aria-expanded'),'true');
   await page.keyboard.press('Escape');
+  await page.locator('.tab-menu[aria-expanded=false]:focus').waitFor();
   assert.equal(await menu.getAttribute('aria-expanded'),'false');
   assert.ok(await menu.evaluate(node => node === document.activeElement));
   await menu.click();

@@ -162,7 +162,8 @@ function constancy(habits,registrations,selected,today,zone,onDate) {
     else end.setUTCMonth(end.getUTCMonth() + 1,0);
     const last = [today,end.toISOString().slice(0,10)].sort()[0];
     const summary = habitSummary(habits,registrations,start,last,zone);
-    caption.textContent = summary.concluido + ' realizados · ' + summary.nao_concluido + ' não realizados · ' +
+    const count = (value,negative = '') => value + ' ' + negative + (value === 1 ? 'realizado' : 'realizados');
+    caption.textContent = count(summary.concluido) + ' · ' + count(summary.nao_concluido,'não ') + ' · ' +
       summary.nao_registrado + ' sem registro · ' + summary.nao_programado + ' fora da programação';
     grid.replaceChildren();
     for (;cursor <= end;cursor.setUTCDate(cursor.getUTCDate() + 1)) {
@@ -171,8 +172,7 @@ function constancy(habits,registrations,selected,today,zone,onDate) {
       button.type = 'button';
       button.disabled = day > today;
       const stats = day > today ? null : habitSummary(habits,registrations,day,day,zone);
-      const description = stats ? ', ' + stats.concluido + ' realizados, ' + stats.nao_concluido +
-        ' não realizados, ' + stats.nao_registrado + ' sem registro e ' + stats.nao_programado + ' fora da programação' : ', data futura';
+      const description = stats ? ', ' + count(stats.concluido) + ', ' + count(stats.nao_concluido,'não ') + ', ' + stats.nao_registrado + ' sem registro e ' + stats.nao_programado + ' fora da programação' : ', data futura';
       button.setAttribute('aria-label',dateLabel.format(cursor) + description);
       if (day === selected) button.setAttribute('aria-current','date');
       if (stats?.concluido) button.classList.add('day-with-record');

@@ -1082,7 +1082,7 @@ async function verifyMobile(config, account, otherDevice, otherStore, stranger) 
 
     await openArea(page,'agenda');
     const create = page.getByRole('heading', { name: 'Novo compromisso' }).locator('..');
-    await create.getByText('Criar compromisso',{exact:true}).click();
+    await page.getByRole('button',{name:'Adicionar à agenda'}).click();
     await create.getByLabel('Título', { exact: true }).fill('Série pela interface');
     const recurrence = create.locator('select[name=recorrencia]');
     assert.equal(await recurrence.getAttribute('aria-label'), 'Repetição');
@@ -1091,6 +1091,7 @@ async function verifyMobile(config, account, otherDevice, otherStore, stranger) 
     await create.getByRole('button', { name: 'Adicionar compromisso' }).click();
     await page.getByText('Compromisso salvo.', { exact: true }).waitFor({ timeout: 10000 });
     const eventsList = page.getByRole('heading', { name: 'Compromissos', exact: true }).locator('..');
+    await eventsList.getByRole('button', { name: 'Todos os compromissos' }).click();
     assert.equal(await eventsList.getByRole('heading', { name: 'Série pela interface', exact: true }).count(), 2);
     await openArea(page,'aurora-config');
     await page.getByRole('heading', { name: 'Lembretes dos hábitos', exact: true }).waitFor({ timeout: 10000 });

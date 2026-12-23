@@ -70,7 +70,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
 
   function rebuildNavigation() {
     routes = personalRoutes(available, personal, custom, labels);
-    appNav.rebuild(routes,personal.favorites ?? []);
+    appNav.rebuild(routes,personal.favorites ?? [],labels);
     byId('account-profile').hidden = !routes.has('perfil');
   }
   rebuildNavigation();
@@ -142,8 +142,8 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     const stillHere = () => store === activeStore && renderVersion === version;
     const hash = location.hash.slice(1);
     const requested = setupRequired ? 'personalizar' : hash === 'antonella' ? 'filhos' : hash;
-    const route = routes.has(requested) ? requested : 'inicio';
-    const { label, render: createView } = routes.get(route);
+    const route = requested === 'menu' || routes.has(requested) ? requested : 'inicio';
+    const { label, render: createView } = route === 'menu' ? {label:'Meu universo',render:appNav.page} : routes.get(route);
     const zone = profile.fuso_horario;
     const today = dayInZone(new Date(), zone);
     const heading = el('header', null, 'hero');
@@ -181,10 +181,10 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       symbol.append(icon('aurora'));
       symbol.setAttribute('aria-hidden','true');
       heading.prepend(symbol);
-      heading.append(el('p','Assistente pessoal · processamento local','assistant-mode'));
+      heading.append(el('p','Sua assistente pessoal','assistant-mode'));
     }
     appNav.select(route);
-    const reference = ['inicio','aurora','habitos','checklists','agenda','metas','evolucao','conquistas','financeiro','saude','fitness','beleza','estudos','biblioteca','filhos','pessoal','espiritualidade','social','viagens','casa','desejos','documentos','perfil','projetos','compras','lembretes','aurora-config','backup','notas'].includes(route) || route === 'personalizar' || custom.has(route);
+    const reference = ['inicio','aurora','habitos','checklists','agenda','metas','evolucao','conquistas','financeiro','saude','fitness','beleza','estudos','biblioteca','filhos','pessoal','espiritualidade','social','viagens','casa','desejos','documentos','perfil','projetos','compras','lembretes','aurora-config','backup','notas'].includes(route) || ['personalizar','menu'].includes(route) || custom.has(route);
     workspace.classList.toggle('reference-workspace',reference);
     document.body.classList.toggle('reference-active',reference);
     document.body.classList.toggle('first-onboarding',setupRequired);
@@ -192,6 +192,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     const sameRoute = view.dataset.route === route;
     if (!sameRoute) sessionSettings.open = !reference;
     view.dataset.route = route;
+    if (!sameRoute) window.scrollTo(0,0);
     workspace.classList.toggle('manual-v2',['inicio','aurora','agenda','habitos'].includes(route));
     const previousBody = sameRoute ? view.querySelector(':scope > .stack') : null;
     const body = previousBody ?? el('div', null, 'stack');
@@ -210,7 +211,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       body.append(loading);
       view.replaceChildren(heading,body);
     }
-    if (focusHeading) title.focus();
+    if (focusHeading && keyboardNavigation) title.focus({preventScroll:true});
     say();
     const catalog = new Map([...available, ...custom].map(([key, item]) => [key, item.label]));
     const activePlanner = planner;
@@ -502,6 +503,9 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       }
     });
   }
+  let keyboardNavigation = false;
+  document.addEventListener('pointerdown',() => { keyboardNavigation = false; },true);
+  document.addEventListener('keydown',() => { keyboardNavigation = true; },true);
   window.addEventListener('hashchange', () => void render(undefined, undefined, true));
   const viewport = window.visualViewport;
   if (viewport) {

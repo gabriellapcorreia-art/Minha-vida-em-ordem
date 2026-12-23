@@ -87,7 +87,7 @@ export async function auroraSettings(ctx) {
     devices.push(card('Notificações deste dispositivo', notify, allow, revoke));
   }
   const habitReminders = await habitReminderView(ctx);
-  return [
+  return [el('p','A Aurora interpreta comandos localmente, com as capacidades disponíveis no aplicativo.','muted'),
     ...devices,
     ...(habitReminders ? [habitReminders] : []),
     card('Alertas da ' + assistant, el('p', 'Canal disponível nesta prévia: dentro do aplicativo.'), list(alerts, 'Nenhum alerta registrado.', text => {

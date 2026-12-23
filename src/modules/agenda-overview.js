@@ -31,13 +31,12 @@ function bounds(day,period) {
   return [day,day];
 }
 export function agendaOverview(items,today,zone,assistant = 'Aurora',rules = [],preferences = {}) {
-  let anchor = today;
-  let selected = today;
-  let period = 'semana';
+  const selection = preferences.selection ?? {};
+  let { anchor = today, selected = today, period = 'semana', showAll = false } = selection;
   const mapEvents = rows => {
     const grouped = new Map();
     for (const row of rows) {
-      if (row.arquivado || row.status === 'cancelado') continue;
+      if (row.arquivado) continue;
       const day = dayInZone(new Date(row.inicio),zone);
       if (!grouped.has(day)) grouped.set(day,[]);
       grouped.get(day).push(row);
@@ -80,13 +79,27 @@ export function agendaOverview(items,today,zone,assistant = 'Aurora',rules = [],
     return control;
   };
   controls.append(arrow('Anterior',-1),periodLabel,arrow('Próximo',1));
-  const selectedLabel = el('h3',null,'agenda-selected-day');
+  const selectedLabel = el('p',null,'agenda-selected-day');
+  const timelineHeading = el('h3','Compromissos');
+  const toggleAll = button('Todos os compromissos',() => {
+    showAll = !showAll;
+    draw();
+  });
+  const timelineHeader = el('header',null,'agenda-timeline-heading');
+  timelineHeader.append(selectedLabel,toggleAll);
+  const timeline = el('section',null,'agenda-day-list');
+  timeline.append(timelineHeading,timelineHeader,results);
+  const fullDate = new Intl.DateTimeFormat('pt-BR',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'});
   function draw() {
+    Object.assign(selection,{anchor,selected,period,showAll});
     tabs.select(period);
     calendar.dataset.period = period;
     calendar.replaceChildren();
     const [start,end] = bounds(anchor,period);
-    periodLabel.textContent = start === end ? dateFormat.format(dateAt(start)) : dateFormat.format(dateAt(start)) + ' – ' + dateFormat.format(dateAt(end)) + ' · ' + start.slice(0,4);
+    const acrossYears = start.slice(0,4) !== end.slice(0,4);
+    const format = acrossYears ? fullDate : dateFormat;
+    periodLabel.textContent = start === end ? dateFormat.format(dateAt(start))
+      : format.format(dateAt(start)) + ' – ' + format.format(dateAt(end)) + (acrossYears ? '' : ' · ' + start.slice(0,4));
     if (period === 'ano') {
       const monthFormat = new Intl.DateTimeFormat('pt-BR',{timeZone:'UTC',month:'short'});
       for (let month = 0; month < 12; month++) {
@@ -109,9 +122,9 @@ export function agendaOverview(items,today,zone,assistant = 'Aurora',rules = [],
         }
       }
       for (let day = start; day <= end; day = move(day,1)) {
-        const count = events.get(day)?.length ?? 0;
+        const count = events.get(day)?.filter(row => row.status !== 'cancelado').length ?? 0;
         const entry = button('',() => {
-          selected = day; draw();
+          selected = day; showAll = false; draw();
           calendar.querySelector('[aria-pressed=true]')?.focus();
         });
         if (period === 'semana') entry.append(el('span',weekday.format(dateAt(day)).replace('.',''),'agenda-weekday'));
@@ -127,19 +140,28 @@ export function agendaOverview(items,today,zone,assistant = 'Aurora',rules = [],
         calendar.append(entry);
       }
     }
-    selectedLabel.textContent = dateFormat.format(dateAt(selected));
-    const rows = events.get(selected) ?? [];
+    selectedLabel.textContent = showAll ? 'Todos os dias' : fullDate.format(dateAt(selected));
+    toggleAll.textContent = showAll ? 'Ver dia selecionado' : 'Todos os compromissos';
+    toggleAll.setAttribute('aria-pressed',String(showAll));
+    const rows = showAll ? items.filter(row => !row.arquivado) : events.get(selected) ?? [];
     results.replaceChildren(...(rows.length ? rows.map(row => {
       const item = el('li');
       item.style.setProperty('--category-color',categoryColor(row.categoria,preferences.colors));
-      const time = el('time',row.dia_inteiro ? 'Dia inteiro' : localDateTime(row.inicio,zone).slice(11));
+      const day = dayInZone(new Date(row.inicio),zone);
+      const hour = row.dia_inteiro ? 'Dia inteiro' : localDateTime(row.inicio,zone).slice(11);
+      const time = el('time',showAll ? dateFormat.format(dateAt(day)) + ' · ' + hour : hour);
       time.dateTime = row.inicio;
       const content = el('div',null,'agenda-event-content');
-      content.append(el('strong',row.titulo),...(row.categoria ? [el('small',row.categoria,'agenda-category')] : []));
+      content.append(el('h4',row.titulo,'agenda-event-title'),...(row.categoria ? [el('small',row.categoria,'agenda-category')] : []));
       if (row.local) content.append(el('small',row.local));
+      if (row.status === 'cancelado' || row.status === 'concluido') {
+        content.append(el('small',row.status === 'cancelado' ? 'Cancelado' : 'Concluído'));
+      }
+      const tools = preferences.details?.(row.id);
+      if (tools) content.append(tools);
       item.append(time,content);
       return item;
-    }) : [el('li','Sem compromissos registrados em ' + dateFormat.format(dateAt(selected)) + '.','muted')]));
+    }) : [el('li',showAll ? 'Nenhum compromisso registrado.' : 'Sem compromissos registrados em ' + dateFormat.format(dateAt(selected)) + '.','muted')]));
   }
   function refresh() {
     const generation = ++requested;
@@ -196,7 +218,7 @@ export function agendaOverview(items,today,zone,assistant = 'Aurora',rules = [],
     actions.append(add);
   }
   actions.append(link);
-  const overview = card('Seu calendário',tabs.group,controls,calendar,selectedLabel,results,actions,...(panel.childElementCount ? [panel] : []));
+  const overview = card('Seu calendário',tabs.group,controls,calendar,timeline,actions,...(panel.childElementCount ? [panel] : []));
   overview.classList.add('agenda-overview');
   return overview;
 }

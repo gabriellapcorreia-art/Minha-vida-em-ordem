@@ -28,24 +28,18 @@ export function appNavigation(root) {
   menu.type = 'button';
   menu.setAttribute('aria-controls',panel.id);
   addIcon(menu,'menu');
-  function toggle(open, restoreFocus = false) {
-    if (!open && restoreFocus) menu.focus({preventScroll:true});
-    panel.hidden = !open;
-    menu.setAttribute('aria-expanded',String(open));
-    if (open) {
-      panel.scrollTop = 0;
-      const field = panel.querySelector('input');
-      field.value = '';
-      field.dispatchEvent(new Event('input'));
-      panel.querySelector('a')?.focus();
-    }
+  let previous = 'inicio';
+  let current;
+  function closeMenu() {
+    window.addEventListener('hashchange',() => menu.focus({preventScroll:true}),{once:true});
+    location.hash = previous;
   }
-  menu.onclick = () => toggle(panel.hidden,!panel.hidden);
-  root.addEventListener('keydown',event => {
-    if (event.key === 'Escape' && !panel.hidden) toggle(false,true);
-  });
-  root.addEventListener('focusout',event => {
-    if (event.relatedTarget && !root.contains(event.relatedTarget)) toggle(false);
+  menu.onclick = () => {
+    if (current === 'menu') closeMenu();
+    else { previous = current || 'inicio'; location.hash = 'menu'; }
+  };
+  root.ownerDocument.addEventListener('keydown',event => {
+    if (event.key === 'Escape' && current === 'menu') closeMenu();
   });
   root.replaceChildren(panel,tabs);
   function link(key,label) {
@@ -53,12 +47,11 @@ export function appNavigation(root) {
     node.href = '#' + key;
     node.dataset.area = key;
     addIcon(node,key);
-    node.addEventListener('click',() => toggle(false));
     return node;
   }
   return {
-    rebuild(routes,favorites = []) {
-      toggle(false);
+    page() { return panel; },
+    rebuild(routes,favorites = [],customLabels = {}) {
       tabs.replaceChildren(...primary.filter(([key]) => routes.has(key))
         .map(([key,label]) => link(key,key === 'inicio' && routes.get(key).label === 'Visão geral' ? label : routes.get(key).label)),menu);
       const groups = new Map([['Favoritos',[]],...sections.map(([name]) => [name,[]])]);
@@ -66,7 +59,12 @@ export function appNavigation(root) {
       for (const [key,{label}] of routes) {
         if (primary.some(([route]) => route === key)) continue;
         const category = favorites.includes(key) ? 'Favoritos' : sections.find(([,keys]) => keys.split(' ').includes(key))?.[0] ?? 'Minhas áreas';
-        groups.get(category).push(link(key,key === 'personalizar' ? 'Personalizar minhas áreas' : label));
+        const short = {beleza:'Beleza',pessoal:'Emocional',financeiro:'Finanças',casa:'Casa',viagens:'Viagens'};
+        const item = link(key,key === 'personalizar' ? 'Personalizar minhas áreas' : customLabels[key] ? label : short[key] ?? label);
+        item.dataset.searchLabel = label;
+        item.title = item.textContent;
+        item.lastChild.replaceWith(el('span',item.title,'menu-label'));
+        groups.get(category).push(item);
       }
       const field = el('input');
       field.type = 'search';
@@ -87,7 +85,7 @@ export function appNavigation(root) {
         for (const category of panel.querySelectorAll('.menu-group')) {
           const links = [...category.querySelectorAll('a')];
           for (const link of links) {
-            link.hidden = !link.textContent.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().includes(search);
+            link.hidden = !(link.textContent + ' ' + link.dataset.searchLabel).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().includes(search);
             if (!link.hidden) matched++;
           }
           category.hidden = links.every(link => link.hidden);
@@ -101,7 +99,7 @@ export function appNavigation(root) {
       close.type = 'button';
       close.setAttribute('aria-label','Fechar menu');
       close.append(icon('fechar'));
-      close.onclick = () => toggle(false,true);
+      close.onclick = closeMenu;
       heading.append(title,close);
       panel.replaceChildren(heading,search,empty,...[...groups]
         .filter(([,items]) => items.length).map(([name,items]) => {
@@ -122,12 +120,22 @@ export function appNavigation(root) {
         }));
     },
     select(route) {
-      toggle(false);
+      if (route === 'menu' && current !== route) {
+        const search = panel.querySelector('input');
+        search.value = '';
+        search.dispatchEvent(new Event('input'));
+      }
+      current = route;
+      panel.hidden = route !== 'menu';
+      if (panel.hidden && panel.parentNode !== root) root.prepend(panel);
+      menu.setAttribute('aria-expanded',String(route === 'menu'));
+      if (route === 'menu') menu.setAttribute('aria-current','page');
+      else menu.removeAttribute('aria-current');
       for (const node of root.querySelectorAll('a')) {
         if (node.hash === '#' + route) node.setAttribute('aria-current','page');
         else node.removeAttribute('aria-current');
       }
-      menu.classList.toggle('module-active',Boolean(panel.querySelector('[aria-current]')));
+      menu.classList.toggle('module-active',route === 'menu' || Boolean(panel.querySelector('[aria-current]')));
     },
   };
 }

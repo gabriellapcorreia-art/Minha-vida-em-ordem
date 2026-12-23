@@ -63,7 +63,7 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   await page.getByRole('button', { name: 'Salvar perfil' }).click();
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'escuro');
 
-  await navigate('agenda', 'Novo compromisso');
+  await navigate('agenda', 'Seu calendário');
   const calendar = page.getByRole('heading',{name:'Seu calendário',exact:true}).locator('..');
   await calendar.getByRole('button',{name:'Ano',exact:true}).click();
   assert.equal(await calendar.locator('.agenda-period button').count(),12);
@@ -79,12 +79,12 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   await page.getByRole('button', { name: 'Adicionar compromisso' }).click();
   await page.getByRole('heading', { name: 'Consulta fictícia' }).waitFor();
   const newEvent = page.getByRole('heading', { name: 'Novo compromisso' }).locator('..');
-  await newEvent.getByText('Criar compromisso',{exact:true}).click();
+  await page.getByRole('button',{name:'Adicionar à agenda'}).click();
   await newEvent.getByLabel('Título').fill('Dia de planejamento');
   await newEvent.getByLabel('Dia inteiro').check();
   assert.equal(await newEvent.getByLabel('Hora de início').isVisible(), false);
   await newEvent.getByRole('button', { name: 'Adicionar compromisso' }).click();
-  const allDay = page.getByRole('heading', { name: 'Dia de planejamento' }).locator('..');
+  const allDay = page.getByRole('heading', { name: 'Dia de planejamento' }).locator('xpath=../..');
   await allDay.getByText('Dia inteiro', { exact: false }).filter({ visible: true }).first().waitFor();
   await allDay.getByText('Editar compromisso').click();
   await allDay.getByLabel('Situação').selectOption('cancelado');
@@ -181,7 +181,10 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   assert.equal(await variant.locator('nav a[href="#compras"]').count(), 0);
   await openArea(variant,'perfil');
   await variant.getByRole('heading',{name:'Meu perfil',exact:true}).waitFor();
-  assert.equal(await variant.evaluate(() => document.activeElement.textContent), 'Perfil');
+  assert.equal(await variant.locator('#view h1').evaluate(node => node.matches(':focus-visible')),false);
+  await variant.locator('.tab-bar a[href="#agenda"]').press('Enter');
+  await variant.locator('#view[data-route=agenda] h1:focus-visible').waitFor();
+  await openArea(variant,'perfil');
   await variant.getByText('Editar perfil',{exact:true}).click();
   assert.equal(await variant.getByLabel('Fuso horário').inputValue(), 'America/Sao_Paulo');
   await variant.evaluate(() => {

@@ -1605,3 +1605,68 @@ form label > input[type=checkbox] { flex:none; margin:0; }
 .water-glass-illustrated > svg { display: block; inline-size: 100%; block-size: 100%; }
 .water-svg-fill { fill: var(--accent); opacity: .63; }
 .water-svg-rim { fill: none; stroke: var(--accent); stroke-width: 1.4; stroke-linejoin: round; }
+
+/* Refinamento do primeiro lote */
+.reference-workspace #view[data-route=habitos] > .hero {
+  min-block-size: auto; padding-block-end: .35rem; margin-block-end: .45rem;
+}
+.reference-workspace #view[data-route=habitos] > .hero h1 { margin-block-end: .25rem; }
+.reference-workspace #view[data-route=habitos] > .hero .context-date { margin-block-start: 0; }
+.manual-v2 .ritual-overview .habit-ring { width: 3.3rem; padding: .23rem; }
+.premium-home .manual-home-metrics .home-shortcut {
+  align-content: center; min-height: 74px; padding: .55rem .65rem; gap: .25rem;
+}
+.premium-home .manual-home-metrics .habit-ring { grid-row: 2; }
+.premium-home .manual-home-metrics .water-glass { grid-row: 2; justify-self: center; }
+.premium-chat .chat-turn > .chat-summary {
+  display: block; width: fit-content; max-width: 90%;
+  background: var(--paper); border: 1px solid var(--line); padding: .6rem .8rem;
+}
+.premium-chat .chat-turn > .chat-saved { flex-wrap: wrap; }
+.chat-answer-indicators { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: .35rem .7rem; padding-block-start: .32rem; }
+.chat-answer-indicators > span { display: inline-flex; align-items: center; gap: .25rem; font-size: .81rem; }
+.chat-answer-indicators svg { width: .9rem; height: .9rem; }
+.premium-chat .chat-suggestions button { background: transparent; font-size: .76rem; }
+.agenda-create {
+  width: min(92%,34rem); max-block-size: calc(100dvh - 2rem - env(safe-area-inset-bottom));
+  border: 1px solid var(--line); border-radius: 1rem; background: var(--paper); color: var(--ink);
+  padding: 1rem; overflow: auto;
+}
+.agenda-create::backdrop { background: color-mix(in srgb,var(--ink) 24%,transparent); }
+.agenda-timeline-heading { display: flex; gap: .5rem; align-items: center; justify-content: space-between; }
+.agenda-timeline-heading button, .agenda-event-actions summary { min-height: 44px; font-size: .8rem; }
+.agenda-day-list h3 { margin-block: .5rem .1rem; font-size: 1.1rem; }
+.agenda-event-title { margin: 0; font: 700 .9rem var(--type-interface); overflow-wrap: anywhere; }
+.agenda-event-actions > p { margin-block: .2rem; font-size: .75rem; }
+.agenda-event-actions summary { align-content: center; }
+#view[data-route=menu] .module-menu {
+  position: static; inset: auto; transform: none; width: 100%; max-height: none; height: auto;
+  padding: 0; margin: 0; border: 0; border-radius: 0; box-shadow: none;
+  overflow: visible; background: transparent;
+}
+#view[data-route=menu] .menu-heading { float: inline-end; margin-inline-start: .4rem; }
+#view[data-route=menu] .menu-heading h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#view[data-route=menu] .menu-group { clear: both; }
+#view[data-route=menu] .menu-grid a {
+  display: grid; justify-items: center; align-content: start; min-width: 0;
+  min-height: 64px; border: none; background: transparent; gap: .3rem;
+  word-break: normal; overflow-wrap: normal; hyphens: none;
+}
+#view[data-route=menu] .menu-favorites .menu-grid a:only-child { grid-column: auto; padding-inline: .25rem; text-align: center; }
+#view[data-route=menu] .menu-grid .app-icon {
+  width: 2.15rem; height: 2.15rem; background: color-mix(in srgb,var(--accent) 19%,var(--paper));
+  border-radius: .7rem; color: var(--accent);
+}
+:root[data-palette=rose][data-theme=claro] #view[data-route=menu] .menu-grid .app-icon {
+  background: color-mix(in srgb,var(--brand-lavanda) 38%,var(--brand-perola));
+}
+#view[data-route=menu] .menu-label { display: block; width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: normal; }
+#view[data-route=menu] .menu-settings .menu-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+
+.chat-answer-intro { display: block; margin-block-end: .24rem; color: var(--accent); }
+.premium-chat .chat-suggestions button[hidden] { display: none; }
+.manual-v2 .ritual-overview .habit-ring {
+  background: conic-gradient(var(--on-accent) var(--progress,0%), color-mix(in srgb,var(--on-accent) 32%,transparent) 0);
+}
+.manual-v2 .ritual-overview .habit-ring span { background: var(--accent); color: var(--on-accent); }
+#view[data-route=menu] .menu-label { font-size: .72rem; }

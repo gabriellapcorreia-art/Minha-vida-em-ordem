@@ -64,34 +64,31 @@ export function aurora(ctx, { quick = false } = {}) {
   const latest = el('div',null,'chat-turn');
   const turns = ctx.conversation ?? [];
   let currentTurn;
-  function renderAnswer(node,text,summary = false,saved = false) {
-    if (summary) {
-      node.classList.add('chat-summary');
-      const parts = text.split(' · ');
-      node.replaceChildren(...parts.map(part => el('span',part,'chat-metric')));
-    } else if (saved) {
-      node.replaceChildren(icon('habitos'),el('span',text));
-    } else node.textContent = text;
+  function renderAnswer(node,text,summary = false,saved = false,confirmations = []) {
+    node.classList.toggle('chat-summary',summary);
+    const copy = el('span',text,'chat-answer-copy');
+    node.replaceChildren(...(saved ? [icon('habitos')] : []),
+      ...(summary ? [el('strong','Aqui está seu resumo.','chat-answer-intro')] : []),copy);
+    if (confirmations.length) {
+      const data = el('span',null,'chat-answer-indicators');
+      for (const [label,symbol] of confirmations) {
+        const item = el('span');
+        item.append(icon(symbol),el('span',label));
+        data.append(item);
+      }
+      node.append(data);
+    }
   }
+  const copyOf = node => node.querySelector('.chat-answer-copy')?.textContent ?? node.textContent;
   function pastMessage(turn) {
     const group = el('div',null,'chat-turn');
     group.append(el('p',turn.prompt,'chat-user'));
     if (turn.answer) {
       const answer = el('p',null,turn.saved ? 'chat-answer chat-saved' : 'chat-answer');
-      renderAnswer(answer,turn.answer,turn.summary,turn.saved);
+      renderAnswer(answer,turn.answer,turn.summary,turn.saved,turn.confirmations);
       group.append(answer);
     }
-    if (turn.confirmations) group.append(confirmationCard(turn.confirmations));
     return group;
-  }
-  function confirmationCard(items) {
-    const result = el('ul',null,'chat-confirmations');
-    for (const [label,symbol] of items) {
-      const item = el('li');
-      item.append(icon(symbol),el('span',label));
-      result.append(item);
-    }
-    return result;
   }
   if (!quick) {
     historyMessages.append(...turns.map(pastMessage));
@@ -110,7 +107,7 @@ export function aurora(ctx, { quick = false } = {}) {
     reply.hidden = true;
     const observer = new MutationObserver(() => {
       if (!currentTurn) return;
-      currentTurn.answer = reply.classList.contains('chat-summary') ? [...reply.children].map(node => node.textContent).join(' · ') : reply.textContent;
+      currentTurn.answer = copyOf(reply);
       if (reply.isConnected) reply.scrollIntoView({block:'nearest'});
     });
     observer.observe(reply,{childList:true,subtree:true,characterData:true});
@@ -119,7 +116,7 @@ export function aurora(ctx, { quick = false } = {}) {
     if (quick) return;
     reply.hidden = false;
     if (currentTurn) {
-      currentTurn.answer = reply.classList.contains('chat-summary') ? [...reply.children].map(node => node.textContent).join(' · ') : reply.textContent;
+      currentTurn.answer = copyOf(reply);
       historyMessages.append(pastMessage(currentTurn));
     }
     currentTurn = {prompt};
@@ -230,7 +227,7 @@ export function aurora(ctx, { quick = false } = {}) {
             if (waterAndReading && currentTurn) {
               currentTurn.confirmations = [['Hidratação +' + waterAndReading[1] + ' ml','agua'],['Leitura +' + waterAndReading[2] + ' páginas','biblioteca']];
               reply.textContent = 'Prontinho! Registrei os dois.';
-              latest.append(confirmationCard(currentTurn.confirmations));
+              renderAnswer(reply,reply.textContent,false,true,currentTurn.confirmations);
             } else renderAnswer(reply,reply.textContent,false,true);
           }
         }
@@ -330,7 +327,10 @@ export function aurora(ctx, { quick = false } = {}) {
       ...(ctx.planner.canCommitMixed && ctx.userId ? [queueCard(ctx)] : []));
     const chat = el('section',null,'chat-card chat-reference premium-chat');
     chat.append(el('h2','Comandos da ' + name),transcript,suggestions,actions,tools,editor);
-    const syncSuggestions = () => { suggestions.hidden = turns.length > 0; };
+    const syncSuggestions = () => {
+      const previousPrompt = turns.at(-1)?.prompt;
+      for (const suggestion of suggestions.children) suggestion.hidden = suggestion.textContent === previousPrompt;
+    };
     syncSuggestions();
     editor.addEventListener('submit',syncSuggestions);
 
