@@ -165,7 +165,7 @@ export async function goals(ctx) {
       const source = logs.filter(log => log.goal === row.id);
       const draw = (start = '', end = '') => history.replaceChildren(list(goalHistory(source, start, end), 'Sem registros no período.', item => {
         const li = entry();
-        li.append(el('p', [item.date, item.label, item.value, item.note].filter(value => value !== '').join(' · ')));
+        li.append(el('p', [localDay(item.date), item.label, item.value, item.note].filter(value => value !== '').join(' · ')));
         if (!source.some(other => other.correctionOf === item.id) && item.date <= today) {
           li.append(editForm('Corrigir lançamento',line('Valor corrigido','value','number','required min="0" step="any"') +
             area('Motivo da correção','reason'),'Confirmar correção de progresso',item,async data => {

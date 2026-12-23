@@ -178,7 +178,7 @@ export async function studies(ctx) {
     ...(topics.length ? [card('Nova sessão', editor(sessionFields, 'Registrar sessão', { day: today }, data => saveSession(data))),
       card('Histórico de estudos', list([...sessions].sort((a, b) => (b.day ?? '').localeCompare(a.day ?? '')), 'Nenhuma sessão registrada.', row => {
         const node = entry(topicOptions.get(row.topic) ?? 'Sessão de estudo');
-        node.append(el('p', [row.day, studyKinds[row.kind], row.minutes + ' min', row.questions + ' questões',
+        node.append(el('p', [localDay(row.day), studyKinds[row.kind], row.minutes + ' min', row.questions + ' questões',
           row.correct + ' acertos', row.wrong + ' erros', row.score == null ? null : row.score + '/' + row.maximum + ' pontos',
           row.assessment, row.deadline, row.note].filter(Boolean).join(' · ')),
         editForm('Editar sessão', sessionFields, 'Salvar sessão', row, data => saveSession(data, row)));

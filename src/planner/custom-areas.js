@@ -1,3 +1,4 @@
+import { localDay } from '../life/highlights.js';
 import { normalize } from '../domain.js';
 import { icon } from '../icons.js';
 import { archivePrivateRecord } from '../life/private-diary.js';
@@ -83,9 +84,12 @@ export function customAreaView(areaId) {
       list(rows, 'Comece com um registro, uma tarefa ou um lembrete que faça sentido para esta área.', row => {
         const node = entry(row.name);
         node.dataset.customKind = row.kind ?? 'registro';
-        node.append(el('p', [recordTypes[row.kind ?? 'registro'], row.category, row.day, row.done && 'Concluído'].filter(Boolean).join(' · ')));
+        node.append(el('p', [recordTypes[row.kind ?? 'registro'], row.category, localDay(row.day), row.done && 'Concluído'].filter(Boolean).join(' · ')));
         if (row.kind === 'meta') node.append(el('p', (row.progress || '0') + ' de ' + row.target));
-        for (const field of fields) if (row['field_' + field.id]) node.append(el('p', field.name + ' · ' + row['field_' + field.id]));
+        for (const field of fields) {
+          const value = row['field_' + field.id];
+          if (value != null && value !== '') node.append(el('p',field.name + ' · ' + (field.type === 'date' ? localDay(value) : value)));
+        }
         const toggle = el('button', row.done ? 'Reabrir' : 'Concluir', 'quiet');
         toggle.onclick = () => run(toggle, async () => {
           await planner.save('customEntries', { done: !row.done }, row.id);

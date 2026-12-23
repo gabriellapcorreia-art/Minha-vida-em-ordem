@@ -1910,3 +1910,9 @@ form label > input[type=checkbox] { flex:none; margin:0; }
 #view[data-route=personalizar] .settings-panel { gap: .65rem; }
 #view[data-route=personalizar] .settings-shortcuts { border-block-start: 1px solid var(--line); padding-block-start: .4rem; }
 #view[data-route=personalizar] .settings-shortcuts a { border-block-end: 1px solid var(--line); border-radius: 0; }
+
+#view[data-route^=area-] > .stack { gap: .65rem; }
+#view[data-route^=area-] .custom-area-filters { margin-block: 0; padding: .12rem; }
+#view[data-route^=area-] .custom-area-entries > .entries { gap: .45rem; }
+#view[data-route^=area-] .custom-area-entries > .entries > li { padding-block: .65rem; }
+#view[data-route^=area-] .custom-area-entries > .entries > li p { margin-block: .2rem .45rem; }

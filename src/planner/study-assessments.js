@@ -1,3 +1,4 @@
+import { localDay } from '../life/highlights.js';
 import { UserError } from '../errors.js';
 import { dayInZone, normalize, toInstant } from '../domain.js';
 import { number } from './rules.js';
@@ -122,7 +123,7 @@ export function assessmentView(ctx, topics, rows, history) {
       month + ' · ' + Math.round(values.reduce((a,b) => a+b,0) / values.length * 100) + '% em ' + values.length + ' avaliação(ões)').join(' | '))] : []),
     list(rows, 'Nenhuma avaliação cadastrada.', row => {
       const node = entry(row.name);
-      node.append(el('p', [row.day, states[row.state], row.score == null ? 'Sem nota registrada' : row.score + '/' + row.maximum].filter(Boolean).join(' · ')));
+      node.append(el('p', [localDay(row.day), states[row.state], row.score == null ? 'Sem nota registrada' : row.score + '/' + row.maximum].filter(Boolean).join(' · ')));
       const grades = history.filter(item => item.action === 'assessment_score' && item.target === row.id);
       if (grades.length) node.append(list(grades, '', change => {
         const item = entry();

@@ -1,3 +1,4 @@
+import { localDay } from '../life/highlights.js';
 import { chooseRoutine, routineState } from './routine-versions.js';
 import { datedSourceReminder, dueSource } from './source-reminder.js';
 import { materializeAgenda, recentAgendaRules } from './agenda-rules.js';
@@ -97,7 +98,7 @@ export async function reminders(ctx) {
     list(reminders, 'Nenhum lembrete cadastrado.', persisted => {
       const row = currentRule(persisted);
       const node = entry(row.name);
-      node.append(el('p', [row.date, row.time, reminderFrequencies[row.frequency], row.archived ? 'Arquivado' : null].filter(Boolean).join(' · ')),
+      node.append(el('p', [localDay(row.date), row.time, reminderFrequencies[row.frequency], row.archived ? 'Arquivado' : null].filter(Boolean).join(' · ')),
         ...(row.source?.startsWith('habito:') ? [] :
           [editForm('Editar lembrete', fields, 'Salvar lembrete', persisted, data => save(data, persisted))]));
       if (!row.archived && !/^(habito|serie):/.test(row.source ?? '')) {
