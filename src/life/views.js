@@ -458,6 +458,15 @@ export function lifeView(group) {
         });
         show('todos');
         entries = [filters.group,listPanel];
+      } else if (['espiritual','social','desejos'].includes(kind)) {
+        const filtered = el('div');
+        const by = kind === 'desejos' ? 'state' : 'type';
+        const available = Object.entries(fields[by].options).filter(([key]) => rows.some(row => row[by] === key));
+        const show = value => filtered.replaceChildren(recordsList(value === 'todos' ? rows : rows.filter(row => row[by] === value)));
+        const filters = periodSwitch([['todos','Todos'],...available],'Filtrar ' + label.toLocaleLowerCase('pt-BR'),'todos',show);
+        filters.group.classList.add('context-record-filters');
+        show('todos');
+        entries = available.length ? [filters.group,filtered] : [filtered];
       } else if (kind === 'diario') {
         const timeline = el('div',null,'diary-timeline');
         const months = new Map();
@@ -521,8 +530,10 @@ export function lifeView(group) {
         }
         return actions.childElementCount ? actions : undefined;
       }
-      result.push(editorialCard('Autocuidado de hoje','beleza',
-        careCalendar(ctx.today,datasets.cuidados,definitions.cuidados[1].type.options,products,careActions)));
+      const calendar = editorialCard('Autocuidado de hoje','beleza',
+        careCalendar(ctx.today,datasets.cuidados,definitions.cuidados[1].type.options,products,careActions));
+      calendar.classList.add('care-editorial-calendar');
+      result.push(calendar);
     }
     if (group === 'financeiro') {
       const entries = datasets.extratos;
@@ -577,7 +588,7 @@ export function lifeView(group) {
           const day = todayPending ? row.date : nextRoutine(row,ctx.today);
           return day ? [{row,day}] : [];
         }).sort((a,b) => a.day.localeCompare(b.day)).slice(0,4);
-      result.push(card('Próximos cuidados com a casa',list(forecast,
+      result.unshift(card('Próximos cuidados com a casa',list(forecast,
         'Organize uma tarefa por ambiente e ela aparecerá aqui quando tiver uma próxima data.',({row,day}) => {
           const item = entry();
           item.append(el('strong',row.name));
@@ -589,7 +600,17 @@ export function lifeView(group) {
     if (group === 'viagens') {
       const upcoming = datasets.roteiros.filter(row => !row.archived && row.date >= ctx.today &&
         row.status === 'previsto').sort((a,b) => a.date.localeCompare(b.date)).slice(0,3);
-      result.push(editorialCard('O mundo me espera','viagens',el('h3','Próximos passos do roteiro'),
+      const next = datasets.destinos.filter(row => !row.archived && ['planejado','reservado'].includes(row.state) &&
+        (!row.date || row.date >= ctx.today)).sort((a,b) => (a.date || '9999').localeCompare(b.date || '9999'))[0];
+      const trip = el('div',null,'travel-next');
+      trip.append(el('h3',next?.name ?? 'Escolha um próximo destino'),
+        el('p',next ? [next.city,next.date ? localDay(next.date) : 'Sem data de ida'].filter(Boolean).join(' · ') :
+          'Salve um destino para reunir os preparativos da viagem.'));
+      if (next?.date) {
+        const days = Math.round((Date.parse(next.date) - Date.parse(ctx.today)) / 86400000);
+        trip.append(el('small',days === 0 ? 'A viagem começa hoje' : 'Faltam ' + days + (days === 1 ? ' dia' : ' dias')));
+      }
+      result.push(editorialCard('Minha próxima viagem','viagens',trip,el('h3','Próximos passos do roteiro'),
         list(upcoming,'Planeje uma atividade ou reserva com data para acompanhar por aqui.',row => {
           const item = entry();
           item.append(el('strong',row.name));
@@ -614,14 +635,15 @@ export function lifeView(group) {
       const privacy = el('button',null,'quiet finance-eye');
       privacy.append(icon('olho'));
       privacy.type = 'button';
-      const masked = el('p','Valores ocultos','finance-mask');
+      const masked = el('div',null,'finance-mask-layout');
+      masked.append(el('p','••••','finance-mask'),statTiles([['Entradas','••••'],['Saídas','••••']]),el('small','Valores ocultos'));
       const period = el('p',null,'finance-period-caption');
       const dashboard = card('Saldo disponível hoje',period,amounts,masked,privacy);
       dashboard.classList.add('goal-journey','finance-balance');
       const setVisibility = (hidden,panels) => {
         amounts.hidden = hidden;
         masked.hidden = !hidden;
-        panels.forEach(panel => { panel.hidden = hidden; });
+        panels.forEach(panel => panel.toggleAttribute('data-finance-masked',hidden));
         privacy.setAttribute('aria-pressed',String(hidden));
         privacy.setAttribute('aria-label',hidden ? 'Mostrar valores do painel' : 'Ocultar valores do painel');
       };
@@ -697,6 +719,19 @@ export function lifeView(group) {
           { month: ctx.today.slice(0, 7),scope:'pessoal' }, data => update(data.month,data.scope))));
       flow.classList.add('finance-editorial-flow');
       financeVisibility = panels => {
+        for (const panel of panels) {
+          for (const child of panel.children) if (child.tagName !== 'H2') child.classList.add('finance-private-detail');
+          const placeholder = el('div',null,'finance-private-placeholder');
+          const reveal = el('button','Mostrar valores e detalhes','quiet');
+          reveal.type = 'button';
+          reveal.onclick = () => {
+            privacy.click();
+            panel.tabIndex = -1;
+            panel.focus();
+          };
+          placeholder.append(el('p','Detalhes protegidos enquanto os valores estão ocultos.','muted'),reveal);
+          panel.append(placeholder);
+        }
         setVisibility(maskedFinance.has(ctx.planner),panels);
         privacy.onclick = () => {
           const hidden = !maskedFinance.has(ctx.planner);
@@ -850,7 +885,9 @@ export function lifeView(group) {
       search.oninput = people.control.onchange = categories.control.onchange = applyFilters;
       const filters = el('div',null,'document-filters');
       filters.append(people.wrapper,categories.wrapper);
-      return [editorialCard('Acervo da conta','documentos',label,filters,status,exportButton),documents];
+      const overview = editorialCard('Acervo da conta','documentos',label,edit('Filtrar por pessoa ou categoria',filters),status);
+      overview.classList.add('document-directory');
+      return [overview,documents,card('Exportar acervo',exportButton)];
     }
     const sections = new Map(Object.entries(definitions).filter(([kind]) => !['extratos','intestino'].includes(kind))
       .map(([kind,[label,fields]]) => [kind,section(kind,label,fields)]));
@@ -883,8 +920,10 @@ export function lifeView(group) {
             const details = panel.querySelector(':scope > details');
             details.open = true;
             details.querySelector('select[name=type]').value = action;
-            details.querySelector('input[name=name]').focus();
-            return;
+            if (!panel.hasAttribute('data-finance-masked')) {
+              details.querySelector('input[name=name]').focus();
+              return;
+            }
           }
           const heading = panel.querySelector('h2');
           heading.tabIndex = -1;
@@ -898,7 +937,7 @@ export function lifeView(group) {
         result.splice(1,0,access);
       } else result[0].append(jumps);
     }
-    if (group === 'financeiro') financeVisibility([...result.slice(1),...sections.values()]);
+    if (group === 'financeiro') financeVisibility([...result.slice(2),...sections.values()]);
     if (group === 'saude') {
       const history = el('h2','Meu histórico de saúde','health-history-heading');
       result.push(history);

@@ -78,6 +78,7 @@ export async function studies(ctx) {
     ['Tempo de estudo no mês',duration],['Questões registradas',totals.questions],
     ['Assuntos concluídos',topics.filter(row => row.done && !row.archived).length],
   ]) : el('p','Sua primeira sessão de estudo vai aparecer aqui.','muted'));
+  overview.classList.add('study-editorial');
   if (totals.correct + totals.wrong) {
     const scored = totals.correct + totals.wrong;
     const meter = el('meter');
@@ -105,8 +106,8 @@ export async function studies(ctx) {
     };
     shortcuts.append(button);
   }
-  overview.append(shortcuts);
-  return [overview,card('Organização de estudos', list(courses, 'Cadastre um curso para começar.', course => {
+  shortcuts.classList.add('study-section-links');
+  return [overview,shortcuts,card('Organização de estudos', list(courses, 'Cadastre um curso para começar.', course => {
     const node = entry(course.name);
     if (course.archived) node.append(el('p', 'Curso arquivado · histórico preservado.'));
     node.append(editStructure('courses', course, 'Curso'));

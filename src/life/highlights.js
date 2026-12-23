@@ -97,13 +97,13 @@ export function lifeHighlight(group,data,today,ctx,canonical,openFamilyMember) {
     return editorialCard('Universo da família','filhos',members.length ? roster : el('p','Crie um espaço individual para acompanhar a rotina de cada pessoa.','muted'),
       dateFeature(upcoming(data.familia,today),'Nenhum compromisso familiar previsto.'),adventures);
   }
-  if (group === 'pessoal') return editorialCard('Um encontro comigo','pessoal',
+  if (group === 'pessoal') return editorialCard('Meu momento de hoje','pessoal',
     el('p',data.diario.some(row => !row.archived && row.date === today) ? 'Você já reservou um momento para si hoje.' : 'Reserve um momento para registrar como você está se sentindo.'));
-  if (group === 'espiritualidade') return editorialCard('Minha conexão interior','espiritualidade',
+  if (group === 'espiritualidade') return editorialCard('Minhas práticas','espiritualidade',
     dateFeature(upcoming(data.espiritual,today),'Organize suas práticas e reflexões no seu ritmo.'));
-  if (group === 'social') return editorialCard('Pessoas que amo','relacionamentos',
+  if (group === 'social') return editorialCard('Minhas conexões','relacionamentos',
     el('p',present(data.social).length ? 'Encontre suas datas especiais e memórias reunidas abaixo.' : 'Guarde uma data, uma história ou um próximo encontro.'));
-  if (group === 'casa') return editorialCard('Meu lar, meu refúgio','casa',
+  if (group === 'casa') return editorialCard('Ambientes e tarefas','casa',
     statTiles([['Ambientes',present(data.ambientes).length],['Tarefas previstas',present(data.tarefasdomesticas).filter(row => row.status === 'previsto').length]]));
   if (group === 'desejos') return editorialCard('Minha lista de desejos','desejos',
     statTiles([['Desejados',data.desejos.filter(row => !row.archived && row.state === 'desejado').length],['Planejados',data.desejos.filter(row => !row.archived && row.state === 'planejado').length]]));

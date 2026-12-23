@@ -226,7 +226,12 @@ function goalOverview(ctx,goals,covers,source) {
   const journey = card('Minha jornada · ' + year,
     ...(total ? [el('p',Math.round(completed / total * 100) + '%','journey-value')] : []),
     el('p',total ? completed + ' de ' + total + ' concluídas · ' + active + ' ativas' : 'Nenhuma meta atribuída a este ano.'),
-    ...(total ? [meter] : []),el('small','Inclui metas não arquivadas com prazo no ano, ou criadas no ano quando não têm prazo.'));
+    ...(total ? [meter] : []));
+  const info = el('details',null,'journey-info');
+  const summary = el('summary','ⓘ');
+  summary.setAttribute('aria-label','Como calculamos o progresso anual');
+  info.append(summary,el('small','Inclui metas não arquivadas com prazo no ano, ou criadas no ano quando não têm prazo.'));
+  journey.append(info);
   journey.classList.add('goal-journey','goal-journey-editorial');
   const board = el('div',null,'dream-board');
   for (const row of goals.filter(item => item.dreamBoard && item.state !== 'arquivada')) {

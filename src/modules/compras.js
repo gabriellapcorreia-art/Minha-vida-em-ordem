@@ -43,6 +43,10 @@ export async function shopping(ctx) {
     await db.add('compras',{nome:required(data.item),categoria:'Outros',quantidade:1,unidade:'unidade'});
     await saved('Item salvo.');
   });
-  return [editorialCard('Sua lista','compras',statTiles([['Pendentes',active.filter(row => !row.comprado).length],
-    ['Comprados',active.filter(row => row.comprado).length]]),...items,quick),card('Novo item', editor())];
+  const dashboard = editorialCard('Sua lista','compras',statTiles([['Pendentes',active.filter(row => !row.comprado).length],
+    ['Comprados',active.filter(row => row.comprado).length]]),quick);
+  dashboard.classList.add('shopping-dashboard');
+  const checklist = card('Itens por categoria',...items);
+  checklist.classList.add('shopping-checklist');
+  return [dashboard,checklist,card('Novo item',editor())];
 }

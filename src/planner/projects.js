@@ -137,9 +137,11 @@ export async function projects(ctx) {
     ['Em execução',projects.filter(row => row.state === 'em_andamento').length],
     ['Ideias anotadas',projects.filter(row => row.state === 'ideia').length],
   ]));
+  overview.classList.add('project-editorial');
+  strategyForm.classList.add('project-strategy');
   overview.append(el('p',strategic.length + ' em execução · limite escolhido: ' + limit),
     ...(focus ? [el('p','Projeto prioritário: ' + focus.name)] : []),
-    ...(strategic.length > limit ? [el('p','Há mais projetos em execução do que o limite escolhido. Considere pausar um.')]: []),strategyForm);
+    ...(strategic.length > limit ? [el('p','Há mais projetos em execução do que o limite escolhido. Considere pausar um.')]: []));
   const phases = Object.entries(projectStates).map(([key,label]) => {
     const matching = projects.filter(row => row.state === key);
     return {key,count:matching.length,panel:card(label,list(matching,'Nenhum projeto nesta etapa.',renderProject))};
@@ -152,6 +154,6 @@ export async function projects(ctx) {
   }
   const filters = periodSwitch([['todos','Todas'],...Object.entries(projectStates)],'Etapas de projetos','todos',show);
   show('todos');
-  return [overview,actionCard('Novo projeto','Adicionar projeto',editor(projectFields(), 'Criar projeto', { priority: 'normal' }, data => saveProject(data))),
+  return [overview,strategyForm,actionCard('Novo projeto','Adicionar projeto',editor(projectFields(), 'Criar projeto', { priority: 'normal' }, data => saveProject(data))),
     card('Etapas de projetos',filters.group,empty),...phases.map(({panel}) => panel)];
 }

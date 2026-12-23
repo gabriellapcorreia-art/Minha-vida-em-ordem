@@ -148,7 +148,12 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     const today = dayInZone(new Date(), zone);
     const heading = el('header', null, 'hero');
     const displayName = personal.nickname || profile.nome_exibicao;
-    const captions = {agenda:'Minha agenda',metas:'Metas e sonhos',evolucao:'Minha evolução',financeiro:'Minha vida financeira',saude:'Minha saúde',conquistas:'Pote das Conquistas'};
+    const captions = {agenda:'Minha agenda',metas:'Metas e sonhos',evolucao:'Minha evolução',financeiro:'Minha vida financeira',saude:'Minha saúde',conquistas:'Pote das Conquistas',
+      fitness:'Minha vida fitness',estudos:'Estudos e carreira',biblioteca:'Minha biblioteca',
+      filhos:'Universo familiar',projetos:'Meus projetos',casa:'Meu lar, meu refúgio',
+      espiritualidade:'Minha conexão interior',pessoal:'Um encontro comigo',social:'Pessoas que amo',
+      viagens:'O mundo me espera',compras:'Minhas compras',documentos:'Meu cofre digital',personalizar:'Do meu jeito',
+    };
     const headingText = route === 'inicio' && displayName ? 'Olá, ' + displayName : route === 'inicio' && personal.configured ? 'Seu dia' : route === 'habitos' ? 'Meus rituais' : labels[route] || captions[route] || label;
     const title = el('h1', headingText);
     title.tabIndex = -1;
@@ -174,6 +179,13 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       }
     }
     const sectionIntro = {
+      fitness:'Mais forte a cada dia, no meu ritmo.', beleza:'Um tempo reservado para mim.',
+      estudos:'Aprender, praticar e acompanhar meus próximos passos.', biblioteca:'Um capítulo de cada vez.',
+      filhos:'Rotina e memórias de quem eu cuido.', projetos:'Transformando ideias em realidade.',
+      casa:'Um espaço de cuidado e tranquilidade.', espiritualidade:'Um espaço para minhas práticas e reflexões.',
+      pessoal:'Meu espaço de autoconhecimento.', social:'Cultivando conexões que fazem sentido.',
+      viagens:'Novos lugares, novas histórias.', compras:'Escolhas conscientes, no meu ritmo.',
+      desejos:'Planeje o que vale a pena realizar.', documentos:'Meus documentos em um só lugar.',
       metas:'Construindo a vida que desejo viver.',
       evolucao:'Reconheça o quanto você já caminhou.',
       saude:'Cuidar de mim também é prioridade.',

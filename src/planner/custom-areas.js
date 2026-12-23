@@ -2,7 +2,7 @@ import { normalize } from '../domain.js';
 import { icon } from '../icons.js';
 import { archivePrivateRecord } from '../life/private-diary.js';
 import { UserError } from '../errors.js';
-import { el, card, list, required, run } from '../ui.js';
+import { el, card, list, required, run, periodSwitch } from '../ui.js';
 import { line, area, select, editor, editForm, entry } from './fields.js';
 
 const types = { text: 'Texto', number: 'Número', date: 'Data' };
@@ -79,9 +79,10 @@ export function customAreaView(areaId) {
         await planner.commitAurora(crypto.randomUUID(),[renameCustomArea(current,data.name)]);
         await saved('Área renomeada.');
       }));
-    return [dashboard,create,card('Itens de ' + current.name,
+    const entries = card('Itens de ' + current.name,
       list(rows, 'Comece com um registro, uma tarefa ou um lembrete que faça sentido para esta área.', row => {
         const node = entry(row.name);
+        node.dataset.customKind = row.kind ?? 'registro';
         node.append(el('p', [recordTypes[row.kind ?? 'registro'], row.category, row.day, row.done && 'Concluído'].filter(Boolean).join(' · ')));
         if (row.kind === 'meta') node.append(el('p', (row.progress || '0') + ' de ' + row.target));
         for (const field of fields) if (row['field_' + field.id]) node.append(el('p', field.name + ' · ' + row['field_' + field.id]));
@@ -98,8 +99,18 @@ export function customAreaView(areaId) {
         }),editForm('Editar item', markup, 'Salvar item', {...row,kind:row.kind ?? 'registro'}, data => save(data, row)));
         goalFields(node.querySelector('form:has(select[name=kind])'));
         return node;
-      })),preferences,
-      card('Campos da área', list(fields,'Sem campos adicionais.',field => {
+      }));
+    entries.classList.add('custom-area-entries');
+    const empty = el('p','Nenhum item deste tipo.','muted');
+    empty.hidden = true;
+    entries.append(empty);
+    const filters = periodSwitch([['todos','Todos'],...Object.entries(recordTypes)],'Tipos de item desta área','todos',kind => {
+      const items = [...entries.querySelectorAll('[data-custom-kind]')];
+      for (const item of items) item.hidden = kind !== 'todos' && item.dataset.customKind !== kind;
+      empty.hidden = kind === 'todos' || items.some(item => !item.hidden);
+    });
+    filters.group.classList.add('custom-area-filters');
+    return [dashboard,create,filters.group,entries,preferences,card('Campos da área', list(fields,'Sem campos adicionais.',field => {
         const node = entry(field.name);
         node.append(el('p',types[field.type]),editForm('Renomear campo',line('Nome do campo','name','text','required maxlength="60"'),
           'Salvar campo',field,async data => {

@@ -113,8 +113,19 @@ export async function library(ctx) {
     const tile = el('li');
     const cover = privateCover(ctx,covers.get(book.cover),'Capa de ' + book.name);
     const spine = el('span',book.name,'book-spine');
-    tile.append(cover ?? spine);
-    if (cover) tile.append(el('strong',book.name));
+    const open = el('button',null,'quiet reading-open');
+    open.type = 'button';
+    open.setAttribute('aria-label','Abrir livro ' + book.name);
+    open.append(cover ?? spine);
+    if (cover) open.append(el('strong',book.name));
+    open.onclick = () => {
+      state = 'leitura';
+      search.value = '';
+      filter.select(state);
+      applyFilters();
+      document.getElementById('biblioteca-item-' + book.id)?.focus();
+    };
+    tile.append(open);
     if (book.author) tile.append(el('small',book.author));
     if (book.rating != null) tile.append(el('small','★ ' + Number(book.rating).toLocaleString('pt-BR') + ' de 5','reading-rating'));
     const percentage = book.progressPercent ?? bookProgress(book.pages,book.current,book.state);
@@ -134,6 +145,8 @@ export async function library(ctx) {
   const stateCards = Object.entries(bookStates).map(([state,label]) => [state,card(label,
       list(items.filter(row => row.state === state), 'Nenhuma referência nesta situação.', row => {
         const node = entry(row.name);
+        node.id = 'biblioteca-item-' + row.id;
+        node.tabIndex = -1;
         node.dataset.readingSearch = normalize([row.name,row.author,row.genre].filter(Boolean).join(' '));
         if (row.state !== 'leitura') {
           const cover = privateCover(ctx,covers.get(row.cover),'Capa de ' + row.name);

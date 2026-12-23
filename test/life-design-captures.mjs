@@ -9,6 +9,7 @@ const commit = process.env.MVO_CAPTURE_SHA;
 const output = process.env.MVO_CAPTURE_DIR;
 const project = process.env.MVO_CAPTURE_PROJECT ?? process.cwd();
 const lot = process.env.MVO_CAPTURE_LOTE2;
+const finalLot = process.env.MVO_CAPTURE_LOTE3;
 const timings = [];
 if (!/^[a-f0-9]{40}$/.test(commit ?? '') || !output) throw new Error('Informe o SHA completo e um diretório novo.');
 await mkdir(output);
@@ -18,7 +19,7 @@ const browser = await chromium.launch({
 const origin = 'https://areas.example.invalid';
 const captured = [];
 try {
-  const page = await browser.newPage({ locale:'pt-BR',viewport:{width:390,height:844}, deviceScaleFactor:lot ? 1 : 3, isMobile:true, hasTouch:true, reducedMotion:'reduce' });
+  const page = await browser.newPage({ locale:'pt-BR',viewport:{width:390,height:844}, deviceScaleFactor:lot || finalLot ? 1 : 3, isMobile:true, hasTouch:true, reducedMotion:'reduce' });
   await page.clock.setFixedTime(new Date('2027-01-08T13:00Z'));
   page.setDefaultTimeout(8000);
   await page.route('**/*', async route => {
@@ -35,10 +36,10 @@ try {
   // Attribution for the optional demonstration photograph is in the visual review document.
   const file = process.env.MVO_DEMO_PHOTO;
   const image = file ? 'data:image/jpeg;base64,' + (await readFile(file)).toString('base64') : '';
-  await page.addInitScript(({image,lot}) => {
+  await page.addInitScript(({image,lot,finalLot}) => {
     const enabled = ['financeiro','saude','fitness','beleza','estudos','biblioteca','filhos','casa','desejos',
       'pessoal','espiritualidade','social','viagens','documentos','perfil','projetos','compras','habitos','lembretes','checklists'];
-    if (lot) enabled.push('metas','conquistas');
+    if (lot || finalLot) enabled.push('metas','conquistas');
     if (!localStorage.getItem('test-db')) {
       const common = {user_id:'a',created_at:'2027-01-01T12:00Z'};
       localStorage.setItem('test-db',JSON.stringify({ agenda:[],test_notes:[],
@@ -56,7 +57,7 @@ try {
       const experience = [{id:'prefs',configured:true,nickname:owner === 'a' ? 'Clara' : 'Lia',assistant:'Aurora',
         palette:'rose',theme:'claro',style:'acolhedor',proactivity:'discreta',enabled}];
       const filled = {
-        ...(lot ? {
+        ...(lot || finalLot ? {
           goals:[
             {id:'g1',name:'Cultivar meu jardim',state:'ativa',mode:'numerico',target:10,unit:'plantas',deadline:'2027-09-30',dreamBoard:true,dreamPhoto:'paisagem'},
             {id:'g2',name:'Ler mais neste ano',state:'ativa',mode:'habitos',target:45,habits:['habit'],deadline:'2027-12-31',dreamBoard:true},
@@ -66,6 +67,13 @@ try {
           ],
           progress:[{id:'prog',goal:'g1',date:'2027-01-08',value:3}],
           reservas:[{id:'res',name:'Reserva de emergência',scope:'pessoal',type:'reserva',total:8000,current:2400}],
+        } : {}),
+        ...(finalLot ? {
+          customAreas:[{id:'81a90d76-ac75-4dbc-8ade-4e8eee0f2f11',name:'Cuidados com pets'}],
+          customEntries:[
+            {id:'pet1',area:'81a90d76-ac75-4dbc-8ade-4e8eee0f2f11',name:'Revisão veterinária',kind:'lembrete',category:'Cuidados',day:'2027-01-08',done:false},
+            {id:'pet2',area:'81a90d76-ac75-4dbc-8ade-4e8eee0f2f11',name:'Organizar os brinquedos',kind:'tarefa',category:'Rotina',done:true},
+          ],
         } : {}),
         orcamentos:[{id:'orc',name:'Alimentação',category:'Alimentação',scope:'pessoal',month:'2027-01',value:500}],
         saldos:[{id:'conta',name:'Conta do cotidiano',scope:'pessoal',value:3450,date:'2027-01-01',balanceType:'credor'}],
@@ -112,9 +120,11 @@ try {
         espiritual:[{id:'e1',name:'Momento de gratidão',type:'compromisso',date:'2027-01-09',status:'previsto'}],
         social:[{id:'s1',name:'Café com as amigas',type:'encontro',date:'2027-01-09'}],
       };
-      localStorage.setItem(key,JSON.stringify(owner === 'a' ? {experience,...filled} : {experience}));
+      if (finalLot) experience[0].enabled = [...enabled,'area-81a90d76-ac75-4dbc-8ade-4e8eee0f2f11'];
+      localStorage.setItem(key,JSON.stringify(owner === 'a' ? {experience,...filled} :
+        {experience,...(finalLot ? {customAreas:filled.customAreas} : {})}));
     }
-  },{image,lot});
+  },{image,lot,finalLot});
   const screens = lot ? [
     ['metas','metas'],['evolucao','evolucao'],['conquistas','pote'],
     ['financeiro','financas'],['saude','saude'],['saude','saude-intestinal','Saúde Intestinal'],
@@ -124,6 +134,7 @@ try {
     ['biblioteca','biblioteca'],['filhos','familia'],['pessoal','diario'],['espiritualidade','espiritualidade'],
     ['social','relacionamentos'],['viagens','viagens'],['casa','casa'],['desejos','lista-de-desejos'],
     ['documentos','documentos'],['projetos','projetos'],['compras','compras'],['perfil','perfil'],['personalizar','personalizacao'],
+    ...(finalLot ? [['area-81a90d76-ac75-4dbc-8ade-4e8eee0f2f11','area-personalizada'],['metas','metas'],['conquistas','pote']] : []),
   ];
   async function capture(name,target) {
     await page.evaluate(async () => { await document.fonts.ready; window.scrollTo(0,0); });
@@ -160,7 +171,48 @@ try {
       if (route === 'fitness') assert.equal(await page.locator('.training-week > li').count(),7);
       if (owner === 'a' && image && route === 'biblioteca') await page.waitForFunction(() => [...document.images].some(img => img.alt.startsWith('Capa de ') && img.naturalWidth > 0));
       if (route === 'biblioteca') assert.equal(await page.locator('.reading-shelf > li').count(),owner === 'a' ? 2 : 0);
+      if (finalLot && owner === 'a' && name === 'biblioteca' && image) {
+        await page.waitForFunction(() => [...document.images].some(img => img.alt.startsWith('Capa de ') && img.naturalWidth > 0));
+      }
       await capture(name + '-' + state,target);
+      if (finalLot) {
+        if (owner === 'a' && finalLot === 'validar' && name === 'biblioteca') {
+          await page.getByRole('button',{name:'Abrir livro O mapa das pequenas coisas',exact:true}).click();
+          await page.locator('#biblioteca-item-livro1:focus').waitFor();
+        }
+        if (owner === 'a' && name === 'familia') {
+          await page.getByRole('button',{name:'Abrir espaço de Mila Fictícia',exact:true}).click();
+          await capture('espaco-individual','Rotina, escola e desenvolvimento');
+        }
+        if (owner === 'a' && finalLot === 'validar' && name === 'financas') {
+          await page.getByRole('button',{name:'Ocultar valores do painel'}).click();
+          await page.getByRole('button',{name:'Registrar despesa',exact:true}).waitFor();
+          await page.getByText('Valores ocultos',{exact:true}).waitFor();
+          assert.equal(await page.locator('#view :is(meter,progress):visible').count(),0);
+          assert.equal(await page.getByRole('heading',{name:'Feira da semana',exact:true}).isVisible(),false);
+          await capture('financas-valores-ocultos');
+          await page.getByRole('button',{name:'Registrar despesa',exact:true}).click();
+          const ledger = page.getByRole('heading',{name:'Receitas e despesas',exact:true});
+          assert.ok(await ledger.evaluate(node => document.activeElement === node));
+          await page.getByRole('button',{name:'Mostrar valores do painel'}).click();
+          await page.getByRole('heading',{name:'Feira da semana',exact:true}).waitFor();
+        }
+        if (owner === 'a' && finalLot === 'validar' && name === 'metas') {
+          const info = page.locator('.journey-info');
+          assert.equal(await info.getByText(/Inclui metas não arquivadas/).isVisible(),false);
+          await info.locator('summary').click();
+          await info.getByText(/Inclui metas não arquivadas/).waitFor();
+        }
+        if (owner === 'a' && finalLot === 'validar' && name === 'area-personalizada') {
+          await page.getByRole('button',{name:'Lembrete',exact:true}).click();
+          await page.getByRole('heading',{name:'Revisão veterinária',exact:true}).waitFor();
+          assert.equal(await page.getByRole('heading',{name:'Organizar os brinquedos',exact:true}).isVisible(),false);
+        }
+        await page.setViewportSize({width:320,height:640});
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),name + ' em 320 px');
+        await page.setViewportSize({width:390,height:844});
+        continue;
+      }
       if (lot) {
         if (owner === 'a' && name === 'metas') await capture('metas-vision-board','Meu mural dos sonhos');
         if (lot === 'validar' && owner === 'b' && name === 'metas') assert.equal(await page.locator('.dream-art img').count(),0);
@@ -252,6 +304,25 @@ try {
     await page.setViewportSize({width:320,height:640});
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.setViewportSize({width:390,height:844});
+    if (finalLot && owner === 'a') {
+      await page.getByRole('button',{name:'Menu',exact:true}).click();
+      const social = page.locator('#module-menu').getByRole('link',{name:'Relacionamentos e vida social',exact:true});
+      await social.waitFor();
+      if (finalLot === 'validar') {
+        for (const width of [390,320]) {
+          await page.setViewportSize({width,height:844});
+          assert.ok(await social.locator('.menu-label').evaluate(node => node.scrollWidth <= node.clientWidth));
+        }
+        await page.setViewportSize({width:390,height:844});
+      }
+      await social.scrollIntoViewIfNeeded();
+      const file = 'meu-universo-' + commit.slice(0,7) + '.png';
+      const path = resolve(output,file);
+      await page.screenshot({path,animations:'disabled'});
+      captured.push({file,sha256:createHash('sha256').update(await readFile(path)).digest('hex')});
+      await page.keyboard.press('Escape');
+      await page.locator('.tab-menu[aria-expanded=false]:focus').waitFor();
+    }
     if (lot === 'validar') {
       await page.getByRole('button',{name:'Menu',exact:true}).click();
       const spirituality = page.locator('#module-menu').getByRole('link',{name:'Espiritualidade',exact:true});
@@ -275,7 +346,7 @@ try {
     }
     await accountAction(page,'Sair');
   }
-  await writeFile(resolve(output,'MANIFESTO.json'),JSON.stringify({commit,viewport:[390,844],captured,...(lot ? {timings} : {})},null,2) + '\n');
+  await writeFile(resolve(output,'MANIFESTO.json'),JSON.stringify({commit,viewport:[390,844],captured,...(lot || finalLot ? {timings} : {})},null,2) + '\n');
 } finally {
   await browser.close();
 }

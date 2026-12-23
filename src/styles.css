@@ -1800,3 +1800,113 @@ form label > input[type=checkbox] { flex:none; margin:0; }
 @media (max-width: 350px) {
   #view[data-route=saude] .health-upcoming .life-jumps button { display: grid; gap: .22rem; min-height: 52px; }
 }
+
+/* Manual visual — ajustes pontuais e terceiro lote */
+.goal-journey-editorial:has(.journey-info) { position: relative; }
+.goal-journey-editorial:has(.journey-info) > h2 { padding-inline-end: 2.5rem; }
+.journey-info { margin: 0; }
+.journey-info > summary {
+  display: grid; place-items: center; position: absolute; inset: .45rem .45rem auto auto;
+  width: 44px; height: 44px; padding: 0; list-style: none; color: var(--on-accent);
+}
+.journey-info > summary::-webkit-details-marker { display: none; }
+.journey-info[open] > small { border-block-start: 1px solid currentColor; padding-block-start: .45rem; }
+.finance-private-placeholder { display: none; margin: .35rem 0; }
+[data-finance-masked] > .finance-private-detail { display: none !important; }
+[data-finance-masked] > .finance-private-placeholder { display: grid; gap: .25rem; justify-items: start; }
+.finance-private-placeholder button { min-height: 44px; }
+.finance-mask-layout .life-stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.finance-mask-layout .life-stats > div { background: color-mix(in srgb,var(--on-accent) 12%,transparent); }
+.finance-mask-layout .life-stats :is(dt,dd) { color: var(--on-accent); }
+#view[data-route=menu] .menu-grid > a[data-area=social][title="Relacionamentos e vida social"] { grid-column: span 2; }
+#view[data-route=menu] a[data-area=social][title="Relacionamentos e vida social"] .menu-label { max-width: 17ch; overflow: visible; text-overflow: clip; }
+
+#view:is([data-route=fitness],[data-route=beleza],[data-route=estudos],[data-route=biblioteca],[data-route=filhos],
+  [data-route=projetos],[data-route=casa],[data-route=espiritualidade],[data-route=pessoal],[data-route=social],
+  [data-route=viagens],[data-route=compras],[data-route=desejos],[data-route=documentos],[data-route=perfil],
+  [data-route=personalizar],[data-route^=area-]) > .hero h1 { font-size: clamp(1.65rem,7vw,1.875rem); line-height: 1.12; }
+.context-record-filters,.custom-area-filters { display: flex; flex-wrap: wrap; gap: .35rem; border-radius: .7rem; }
+.context-record-filters button,.custom-area-filters button { min-height: 44px; padding: .3rem .65rem; font-size: .76rem; }
+.custom-area-filters button[aria-pressed=true] { color: var(--on-accent); background: var(--accent); }
+
+#view[data-route=fitness] .life-feature:first-of-type { border: 0; box-shadow: none; background: var(--soft); }
+#view[data-route=fitness] .training-week { margin-block: .75rem .4rem; }
+#view[data-route=fitness] .training-week li { min-height: 2.5rem; }
+#view[data-route=fitness] .life-jumps { border-block-start: 1px solid var(--line); padding-block-start: .45rem; }
+#view[data-route=fitness] .life-jumps button,#view[data-route=beleza] .life-jumps button { min-height: 44px; }
+.care-editorial-calendar { background: var(--paper); border-color: var(--line); box-shadow: none; }
+.care-editorial-calendar .segmented { background: var(--soft); }
+.care-editorial-calendar .care-timeline > li { border-radius: 0; }
+
+.study-editorial { border: 0; background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.study-editorial :is(h2,h3,p,small,dt,dd) { color: var(--on-accent); }
+.study-editorial .life-stats { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.study-editorial .life-stats > div { background: color-mix(in srgb,var(--on-accent) 14%,transparent); }
+.study-editorial meter { width: 100%; }
+.study-editorial meter::-webkit-meter-bar { background: color-mix(in srgb,var(--on-accent) 22%,transparent); border: 0; }
+.study-editorial meter::-webkit-meter-optimum-value { background: var(--on-accent); }
+.study-editorial meter::-moz-meter-bar { background: var(--on-accent); }
+.study-section-links { display: grid; grid-template-columns: 1fr 1fr; margin: 0; }
+.study-section-links button { min-height: 44px; }
+
+#view[data-route=biblioteca] .life-feature:first-of-type { background: var(--soft); border: 0; box-shadow: none; }
+.reading-open { display: grid; align-content: start; gap: .35rem; min-width: 0; padding: 0; background: transparent; border: 0; text-align: start; }
+.reading-open .private-cover { display: block; width: 100%; aspect-ratio: 3/4; object-fit: cover; border-radius: .45rem .85rem .85rem .45rem; }
+.reading-open .book-spine { min-height: 0; aspect-ratio: 3/4; }
+.reading-open strong { overflow-wrap: anywhere; color: var(--accent); }
+#view[data-route=biblioteca] .reading-shelf { gap: .65rem; }
+#view[data-route=biblioteca] .reading-shelf > li { padding: .4rem; background: var(--paper); border-radius: .9rem; }
+
+#view[data-route=filhos] .life-feature:first-of-type { border: 0; background: var(--soft); box-shadow: none; }
+#view[data-route=filhos] .family-roster { margin-block: .65rem; }
+#view[data-route=filhos] .family-roster > li { background: var(--paper); border-radius: .9rem; }
+#view[data-route=filhos] :is(.family-domains button,.life-jumps button,summary) { min-height: 44px; align-content: center; }
+
+.project-editorial { border: 0; box-shadow: none; background: var(--soft); }
+.project-strategy > summary { min-height: 44px; align-content: center; }
+#view[data-route=projetos] .project-progress-card { border-inline-start: .16rem solid var(--accent); }
+
+#view[data-route=casa] .life-compact-timeline { border-block-start: 1px solid var(--line); margin-block: .45rem 0; }
+#view[data-route=casa] .life-compact-timeline li { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); align-items: center; gap: .4rem; }
+#view[data-route=casa] .life-compact-timeline p { font-size: .76rem; color: var(--muted); }
+#view[data-route=casa] .life-feature { background: transparent; border: 0; box-shadow: none; }
+
+#view[data-route=espiritualidade] .life-feature,#view[data-route=pessoal] .life-feature { background: var(--soft); box-shadow: none; border: 0; }
+#view[data-route=espiritualidade] .life-date-feature { background: var(--paper); }
+#view[data-route=espiritualidade] .context-record-filters { margin-block-end: .45rem; }
+#view[data-route=pessoal] .life-panel-diario { border: 0; box-shadow: none; }
+#view[data-route=pessoal] .diary-timeline { border-inline-start: 1px solid var(--line); padding-inline-start: .65rem; }
+
+#view[data-route=social] .life-feature { background: transparent; border: 0; box-shadow: none; padding-inline: 0; }
+#view[data-route=social] .social-date { background: var(--soft); border: 0; border-radius: .75rem; }
+#view[data-route=social] .social-date time { color: var(--accent); font-weight: 750; font-variant-numeric: tabular-nums; }
+
+.travel-next { padding: .65rem .8rem; margin-block: .55rem; background: var(--accent); color: var(--on-accent); border-radius: .9rem; }
+.travel-next :is(h3,p,small) { color: inherit; margin-block: .15rem; }
+#view[data-route=viagens] .life-feature:first-of-type { border: 0; box-shadow: none; padding-inline: 0; background: transparent; }
+
+.shopping-dashboard { background: var(--soft); border: 0; box-shadow: none; }
+.shopping-dashboard form { margin-block-start: .6rem; }
+.shopping-checklist .entries > li { border: 0; border-block-end: 1px solid var(--line); border-radius: 0; background: transparent; }
+#view[data-route=desejos] .life-feature { border: 0; background: var(--soft); box-shadow: none; }
+#view[data-route=desejos] .life-panel-desejos .entries > li { border-inline-start: .16rem solid var(--accent); }
+
+.document-directory { border: 0; box-shadow: none; background: var(--soft); }
+.document-directory input[type=search] { min-height: 44px; background: var(--paper); }
+.document-directory summary { min-height: 44px; align-content: center; }
+#view[data-route=documentos] .life-panel-documentos .entries > li { border-radius: .5rem; border-inline-start: .16rem solid var(--accent); }
+
+#view[data-route^=area-] .custom-area-dashboard { background: var(--soft); }
+#view[data-route^=area-] .custom-area-entries > .entries > li { border-radius: .55rem; border-inline-start: .16rem solid var(--accent); }
+
+.profile-editorial { background: var(--soft); border: 0; box-shadow: none; }
+.profile-identity { display: flex; align-items: center; gap: .75rem; margin-block: .6rem; overflow-wrap: anywhere; }
+.profile-initial,.profile-identity .avatar { inline-size: 3rem; block-size: 3rem; border-radius: 50%; }
+.profile-initial { display: grid; place-items: center; flex: none; color: var(--on-accent); background: var(--accent); }
+.profile-identity .avatar { object-fit: cover; }
+#view[data-route=perfil] .profile-links { display: grid; gap: .18rem; }
+#view[data-route=perfil] .profile-links a { border-block-end: 1px solid var(--line); justify-content: flex-start; }
+#view[data-route=perfil] summary { min-height: 44px; align-content: center; }
+#view[data-route=personalizar] .settings-panel { gap: .65rem; }
+#view[data-route=personalizar] .settings-shortcuts { border-block-start: 1px solid var(--line); padding-block-start: .4rem; }
+#view[data-route=personalizar] .settings-shortcuts a { border-block-end: 1px solid var(--line); border-radius: 0; }
