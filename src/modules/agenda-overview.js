@@ -4,7 +4,7 @@ import { icon } from '../icons.js';
 import { card, el, form, periodSwitch } from '../ui.js';
 
 const categoryColors = ['#623858','#96749f','#ad6178','#276660','#83512d','#325a84'];
-const categoryColor = (category,choices) => {
+export const categoryColor = (category,choices) => {
   const preferred = Object.hasOwn(choices ?? {},category) && choices[category];
   if (typeof preferred === 'string' && /^#[\da-f]{6}$/i.test(preferred)) return preferred;
   let index = 0;
@@ -80,6 +80,7 @@ export function agendaOverview(items,today,zone,assistant = 'Aurora',rules = [],
     return control;
   };
   controls.append(arrow('Anterior',-1),periodLabel,arrow('Próximo',1));
+  const selectedLabel = el('h3',null,'agenda-selected-day');
   function draw() {
     tabs.select(period);
     calendar.dataset.period = period;
@@ -126,6 +127,7 @@ export function agendaOverview(items,today,zone,assistant = 'Aurora',rules = [],
         calendar.append(entry);
       }
     }
+    selectedLabel.textContent = dateFormat.format(dateAt(selected));
     const rows = events.get(selected) ?? [];
     results.replaceChildren(...(rows.length ? rows.map(row => {
       const item = el('li');
@@ -194,7 +196,7 @@ export function agendaOverview(items,today,zone,assistant = 'Aurora',rules = [],
     actions.append(add);
   }
   actions.append(link);
-  const overview = card('Seu calendário',tabs.group,controls,calendar,results,actions,...(panel.childElementCount ? [panel] : []));
+  const overview = card('Seu calendário',tabs.group,controls,calendar,selectedLabel,results,actions,...(panel.childElementCount ? [panel] : []));
   overview.classList.add('agenda-overview');
   return overview;
 }

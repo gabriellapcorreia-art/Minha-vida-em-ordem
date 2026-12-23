@@ -160,17 +160,6 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     if (!accountTrigger.textContent) accountTrigger.append(icon('perfil'));
     if (route === 'inicio') {
       heading.classList.add('home-heading');
-      if (profile.foto_path) {
-        const avatar = el('img',null,'home-profile-photo');
-        avatar.alt = '';
-        avatar.referrerPolicy = 'no-referrer';
-        avatar.addEventListener('load',() => {
-          if (stillHere()) accountTrigger.replaceChildren(avatar);
-        },{once:true});
-        void activeStore.photo('fotos-perfil',profile.foto_path).then(url => {
-          if (stillHere()) avatar.src = url;
-        }).catch(() => {});
-      }
       const day = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: zone }).format(new Date());
       const hour = Number(new Intl.DateTimeFormat('pt-BR',{timeZone:zone,hour:'numeric',hourCycle:'h23'}).format(new Date()));
       const greeting = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
@@ -203,6 +192,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     const sameRoute = view.dataset.route === route;
     if (!sameRoute) sessionSettings.open = !reference;
     view.dataset.route = route;
+    workspace.classList.toggle('manual-v2',['inicio','aurora','agenda','habitos'].includes(route));
     const previousBody = sameRoute ? view.querySelector(':scope > .stack') : null;
     const body = previousBody ?? el('div', null, 'stack');
     body.setAttribute('aria-busy', 'true');

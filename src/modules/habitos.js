@@ -101,8 +101,8 @@ export async function habits(ctx) {
     link.href = '#checklists';
     calls.append(link);
   }
-  const progressLabel = total ? Math.round(100 * counts.concluido / total) + '% · ' + counts.concluido + ' de ' + total + ' hábitos' : 'Progresso do dia';
-  const progress = card(progressLabel,el('p',date === today ? 'Progresso de hoje' : 'Progresso de ' + brDay(date)),
+  const progress = card(date === today ? 'Meu progresso de hoje' : 'Progresso de ' + brDay(date),
+    ...(total ? [el('p',counts.concluido + ' de ' + total + (total === 1 ? ' hábito' : ' hábitos'))] : []),
     dailyProgress(counts.concluido,total,'Hábitos concluídos no dia'));
   if (!total) progress.append(el('p','Sem hábitos programados neste dia.'));
   progress.classList.add('ritual-overview');
@@ -124,7 +124,7 @@ export async function habits(ctx) {
     const title = el('strong',key === 'tarde' ? 'Durante o dia' : label);
     if (eligible.length) title.append(el('span',done + '/' + eligible.length,'ritual-period-count'));
     const summary = el('summary');
-    summary.append(title,el('span',entries.slice(0,3).map(row => row.nome).join(' • '),'ritual-period-names'));
+    summary.append(title);
     period.append(summary,list(entries,'',renderHabit));
     sections.append(period);
   }

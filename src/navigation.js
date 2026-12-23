@@ -5,10 +5,10 @@ const primary = [
   ['inicio','Início'], ['agenda','Agenda'], ['aurora','Aurora'], ['evolucao','Evolução'],
 ];
 const sections = [
-  ['Organização','habitos checklists lembretes compras casa projetos'],
-  ['Bem-estar','saude fitness beleza pessoal'],
-  ['Metas e progresso','metas estudos biblioteca conquistas financeiro'],
-  ['Vida pessoal','filhos espiritualidade relacionamentos social viagens desejos documentos notas'],
+  ['Minha organização','agenda habitos projetos metas checklists lembretes compras'],
+  ['Meu bem-estar','saude fitness beleza pessoal'],
+  ['Minha evolução','estudos biblioteca financeiro conquistas'],
+  ['Minha vida pessoal','filhos casa espiritualidade viagens relacionamentos social desejos documentos notas'],
   ['Configurações','personalizar perfil aurora-config backup'],
 ];
 function addIcon(node,key) {
@@ -66,7 +66,7 @@ export function appNavigation(root) {
       for (const [key,{label}] of routes) {
         if (primary.some(([route]) => route === key)) continue;
         const category = favorites.includes(key) ? 'Favoritos' : sections.find(([,keys]) => keys.split(' ').includes(key))?.[0] ?? 'Minhas áreas';
-        groups.get(category).push(link(key,label));
+        groups.get(category).push(link(key,key === 'personalizar' ? 'Personalizar minhas áreas' : label));
       }
       const field = el('input');
       field.type = 'search';

@@ -1526,3 +1526,82 @@ form label > input[type=checkbox] { flex:none; margin:0; }
 }
 
 .tab-bar a[aria-current=page] { text-decoration: none; }
+
+/* Manual Visual 2.0 — lote Início, Aurora, Agenda, Menu e Rituais. */
+.manual-v2 {
+  --v2-gap: .5rem;
+  --v2-radius: 1rem;
+  --v2-touch: 44px;
+}
+:root[data-palette=rose][data-theme=claro] .manual-v2,
+:root[data-palette=rose][data-theme=claro] .module-menu {
+  --ink: #493044;
+  --muted: #765B6B;
+  --soft: #EEE3E8;
+  --line: #E8DCD9;
+}
+.reference-workspace.manual-v2 #view > .hero h1 {
+  font: 500 clamp(1.65rem,7.2vw,1.875rem)/1.2 var(--type-editorial);
+}
+.manual-v2 #view > .hero p { font: .875rem/1.5 var(--type-interface); }
+.manual-v2 :is(.bento-dashboard,.ritual-bento,.chat-thread) { gap: var(--v2-gap); }
+.manual-v2 .premium-home .day-thought {
+  padding: 1rem;
+  border-radius: var(--v2-radius);
+  box-shadow: none;
+}
+.manual-v2 .premium-home .day-phrase { font-size: clamp(1.18rem,5vw,1.375rem); }
+.manual-v2 .premium-home .bento-assist {
+  border-width: 0 0 1px; border-radius: 0;
+  background: transparent; padding-inline: 0;
+}
+.manual-v2 .home-day {
+  padding-inline: 0; background: transparent; border: 0;
+}
+.manual-v2 .home-day .home-section-title { font-size: 1.375rem; }
+.manual-v2 .premium-home .manual-home-agenda .agenda-preview-row {
+  min-block-size: var(--v2-touch);
+  border-inline-start: 3px solid var(--category-color,var(--accent)); padding-inline-start: .625rem;
+}
+.manual-v2 .premium-home .manual-home-metrics .home-shortcut {
+  min-block-size: 72px; border-radius: var(--v2-radius);
+}
+.manual-v2 .premium-chat .chat-introduction {
+  padding: .75rem; background: var(--paper); align-items: center;
+}
+.manual-v2 .premium-chat .chat-turn > p { padding: .6rem .8rem; }
+.manual-v2 .premium-chat .chat-confirmations { border: 1px solid var(--line); }
+.manual-v2 .agenda-overview {
+  border: 0; box-shadow: none; background: transparent; padding: .25rem 0;
+}
+.manual-v2 .agenda-overview .agenda-period[data-period=semana] button {
+  min-block-size: var(--v2-touch);
+}
+.manual-v2 .agenda-selected-day {
+  margin-block: .75rem 0; color: var(--ink);
+  font: 650 .9rem/1.5 var(--type-interface);
+}
+.manual-v2 .agenda-overview .agenda-timeline { gap: 0; margin-block-start: .35rem; }
+.manual-v2 .agenda-overview .agenda-timeline li {
+  background: transparent; border-radius: 0; box-shadow: none;
+  min-block-size: var(--v2-touch); border-block-end: 1px solid var(--line);
+}
+.manual-v2 .ritual-overview { box-shadow: none; border-radius: var(--v2-radius); }
+.reference-workspace.manual-v2 .ritual-period > summary {
+  min-block-size: var(--v2-touch); align-content: center;
+}
+.manual-v2 .ritual-period-count { font-variant-numeric: tabular-nums; }
+.module-menu .menu-grid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: .375rem; }
+.module-menu .menu-grid a { min-block-size: 60px; border-radius: .75rem; }
+.module-menu .menu-settings .menu-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+@media (max-width: 350px) {
+  .module-menu .menu-grid { gap: .25rem; }
+  .module-menu .menu-grid a { padding-inline: .125rem; }
+}
+.reference-workspace .water-glass.water-glass-illustrated {
+  overflow: visible; background: transparent; border: 0; border-radius: 0;
+}
+.water-glass-illustrated::after { content: none; }
+.water-glass-illustrated > svg { display: block; inline-size: 100%; block-size: 100%; }
+.water-svg-fill { fill: var(--accent); opacity: .63; }
+.water-svg-rim { fill: none; stroke: var(--accent); stroke-width: 1.4; stroke-linejoin: round; }

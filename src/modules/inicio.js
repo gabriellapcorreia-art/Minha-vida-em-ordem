@@ -1,6 +1,7 @@
 import { ritualDay } from '../planner/ritual-day.js';
 import { chooseRoutine, routineState } from '../planner/routine-versions.js';
 import { habitSummary } from '../planner/evolution.js';
+import { categoryColor } from './agenda-overview.js';
 import { materializeAgenda } from '../planner/agenda-rules.js';
 import { habitReminderOccurs } from '../planner/habit-reminders.js';
 import { aurora } from './aurora.js';
@@ -130,6 +131,7 @@ export async function home(ctx) {
     if (running('agenda')) {
       const todayAgenda = list(todayEvents.slice(0,5),'Sem compromisso registrado para hoje.',row => {
         const li = el('li',null,'agenda-preview-row');
+        li.style.setProperty('--category-color',categoryColor(row.categoria,ctx.personal?.agendaColors));
         const time = el('time',row.dia_inteiro ? 'Dia inteiro' : localDateTime(row.inicio,zone).slice(11));
         time.dateTime = row.inicio;
         const event = el('div');
@@ -196,9 +198,7 @@ export async function home(ctx) {
       return item;
     });
     const thought = el('blockquote',null,'day-thought');
-    const flourish = icon('aurora');
-    flourish.classList.add('day-flourish');
-    thought.append(el('p',phrase,'day-phrase'),flourish);
+    thought.append(el('p',phrase,'day-phrase'));
     thought.prepend(el('span','Intenção do dia','day-kicker'));
     thought.setAttribute('aria-label','Frase do dia');
     const more = el('details',null,'home-more');

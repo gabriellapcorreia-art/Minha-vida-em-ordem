@@ -15,9 +15,24 @@ export function waterGlass(amount,goal) {
   const glass = el('div',null,'water-glass');
   glass.title = goal ? 'Progresso da meta individual' : 'Escala visual até 1 litro, sem meta automática';
   glass.setAttribute('aria-hidden','true');
-  const band = el('span');
-  band.style.setProperty('--water-level',Math.min(100,amount / (goal || 1000) * 100) + '%');
-  glass.append(band);
+  const ns = 'http://www.w3.org/2000/svg';
+  const cup = document.createElementNS(ns,'svg');
+  cup.setAttribute('viewBox','0 0 24 32');
+  cup.setAttribute('focusable','false');
+  const fill = document.createElementNS(ns,'rect');
+  const height = Math.min(24,Math.max(0,amount / (goal || 1000) * 24));
+  fill.setAttribute('x','6');
+  fill.setAttribute('y',String(28 - height));
+  fill.setAttribute('width','12');
+  fill.setAttribute('height',String(height));
+  fill.setAttribute('rx','2');
+  fill.classList.add('water-svg-fill');
+  const rim = document.createElementNS(ns,'path');
+  rim.setAttribute('d','M4 3h16v21a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5Z');
+  rim.classList.add('water-svg-rim');
+  cup.append(fill,rim);
+  glass.classList.add('water-glass-illustrated');
+  glass.append(cup);
   return glass;
 }
 
