@@ -123,3 +123,39 @@ test('Aurora pluraliza os totais do dia com base nos registros existentes', asyn
   assert.match(plural,/2 compromissos hoje/);
   assert.doesNotMatch(plural,/\((?:s|ns)\)/);
 });
+
+test('compromisso criado sem revisão explícita permite desfazer lote misto apenas na revisão inicial', async () => {
+  for (const edited of [false,true]) {
+    let records = {};
+    let appointment;
+    let mixedWrites = 0;
+    const repository = {
+      read: async () => ({ revision: mixedWrites, records: structuredClone(records) }),
+      readLegacy: async () => structuredClone(appointment),
+      async commitMixed(_owner,_revision,_operation,next,[action]) {
+        assert.deepEqual(action.before,appointment ?? null);
+        appointment = { revisao_origem:0,...appointment,...action.fields };
+        records = structuredClone(next);
+        mixedWrites++;
+        return true;
+      },
+    };
+    const planner = createPlanner(null,async () => 'ficticia',null,repository);
+    const ctx = { ...fixture(), planner, enabledModules:['agenda','financeiro'], store:{list:async()=>[]} };
+    const plan = await prepareBatch(ctx,'marcar revisão fictícia amanhã às 14h; gastei 12 reais com caderno');
+    assert.equal(Object.hasOwn(plan.legacy[0].fields,'revisao_origem'),false);
+    assert.equal((await executeBatch(planner,plan,true)).applied,2);
+    if (edited) {
+      appointment.revisao_origem++;
+      await assert.rejects(planner.undoAurora(plan.id),/alterações posteriores/);
+      assert.equal((await planner.list('movimentacoes')).length,1);
+      assert.equal(mixedWrites,1);
+    } else {
+      await planner.undoAurora(plan.id);
+      assert.equal(appointment.status,'cancelado');
+      assert.equal(appointment.arquivado,true);
+      assert.deepEqual(await planner.list('movimentacoes'),[]);
+      assert.equal(mixedWrites,2);
+    }
+  }
+});

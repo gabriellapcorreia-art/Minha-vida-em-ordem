@@ -25,8 +25,9 @@ function reversibleLegacy(rows) {
       inverses.push({ ...row, restore: { status: row.before?.status ?? 'nao_registrado' } });
     } else if (!row.before && row.fields.revisao_origem === 0 && row.table === 'compras') {
       inverses.push({ ...row, restore: { arquivado:true } });
-    } else if (!row.before && row.fields.revisao_origem === 0 && row.table === 'agenda') {
-      inverses.push({ ...row, restore: { status:'cancelado', arquivado:true } });
+    } else if (!row.before && row.table === 'agenda' && (row.fields.revisao_origem ?? 0) === 0) {
+      // The database assigns revision zero when the insert omits it.
+      inverses.push({ ...row, fields: { ...row.fields, revisao_origem: 0 }, restore: { status:'cancelado', arquivado:true } });
     } else if (row.table === 'agenda' && row.before && keys.every(key => ['status','serie_excecao'].includes(key))) {
       inverses.push({ ...row, restore: Object.fromEntries(keys.map(key => [key, row.before[key]])) });
     } else return null;
