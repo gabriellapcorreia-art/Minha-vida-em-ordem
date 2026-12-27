@@ -482,7 +482,8 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   assert.equal(await heading('Orientação fictícia').count(), 0);
   await nav('pessoal', 'Diário, humor e reflexões');
   assert.equal(await heading('Reflexão da Aurora').count(), 0);
-  await nav('aurora-config', 'Memória da Aurora');
+  await nav('aurora-config', 'Preferências e alertas');
+  await page.getByText('Memória e preferências',{exact:true}).click();
   assert.equal(await heading('Rotina fictícia').count(), 0);
   assert.deepEqual(failures, []);
 });
