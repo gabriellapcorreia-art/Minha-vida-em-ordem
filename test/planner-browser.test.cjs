@@ -408,7 +408,8 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await page.getByText('Previsão financeira atualizada.', { exact: true }).waitFor();
   await nav('evolucao', 'Período do balanço');
   await click('Mês',box('Período do balanço'));
-  await page.getByText(/sem registro · .* não programado/).waitFor();
+  await page.getByText('Comparar períodos e ver indicadores',{exact:true}).click();
+  await page.getByText(/sem registro · .* fora da programação/).waitFor();
   await heading('Estudos por semana').waitFor();
   await heading('Projetos no período').waitFor();
   await nav('inicio', 'Visão geral');
