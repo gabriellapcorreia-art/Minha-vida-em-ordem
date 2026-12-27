@@ -96,6 +96,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     document.documentElement.dataset.theme = personal.configured ? personal.theme : profile.tema;
     document.documentElement.dataset.palette = store && !setupRequired ? personal.palette : 'rose';
     byId('account-profile').textContent = personal.nickname || profile.nome_exibicao || 'Meu perfil';
+    byId('account-profile').href = personal.configured && routes.has('personalizar') ? '#personalizar/identidade' : '#perfil';
   }
 
   function reset() {
@@ -141,7 +142,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     const version = ++renderVersion;
     const stillHere = () => store === activeStore && renderVersion === version;
     const hash = location.hash.slice(1);
-    const requested = setupRequired ? 'personalizar' : hash === 'antonella' ? 'filhos' : hash === 'conquistas/nova' ? 'conquistas' : hash;
+    const requested = setupRequired ? 'personalizar' : hash === 'antonella' ? 'filhos' : hash === 'conquistas/nova' ? 'conquistas' : hash === 'personalizar/identidade' ? 'personalizar' : hash;
     const route = requested === 'menu' || routes.has(requested) ? requested : 'inicio';
     const { label, render: createView } = route === 'menu' ? {label:'Meu universo',render:appNav.page} : routes.get(route);
     const zone = profile.fuso_horario;
@@ -152,7 +153,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       fitness:'Minha vida fitness',estudos:'Estudos e carreira',biblioteca:'Minha biblioteca',
       filhos:'Universo familiar',projetos:'Meus projetos',casa:'Meu lar, meu refúgio',
       espiritualidade:'Minha conexão interior',pessoal:'Um encontro comigo',social:'Pessoas que amo',
-      viagens:'O mundo me espera',compras:'Minhas compras',documentos:'Meu cofre digital',personalizar:'Do meu jeito',
+      viagens:'O mundo me espera',compras:'Minhas compras',documentos:'Meu cofre digital',personalizar:'Do meu jeito',backup:'Privacidade e backup','aurora-config':'Minha Aurora',
     };
     const headingText = route === 'inicio' && displayName ? 'Olá, ' + displayName : route === 'inicio' && personal.configured ? 'Seu dia' : route === 'habitos' ? 'Meus rituais' : labels[route] || captions[route] || label;
     const title = el('h1', headingText);
@@ -294,7 +295,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       await configureModule(key, { enabled: true });
     };
     const ctx = {
-      userId, pushKey, personal, conversation, openAchievementEditor: hash === 'conquistas/nova' && !highlight, moduleCatalog: catalog, moduleLabels: labels, saveExperience, configureModule: planner && configureModule, addArea,
+      userId, pushKey, personal, settingsSection:hash === 'personalizar/identidade' ? 'identidade' : undefined, signOut: () => byId('logout').click(), conversation, openAchievementEditor: hash === 'conquistas/nova' && !highlight, moduleCatalog: catalog, moduleLabels: labels, saveExperience, configureModule: planner && configureModule, addArea,
       availableModules: [...available.keys()],
       store: activeStore, planner, profile, zone, today, date: selectedDate && selectedDate <= today ? selectedDate : today, highlight, enabledModules: [...routes.keys()],
       toggleFavorite: key => {
@@ -329,7 +330,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       },
     };
     try {
-      if (route === 'perfil' && profileFailed) {
+      if (['perfil','personalizar'].includes(route) && profileFailed) {
         const rows = await activeStore.list('perfil');
         if (!stillHere()) return;
         profile = normalizeProfile(rows[0]);
@@ -501,7 +502,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       const active = store, owner = userId;
       checking = true;
       try {
-        const { revision } = await plannerRepository.read(owner);
+        const { revision } = await (plannerRepository.readRevision?.(owner) ?? plannerRepository.read(owner));
         if (active !== store || owner !== userId || !safeToRefresh()) return;
         if (lastSyncedRevision?.owner === owner && lastSyncedRevision.revision !== revision) {
           await refreshWorkspace('Alterações recebidas de outro dispositivo.');

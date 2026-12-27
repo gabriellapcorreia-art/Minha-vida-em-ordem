@@ -1,3 +1,4 @@
+import { icon } from '../icons.js';
 import { nextDay } from '../domain.js';
 import { localDay } from '../life/highlights.js';
 import { chooseRoutine, routineState } from './routine-versions.js';
@@ -19,17 +20,16 @@ export function downloadFile(name, data, type) {
 }
 
 export async function reminders(ctx) {
-  await materializeAgenda(ctx);
   const { planner, today, saved } = ctx;
-  const [reminders, marks] = await Promise.all([planner.list('reminders'), planner.list('reminderMarks')]);
   const collections = {
     atendimentos: 'saude', tratamentos: 'saude', social: 'social', espiritual: 'espiritualidade', roteiros: 'viagens',
   };
   const enabled = route => ctx.enabledModules.includes(route);
   const kinds = Object.entries(collections).filter(([, route]) => enabled(route));
-  const [agenda, rules, entries, documents, areas, customEntries, habits, rituals] = await Promise.all([
-    enabled('agenda') ? ctx.store.list('agenda') : [],
-    enabled('agenda') ? planner.list('agendaRules') : [],
+  const [{items:agenda,rules}, reminders, marks, entries, documents, areas, customEntries, habits, rituals] = await Promise.all([
+    (ctx.planner.canCommitMixed || !enabled('agenda') ? materializeAgenda(ctx,{snapshot:true}) :
+      Promise.all([ctx.store.list('agenda'),planner.list('agendaRules')]).then(([items,rules]) => ({items,rules}))),
+    planner.list('reminders'), planner.list('reminderMarks'),
     Promise.all(kinds.map(async ([kind]) => [kind, await planner.list(kind)])),
     enabled('documentos') ? planner.list('documentos') : [],
     planner.list('customAreas'), planner.list('customEntries'),
@@ -123,6 +123,7 @@ export async function reminders(ctx) {
     return node;
   }));
   const add = card('Novo lembrete',edit('Adicionar lembrete', reminderEditor('Criar lembrete',{date:today})));
+  add.querySelector('summary').prepend(icon('adicionar'));
   add.classList.add('action-card');
   return [card('Lembretes de hoje', list(daily(today), 'Nenhum lembrete hoje.', row => {
     const node = entry();
@@ -131,8 +132,10 @@ export async function reminders(ctx) {
       await saved('Lembrete atualizado.');
     }));
     return node;
-  })), next, add,
-  card('Lembretes cadastrados', el('p', 'Exportar para outro calendário é opcional. O arquivo usa um título genérico.'),
+  })), add, next,
+  edit('Gerenciar lembretes e recorrências',card('Lembretes cadastrados', el('p',ctx.pushKey
+    ? 'Confira os avisos deste dispositivo em Minha Aurora. A exportação de calendário é opcional.'
+    : 'Os lembretes aparecem no aplicativo. Avisos com o aplicativo fechado não estão disponíveis nesta versão.'),
     list(reminders, 'Nenhum lembrete cadastrado.', persisted => {
       const row = currentRule(persisted);
       const node = entry(row.name);
@@ -145,5 +148,5 @@ export async function reminders(ctx) {
         node.append(button);
       }
       return node;
-    }))];
+    })))];
 }

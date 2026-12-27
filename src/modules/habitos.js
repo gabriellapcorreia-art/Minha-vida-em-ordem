@@ -11,7 +11,8 @@ const openPeriods = new WeakMap();
 
 export async function habits(ctx) {
   const { store: db, today, zone, saved, date, dateChanged } = ctx;
-  const [rows, registrations] = await Promise.all([db.list('habitos'), db.list('habitos_registros')]);
+  const [rows, registrations, water] = await Promise.all([db.list('habitos'), db.list('habitos_registros'),
+    ctx.planner && ctx.enabledModules.includes('fitness') ? ctx.planner.list('hidratacao') : null]);
   const statuses = registrations.filter(row => row.data === date);
   const active = sorted(rows.filter(row => row.ativo !== false), 'nome');
   const periods = { manha: 'Manhã', tarde: 'Tarde', noite: 'Noite', livre: 'Livre' };
@@ -128,14 +129,21 @@ export async function habits(ctx) {
     period.append(summary,list(entries,'',renderHabit));
     sections.append(period);
   }
-  const hydration = ctx.planner && ctx.enabledModules.includes('fitness')
-    ? [waterTile(ctx,await ctx.planner.list('hidratacao'))] : [];
+  const hydration = water ? [waterTile(ctx,water)] : [];
   const overview = el('div',null,'ritual-bento');
   overview.append(progress,sections,...hydration);
   const habitCreator = edit('Adicionar hábito',editor());
   calls.append(edit('Escolher outra data',picker));
-  return [overview,calls,constancy(rows,registrations,date,today,zone,dateChanged),
-    card('Novo hábito',habitCreator),card('Histórico diário',history),card('Hábitos inativos',archived)];
+  const calendarContent = el('div');
+  const calendar = edit('Ver calendário de constância',calendarContent);
+  calendar.addEventListener('toggle',() => {
+    if (calendar.open && !calendarContent.firstChild) {
+      calendarContent.append(constancy(rows,registrations,date,today,zone,dateChanged));
+    }
+  });
+  return [overview,calls,
+    card('Novo hábito',habitCreator),calendar,edit('Ver histórico diário',card('Histórico diário',history)),
+    edit('Hábitos inativos',archived)];
 }
 
 

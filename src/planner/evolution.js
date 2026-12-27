@@ -368,15 +368,12 @@ export async function evolution(ctx) {
       next.classList.add('weekly-review');
       weekReview.push(overview,next);
     }
-    summaries.replaceChildren(
-      ...(trajectory.length ? [highlights] : []),...featured,...weekReview,planning,
-
+    const details = el('div',null,'evolution-detail-rows');
+    details.append(
       card('Período anterior comparável', el('p', localDay(prior.start) + ' a ' + localDay(prior.end)),
         ...comparisonLines(report,ctx.enabledModules).map(line => el('p',line))),
       ...(ctx.enabledModules.includes('estudos') ? [card('Carreira e estudos no período',
         el('p', countText(productivity.career,'registro de carreira','registros de carreira') + ' · ' + countText(productivity.missed,'dia informado sem estudo','dias informados sem estudo')))] : []),
-      card('Hábitos', el('p', countText(habit.concluido,'concluído','concluídos') + ' · ' + countText(habit.nao_concluido,'não realizado','não realizados')),
-        el('p', habit.nao_registrado + ' sem registro · ' + countText(habit.nao_programado,'não programado','não programados'), 'muted')),
       ...metric('Estudos', study, rows => rows.reduce((n, row) => n + row.minutes, 0) + ' min em ' + countText(rows.length,'sessão','sessões')),
       ...(ctx.enabledModules.includes('estudos') ? [comparison('Comparação de estudos',
         report.current.minutes, report.previous.minutes, 'min'),
@@ -402,12 +399,32 @@ export async function evolution(ctx) {
       ...metric('Casa', home.filter(row => within(row.date)), rows => countText(rows.filter(row => row.status === 'realizado').length,'realizado','realizados') + ' de ' + countText(rows.length,'registro','registros')),
       ...bundles.flatMap(([name, rows]) => metric(name, rows.filter(row => within(row.date || row.due)), values => countText(values.length,'registro','registros'))),
     );
+    if (ctx.enabledModules.includes('habitos')) {
+      details.prepend(el('p',habit.nao_concluido + ' não realizados · ' + habit.nao_registrado + ' sem registro · ' +
+        habit.nao_programado + ' fora da programação' +
+        (habit.dispensado ? ' · ' + habit.dispensado + ' dispensados pela rotina' : ''),'muted'));
+    }
+    const snapshots = [
+      ...(ctx.enabledModules.includes('estudos') && productivity.sessions ? [['Estudos',productivity.minutes + ' min']] : []),
+      ...(ctx.enabledModules.includes('biblioteca') && productivity.books ? [['Livros concluídos',productivity.books]] : []),
+      ...(ctx.enabledModules.includes('metas') && productivity.achieved ? [['Metas concluídas',productivity.achieved]] : []),
+      ...(ctx.enabledModules.includes('projetos') && productivity.tasks ? [['Tarefas concluídas',productivity.tasks]] : []),
+    ];
+    const review = el('div',null,'evolution-detail-rows');
+    review.append(...weekReview);
+    summaries.replaceChildren(
+      ...(trajectory.length ? [highlights] : []),
+      ...(snapshots.length ? [card('Meu período em números',statTiles(snapshots))] : []),
+      ...featured,
+      ...(weekReview.length ? [edit('Revisão e reflexão da semana',review)] : []),
+      edit('Comparar períodos e ver indicadores',details),edit('Planejamento e próximos passos',planning),
+    );
     if (emptyAreas.length) {
       const empty = el('details',null,'evolution-empty-areas');
       const names = el('ul');
       names.append(...emptyAreas.map(name=>el('li',name)));
       empty.append(el('summary','Áreas sem registros neste período (' + emptyAreas.length + ')'),names);
-      summaries.append(empty);
+      details.append(empty);
     }
   }
   draw('semana');

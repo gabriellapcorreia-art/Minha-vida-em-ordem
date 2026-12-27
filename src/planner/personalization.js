@@ -1,3 +1,5 @@
+import { profileIdentity } from '../modules/perfil.js';
+import { planningImportView } from './planning-import-view.js';
 import { icon } from '../icons.js';
 import { el, card, run, required } from '../ui.js';
 import { line, select, area, editor, editForm } from './fields.js';
@@ -118,11 +120,22 @@ export function personalization(ctx) {
   }
 
   const control = name => identity.elements.namedItem(name).closest('label');
-  identity.prepend(
-    settingGroup('Perfil','perfil',control('nickname')),
-    settingGroup('Aparência e paletas','personalizar',control('palette'),paletteChoices,control('theme')),
-    settingGroup('Comunicação da assistente','aurora',control('assistant'),control('style'),stylePreview,control('proactivity'),control('missing')),
-  );
+  const [identityForm, appearanceForm, auroraForm] = [
+    ['Salvar apelido',['nickname']],
+    ['Salvar aparência',['palette','theme']],
+    ['Salvar minha Aurora',['assistant','style','proactivity','missing']],
+  ].map(([label,names]) => {
+    const section = editor('',label,{},async data => {
+      if (data.nickname !== undefined) data.nickname = data.nickname.trim();
+      if (data.assistant !== undefined) data.assistant = required(data.assistant);
+      await ctx.saveExperience({...profile,...data});
+    });
+    section.prepend(...names.map(control));
+    return section;
+  });
+  controlIn(appearanceForm,'palette').after(paletteChoices);
+  controlIn(auroraForm,'style').after(stylePreview);
+  function controlIn(form,name) { return form.elements.namedItem(name).closest('label'); }
   const areas = el('div',null,'settings-areas');
   for (const [key,name] of ctx.moduleCatalog) {
     if (fixedRoutes.includes(key)) continue;
@@ -160,20 +173,57 @@ export function personalization(ctx) {
   const water = editor(waterFields,'Salvar atalhos de água',{waterGoal:profile.waterGoal,
     volume1:volumes[0],volume2:volumes[1],volume3:volumes[2]},data =>
     ctx.setWaterShortcuts([data.volume1,data.volume2,data.volume3],data.waterGoal));
-  const shortcuts = el('div',null,'settings-shortcuts');
-  for (const [key,label] of [['perfil','Foto, fuso horário e privacidade'],['aurora-config','Configuração da assistente'],
-    ['lembretes','Notificações'],['backup','Exportação e backup'],['perfil','Importar planejamento']]) {
-    if (!ctx.enabledModules.includes(key)) continue;
-    const link = el('a',label);
-    link.href = '#' + key;
-    link.prepend(icon(key));
-    shortcuts.append(link);
-  }
+  const link = (route,label) => {
+    const node = el('a',label,'home-shortcut');
+    node.href = '#' + route;
+    return node;
+  };
+  const signOut = el('button','Encerrar sessão','quiet');
+  signOut.type = 'button';
+  signOut.onclick = ctx.signOut;
+  const importStatus = el('p',null,'muted');
+  importStatus.setAttribute('role','status');
+  const importPlan = settingGroup('Importar um planejamento anual','agenda',importStatus);
+  let loadingImport = false;
+  let loadedImport = false;
+  importPlan.addEventListener('toggle',async () => {
+    if (!importPlan.open || loadingImport || loadedImport) return;
+    loadingImport = true;
+    importStatus.textContent = 'Carregando o planejamento…';
+    try {
+      const existing = await planningImportView(ctx);
+      importPlan.lastElementChild.replaceChildren(...[...existing.children].slice(1));
+      loadedImport = true;
+    } catch {
+      importStatus.textContent = 'Não foi possível carregar. Feche e abra a seção para tentar novamente.';
+    } finally {
+      loadingImport = false;
+    }
+  });
   const panel = el('div',null,'settings-panel stack');
-  panel.append(identity,settingGroup('Áreas da vida e favoritos','menu',
-    el('p','As áreas ocultas guardam seus registros.','muted'),areas,
-    settingGroup('Criar área personalizada','menu',custom)),
-    settingGroup('Hábitos e hidratação','habitos',water),shortcuts);
+  const profileCard = profileIdentity(ctx);
+  const identityGroup = settingGroup('Identidade pessoal','perfil',profileCard,identityForm);
+  identityGroup.open = ctx.settingsSection === 'identidade';
+  const person = profileCard.querySelector('.profile-identity');
+  if (ctx.profile.nome_exibicao || profile.nickname || ctx.profile.foto_path) panel.append(person);
+  panel.append(
+    identityGroup,
+    settingGroup('Aparência e paletas','personalizar',appearanceForm),
+    settingGroup('Áreas da vida e favoritos','menu',
+      el('p','As áreas ocultas guardam seus registros.','muted'),areas,
+      settingGroup('Criar área personalizada','menu',custom)),
+    settingGroup('Hábitos e hidratação','habitos',water),
+    settingGroup('Minha Aurora','aurora',auroraForm,
+      ...(ctx.enabledModules.includes('aurora-config') ? [link('aurora-config','Memória, acompanhamento e histórico')] : [])),
+    settingGroup('Notificações','lembretes',
+      el('p',ctx.pushKey ? 'Gerencie permissões e horários nos controles do dispositivo.' :
+        'Lembretes disponíveis no aplicativo. Avisos com o aplicativo fechado não estão disponíveis nesta versão.','muted'),
+      ...(ctx.enabledModules.includes('lembretes') ? [link('lembretes','Abrir lembretes')] : []),
+      ...(ctx.enabledModules.includes('aurora-config') ? [link('aurora-config','Permissões e avisos da Aurora')] : [])),
+    ...(ctx.enabledModules.includes('backup') ? [settingGroup('Privacidade e backup','backup',
+      link('backup','Cópias, restauração e exportação'))] : []),
+    importPlan,settingGroup('Minha conta','perfil',signOut),
+  );
   return panel;
 }
 

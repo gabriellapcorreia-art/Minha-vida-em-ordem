@@ -15,13 +15,13 @@ const checked = (name, label) => '<label class="check"><input type="checkbox" na
 export async function auroraSettings(ctx) {
   const { planner } = ctx;
   const assistant = ctx.personal?.assistant ?? 'Aurora';
-  const [savedPrefs, memory, evaluations, operations] = await Promise.all([
-    planner.list('auroraPreferences'), planner.list('auroraMemory'), planner.list('auroraAlerts'), planner.list('auroraOperations'),
+  const [savedPrefs, memory, evaluations, operations, habitReminders] = await Promise.all([
+    planner.list('auroraPreferences'), planner.list('auroraMemory'), planner.list('auroraAlerts'), planner.list('auroraOperations'), habitReminderView(ctx),
   ]);
   const prefs = { ...defaultAlerts, ...savedPrefs[0] };
   const alerts = [...evaluations].reverse().flatMap(row => row.alerts).slice(0, 12);
   const group = (label, fields) => '<details><summary>' + label + '</summary>' + fields + '</details>';
-  const preferenceFields = group('Comunicação e personalidade',select('Estilo de resposta', 'style', styles)) +
+  const preferenceFields = (ctx.personal?.configured ? '' : group('Comunicação e personalidade',select('Estilo de resposta', 'style', styles))) +
     group('Proatividade e alertas',checked('enabled', 'Ativar verificações') +
     select('Frequência', 'frequency', { diaria: 'Diária', semanal: 'Semanal' }) + line('A partir de', 'at', 'time', 'required') +
     select('Prioridade dos alertas', 'priority', { todos: 'Todas as prioridades', prioritarios: 'Apenas prioritários' }) +
@@ -39,7 +39,7 @@ export async function auroraSettings(ctx) {
     if (opening !== null && !Number.isFinite(opening)) throw new UserError('Confira o saldo inicial.');
     const previous = (await planner.list('auroraPreferences'))[0];
     await planner.save('auroraPreferences', {
-      enabled: Boolean(data.enabled), frequency: data.frequency, at: data.at, style: data.style, priority: data.priority,
+      enabled: Boolean(data.enabled), frequency: data.frequency, at: data.at, style: data.style ?? prefs.style, priority: data.priority,
       budget, opening, limit: number(data.limit, { min: 1, max: 100, integer: true }),
       lead: number(data.lead, { min: 0, max: 30, integer: true }), study: number(data.study, { min: 0, integer: true }),
       habit: number(data.habit, { min: 1, integer: true }), reading: number(data.reading, { min: 0, integer: true }),
@@ -92,8 +92,10 @@ export async function auroraSettings(ctx) {
     });
     devices.push(card('Notificações deste dispositivo', notify, allow, revoke));
   }
-  const habitReminders = await habitReminderView(ctx);
-  return [el('p','A Aurora interpreta comandos localmente, com as capacidades disponíveis no aplicativo.','muted'),
+  const communication = el('a','Comunicação e personalidade em Do meu jeito','home-shortcut');
+  communication.href = '#personalizar';
+  return [card(assistant,el('p','Sua assistente pessoal','muted'),...(ctx.personal?.configured ? [communication] : [])),
+    edit('Sobre o processamento da Aurora',el('p','A Aurora interpreta comandos e usa os registros disponíveis no aplicativo. Esta versão não usa inteligência artificial externa.','muted')),
     ...devices,
     ...(habitReminders ? [habitReminders] : []),
     card('Alertas da ' + assistant, el('p', 'Canal disponível nesta prévia: dentro do aplicativo.'), list(alerts, 'Nenhum alerta registrado.', text => {

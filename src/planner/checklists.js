@@ -1,3 +1,4 @@
+import { dailyProgress, waterTile } from '../modules/daily-widgets.js';
 import { edit } from '../ui.js';
 import { chooseRoutine, routineState, routineVersionsView } from './routine-versions.js';
 import { routineToday } from '../life/recurrence.js';
@@ -12,15 +13,14 @@ import { card, list, el, required, checkbox, line, select, editor, editForm, ent
 import { eventOnDay, periods } from './rules.js';
 
 export async function checklists(ctx) {
-  await materializeAgenda(ctx);
   const { planner, store, date, today, zone, saved, dateChanged } = ctx;
-  const [lists, custom, marks, habits, records, agenda, tasks, projects] = await Promise.all([
+  const [lists, custom, marks, habits, records, {items:agenda}, tasks, projects, rituals, care, water] = await Promise.all([
     planner.list('checklists'), planner.list('checklistItems'), planner.list('checklistMarks'),
-    fromStore(ctx, 'habitos', 'habitos'), fromStore(ctx, 'habitos_registros', 'habitos'), fromStore(ctx, 'agenda', 'agenda'), planner.list('tasks'), planner.list('projects'),
+    fromStore(ctx, 'habitos', 'habitos'), fromStore(ctx, 'habitos_registros', 'habitos'), materializeAgenda(ctx,{snapshot:true}), planner.list('tasks'), planner.list('projects'),
+    planner.list('rituais'), ctx.enabledModules.includes('beleza') ? planner.list('cuidados') : [],
+    ctx.enabledModules.includes('fitness') ? planner.list('hidratacao') : null,
   ]);
-  const rituals = await planner.list('rituais');
   const selection = chooseRoutine(rituals,date,today);
-  const care = ctx.enabledModules.includes('beleza') ? await planner.list('cuidados') : [];
   const localDay = value => dayInZone(new Date(value), zone);
   const events = agenda.filter(event => !event.arquivado && eventOnDay(event, date, localDay));
   async function markCare(row,done) {
@@ -102,13 +102,9 @@ export async function checklists(ctx) {
   }
   const checkboxes = [...routine.querySelectorAll('input[type=checkbox]')];
   const checked = checkboxes.filter(control => control.checked).length;
-  const ritualMeter = el('progress');
-  ritualMeter.max = checkboxes.length || 1;
-  ritualMeter.value = checked;
-  ritualMeter.setAttribute('aria-label','Progresso da rotina selecionada');
   const daily = card('Rotina de ' + brDay(date),el('p',checkboxes.length
     ? checked + ' de ' + checkboxes.length + ' itens marcados' : 'Sem itens programados neste dia.'),
-    ...(checkboxes.length ? [ritualMeter] : []));
+    ...(checkboxes.length ? [dailyProgress(checked,checkboxes.length,'Progresso da rotina selecionada')] : []));
   daily.classList.add('ritual-feature');
   const dateAction = el('details');
   dateAction.append(el('summary','Escolher outra data'),dateForm);
@@ -178,7 +174,9 @@ export async function checklists(ctx) {
     await saved('Lista criada.');
   }));
   const versionPanel = routineVersionsView(ctx,rituals,labels,{checked,total:checkboxes.length});
-  return [daily,versionPanel,routine,card('Nova lista personalizada',creation), ...customCards, edit('Checklists arquivados', list(lists.filter(row => row.archived), 'Nenhuma lista arquivada.', row => {
+  const manage = el('a','Gerenciar hábitos e hidratação','home-shortcut');
+  manage.href = '#habitos';
+  return [daily,versionPanel,routine,...(water ? [waterTile(ctx,water)] : []),...(ctx.enabledModules.includes('habitos') ? [manage] : []),card('Nova lista personalizada',creation), ...customCards, edit('Checklists arquivados', list(lists.filter(row => row.archived), 'Nenhuma lista arquivada.', row => {
       const node = entry(row.name);
       node.append(editForm('Reativar lista', '', 'Reativar', {}, async () => {
         await planner.save('checklists', { archived: false }, row.id);

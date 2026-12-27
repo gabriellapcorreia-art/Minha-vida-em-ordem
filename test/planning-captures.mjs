@@ -138,6 +138,7 @@ try {
   await capture('03-metas-edicao',firstGoal);
 
   await visit('evolucao');
+  await page.getByText('Revisão e reflexão da semana',{exact:true}).click();
   await page.getByRole('heading',{name:'Minha revisão semanal',exact:true}).waitFor();
   await page.getByText('Ver compromissos e prazos',{exact:true}).click();
   const nextWeek = page.getByRole('heading',{name:'Na próxima semana',exact:true}).locator('..');

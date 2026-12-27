@@ -356,7 +356,8 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await field('Título do lembrete',newReminder).fill('Rotina privada fictícia');
   await newReminder.getByLabel('Registro de origem').selectOption({ label: 'Orientação fictícia' });
   await click('Criar lembrete',newReminder);
-  const reminder = box('Rotina privada fictícia');
+  await page.getByText('Gerenciar lembretes e recorrências',{exact:true}).click();
+  const reminder = box('Lembretes cadastrados').getByRole('heading',{name:'Rotina privada fictícia',exact:true}).locator('..');
   await reminder.getByText(/08:00 · Diário/).waitFor();
   const receipt = page.waitForEvent('download');
   await click('Exportar para calendário', reminder);

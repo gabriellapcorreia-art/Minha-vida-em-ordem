@@ -1,3 +1,4 @@
+import { icon } from '../icons.js';
 import { edit } from '../ui.js';
 import { segmentedBackupCard, segmentedExportCard } from './backup-parts-view.js';
 import { exportFull, inspectFull, restoreFull, exportFullSegments, restoreFullSegments } from './full-backup.js';
@@ -80,8 +81,15 @@ export async function backupView(ctx) {
   const advanced = el('div',null,'stack');
   advanced.append(...(ctx.planner.canRestoreLegacy ? [fullSegmentsCard(ctx,check)] : []),
     segmentedExportCard(ctx,documents),segmentedBackupCard(ctx));
-  return [create, edit('Restaurar uma cópia', card('Restaurar o planejador', stage, review, confirmation)),
-    download, edit('Opções avançadas', advanced)];
+  const rows = [create,edit('Restaurar uma cópia',card('Restaurar o planejador',stage,review,confirmation)),
+    download,edit('Opções avançadas',advanced)];
+  rows.forEach((row,index) => {
+    row.classList.add('settings-group');
+    const summary = row.firstElementChild;
+    const title = summary.textContent;
+    summary.replaceChildren(icon(['backup','anterior','documentos','personalizar'][index]),el('span',title));
+  });
+  return rows;
 }
 
 

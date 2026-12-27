@@ -19,6 +19,11 @@ export function supabaseRepository(db) {
       if (error) throw error;
       return data;
     },
+    async readRevision(owner) {
+      const { data, error } = await db.from('mvo_workspaces').select('revision').eq('user_id', owner).maybeSingle();
+      if (error) throw error;
+      return data ?? { revision:0 };
+    },
     async read(owner) {
       const { data, error } = await db.from('mvo_workspaces').select('revision,records').eq('user_id', owner).maybeSingle();
       if (error) throw error;

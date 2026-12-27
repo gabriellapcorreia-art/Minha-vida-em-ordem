@@ -92,7 +92,9 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   await allDay.getByText('Cancelado', { exact: false }).filter({ visible: true }).first().waitFor();
 
   await navigate('habitos', 'Novo hábito');
+  await page.getByText('Ver calendário de constância',{exact:true}).click();
   const constancy = page.getByRole('heading',{name:'Calendário de constância',exact:true}).locator('..');
+  await constancy.waitFor();
   assert.equal(await constancy.locator('.constancy-grid button').count(),7);
   await constancy.getByRole('button',{name:'Mês',exact:true}).click();
   assert.ok(await constancy.locator('.constancy-grid button').count() >= 28);
@@ -101,7 +103,7 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   await page.getByRole('button', { name: 'Criar hábito' }).click();
   await page.locator('.ritual-period[data-period=manha] > summary').click();
   await page.getByLabel('Leitura', { exact: true }).check();
-  await page.getByRole('heading', { name: 'Leitura', exact: true }).waitFor();
+  await page.getByText('Checklist atualizado.',{exact:true}).waitFor();
   await page.getByText('Ações do hábito',{exact:true}).click();
   await page.getByText('Mudar situação do dia', { exact: true }).click();
   await page.getByLabel('Situação diária').selectOption('nao_programado');

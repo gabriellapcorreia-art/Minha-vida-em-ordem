@@ -1,9 +1,10 @@
+import { icon } from '../icons.js';
 import { linkedEvaluation } from './evaluation-results-view.js';
 import { externalKind } from './external-events.js';
 import { periodStart } from './evolution.js';
 import { celebrateCompleted } from './achievement-commands.js';
 import { deadlineDescription, deadlineFields, deadlineOptions, validateDeadlineTrigger } from './deadline-options.js';
-import { editorialCard, statTiles, localDay } from '../life/highlights.js';
+import { localDay } from '../life/highlights.js';
 import { actionCard, periodSwitch } from '../ui.js';
 import { UserError } from '../errors.js';
 import { saveSyncedTask, taskTime } from './task-agenda.js';
@@ -133,16 +134,15 @@ export async function projects(ctx) {
     node.append(...celebrateCompleted(ctx,'projects',project));
     return node;
   }
-  const overview = editorialCard('Minhas ideias ganham vida','projetos',statTiles([
-    ['Em execução',projects.filter(row => row.state === 'em_andamento').length],
-    ['Ideias anotadas',projects.filter(row => row.state === 'ideia').length],
-  ]));
+  const overview = card('Meu espaço de execução',
+    el('p',projects.filter(row => row.state === 'em_andamento').length + ' em andamento · ' +
+      projects.filter(row => row.state === 'ideia').length + ' no banco de ideias'),
+    el('small',strategic.length + ' de ' + limit + ' espaços estratégicos em uso'),
+    ...(focus ? [el('p','Projeto prioritário: ' + focus.name)] : []),
+    ...(strategic.length > limit ? [el('p','O limite estratégico escolhido foi ultrapassado.')] : []));
   overview.classList.add('project-editorial');
   strategyForm.classList.add('project-strategy');
-  overview.append(el('p',strategic.length + ' em execução · limite escolhido: ' + limit),
-    ...(focus ? [el('p','Projeto prioritário: ' + focus.name)] : []),
-    ...(strategic.length > limit ? [el('p','Há mais projetos em execução do que o limite escolhido. Considere pausar um.')]: []));
-  const phases = Object.entries(projectStates).map(([key,label]) => {
+  const phases = Object.entries(projectStates).sort(([keyA],[keyB]) => Number(keyB === 'em_andamento') - Number(keyA === 'em_andamento')).map(([key,label]) => {
     const matching = projects.filter(row => row.state === key);
     return {key,count:matching.length,panel:card(label,list(matching,'Nenhum projeto nesta etapa.',renderProject))};
   });
@@ -155,6 +155,8 @@ export async function projects(ctx) {
   const filters = periodSwitch([['todos','Todas'],...Object.entries(projectStates)],'Etapas de projetos','todos',show);
   filters.group.classList.add('project-phase-filters');
   show('todos');
-  return [overview,actionCard('Novo projeto','Adicionar projeto',editor(projectFields(), 'Criar projeto', { priority: 'normal' }, data => saveProject(data))),
+  const creation = actionCard('Novo projeto','Adicionar projeto',editor(projectFields(),'Criar projeto',{priority:'normal'},data => saveProject(data)));
+  creation.querySelector('summary').prepend(icon('adicionar'));
+  return [overview,creation,
     card('Etapas de projetos',filters.group,empty),...phases.map(({panel}) => panel),strategyForm];
 }

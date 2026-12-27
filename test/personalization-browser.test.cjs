@@ -174,6 +174,10 @@ test('três perfis preservam identidades, áreas e registros independentes', asy
   await page.locator('#status').getByText('Personalização salva.',{exact:true}).waitFor();
   await nav('personalizar');
   assert.equal(await page.getByLabel('Meta diária de água (ml)').inputValue(),'2000');
+  await page.getByText('Importar um planejamento anual',{exact:true}).click();
+  await page.getByRole('button',{name:'Conferir planejamento',exact:true}).waitFor();
+  await page.getByText('Minha conta',{exact:true}).click();
+  await page.getByRole('button',{name:'Encerrar sessão',exact:true}).waitFor();
   await nav('inicio');
   await heading(/Bo[ma] (dia|tarde|noite), Perfil C!/).waitFor();
   await page.locator('#view [aria-busy=true]').waitFor({state:'detached'});

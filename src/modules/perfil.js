@@ -5,7 +5,7 @@ import { dayInZone } from '../domain.js';
 import { el, card, form, edit, values, required, photo } from '../ui.js';
 import { line, file } from './fields.js';
 
-export async function profile(ctx) {
+export function profileIdentity(ctx) {
   const row = ctx.profile;
   const themeChoice = ctx.personal?.configured ? '' : '<label>Tema<select name="tema"><option value="automatico">Automático</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></label>';
   const editor = values(form(line('Nome de exibição', 'nome_exibicao', 'text', 'required maxlength="80"') +
@@ -62,6 +62,16 @@ export async function profile(ctx) {
     reader.readAsDataURL(file);
   });
 
+  const identity = el('div',null,'profile-identity');
+  const portrait = row.foto_path ? photo(ctx.store,'fotos-perfil',row.foto_path,'Foto do perfil','avatar') :
+    el('span',(row.nome_exibicao || ctx.personal?.nickname || 'P').trim().charAt(0).toLocaleUpperCase('pt-BR'),'profile-initial');
+  identity.append(portrait,el('strong',row.nome_exibicao || 'Identidade e preferências','profile-display-name'));
+  const profileCard = editorialCard('Meu perfil','perfil',identity,edit('Editar perfil',editor));
+  profileCard.classList.add('profile-editorial');
+  return profileCard;
+}
+
+export async function profile(ctx) {
   const links = el('div',null,'life-jumps profile-links');
   for (const [route,label] of [['personalizar','Preferências e aparência'],['backup','Privacidade e cópia de segurança'],['aurora-config','Configurações da Aurora']]) {
     if (!ctx.enabledModules.includes(route)) continue;
@@ -69,11 +79,5 @@ export async function profile(ctx) {
     link.href = '#' + route;
     links.append(link);
   }
-  const identity = el('div',null,'profile-identity');
-  const portrait = row.foto_path ? photo(ctx.store,'fotos-perfil',row.foto_path,'Foto do perfil','avatar') :
-    el('span',(row.nome_exibicao || ctx.personal?.nickname || 'P').trim().charAt(0).toLocaleUpperCase('pt-BR'),'profile-initial');
-  identity.append(portrait,el('strong',row.nome_exibicao || 'Identidade e preferências','profile-display-name'));
-  const profileCard = editorialCard('Meu perfil','perfil',identity,edit('Editar perfil',editor));
-  profileCard.classList.add('profile-editorial');
-  return [profileCard,card('Preferências e dados',links,...(ctx.planner ? [await planningImportView(ctx)] : []))];
+  return [profileIdentity(ctx),card('Preferências e dados',links,...(ctx.planner ? [await planningImportView(ctx)] : []))];
 }
