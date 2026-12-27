@@ -93,3 +93,19 @@ O cabeçalho exige `format`, `version`, `year`, `key`, `vision`, `priorities` e 
 | `prioridade` | `date` e `task`. Limite de três tarefas por dia. |
 
 A Aurora aceita “registrar resultado da avaliação: [nome exato] | hoje | [resultado]” e a mesma forma com “corrigir”. Também aceita a data ISO da ocorrência prevista. Ambas as operações exibem confirmação e admitem reversão pelo histórico. Corrigir conserva os demais campos da avaliação. Um texto de resultado informado não altera automaticamente o indicador numérico calculado.
+
+## Campos e destinos da Fase 3
+
+Acesse **Do meu jeito → Importar um planejamento anual → Conferir planejamento**. O mesmo importador também continua acessível pelo Perfil. Trocar o arquivo descarta a prévia. Um campo em um tipo de registro incompatível é informado com o identificador do registro e impede aplicar todo o lote. Corrija, gere outra prévia e só então confirme.
+
+| Tipo ou seção | Obrigatório | Opcionais e comportamento |
+| --- | --- | --- |
+| `months` | Opcional no cabeçalho | Objeto com chaves `01` a `12` e listas de até 100 notas por mês. As notas ficam no histórico do plano. Datas, vínculos e ações operacionais continuam em `records`. |
+| `checklist` | Campos comuns, nome até 100 caracteres | `area`. Cria lista no módulo Checklists, que deve estar ativo. |
+| `itemChecklist` | Campos comuns e `list` apontando a um `checklist` no pacote | `habit` ou `agenda` para vínculo com um hábito ou compromisso avulso. `deadline` somente para item manual. `area` identifica o contexto. |
+| `lembrete` | Campos comuns e `date` ou vínculo `agenda` no pacote | Independente pode ter `time`, `frequency` (`nenhuma`, `diaria`, `semanal`, `mensal`, `anual`) e `end` nas recorrências. Vinculado usa data, horário e regra do compromisso. Ative Lembretes. |
+| `habito` | Campos comuns | `period` (`manha`, `tarde`, `noite`, `livre`) e `time` podem ser informados. Sem período, fica sem horário definido. |
+| `meta` numérica | Campos comuns e `target` | `unit` explicita a medida. Progresso registrado pertence ao módulo Metas. |
+| `projeto` | Campos comuns | `amount` somente quando houver orçamento previsto. A ausência fica sem valor. |
+
+Use o [arquivo fictício completo da Fase 3](../test/fixtures/planejamento-2027-exemplo-completo.json) e o [esquema v1 atualizado](planejamento-anual-v1.schema.json) como contrato da conversão. Crie uma lista separada de lacunas no planejamento original. Não complete datas, horários, valores ou relações desconhecidos. Para campos obrigatórios sem informação, mantenha o item fora do arquivo até a decisão da proprietária. Notas livres em `months` não criam compromissos, transações ou tarefas inferidas. As áreas do cabeçalho organizam o contexto do plano e não substituem preferências de exibição nem criam áreas personalizadas. Movimentos realizados, fotos, anexos e vínculos com registros anteriores ao pacote são tratados pelos fluxos próprios.

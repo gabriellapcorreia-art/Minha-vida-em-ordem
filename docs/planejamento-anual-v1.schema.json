@@ -168,6 +168,21 @@
       "items": {
         "$ref": "#/$defs/registro"
       }
+    },
+    "months": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^(0[1-9]|1[0-2])$"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "maxItems": 100,
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      }
     }
   },
   "required": [
@@ -193,12 +208,15 @@
             "meta",
             "projeto",
             "tarefa",
-            "agenda",
-            "habito",
             "orçamento",
             "acontecimento",
             "avaliacao",
-            "prioridade"
+            "prioridade",
+            "habito",
+            "agenda",
+            "checklist",
+            "itemChecklist",
+            "lembrete"
           ]
         },
         "name": {
@@ -248,6 +266,10 @@
             "mensal",
             "trimestral",
             "anual",
+            "livre",
+            "manha",
+            "tarde",
+            "noite",
             "livre"
           ]
         },
@@ -362,6 +384,18 @@
           "type": "string",
           "minLength": 0,
           "maxLength": 80
+        },
+        "list": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        "habit": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        "agenda": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
         }
       },
       "required": [
@@ -374,29 +408,89 @@
           "if": {
             "properties": {
               "type": {
-                "const": "tarefa"
+                "const": "meta"
               }
             }
           },
           "then": {
-            "required": [
-              "project"
-            ]
+            "propertyNames": {
+              "enum": [
+                "key",
+                "type",
+                "name",
+                "area",
+                "description",
+                "deadline",
+                "project",
+                "target",
+                "mode",
+                "period",
+                "dream",
+                "event",
+                "offset",
+                "habits",
+                "unit"
+              ]
+            },
+            "properties": {
+              "period": {
+                "enum": [
+                  "mensal",
+                  "trimestral",
+                  "anual",
+                  "livre"
+                ]
+              }
+            }
           }
         },
         {
           "if": {
             "properties": {
               "type": {
-                "const": "agenda"
+                "const": "projeto"
               }
             }
           },
           "then": {
+            "propertyNames": {
+              "enum": [
+                "key",
+                "type",
+                "name",
+                "area",
+                "description",
+                "deadline",
+                "amount",
+                "event",
+                "offset"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "tarefa"
+              }
+            }
+          },
+          "then": {
+            "propertyNames": {
+              "enum": [
+                "key",
+                "type",
+                "name",
+                "area",
+                "description",
+                "deadline",
+                "project",
+                "dependencies"
+              ]
+            },
             "required": [
-              "date",
-              "time",
-              "minutes"
+              "project"
             ]
           }
         },
@@ -409,6 +503,18 @@
             }
           },
           "then": {
+            "propertyNames": {
+              "enum": [
+                "key",
+                "type",
+                "name",
+                "area",
+                "description",
+                "category",
+                "month",
+                "amount"
+              ]
+            },
             "required": [
               "category",
               "month",
@@ -425,6 +531,17 @@
             }
           },
           "then": {
+            "propertyNames": {
+              "enum": [
+                "key",
+                "type",
+                "name",
+                "area",
+                "condition",
+                "date",
+                "alternative"
+              ]
+            },
             "required": [
               "condition"
             ]
@@ -439,6 +556,20 @@
             }
           },
           "then": {
+            "propertyNames": {
+              "enum": [
+                "key",
+                "type",
+                "name",
+                "area",
+                "description",
+                "date",
+                "frequency",
+                "goal",
+                "project",
+                "indicator"
+              ]
+            },
             "required": [
               "date"
             ]
@@ -453,9 +584,237 @@
             }
           },
           "then": {
+            "propertyNames": {
+              "enum": [
+                "key",
+                "type",
+                "name",
+                "area",
+                "date",
+                "task"
+              ]
+            },
             "required": [
               "date",
               "task"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "habito"
+              }
+            }
+          },
+          "then": {
+            "propertyNames": {
+              "enum": [
+                "key",
+                "type",
+                "name",
+                "area",
+                "date",
+                "period",
+                "time",
+                "versions",
+                "frequency",
+                "event",
+                "habitFrequency",
+                "interval",
+                "weekdays"
+              ]
+            },
+            "properties": {
+              "period": {
+                "enum": [
+                  "manha",
+                  "tarde",
+                  "noite",
+                  "livre"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "agenda"
+              }
+            }
+          },
+          "then": {
+            "propertyNames": {
+              "enum": [
+                "key",
+                "type",
+                "name",
+                "area",
+                "description",
+                "date",
+                "time",
+                "minutes",
+                "task",
+                "frequency",
+                "interval",
+                "weekdays",
+                "end",
+                "count"
+              ]
+            },
+            "required": [
+              "date",
+              "time",
+              "minutes"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "checklist"
+              }
+            }
+          },
+          "then": {
+            "propertyNames": {
+              "enum": [
+                "key",
+                "type",
+                "name",
+                "area"
+              ]
+            },
+            "properties": {
+              "name": {
+                "maxLength": 100
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "itemChecklist"
+              }
+            }
+          },
+          "then": {
+            "propertyNames": {
+              "enum": [
+                "key",
+                "type",
+                "name",
+                "area",
+                "list",
+                "habit",
+                "agenda",
+                "deadline"
+              ]
+            },
+            "required": [
+              "list"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "lembrete"
+              }
+            }
+          },
+          "then": {
+            "propertyNames": {
+              "enum": [
+                "key",
+                "type",
+                "name",
+                "area",
+                "date",
+                "time",
+                "frequency",
+                "end",
+                "agenda"
+              ]
+            },
+            "anyOf": [
+              {
+                "required": [
+                  "agenda"
+                ]
+              },
+              {
+                "required": [
+                  "date"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "mode"
+            ],
+            "properties": {
+              "type": {
+                "const": "meta"
+              },
+              "mode": {
+                "const": "numerico"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "target"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "mode"
+            ],
+            "properties": {
+              "type": {
+                "const": "meta"
+              },
+              "mode": {
+                "const": "projetos"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "project"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "mode"
+            ],
+            "properties": {
+              "type": {
+                "const": "meta"
+              },
+              "mode": {
+                "const": "habitos"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "habits"
             ]
           }
         }

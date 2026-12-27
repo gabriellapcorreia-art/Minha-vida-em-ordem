@@ -223,3 +223,62 @@ test('área reservada fica fora do total desenvolvido e de registros operacionai
   seed.records = [...seed.records,{key:'meta-reservada',type:'meta',name:'Meta reservada',area:'relacionamentos'}];
   await assert.rejects(preparePlanningImport(ctx,json(seed)),/área reservada/);
 });
+
+test('planejamento preserva notas mensais, checklists e lembretes com aprovação explícita', async () => {
+  const ctx = fixture();
+  ctx.enabledModules = ['checklists','lembretes'];
+  const packageData = {
+    ...input, months: { '03':['Rever as leituras fictícias.'] }, records: [
+      { key:'lista',type:'checklist',name:'Lista fictícia' },
+      { key:'item',type:'itemChecklist',name:'Separar fichas fictícias',list:'lista',deadline:'2027-03-02' },
+      { key:'lembrete',type:'lembrete',name:'Revisão fictícia',date:'2027-03-03',time:'18:00',frequency:'mensal',end:'2027-06-03' },
+    ],
+  };
+  const plan = await preparePlanningImport(ctx,json(packageData));
+  assert.deepEqual(plan.months,[{month:'03',notes:['Rever as leituras fictícias.']}]);
+  assert.deepEqual(await ctx.planner.list('reminders'),[]);
+  await applyPlanningImport(ctx,plan,true);
+  const [checklist] = await ctx.planner.list('checklists');
+  const [item] = await ctx.planner.list('checklistItems');
+  const [reminder] = await ctx.planner.list('reminders');
+  assert.equal(item.list,checklist.id);
+  assert.equal(item.due,'2027-03-02');
+  assert.equal(reminder.end,'2027-06-03');
+  assert.equal((await preparePlanningImport(ctx,json(packageData))).alreadyApplied,true);
+  ctx.changeOwner('ficticia-b');
+  assert.deepEqual(await ctx.planner.list('checklistItems'),[]);
+  ctx.changeOwner(ctx.userId);
+  await ctx.planner.undoAurora(plan.id);
+  assert.deepEqual(await ctx.planner.list('reminders'),[]);
+});
+
+test('planejamento recusa campo sem destino e meta numérica sem alvo', async () => {
+  const ctx = fixture();
+  const broken = structuredClone(input);
+  broken.records[0].minutes = 30;
+  await assert.rejects(preparePlanningImport(ctx,json(broken)),/minutes.*prova/);
+  await assert.rejects(preparePlanningImport(ctx,json({...input,records:[
+    {key:'meta',type:'meta',name:'Contagem fictícia',mode:'numerico'},
+  ]})),/indicador/);
+  assert.deepEqual(await ctx.planner.list('rituais'),[]);
+});
+
+test('vínculo de checklist e lembrete usa o ID definitivo de compromisso associado a tarefa', async () => {
+  const ctx = fixture();
+  ctx.enabledModules = ['agenda','lembretes','checklists'];
+  ctx.zone = 'America/Sao_Paulo';
+  ctx.store = {list:async () => []};
+  ctx.planner.canCommitMixed = true;
+  const plan = await preparePlanningImport(ctx,json({...input,records:[
+    {key:'projeto',type:'projeto',name:'Projeto fictício'},
+    {key:'tarefa',type:'tarefa',name:'Tarefa fictícia',project:'projeto'},
+    {key:'agenda',type:'agenda',name:'Compromisso fictício',date:'2027-04-01',time:'14:00',minutes:20,task:'tarefa'},
+    {key:'lista',type:'checklist',name:'Lista fictícia'},
+    {key:'item',type:'itemChecklist',name:'Item fictício',agenda:'agenda',list:'lista'},
+    {key:'aviso',type:'lembrete',name:'Aviso fictício',agenda:'agenda'},
+  ]}));
+  const task = plan.changes.find(row => row.kind === 'tasks').id;
+  assert.equal(plan.legacy[0].id,task);
+  assert.equal(plan.changes.find(row => row.kind === 'checklistItems').fields.reference,task);
+  assert.equal(plan.changes.find(row => row.kind === 'reminders').fields.source,'agenda:' + task);
+});
