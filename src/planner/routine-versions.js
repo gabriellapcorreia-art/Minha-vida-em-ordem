@@ -1,6 +1,5 @@
 import { ritualDay } from './ritual-day.js';
 import { run } from '../ui.js';
-import { icon } from '../icons.js';
 import { UserError } from '../errors.js';
 import { card, el, editForm, select, area } from './fields.js';
 
@@ -35,16 +34,13 @@ export function routineVersionsView(ctx, rows, activities, progress) {
   const settingsRow = rows.find(row => row.kind === 'rotina-adaptavel');
   const settings = settingsRow?.settings ?? {defaults:{},activities:{},holidays:[]};
   const current = chooseRoutine(rows,ctx.date,ctx.today);
-  const versionForm = el('div',null,'routine-choices');
+  const versionForm = el('div',null,'segmented routine-versions');
   versionForm.setAttribute('role','group');
   versionForm.setAttribute('aria-label','Versão desta rotina');
-  const visual = {minima:['habitos','Só o essencial'],habitual:['checklists','Meu ritmo de sempre'],completa:['metas','Com espaço para mais']};
   for (const [version,label] of Object.entries(routineVersions)) {
-    const button = el('button',null,'quiet routine-choice');
+    const button = el('button',label,'quiet');
     button.type = 'button';
-    button.setAttribute('aria-label',label);
     button.setAttribute('aria-pressed',String(version === current.version));
-    button.append(icon(visual[version][0]),el('strong',label),el('small',visual[version][1]));
     button.onclick = () => run(button,async () => {
       const fresh = (await ctx.planner.list('rituais')).find(row => row.kind === 'rotina-adaptavel')?.settings;
       await ctx.planner.saveDay(ctx.date,{adaptableRoutine:routineSnapshot(fresh,version)});

@@ -153,7 +153,8 @@ export async function projects(ctx) {
     empty.hidden = state !== 'todos' || projects.length > 0;
   }
   const filters = periodSwitch([['todos','Todas'],...Object.entries(projectStates)],'Etapas de projetos','todos',show);
+  filters.group.classList.add('project-phase-filters');
   show('todos');
-  return [overview,strategyForm,actionCard('Novo projeto','Adicionar projeto',editor(projectFields(), 'Criar projeto', { priority: 'normal' }, data => saveProject(data))),
-    card('Etapas de projetos',filters.group,empty),...phases.map(({panel}) => panel)];
+  return [overview,actionCard('Novo projeto','Adicionar projeto',editor(projectFields(), 'Criar projeto', { priority: 'normal' }, data => saveProject(data))),
+    card('Etapas de projetos',filters.group,empty),...phases.map(({panel}) => panel),strategyForm];
 }

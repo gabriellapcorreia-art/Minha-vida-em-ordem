@@ -46,14 +46,16 @@ export function habitSummary(habits, records, start, end, zone, routine) {
   const counts = { concluido: 0, nao_concluido: 0, nao_programado: 0, nao_registrado: 0 };
   if (routine) counts.dispensado = 0;
   const days = new Map();
+  const dates = [];
+  for (let day = start; day <= end; day = nextDay(day)) dates.push(day);
   const statuses = new Map(records.map(row => [row.habito_id + ':' + row.data, row.status]));
   for (const habit of habits) {
     const inception = habit.created_at ? dayInZone(new Date(habit.created_at), zone) : start;
-    for (let day = start; day <= end; day = nextDay(day)) {
+    for (const day of dates) {
       const state = statuses.get(habit.id + ':' + day);
       if (Object.hasOwn(counts, state)) counts[state]++;
       else if (day >= inception && habit.ativo !== false) {
-        if (habitScheduled(habit, day, zone)) {
+        if (habitScheduled(habit, day, zone, inception)) {
           if (routine && !days.has(day)) days.set(day,chooseRoutine(routine.rows,day,routine.today));
           if (routine && routineState(days.get(day),'habit:' + habit.id,state) === 'dispensado') counts.dispensado++;
           else counts.nao_registrado++;
@@ -153,10 +155,7 @@ export async function evolution(ctx) {
   const summaries = el('div', null, 'grid');
   const activeAgenda = agenda.filter(row => row.inicio && !row.arquivado && row.status !== 'cancelado');
   const week = weeklyReviewWindow(today);
-  const upcomingAgenda = ctx.enabledModules.includes('agenda')
-    ? (await projectedAgenda(agendaRules,agenda,week.nextStart,week.nextEnd))
-      .filter(row=>row.inicio && !row.arquivado && row.status !== 'cancelado')
-    : [];
+  let agendaProjection;
   let selectedPeriod = 'semana';
   const reviewActions = reviewActionsView(ctx,projects,tasks,() => selectedPeriod + ' · ' + periodStart(today,selectedPeriod));
   const externalEvents = externalEventsView(ctx,rituals,[...goals,...projects]);
@@ -188,11 +187,11 @@ export async function evolution(ctx) {
     const weekly = weeklyStudyTotals(study, start, today);
     const weeklyMax = weekly.reduce((max, [, minutes]) => Math.max(max, minutes), 1);
     const studySeries = list(weekly, 'Sem sessões registradas no período.', ([week, minutes]) => {
-      const li = entry('Semana de ' + week);
+      const li = entry('Semana de ' + localDay(week));
       const bar = el('meter');
       bar.max = weeklyMax;
       bar.value = minutes;
-      bar.setAttribute('aria-label', 'Minutos registrados na semana de ' + week);
+      bar.setAttribute('aria-label', 'Minutos registrados na semana de ' + localDay(week));
       li.append(el('p', minutes + ' min'), bar);
       return li;
     });
@@ -275,17 +274,6 @@ export async function evolution(ctx) {
       const {nextStart:upcomingStart,nextEnd:upcomingEnd} = week;
       const dateOf = row => dayInZone(new Date(row.inicio),zone);
       const inNextWeek = date => date >= upcomingStart && date <= upcomingEnd;
-      const priorities = [
-        ...upcomingAgenda.filter(row => row.status !== 'concluido' && inNextWeek(dateOf(row)))
-          .map(row => ({title:row.titulo,day:dateOf(row),type:'Agenda',route:'agenda',id:row.id})),
-        ...(ctx.enabledModules.includes('projetos') ? tasks.filter(row => ['aberta','em_andamento'].includes(row.state) && inNextWeek(row.deadline))
-          .filter(row => !upcomingAgenda.some(event => event.id === row.id && inNextWeek(dateOf(event))))
-          .map(row => ({title:row.name,day:row.deadline,type:'Tarefa',route:'projetos'})) : []),
-        ...(ctx.enabledModules.includes('metas') ? goals.filter(row => row.state === 'ativa')
-          .map(row => ({title:row.name,day:conditionalDeadline(row,tasks,rituals).date,type:'Meta',route:'metas'})).filter(row => inNextWeek(row.day)) : []),
-        ...(ctx.enabledModules.includes('projetos') ? projects.filter(row => row.state === 'em_andamento' && row.deadlineKind === 'condicional')
-          .map(row => ({title:row.name,day:conditionalDeadline(row,tasks,rituals).date,type:'Projeto',route:'projetos'})).filter(row => inNextWeek(row.day)) : []),
-      ].sort((a,b) => a.day.localeCompare(b.day));
       const currentEvents = activeAgenda.filter(row => within(dateOf(row)));
       const wallet = bundles.find(([name]) => name === 'Central financeira')?.[1] ?? [];
       const movements = wallet.filter(row => !row.archived && row.status === 'realizado' && within(row.date));
@@ -334,15 +322,49 @@ export async function evolution(ctx) {
           await ctx.saved('Reflexão guardada.');
         }));
       overview.classList.add('weekly-review');
-      const next = card('Na próxima semana',el('p',localDay(upcomingStart) + ' a ' + localDay(upcomingEnd),'muted'),
-        list(priorities.slice(0,5),'Ainda não há compromissos ou prazos registrados para a próxima semana.',row => {
-          const item = entry();
-          const link = el('a',row.title);
-          link.href = '#' + row.route;
-          item.append(link,el('small',localDay(row.day) + ' · ' + row.type));
-          return item;
-        },'entries life-compact-timeline'),
-        ...(priorities.length > 5 ? [el('small','Mais ' + (priorities.length - 5) + ' na Agenda, em Metas ou Projetos.')] : []));
+      const nextStatus = el('p', null, 'muted');
+      nextStatus.setAttribute('role','status');
+      const next = card('Na próxima semana',el('p',localDay(upcomingStart) + ' a ' + localDay(upcomingEnd),'muted'));
+      const nextContent = el('div');
+      const detail = edit('Ver compromissos e prazos',nextContent);
+      nextContent.append(nextStatus);
+      let loaded = false;
+      detail.addEventListener('toggle', async () => {
+        if (!detail.open || loaded) return;
+        nextStatus.textContent = 'Buscando a programação…';
+        try {
+          agendaProjection ??= ctx.enabledModules.includes('agenda')
+            ? projectedAgenda(agendaRules,agenda,upcomingStart,upcomingEnd)
+            : Promise.resolve([]);
+          const upcomingAgenda = (await agendaProjection)
+            .filter(row => row.inicio && !row.arquivado && row.status !== 'cancelado');
+          const priorities = [
+            ...upcomingAgenda.filter(row => row.status !== 'concluido' && inNextWeek(dateOf(row)))
+              .map(row => ({title:row.titulo,day:dateOf(row),type:'Agenda',route:'agenda',id:row.id})),
+            ...(ctx.enabledModules.includes('projetos') ? tasks.filter(row => ['aberta','em_andamento'].includes(row.state) && inNextWeek(row.deadline))
+              .filter(row => !upcomingAgenda.some(event => event.id === row.id && inNextWeek(dateOf(event))))
+              .map(row => ({title:row.name,day:row.deadline,type:'Tarefa',route:'projetos'})) : []),
+            ...(ctx.enabledModules.includes('metas') ? goals.filter(row => row.state === 'ativa')
+              .map(row => ({title:row.name,day:conditionalDeadline(row,tasks,rituals).date,type:'Meta',route:'metas'})).filter(row => inNextWeek(row.day)) : []),
+            ...(ctx.enabledModules.includes('projetos') ? projects.filter(row => row.state === 'em_andamento' && row.deadlineKind === 'condicional')
+              .map(row => ({title:row.name,day:conditionalDeadline(row,tasks,rituals).date,type:'Projeto',route:'projetos'})).filter(row => inNextWeek(row.day)) : []),
+          ].sort((a,b) => a.day.localeCompare(b.day));
+          nextContent.replaceChildren(
+            list(priorities.slice(0,5),'Ainda não há compromissos ou prazos registrados para a próxima semana.',row => {
+              const item = entry();
+              const link = el('a',row.title);
+              link.href = '#' + row.route;
+              item.append(link,el('small',localDay(row.day) + ' · ' + row.type));
+              return item;
+            },'entries life-compact-timeline'),
+            ...(priorities.length > 5 ? [el('small','Mais ' + (priorities.length - 5) + ' na Agenda, em Metas ou Projetos.')] : []));
+          loaded = true;
+        } catch {
+          agendaProjection = undefined;
+          nextStatus.textContent = 'Não foi possível carregar. Feche e abra esta seção para tentar novamente.';
+        }
+      });
+      next.append(detail);
       next.classList.add('weekly-review');
       weekReview.push(overview,next);
     }

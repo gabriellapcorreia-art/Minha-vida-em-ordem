@@ -1,9 +1,9 @@
 import { dayInZone } from '../domain.js';
 import { UserError } from '../errors.js';
 
-export function habitScheduled(habit, day, zone) {
+export function habitScheduled(habit, day, zone, origin) {
   if (habit.ativo === false) return false;
-  const origin = habit.created_at ? dayInZone(new Date(habit.created_at), zone) : day;
+  origin ??= habit.created_at ? dayInZone(new Date(habit.created_at), zone) : day;
   if (day < origin) return false;
   const changes = Array.isArray(habit.programacao) ? habit.programacao : [];
   const rule = changes.filter(row => !row.waitingEvent && row.from <= day).sort((a, b) => a.from.localeCompare(b.from)).at(-1);

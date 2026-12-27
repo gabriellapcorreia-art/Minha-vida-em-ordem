@@ -1916,3 +1916,44 @@ form label > input[type=checkbox] { flex:none; margin:0; }
 #view[data-route^=area-] .custom-area-entries > .entries { gap: .45rem; }
 #view[data-route^=area-] .custom-area-entries > .entries > li { padding-block: .65rem; }
 #view[data-route^=area-] .custom-area-entries > .entries > li p { margin-block: .2rem .45rem; }
+
+/* Controls and lists that need to fit an iPhone's available width. */
+form :is(input[type=date], input[type=time], input[type=datetime-local], input[type=month]) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.reference-workspace .ritual-periods {
+  grid-template-columns: minmax(0,1fr);
+  gap: 0;
+}
+.ritual-periods > details {
+  border-block-end: 1px solid var(--line);
+}
+.ritual-periods > details > summary {
+  min-block-size: 44px;
+  padding-block: .65rem;
+}
+.ritual-periods .entry {
+  margin-block: 0;
+}
+.reference-workspace .routine-versions {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+}
+.routine-versions > button {
+  width: 100%;
+  padding-inline: .2rem;
+}
+.reference-workspace .project-phase-filters {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: .2rem .25rem .45rem;
+}
+.project-phase-filters > button {
+  flex: none;
+  white-space: nowrap;
+}
+#view[data-route=projetos] .card:has(> .project-phase-filters) {
+  min-inline-size: 0;
+  contain: inline-size;
+}

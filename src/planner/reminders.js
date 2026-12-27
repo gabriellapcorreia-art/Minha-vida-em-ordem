@@ -1,11 +1,12 @@
+import { nextDay } from '../domain.js';
 import { localDay } from '../life/highlights.js';
 import { chooseRoutine, routineState } from './routine-versions.js';
 import { datedSourceReminder, dueSource } from './source-reminder.js';
 import { materializeAgenda, recentAgendaRules } from './agenda-rules.js';
 import { habitReminderOccurs } from './habit-reminders.js';
-import { run } from '../ui.js';
+import { edit, run } from '../ui.js';
 import { UserError } from '../errors.js';
-import { card, list, el, required, checkbox, line, select, editor, editForm, entry } from './fields.js';
+import { card, list, el, required, checkbox, line, select, editor, entry } from './fields.js';
 import { agendaReminder, reminderOccurs, makeCalendar, seriesReminderOccurrences, reminderFrequencies } from './reminder-rules.js';
 
 export function downloadFile(name, data, type) {
@@ -24,37 +25,60 @@ export async function reminders(ctx) {
   const collections = {
     atendimentos: 'saude', tratamentos: 'saude', social: 'social', espiritual: 'espiritualidade', roteiros: 'viagens',
   };
-  const agenda = ctx.enabledModules.includes('agenda') ? await ctx.store.list('agenda') : [];
+  const enabled = route => ctx.enabledModules.includes(route);
+  const kinds = Object.entries(collections).filter(([, route]) => enabled(route));
+  const [agenda, rules, entries, documents, areas, customEntries, habits, rituals] = await Promise.all([
+    enabled('agenda') ? ctx.store.list('agenda') : [],
+    enabled('agenda') ? planner.list('agendaRules') : [],
+    Promise.all(kinds.map(async ([kind]) => [kind, await planner.list(kind)])),
+    enabled('documentos') ? planner.list('documentos') : [],
+    planner.list('customAreas'), planner.list('customEntries'),
+    enabled('habitos') ? ctx.store.list('habitos') : [],
+    planner.list('rituais'),
+  ]);
   const origins = new Map(agenda.map(row => ['agenda:' + row.id, { name: row.titulo }]));
-  if (ctx.enabledModules.includes('agenda')) for (const rule of recentAgendaRules(await planner.list('agendaRules'))) {
+  for (const rule of recentAgendaRules(rules)) {
     if (!rule.archived && !rule.cancelled) origins.set('serie:' + (rule.root ?? rule.id), { name: 'Série · ' + rule.name, date: rule.start, time: rule.time });
   }
-  for (const [kind, route] of Object.entries(collections)) {
-    if (!ctx.enabledModules.includes(route)) continue;
-    for (const row of await planner.list(kind)) origins.set(kind + ':' + row.id, row);
+  for (const [kind, rows] of entries) {
+    for (const row of rows) origins.set(kind + ':' + row.id, row);
   }
-  if (ctx.enabledModules.includes('documentos')) for (const row of await planner.list('documentos')) {
+  for (const row of documents) {
     if (!row.archived && row.expires) origins.set('documentos:' + row.id,row);
   }
-  const areas = (await planner.list('customAreas')).filter(row => row.enabled !== false);
-  for (const row of await planner.list('customEntries')) {
-    if (row.kind === 'lembrete' && row.day && !row.done && !row.archived && areas.some(area => area.id === row.area)) {
+  const activeAreas = new Set(areas.filter(row => row.enabled !== false).map(row => row.id));
+  for (const row of customEntries) {
+    if (row.kind === 'lembrete' && row.day && !row.done && !row.archived && activeAreas.has(row.area)) {
       origins.set('customEntries:' + row.id,row);
     }
   }
-  const habits = ctx.enabledModules.includes('habitos') ? await ctx.store.list('habitos') : [];
-  const rituals = await planner.list('rituais');
   const choices = new Map([...origins].map(([key, row]) => [key, row.name]));
   const fields = line('Título do lembrete', 'name', 'text', 'required maxlength="150"') +
     select('Registro de origem', 'source', choices, 'Lembrete independente') +
     line('Data inicial', 'date', 'date') + line('Hora', 'time', 'time') + line('Até', 'end', 'date') +
-    select('Repetição', 'frequency', reminderFrequencies) +
+    select('Repetição', 'frequency', reminderFrequencies);
+  const editFields = fields +
     '<label class="check"><input type="checkbox" name="archived"> Arquivado</label>';
-  function currentRule(row) {
-    if (dueSource(row.source)) return datedSourceReminder(row,origins.get(row.source),today);
+  function reminderEditor(button, initial, old) {
+    const form = editor(old ? editFields : fields,button,initial,data => save(data,old));
+    const {source,date,time,end,frequency} = form.elements;
+    const update = () => {
+      const automatic = /^(agenda|atendimentos|tratamentos):/.test(source.value);
+      const dated = dueSource(source.value);
+      date.closest('label').hidden = automatic || dated;
+      time.closest('label').hidden = automatic;
+      frequency.closest('label').hidden = automatic || dated;
+      end.closest('label').hidden = automatic || dated;
+    };
+    source.addEventListener('change', update);
+    update();
+    return form;
+  }
+  function currentRule(row, day = today) {
+    if (dueSource(row.source)) return datedSourceReminder(row,origins.get(row.source),day);
     if (row.source?.startsWith('habito:')) {
       const habit = habits.find(item => 'habito:' + item.id === row.source);
-      return { ...row, archived: !habit || !habitReminderOccurs(row,habit,today,ctx.zone,date => routineState(chooseRoutine(rituals,date,today),'habit:' + habit.id) === 'dispensado') };
+      return { ...row, archived: !habit || !habitReminderOccurs(row,habit,day,ctx.zone,date => routineState(chooseRoutine(rituals,date,today),'habit:' + habit.id) === 'dispensado') };
     }
     if (row.source?.startsWith('agenda:')) return agendaReminder(row, agenda, ctx.zone);
     if (!/^(atendimentos|tratamentos):/.test(row.source)) return row;
@@ -85,22 +109,36 @@ export async function reminders(ctx) {
     });
     await saved('Lembrete salvo.');
   }
-  return [card('Lembretes de hoje', list(reminders.flatMap(row => row.source?.startsWith('serie:') ? seriesReminderOccurrences(row, agenda, today, ctx.zone) : [currentRule(row)]).filter(row => reminderOccurs(row, today) && !marks.some(mark => mark.reminder === row.id && mark.date === today && mark.skipped)), 'Nenhum lembrete hoje.', row => {
+  const daily = day => reminders.flatMap(row => row.source?.startsWith('serie:')
+    ? seriesReminderOccurrences(row,agenda,day,ctx.zone) : [currentRule(row,day)])
+    .filter(row => reminderOccurs(row,day) && !marks.some(mark => mark.reminder === row.id && mark.date === day && mark.skipped))
+    .sort((a,b) => (a.time ?? '').localeCompare(b.time ?? ''));
+  const upcoming = [];
+  for (let offset = 0, date = nextDay(today); offset < 7; offset++, date = nextDay(date)) {
+    upcoming.push(...daily(date).map(row => ({ row, date })));
+  }
+  const next = card('Próximos sete dias',list(upcoming,'Nenhum lembrete previsto nos próximos sete dias.',({row,date}) => {
+    const node = entry(row.name);
+    node.append(el('small',[localDay(date),row.time].filter(Boolean).join(' · ')));
+    return node;
+  }));
+  const add = card('Novo lembrete',edit('Adicionar lembrete', reminderEditor('Criar lembrete',{date:today})));
+  add.classList.add('action-card');
+  return [card('Lembretes de hoje', list(daily(today), 'Nenhum lembrete hoje.', row => {
     const node = entry();
     node.append(checkbox([row.name, row.time].filter(Boolean).join(' · '), marks.some(mark => mark.reminder === row.id && mark.date === today && mark.done), async done => {
       await planner.markReminder(row.id, today, done);
       await saved('Lembrete atualizado.');
     }));
     return node;
-  })), card('Novo lembrete', el('p', 'Para orientações de Saúde, o lembrete usa os horários e a frequência do registro original.'),
-    editor(fields, 'Criar lembrete', { date: today }, data => save(data))),
-  card('Calendário e lembretes cadastrados', el('p', 'O arquivo de calendário usa um título genérico. Importe pelo app Calendário e confirme o alerta no iPhone.'),
+  })), next, add,
+  card('Lembretes cadastrados', el('p', 'Exportar para outro calendário é opcional. O arquivo usa um título genérico.'),
     list(reminders, 'Nenhum lembrete cadastrado.', persisted => {
       const row = currentRule(persisted);
       const node = entry(row.name);
       node.append(el('p', [localDay(row.date), row.time, reminderFrequencies[row.frequency], row.archived ? 'Arquivado' : null].filter(Boolean).join(' · ')),
         ...(row.source?.startsWith('habito:') ? [] :
-          [editForm('Editar lembrete', fields, 'Salvar lembrete', persisted, data => save(data, persisted))]));
+          [edit('Editar lembrete', reminderEditor('Salvar lembrete',persisted,persisted))]));
       if (!row.archived && !/^(habito|serie):/.test(row.source ?? '')) {
         const button = el('button', 'Exportar para calendário', 'quiet');
         button.onclick = () => run(button, async () => downloadFile('lembrete.ics', makeCalendar(row), 'text/calendar'));

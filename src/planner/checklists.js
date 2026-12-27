@@ -1,3 +1,4 @@
+import { edit } from '../ui.js';
 import { chooseRoutine, routineState, routineVersionsView } from './routine-versions.js';
 import { routineToday } from '../life/recurrence.js';
 import { completeCare } from '../life/care-replan.js';
@@ -88,11 +89,16 @@ export async function checklists(ctx) {
   });
   const routine = el('div',null,'grid ritual-periods');
   for (const [period, items] of grouped) {
-    routine.append(card(periods[period] ?? 'Sem horário', list(items, 'Nenhum item neste período.', control => {
+    const marked = items.filter(control => control.querySelector('input[type=checkbox]:checked')).length;
+    const total = items.filter(control => control.querySelector('input[type=checkbox]')).length;
+    const section = edit((periods[period] ?? 'Sem horário') + (total ? ' · ' + marked + '/' + total : ''),
+      list(items, 'Nenhum item neste período.', control => {
       const row = entry();
       row.append(control);
       return row;
-    })));
+    }));
+    section.open = items.length > 0;
+    routine.append(section);
   }
   const checkboxes = [...routine.querySelectorAll('input[type=checkbox]')];
   const checked = checkboxes.filter(control => control.checked).length;
@@ -172,7 +178,7 @@ export async function checklists(ctx) {
     await saved('Lista criada.');
   }));
   const versionPanel = routineVersionsView(ctx,rituals,labels,{checked,total:checkboxes.length});
-  return [daily,versionPanel,routine,card('Nova lista personalizada',creation), ...customCards, card('Checklists arquivados', list(lists.filter(row => row.archived), 'Nenhuma lista arquivada.', row => {
+  return [daily,versionPanel,routine,card('Nova lista personalizada',creation), ...customCards, edit('Checklists arquivados', list(lists.filter(row => row.archived), 'Nenhuma lista arquivada.', row => {
       const node = entry(row.name);
       node.append(editForm('Reativar lista', '', 'Reativar', {}, async () => {
         await planner.save('checklists', { archived: false }, row.id);

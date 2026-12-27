@@ -139,6 +139,7 @@ try {
 
   await visit('evolucao');
   await page.getByRole('heading',{name:'Minha revisão semanal',exact:true}).waitFor();
+  await page.getByText('Ver compromissos e prazos',{exact:true}).click();
   const nextWeek = page.getByRole('heading',{name:'Na próxima semana',exact:true}).locator('..');
   await nextWeek.getByRole('link',{name:'Encontro fictício da próxima semana',exact:true}).waitFor();
   await capture('04-evolucao-preenchida');
