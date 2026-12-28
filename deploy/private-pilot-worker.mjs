@@ -7,6 +7,11 @@ const sessionName = '__Host-mvo-piloto';
 const formName = '__Host-mvo-piloto-form';
 const loginPath = '/__pilot/login';
 const sessionSeconds = 8 * 60 * 60;
+const recoveryScript =
+  "const fragment=location.hash;const params=new URLSearchParams(fragment.slice(1));" +
+  "if(params.get('type')==='recovery'&&params.get('access_token')&&params.get('refresh_token'))" +
+  "{document.querySelector('form').action='/__pilot/login'+fragment;}";
+const recoveryScriptHash = createHash('sha256').update(recoveryScript).digest('base64');
 
 function gateResponse(status, message, headers = {}) {
   return new Response(message,{status,headers:{
@@ -29,9 +34,9 @@ function loginPage(status = 401, feedback = '') {
     '<input name="form" type="hidden" value="' + nonce + '">' +
     '<label for="pilot-password">Senha de acesso</label>' +
     '<input id="pilot-password" name="password" type="password" autocomplete="current-password" maxlength="128" required>' +
-    '<button>Entrar</button></form></main></html>',{
+    '<button>Entrar</button></form></main><script>' + recoveryScript + '</script></html>',{
       'Content-Type':'text/html; charset=utf-8',
-      'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      'Content-Security-Policy':"default-src 'none'; script-src 'sha256-" + recoveryScriptHash + "'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
       'Set-Cookie':formName + '=' + nonce + '; Max-Age=600; Path=/; Secure; HttpOnly; SameSite=Strict',
       'Referrer-Policy':'same-origin','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow',
     });
