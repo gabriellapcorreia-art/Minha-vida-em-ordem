@@ -5,7 +5,7 @@ import { el, form, run } from '../ui.js';
 import { applyPlanningImport, preparePlanningImport } from './planning-import.js';
 
 const kindLabels = {agenda:'Compromisso',habito:'Hábito',projeto:'Projeto',meta:'Meta',tarefa:'Tarefa',
-  orçamento:'Orçamento',acontecimento:'Acontecimento',avaliacao:'Avaliação',prioridade:'Prioridade',checklist:'Checklist',itemChecklist:'Item de checklist',lembrete:'Lembrete',destino:'Destino desejado'};
+  orçamento:'Orçamento',acontecimento:'Acontecimento',avaliacao:'Avaliação',prioridade:'Prioridade',checklist:'Checklist',itemChecklist:'Item de checklist',lembrete:'Lembrete',destino:'Destino desejado',vinculoMeta:'Vínculo entre meta e projeto',fundo:'Fundo previsto',leitura:'Leitura',ambiente:'Ambiente',familiar:'Espaço familiar',pratica:'Prática',cuidado:'Cuidado',curso:'Curso',carreira:'Oportunidade a confirmar'};
 
 const planningLabels = {ativo:'Ativo',programado:'Programado',condicional:'Condicional',pausado:'Pausado',
   manutencao:'Manutenção',sem_programacao:'Sem programação'};
@@ -62,7 +62,7 @@ export async function planningImportView(ctx) {
   });
   const saved = packages.map(row => {
     const details = el('details');
-    details.append(el('summary','Planejamento de ' + row.year),el('p',row.vision));
+    details.append(el('summary',(row.complementOf ? 'Complemento de ' : 'Planejamento de ') + row.year),el('p',row.vision));
     if (row.reservedArea) details.append(el('p',[row.reservedArea,'Área reservada',row.reservedAreaSummary].filter(Boolean).join(' · ')));
     for (const [heading,items] of [['Prioridades',row.priorities],['Áreas',row.areaNotes],['Janeiro',row.january],
       ['Regras de integração',row.rules],['Ritmos de revisão',row.review],['Rotinas',row.routineNotes],['Indicadores e evidências',row.metrics]]) {

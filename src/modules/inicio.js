@@ -1,3 +1,4 @@
+import { habitScheduled } from '../planner/habit-schedule.js';
 import { ritualDay } from '../planner/ritual-day.js';
 import { chooseRoutine, routineState } from '../planner/routine-versions.js';
 import { habitSummary } from '../planner/evolution.js';
@@ -148,10 +149,18 @@ export async function home(ctx) {
       day.append(agenda);
     }
     if (running('habitos')) {
-      const habitsToday = habitSummary(habits,records,today,today,zone);
+      const routine = chooseRoutine(rituals,today,today);
+      const applicable = habits.filter(row => habitScheduled(row,today,zone) && routineState(routine,'habit:' + row.id) === 'previsto');
+      const habitsToday = habitSummary(habits,records,today,today,zone,{rows:rituals,today});
       const scheduled = habitsToday.concluido + habitsToday.nao_concluido + habitsToday.nao_registrado;
       metric('Hábitos','habitos','habitos',scheduled ? habitsToday.concluido + '/' + scheduled + (scheduled === 1 ? ' concluído' : ' concluídos') : 'Sem programação',
         dailyProgress(habitsToday.concluido,scheduled,'Hábitos concluídos hoje'));
+      const pending = applicable.filter(row => !completed.has(row.id)).slice(0,5);
+      if (pending.length) {
+        const caption = el('header',null,'home-day-caption');
+        caption.append(el('h3','Hábitos de hoje'),shortcut('Ver rituais','habitos'));
+        day.append(caption,list(pending,'',row => el('li',row.nome),'home-priority-list'));
+      }
     }
     if (running('fitness')) {
       const water = waterProgress(ctx,hydration);

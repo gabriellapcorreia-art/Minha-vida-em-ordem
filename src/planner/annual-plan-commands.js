@@ -6,8 +6,8 @@ const closed = new Set(['concluida','cancelada','arquivada']);
 
 export function annualPlanCommand(text) {
   const query = normalize(text).replace(/[?.!]+$/,'');
-  const annual = /^(?:(?:consulte|resuma|como esta|me mostre) (?:o |meu )?)?planejamento(?: de)? (\d{4})$/.exec(query);
-  if (annual) return {type:'annual-plan-read',year:Number(annual[1])};
+  const annual = /^(?:(?:consulte|resuma|como esta|me mostre) (?:o |meu )?)?planejamento( operacional)?(?: de)? (\d{4})$/.exec(query);
+  if (annual) return {type:'annual-plan-read',year:Number(annual[2]),...(annual[1] ? {operational:true} : {})};
   const priorities = /^(?:quais sao minhas|minhas|mostre minhas) prioridades (?:de )?(hoje|amanha)$/.exec(query);
   if (priorities) return {type:'annual-priority',verb:'read',day:priorities[1]};
   const selection = /^(?:priorize|coloque como prioridade) (.+) (hoje|amanha)$/.exec(query);
@@ -22,6 +22,20 @@ export async function prepareAnnualPlanCommand(ctx,action,plan) {
   const rituals = await ctx.planner.list('rituais');
   plan.reads ??= [];
   if (action.type === 'annual-plan-read') {
+    if (action.operational) {
+      const batches = rituals.filter(row=>row.kind === 'planejamento-importado' && row.year === action.year && row.complementOf);
+      if (!batches.length) {
+        plan.reads.push('Ainda não há complemento operacional aplicado para ' + action.year + '.');
+        return;
+      }
+      const types = new Set(batches.flatMap(row=>Object.values(row.recordAreas ?? {}).map(record=>record.type)));
+      const labels = {agenda:'Agenda',habito:'Hábitos e rituais',checklist:'Checklists',tarefa:'Projetos e tarefas',
+        fundo:'Fundos',orçamento:'Orçamentos previstos',leitura:'Biblioteca',destino:'Viagens',avaliacao:'Evolução'};
+      plan.reads.push('Encontrei complementos operacionais de ' + action.year + ' nesta conta.',
+        Object.keys(labels).filter(type=>types.has(type)).map(type=>labels[type]).join(' · '),
+        'Para ver as atividades aplicáveis ao dia, diga “O que ainda preciso fazer hoje?”.');
+      return;
+    }
     const packages = rituals.filter(row=>row.kind === 'planejamento-importado' && row.year === action.year && !row.complementOf);
     if (!packages.length) plan.reads.push('Nenhum planejamento de ' + action.year + ' foi importado nesta conta.');
     for (const row of packages.slice(0,5)) {

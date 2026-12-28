@@ -103,7 +103,7 @@ function planningBackupMetadata(kind,row,key,value) {
     return plain(value) && Object.keys(value).length <= 600 && Object.entries(value).every(([record,entry]) =>
       identifier(record) && plain(entry) && Object.keys(entry).length === 3 && identifier(entry.area) &&
       typeof entry.name === 'string' && entry.name.trim() && entry.name.length <= 150 &&
-      ['meta','projeto','tarefa','agenda','habito','orçamento','acontecimento','avaliacao','prioridade','checklist','itemChecklist','lembrete','destino'].includes(entry.type));
+      ['meta','projeto','tarefa','agenda','habito','orçamento','acontecimento','avaliacao','prioridade','checklist','itemChecklist','lembrete','destino','vinculoMeta','fundo','leitura','ambiente','familiar','pratica','cuidado','curso','carreira'].includes(entry.type));
   }
   return false;
 }

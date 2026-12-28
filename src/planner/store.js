@@ -19,8 +19,9 @@ function reversibleLegacy(rows) {
     if (row.table === 'habitos' && row.before && keys.every(key => Object.is(row.before[key], row.fields[key]))) continue;
     if (!row.before && row.table === 'habitos' && typeof row.fields.ativo === 'boolean') {
       inverses.push({ ...row, restore: { ativo:false } });
-    } else if (row.table === 'habitos' && row.before && keys.length === 1 && keys[0] === 'programacao') {
-      inverses.push({...row,restore:{programacao:row.before.programacao}});
+    } else if (row.table === 'habitos' && row.before && keys.includes('programacao') &&
+        keys.every(key=>['programacao','frequencia','ativo','periodo','horario'].includes(key))) {
+      inverses.push({...row,restore:Object.fromEntries(keys.map(key=>[key,row.before[key] ?? null]))});
     } else if (row.table === 'habitos_registros' && keys.every(key => ['habito_id','data','status'].includes(key))) {
       inverses.push({ ...row, restore: { status: row.before?.status ?? 'nao_registrado' } });
     } else if (!row.before && row.fields.revisao_origem === 0 && row.table === 'compras') {

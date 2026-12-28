@@ -349,3 +349,35 @@ test('complemento exige a origem nesta conta e acrescenta só destinos novos com
   ctx.changeOwner('ficticia-b');
   assert.deepEqual(await ctx.planner.list('destinos'),[]);
 });
+
+test('complemento operacional atualiza hábito da origem, vincula meta, cria tarefa e preserva previsões',async()=>{
+  const originalHabit = {id:crypto.randomUUID(),nome:'Hábito fictício',categoria:'Planejamento',ativo:false,programacao:[]};
+  let records = {};
+  const planner = createPlanner(null,async()=> 'ficticia-a',null,{
+    read:async()=>({records:structuredClone(records),revision:1}),
+    commit:async (_owner,_revision,_operation,next)=>{records = next; return true;},
+    commitMixed:async (_owner,_revision,_operation,next)=>{records = next; return true;},
+  });
+  const ctx = {planner,userId:'ficticia-a',zone:'America/Sao_Paulo',enabledModules:['agenda','habitos','checklists'],
+    store:{list:async kind=>kind === 'habitos' ? [originalHabit] : []}};
+  const original = await preparePlanningImport(ctx,json({...input,routines:{}}));
+  await applyPlanningImport(ctx,original,true);
+  const supplement = {...input,key:'consolidado-ficticio',complementOf:input.key,routines:{},records:[
+    {key:'h',type:'habito',name:'Hábito fictício',area:'area-1',date:'2027-01-15',frequency:'diaria',versions:['minima','habitual','completa']},
+    {key:'t',type:'tarefa',name:'Próximo passo fictício',project:'origem:curso'},
+    {key:'v',type:'vinculoMeta',name:'Vínculo fictício',origin:'meta',project:'origem:curso'},
+    {key:'l',type:'checklist',name:'Rotina fictícia'},
+    {key:'i',type:'itemChecklist',name:'Hábito fictício',list:'l',habit:'h'},
+    {key:'f',type:'fundo',name:'Fundo fictício',amount:321},
+    {key:'a',type:'agenda',name:'Dia importante fictício',date:'2027-01-23'},
+    {key:'s',type:'agenda',name:'Horário fictício',date:'2027-01-03',time:'17:00',frequency:'semanal',weekdays:[0]},
+  ]};
+  const plan = await preparePlanningImport(ctx,json(supplement));
+  assert.equal(plan.legacy.find(row=>row.table === 'habitos').id,originalHabit.id);
+  assert.equal(plan.legacy.find(row=>row.table === 'habitos').fields.programacao[0].from,'2027-01-15');
+  assert.equal(plan.legacy.find(row=>row.table === 'agenda').fields.dia_inteiro,true);
+  assert.equal(plan.changes.find(row=>row.kind === 'checklistItems').fields.reference,originalHabit.id);
+  assert.equal(plan.changes.find(row=>row.kind === 'reservas').fields.total,321);
+  assert.equal(plan.changes.find(row=>row.kind === 'reservas').fields.current,undefined);
+  assert.ok(plan.changes.find(row=>row.kind === 'agendaRules'));
+});
