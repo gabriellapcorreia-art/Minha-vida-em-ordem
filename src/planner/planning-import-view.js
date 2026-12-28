@@ -7,6 +7,9 @@ import { applyPlanningImport, preparePlanningImport } from './planning-import.js
 const kindLabels = {agenda:'Compromisso',habito:'Hábito',projeto:'Projeto',meta:'Meta',tarefa:'Tarefa',
   orçamento:'Orçamento',acontecimento:'Acontecimento',avaliacao:'Avaliação',prioridade:'Prioridade',checklist:'Checklist',itemChecklist:'Item de checklist',lembrete:'Lembrete'};
 
+const planningLabels = {ativo:'Ativo',programado:'Programado',condicional:'Condicional',pausado:'Pausado',
+  manutencao:'Manutenção',sem_programacao:'Sem programação'};
+
 export async function planningImportView(ctx) {
   const panel = el('details',null,'surface review-planning');
   panel.append(el('summary','Importar um planejamento anual'));
@@ -32,7 +35,7 @@ export async function planningImportView(ctx) {
       entries.append(...plan.preview.map(item=>{
         const row = el('li');
         const when = item.when.length === 10 ? localDay(item.when) : item.when.split('-').reverse().join('/');
-        row.append(el('strong',item.name),el('small',[kindLabels[item.type],areaLabels.get(item.area),when].filter(Boolean).join(' · ')));
+        row.append(el('strong',item.name),el('small',[kindLabels[item.type],areaLabels.get(item.area),planningLabels[item.planningStatus],item.standby ? 'Inativo' : '',when].filter(Boolean).join(' · ')));
         return row;
       }));
       breakdown.append(entries);
@@ -42,12 +45,15 @@ export async function planningImportView(ctx) {
         await applyPlanningImport(ctx,plan,true);
         await ctx.saved('Planejamento importado.');
       });
+      const standby = plan.preview.filter(item => item.type === 'habito' && item.standby).length;
       const monthly = monthlySummary(plan.months,plan.year);
+      const sources = sourceSummary(plan.sourceNotes);
       output.append(el('h3','Prévia de ' + plan.year),el('p',plan.vision),
         el('p',[
           countText(plan.areas.length,'área','áreas'),plan.reservedArea ? plan.reservedArea + ' reservada' : '',countText(plan.preview.length,'item','itens'),
+          standby ? countText(standby,'hábito inativo','hábitos inativos') : '',
           plan.projectedOccurrences ? countText(plan.projectedOccurrences,'horário previsto','horários previstos') : '',
-        ].filter(Boolean).join(' · ')),breakdown,...(monthly ? [monthly] : []),button);
+        ].filter(Boolean).join(' · ')),breakdown,...(monthly ? [monthly] : []),...(sources ? [sources] : []),button);
     });
   formNode.elements.file.addEventListener('change',() => {
     selection++;
@@ -66,6 +72,8 @@ export async function planningImportView(ctx) {
     }
     const monthly = monthlySummary(row.months,row.year);
     if (monthly) details.append(monthly);
+    const sources = sourceSummary(row.sourceNotes);
+    if (sources) details.append(sources);
     const undo = form('', 'Reverter este lote',async () => {
       await ctx.planner.undoAurora(row.importOperation);
       await ctx.saved('Importação revertida.');
@@ -91,4 +99,21 @@ function monthlySummary(months,year) {
     details.append(el('h4',title),list);
   }
   return details;
+}
+
+function sourceSummary(notes) {
+  if (!notes?.length) return null;
+  const section = el('details');
+  section.append(el('summary','Notas recuperadas do planejamento'));
+  for (const note of notes) {
+    const [title,...lines] = note.split('\n');
+    const chapter = el('details');
+    chapter.append(el('summary',title));
+    const body = el('p',lines.join('\n'));
+    body.style.whiteSpace = 'pre-wrap';
+    body.style.overflowWrap = 'anywhere';
+    chapter.append(body);
+    section.append(chapter);
+  }
+  return section;
 }

@@ -183,6 +183,15 @@
           "maxLength": 500
         }
       }
+    },
+    "sourceNotes": {
+      "type": "array",
+      "maxItems": 150,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 12000
+      }
     }
   },
   "required": [
@@ -396,6 +405,19 @@
         "agenda": {
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        "planningStatus": {
+          "enum": [
+            "ativo",
+            "programado",
+            "condicional",
+            "pausado",
+            "manutencao",
+            "sem_programacao"
+          ]
+        },
+        "standby": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -463,7 +485,8 @@
                 "deadline",
                 "amount",
                 "event",
-                "offset"
+                "offset",
+                "planningStatus"
               ]
             }
           }
@@ -623,7 +646,8 @@
                 "event",
                 "habitFrequency",
                 "interval",
-                "weekdays"
+                "weekdays",
+                "standby"
               ]
             },
             "properties": {

@@ -12,6 +12,7 @@ export { syncTaskEvent } from './task-agenda.js';
 import { projectStates, taskStates, priorities, dependencies, number } from './rules.js';
 import { card, list, el, line, area, select, multiSelect, options, editor, editForm, entry, required, text, fromStore } from './fields.js';
 
+const importStates = {condicional:'Condição registrada no planejamento',manutencao:'Manutenção no planejamento',sem_programacao:'Sem programação no planejamento'};
 const money = value => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const amount = value => value === '' ? null : number(value);
 
@@ -56,6 +57,7 @@ export async function projects(ctx) {
   }
   function renderProject(project) {
     const node = entry(project.name);
+    if (importStates[project.importPlanningStatus]) node.append(el('small',importStates[project.importPlanningStatus],'muted'));
     const activeTasks = tasks.filter(task => task.project === project.id);
     const planned = activeTasks.filter(task => !['arquivada', 'cancelada'].includes(task.state));
     const done = planned.filter(task => task.state === 'concluida').length;

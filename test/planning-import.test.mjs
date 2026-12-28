@@ -288,3 +288,23 @@ test('vínculo de checklist e lembrete usa o ID definitivo de compromisso associ
   assert.equal(plan.changes.find(row => row.kind === 'checklistItems').fields.reference,task);
   assert.equal(plan.changes.find(row => row.kind === 'reminders').fields.source,'agenda:' + task);
 });
+
+test('catálogo recuperado preserva projetos homônimos de áreas diferentes e hábitos não programados', async () => {
+  const ctx = fixture();
+  ctx.enabledModules = ['habitos'];
+  ctx.planner.canCommitMixed = true;
+  ctx.store = {list:async () => []};
+  const catalog = {...input, sourceNotes:['Capítulo fictício\nContexto sem data.'],records:[
+    {key:'projeto-a',type:'projeto',name:'Título fictício',area:'area-0',planningStatus:'sem_programacao'},
+    {key:'projeto-b',type:'projeto',name:'Título fictício',area:'area-1',planningStatus:'condicional'},
+    {key:'habito',type:'habito',name:'Hábito fictício',area:'area-0',standby:true},
+  ]};
+  const plan = await preparePlanningImport(ctx,json(catalog));
+  assert.equal(plan.changes.filter(row => row.kind === 'projects').length,2);
+  assert.equal(plan.changes.find(row => row.kind === 'projects').fields.state,'ideia');
+  assert.deepEqual(plan.legacy[0].fields.programacao,[]);
+  assert.equal(plan.legacy[0].fields.frequencia,null);
+  assert.equal(plan.legacy[0].fields.ativo,false);
+  assert.equal(plan.legacy[0].fields.lembrete,false);
+  assert.deepEqual(plan.sourceNotes,catalog.sourceNotes);
+});

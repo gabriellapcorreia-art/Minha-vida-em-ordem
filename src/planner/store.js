@@ -17,7 +17,7 @@ function reversibleLegacy(rows) {
   for (const row of rows) {
     const keys = Object.keys(row.fields);
     if (row.table === 'habitos' && row.before && keys.every(key => Object.is(row.before[key], row.fields[key]))) continue;
-    if (!row.before && row.table === 'habitos' && row.fields.ativo === true) {
+    if (!row.before && row.table === 'habitos' && typeof row.fields.ativo === 'boolean') {
       inverses.push({ ...row, restore: { ativo:false } });
     } else if (row.table === 'habitos' && row.before && keys.length === 1 && keys[0] === 'programacao') {
       inverses.push({...row,restore:{programacao:row.before.programacao}});
