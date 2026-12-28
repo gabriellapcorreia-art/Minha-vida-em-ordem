@@ -57,11 +57,39 @@
           },
           "reserved": {
             "type": "boolean"
+          },
+          "privateNotes": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12000
+            }
           }
         },
         "required": [
           "key",
           "name"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "privateNotes"
+              ]
+            },
+            "then": {
+              "required": [
+                "reserved"
+              ],
+              "properties": {
+                "reserved": {
+                  "const": true
+                }
+              }
+            }
+          }
         ]
       }
     },
@@ -592,10 +620,7 @@
                 "project",
                 "indicator"
               ]
-            },
-            "required": [
-              "date"
-            ]
+            }
           }
         },
         {
@@ -647,7 +672,8 @@
                 "habitFrequency",
                 "interval",
                 "weekdays",
-                "standby"
+                "standby",
+                "end"
               ]
             },
             "properties": {

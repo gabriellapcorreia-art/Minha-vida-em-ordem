@@ -8,6 +8,7 @@ export function habitScheduled(habit, day, zone, origin) {
   const changes = Array.isArray(habit.programacao) ? habit.programacao : [];
   const rule = changes.filter(row => !row.waitingEvent && row.from <= day).sort((a, b) => a.from.localeCompare(b.from)).at(-1);
   if (!rule) return !changes.some(row => row.startsLater) && (!habit.frequencia || ['diaria', 'diária'].includes(habit.frequencia));
+  if (rule.until && day > rule.until) return false;
   const distance = (Date.parse(day) - Date.parse(rule.from)) / 86400000;
   if (['mensal','trimestral','anual'].includes(rule.mode)) {
     const current = new Date(day + 'T00:00Z');
@@ -31,6 +32,6 @@ export function newHabitSchedule(previous, input, effective, origin = effective,
   const prior = !startsLater && !entries.length && origin < effective ? [{ from: origin, mode: 'diaria', interval: 1, days: [] }] : entries;
   const next = { from: effective, mode, interval, days: mode === 'dias' ? days : [], ...(startsLater && {startsLater:true}) };
   const last = prior.at(-1);
-  if (last && last.mode === next.mode && last.interval === next.interval && JSON.stringify(last.days) === JSON.stringify(next.days)) return prior;
+  if (last && last.mode === next.mode && last.interval === next.interval && !last.until && JSON.stringify(last.days) === JSON.stringify(next.days)) return prior;
   return [...prior.filter(rule => rule.from < effective), next];
 }

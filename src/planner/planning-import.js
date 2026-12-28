@@ -17,7 +17,7 @@ const recordFields = {
   acontecimento: 'condition date alternative',
   avaliacao: 'description date frequency goal project indicator',
   prioridade: 'date task',
-  habito: 'date period time versions frequency event habitFrequency interval weekdays standby',
+  habito: 'date period time versions frequency event habitFrequency interval weekdays standby end',
   agenda: 'description date time minutes task frequency interval weekdays end count',
   checklist: '',
   itemChecklist: 'list habit agenda deadline',
@@ -66,7 +66,7 @@ export async function preparePlanningImport(ctx, raw) {
   const areaKeys = new Set();
   let reservedArea;
   const areas = array(data.areas,60).map(area => {
-    object(area,['key','name','summary','reserved']);
+    object(area,['key','name','summary','reserved','privateNotes']);
     const key = scopeKey(area.key);
     if (areaKeys.has(key)) fail('Uma área aparece mais de uma vez.');
     areaKeys.add(key);
@@ -75,9 +75,10 @@ export async function preparePlanningImport(ctx, raw) {
     if (area.reserved !== undefined && typeof area.reserved !== 'boolean') fail('Informe se a área é reservada.');
     if (area.reserved) {
       if (reservedArea || normalize(name) !== 'relacionamentos') fail('Reserve somente uma área de Relacionamentos.');
-      reservedArea = {key,name,summary};
+      reservedArea = {key,name,summary,notes:array(area.privateNotes ?? [],30).map(note => string(note,12000))};
       return null;
     }
+    if (area.privateNotes !== undefined) fail('Use notas reservadas somente na área privada.');
     return [key,name,summary];
   });
   const developed = areas.filter(Boolean);
@@ -164,7 +165,7 @@ export async function preparePlanningImport(ctx, raw) {
       normalize(current.name ?? '') === normalize(name) && kind !== 'checklistItems' &&
       (kind !== 'projects' || !current.importArea || !row.area || current.importArea === row.area) &&
       (kind !== 'tasks' || current.project === project) && (kind !== 'orcamentos' || current.month === row.month) &&
-      (kind !== 'rituais' || row.type === 'acontecimento' && current.kind === 'acontecimento-externo' || row.type === 'avaliacao' && current.kind === 'avaliacao-planejada' && current.date === row.date))) fail('Já existe um registro com título ou origem equivalente: ' + name);
+      (kind !== 'rituais' || row.type === 'acontecimento' && current.kind === 'acontecimento-externo' || row.type === 'avaliacao' && current.kind === 'avaliacao-planejada' && current.date === (row.date ?? '')))) fail('Já existe um registro com título ou origem equivalente: ' + name);
     const deadlineLink = () => {
       if (!row.event) return {deadline,deadlineKind:'fixo'};
       const offset = row.offset ?? 0;
@@ -205,7 +206,7 @@ export async function preparePlanningImport(ctx, raw) {
         expected:row.date ? yearDay(row.date,year) : '',alternative:row.alternative ? yearDay(row.alternative,year) : '',occurred:''});
     } else if (row.type === 'avaliacao') {
       if (!['semanal','mensal','trimestral','anual','unica'].includes(row.frequency ?? 'unica')) fail('Confira a frequência da avaliação.');
-      Object.assign(fields,{kind:'avaliacao-planejada',date:yearDay(row.date,year),
+      Object.assign(fields,{kind:'avaliacao-planejada',date:row.date === undefined ? '' : yearDay(row.date,year),
         frequency:row.frequency ?? 'unica',goal:row.goal ? ref(row.goal,'meta') : '',
         project,indicator:string(row.indicator ?? '',500,true),description});
     } else if (row.type === 'prioridade') {
@@ -261,6 +262,11 @@ export async function preparePlanningImport(ctx, raw) {
       const unspecified = row.standby && !row.frequency;
       const programacao = unspecified ? [] : newHabitSchedule([], {frequency:mode,interval:row.interval,
         ...Object.fromEntries(days.map(day=>['dia_' + day,true]))}, effective, effective,{startsLater:true});
+      if (row.end !== undefined) {
+        const until = yearDay(row.end,year);
+        if (unspecified || !row.date || conditional || until < effective) fail('Confira o fim da janela do hábito.');
+        programacao[0].until = until;
+      }
       if (conditional) programacao[0].waitingEvent = ref(row.event,'acontecimento');
       if (selected.length) activities['habit:' + id] = selected;
       if (row.period !== undefined && !['manha','tarde','noite','livre'].includes(row.period) ||
@@ -344,10 +350,10 @@ export async function preparePlanningImport(ctx, raw) {
   const id = crypto.randomUUID();
   const operation = crypto.randomUUID();
   changes.push({kind:'rituais',id,identity,before:null,fields:{id,...identity,importOperation:operation,importHash:hash,vision,priorities,
-    reservedArea:reservedArea?.name ?? '',reservedAreaSummary:reservedArea?.summary ?? '',areaNotes:developed.map(parts=>parts.join(' · ')),january:noteList('january'),rules:noteList('rules'),metrics:noteList('metrics'),
+    reservedArea:reservedArea?.name ?? '',reservedAreaSummary:reservedArea?.summary ?? '',reservedNotes:reservedArea?.notes ?? [],areaNotes:developed.map(parts=>parts.join(' · ')),january:noteList('january'),rules:noteList('rules'),metrics:noteList('metrics'),
     review,routineNotes,months,sourceNotes,recordAreas:Object.fromEntries(preview.flatMap(item =>
       item.area ? [[item.key,{area:item.area,name:item.name,type:item.type}]] : []))}});
-  return {id:operation,owner:ctx.userId,year,vision,priorities,months,sourceNotes,areas:developed,reservedArea:reservedArea?.name,preview,changes,legacy,
+  return {id:operation,owner:ctx.userId,year,vision,priorities,months,sourceNotes,areas:developed,reservedArea:reservedArea?.name,reservedNotes:reservedArea?.notes ?? [],preview,changes,legacy,
     agenda,hasAgenda,habits,projectedOccurrences:stagedSlots.length,checks:known.map(([kind,rows])=>({kind,filter:{},rows}))};
 }
 

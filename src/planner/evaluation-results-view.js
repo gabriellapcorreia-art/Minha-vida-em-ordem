@@ -8,6 +8,7 @@ export function evaluationsView(ctx, rows, goals, projects) {
   const results = rows.filter(row=>row.kind === 'avaliacao-resultado');
   const daysFrom = delta => new Date(Date.parse(ctx.today) + delta * 86400000).toISOString().slice(0,10);
   const upcoming = schedules.flatMap(row=>evaluationDates(row,daysFrom(-45),daysFrom(17)).map(date=>({row,date})));
+  for (const row of schedules) if (!row.date) upcoming.push({row,date:ctx.today});
   const byDate = new Map(upcoming.map(item=>[item.row.id + ':' + item.date,item]));
   for (const result of results) {
     const row = schedules.find(item=>item.id === result.evaluation);
@@ -19,8 +20,9 @@ export function evaluationsView(ctx, rows, goals, projects) {
     const result = results.find(value=>value.evaluation === row.id && value.reviewDate === date);
     const previous = results.filter(value=>value.evaluation === row.id && value.reviewDate < date && value.state === 'registrada')
       .sort((a,b)=>b.reviewDate.localeCompare(a.reviewDate))[0];
-    item.append(el('p',[localDay(date),row.indicator,goals.find(goal=>goal.id === row.goal)?.name,
+    item.append(el('p',[row.date || result ? localDay(date) : 'Sem data programada',row.indicator,goals.find(goal=>goal.id === row.goal)?.name,
       projects.find(project=>project.id === row.project)?.name].filter(Boolean).join(' · ')),
+      ...(row.description && !row.date ? [el('p',row.description)] : []),
       el('small',result ? evaluationStates[result.state] : date > ctx.today ? 'Prevista' : 'Sem registro'));
     for (const [label,key] of [['Ponto de partida','baseline'],['Resultado','result'],['Reflexão','reflection'],['Dificuldade','difficulty'],['Conquista','achievement'],['Próximo passo','nextStep']]) {
       if (result?.[key] && (result.state === 'registrada' || !['baseline','result'].includes(key))) item.append(el('p',label + ' · ' + result[key]));

@@ -8,13 +8,14 @@ export const evaluationStates = {
 };
 
 export function evaluationDates(row, from, through) {
+  if (!row.date) return [];
   const frequency = {trimestral:'mensal',unica:'diaria'}[row.frequency] ?? row.frequency;
   return ruleDates({start:row.date,end:row.importYear + '-12-31',frequency,
     interval:row.frequency === 'trimestral' ? 3 : 1,count:row.frequency === 'unica' ? 1 : null},from,through);
 }
 
 export function evaluationResultPatch(schedule, existing, day, data, today) {
-  if (!validDate(day) || day > today || !evaluationDates(schedule,day,day).length) {
+  if (!validDate(day) || day > today || schedule.date && !evaluationDates(schedule,day,day).length) {
     throw new UserError('Escolha uma avaliação prevista em uma data que já chegou.');
   }
   if (!Object.hasOwn(evaluationStates,data.state)) throw new UserError('Escolha a situação da avaliação.');

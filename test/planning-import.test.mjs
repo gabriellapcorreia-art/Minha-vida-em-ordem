@@ -308,3 +308,22 @@ test('catálogo recuperado preserva projetos homônimos de áreas diferentes e h
   assert.equal(plan.legacy[0].fields.lembrete,false);
   assert.deepEqual(plan.sourceNotes,catalog.sourceNotes);
 });
+
+test('preserva notas individuais fora dos indicadores e limita a fase programada de um hábito', async () => {
+  const {habitScheduled} = await import('../src/planner/habit-schedule.js');
+  const ctx = fixture();
+  ctx.enabledModules = ['habitos'];
+  ctx.zone = 'America/Sao_Paulo';
+  ctx.planner.canCommitMixed = true;
+  ctx.store = {list:async () => []};
+  const plan = await preparePlanningImport(ctx,json({
+    ...input,areas:[{key:'rel',name:'Relacionamentos',reserved:true,privateNotes:['Avaliação fictícia\nCritério individual.']}],
+    records:[{key:'rotina',type:'habito',name:'Ação fictícia',frequency:'diaria',date:'2027-01-06',end:'2027-01-12'}],
+  }));
+  assert.equal(plan.areas.length,0);
+  assert.deepEqual(plan.reservedNotes,['Avaliação fictícia\nCritério individual.']);
+  const [action] = plan.legacy;
+  assert.equal(habitScheduled(action.fields,'2027-01-05',ctx.zone),false);
+  assert.equal(habitScheduled(action.fields,'2027-01-12',ctx.zone),true);
+  assert.equal(habitScheduled(action.fields,'2027-01-13',ctx.zone),false);
+});

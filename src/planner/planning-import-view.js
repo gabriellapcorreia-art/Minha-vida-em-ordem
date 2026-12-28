@@ -48,12 +48,13 @@ export async function planningImportView(ctx) {
       const standby = plan.preview.filter(item => item.type === 'habito' && item.standby).length;
       const monthly = monthlySummary(plan.months,plan.year);
       const sources = sourceSummary(plan.sourceNotes);
+      const reserved = sourceSummary(plan.reservedNotes,'Relacionamentos · avaliação individual reservada');
       output.append(el('h3','Prévia de ' + plan.year),el('p',plan.vision),
         el('p',[
           countText(plan.areas.length,'área','áreas'),plan.reservedArea ? plan.reservedArea + ' reservada' : '',countText(plan.preview.length,'item','itens'),
           standby ? countText(standby,'hábito inativo','hábitos inativos') : '',
           plan.projectedOccurrences ? countText(plan.projectedOccurrences,'horário previsto','horários previstos') : '',
-        ].filter(Boolean).join(' · ')),breakdown,...(monthly ? [monthly] : []),...(sources ? [sources] : []),button);
+        ].filter(Boolean).join(' · ')),breakdown,...(monthly ? [monthly] : []),...(sources ? [sources] : []),...(reserved ? [reserved] : []),button);
     });
   formNode.elements.file.addEventListener('change',() => {
     selection++;
@@ -74,6 +75,11 @@ export async function planningImportView(ctx) {
     if (monthly) details.append(monthly);
     const sources = sourceSummary(row.sourceNotes);
     if (sources) details.append(sources);
+    const reserved = sourceSummary(row.reservedNotes,'Relacionamentos · avaliação individual reservada');
+    if (reserved) {
+      reserved.firstElementChild.after(el('p','Conteúdo individual. Fora dos indicadores gerais.','muted'));
+      details.append(reserved);
+    }
     const undo = form('', 'Reverter este lote',async () => {
       await ctx.planner.undoAurora(row.importOperation);
       await ctx.saved('Importação revertida.');
@@ -101,10 +107,10 @@ function monthlySummary(months,year) {
   return details;
 }
 
-function sourceSummary(notes) {
+function sourceSummary(notes,titleLabel = 'Notas recuperadas do planejamento') {
   if (!notes?.length) return null;
   const section = el('details');
-  section.append(el('summary','Notas recuperadas do planejamento'));
+  section.append(el('summary',titleLabel));
   for (const note of notes) {
     const [title,...lines] = note.split('\n');
     const chapter = el('details');
