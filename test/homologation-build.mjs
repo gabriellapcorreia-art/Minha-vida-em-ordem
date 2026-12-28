@@ -62,9 +62,12 @@ import { supabaseRepository } from './planner/supabase-repository.js';
 import { registerPwa } from './planner/pwa.js';
 import '/supabase.js';
 const backend = ${JSON.stringify(endpoint)};
+const recoveryParams = new URLSearchParams(location.hash.slice(1));
+const recoveryLanding = recoveryParams.get('type') === 'recovery' &&
+  Boolean(recoveryParams.get('access_token') && recoveryParams.get('refresh_token'));
 const db = globalThis.supabase.createClient(backend === '/backend' ? location.origin + backend : backend,
-  ${JSON.stringify(anon)}, {auth:{detectSessionInUrl:false}});
-mount(db,undefined,{plannerRepository:supabaseRepository(db),onboarding:true,welcome:true,pushKey:${JSON.stringify(pushKey ?? null)}});
+  ${JSON.stringify(anon)}, {auth:{detectSessionInUrl:recoveryLanding}});
+mount(db,undefined,{plannerRepository:supabaseRepository(db),onboarding:true,welcome:true,passwordRecovery:true,recoveryLanding,pushKey:${JSON.stringify(pushKey ?? null)}});
 void registerPwa().catch(() => {});
 `);
   await emit('src/styles.css',await read('src/styles.css'));

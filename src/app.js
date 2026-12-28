@@ -25,7 +25,7 @@ function normalizeProfile(row) {
   return value;
 }
 
-export function mount(db, options = productDefaults, { plannerStorage, plannerRepository, onboarding = false, pushKey, testAccess = false, welcome = false } = {}) {
+export function mount(db, options = productDefaults, { plannerStorage, plannerRepository, onboarding = false, pushKey, testAccess = false, welcome = false, passwordRecovery = false, recoveryLanding = false } = {}) {
   const product = configureProduct(options);
   const byId = id => document.getElementById(id);
   const status = byId('status');
@@ -418,9 +418,25 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     }
   }
 
-  const access = testAccessEnabled(testAccess,location) ? testAccessPanel(db.auth,loginForm,say) : null;
+  const localTestAccess = testAccessEnabled(testAccess,location);
+  const access = localTestAccess || passwordRecovery
+    ? testAccessPanel(db.auth,loginForm,say,{allowSignup:localTestAccess}) : null;
+  let awaitingRecovery = Boolean(access && recoveryLanding);
   db.auth.onAuthStateChange((_event, session) => {
     const nextId = session?.user?.id;
+    if (awaitingRecovery && _event === 'INITIAL_SESSION') {
+      if (!nextId) {
+        awaitingRecovery = false;
+        if (new URLSearchParams(location.hash.slice(1)).get('type') === 'recovery') {
+          history.replaceState(history.state,'',location.pathname);
+        }
+        login.hidden = false;
+        showWelcome(false);
+        say('Este link de recuperação não está disponível. Solicite um novo.');
+      }
+      return;
+    }
+    if (_event === 'PASSWORD_RECOVERY') awaitingRecovery = false;
     if (_event === 'PASSWORD_RECOVERY' || access?.isRecovering(nextId)) {
       ++authVersion;
       reset();

@@ -16,7 +16,7 @@ test('acesso de teste fica restrito a loopback e recuperação bloqueia o painel
       import { mount } from './app.js';
       let callback;
       const auth = {
-        onAuthStateChange(fn) { callback = fn; queueMicrotask(() => fn('INITIAL_SESSION',null)); },
+        onAuthStateChange(fn) { callback = fn; queueMicrotask(() => fn('INITIAL_SESSION',location.hash === '#recuperacao-ficticia' ? {user:{id:'titular-ficticia'}} : null)); },
         signUp(params) { window.calls.push(['signup',params.email,params.options.emailRedirectTo]); return {}; },
         resetPasswordForEmail(email,params) { window.calls.push(['request',email,params.redirectTo]); return {}; },
         updateUser() { window.calls.push(['update']); return {}; },
@@ -24,13 +24,23 @@ test('acesso de teste fica restrito a loopback e recuperação bloqueia o painel
       };
       window.calls = [];
       window.recovery = id => callback('PASSWORD_RECOVERY',{user:{id}});
-      mount({auth},undefined,{testAccess:true});
+      mount({auth},undefined,{testAccess:true,passwordRecovery:location.hostname === 'piloto.example.invalid',
+        recoveryLanding:location.hash === '#recuperacao-ficticia'});
     `});
     return route.fulfill({path:resolve(__dirname,'..','.' + (pathname === '/' ? '/index.html' : pathname))});
   });
   await page.goto('https://fora.example.invalid/');
   await page.getByRole('button',{name:'Entrar',exact:true}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Criar conta de teste',exact:true}).count(),0);
+
+  await page.goto('https://piloto.example.invalid/#recuperacao-ficticia');
+  assert.equal(await page.getByRole('button',{name:'Criar conta de teste',exact:true}).count(),0);
+  assert.equal(await page.locator('#workspace').isVisible(),false);
+  await page.evaluate(() => window.recovery('titular-ficticia'));
+  await page.getByLabel('Nova senha',{exact:true}).fill('Senha fictícia segura');
+  await page.getByRole('button',{name:'Salvar nova senha'}).click();
+  await page.getByText('Senha atualizada. Entre com a nova senha.').waitFor();
+  assert.deepEqual(await page.evaluate(() => window.calls),[['update']]);
 
   await page.goto('http://127.0.0.1:4173/');
   await page.getByRole('button',{name:'Criar conta de teste',exact:true}).click();

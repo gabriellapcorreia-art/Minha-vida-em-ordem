@@ -8,7 +8,7 @@ export function testAccessEnabled(requested, location) {
     ['127.0.0.1','localhost','[::1]'].includes(location.hostname);
 }
 
-export function testAccessPanel(auth, loginForm, say) {
+export function testAccessPanel(auth, loginForm, say, {allowSignup = true} = {}) {
   const panel = el('div',null,'test-access');
   const controls = el('div',null,'test-access-links');
   const screen = el('div');
@@ -24,7 +24,7 @@ export function testAccessPanel(auth, loginForm, say) {
     screen.replaceChildren();
     loginForm.closest('section')?.setAttribute('aria-labelledby',mode ? 'test-access-heading' : 'access-heading');
     if (!mode) return;
-    const title = el('h2',{signup:'Criar conta de teste',request:'Recuperar senha de teste',recover:'Escolher nova senha'}[mode]);
+    const title = el('h2',{signup:'Criar conta de teste',request:allowSignup ? 'Recuperar senha de teste' : 'Recuperar senha',recover:'Escolher nova senha'}[mode]);
     title.id = 'test-access-heading';
     const email = line('E-mail da conta','email','email','required autocomplete="email"');
     const password = line('Nova senha','password','password','required minlength="12" autocomplete="new-password"');
@@ -39,7 +39,7 @@ export function testAccessPanel(auth, loginForm, say) {
           say('Solicitação recebida. Confira a caixa de entrada de teste se houver uma confirmação.');
         } else if (next === 'request') {
           await auth.resetPasswordForEmail(data.email.trim(),{redirectTo});
-          say('Se houver uma conta apta, o link será enviado à caixa de entrada de teste.');
+          say(allowSignup ? 'Se houver uma conta apta, o link será enviado à caixa de entrada de teste.' : 'Se houver uma conta apta, confira seu e-mail.');
         } else {
           const {error} = await auth.updateUser({password:data.password});
           if (error) {
@@ -71,7 +71,7 @@ export function testAccessPanel(auth, loginForm, say) {
     form.querySelector('input').focus();
   }
 
-  for (const [key,label] of [['signup','Criar conta de teste'],['request','Esqueci minha senha']]) {
+  for (const [key,label] of [...(allowSignup ? [['signup','Criar conta de teste']] : []),['request','Esqueci minha senha']]) {
     const button = el('button',label,'quiet');
     button.type = 'button';
     button.onclick = () => show(key);
