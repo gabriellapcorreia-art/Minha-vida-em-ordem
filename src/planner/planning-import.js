@@ -8,8 +8,9 @@ import { newHabitSchedule } from './habit-schedule.js';
 import { goalModes, taskDependency } from './rules.js';
 
 const format = 'mvo-planejamento';
-const collectionByType = {meta:'goals',projeto:'projects',tarefa:'tasks',orçamento:'orcamentos',acontecimento:'rituais',avaliacao:'rituais',prioridade:'rituais',checklist:'checklists',itemChecklist:'checklistItems',lembrete:'reminders'};
+const collectionByType = {meta:'goals',projeto:'projects',tarefa:'tasks',orçamento:'orcamentos',acontecimento:'rituais',avaliacao:'rituais',prioridade:'rituais',checklist:'checklists',itemChecklist:'checklistItems',lembrete:'reminders',destino:'destinos'};
 const recordFields = {
+  destino: '',
   meta: 'description deadline project target mode period dream event offset habits unit',
   projeto: 'description deadline amount event offset planningStatus',
   tarefa: 'description deadline project dependencies',
@@ -57,10 +58,11 @@ export async function preparePlanningImport(ctx, raw) {
   if (typeof raw !== 'string' || new TextEncoder().encode(raw).length > 256 * 1024) fail('Escolha um JSON de até 256 KB.');
   let data;
   try { data = JSON.parse(raw); } catch { fail('O arquivo não é um JSON válido.'); }
-  object(data,['format','version','year','key','vision','priorities','areas','january','rules','review','metrics','routines','routineDefaults','holidays','months','sourceNotes','records']);
+  object(data,['format','version','year','key','vision','priorities','areas','january','rules','review','metrics','routines','routineDefaults','holidays','months','sourceNotes','records','complementOf']);
   if (data.format !== format || data.version !== 1 || !Number.isInteger(data.year) || data.year < 2000 || data.year > 2100) fail('Use um arquivo de planejamento no formato 1.');
   const packageKey = scopeKey(data.key);
   const year = data.year;
+  const complementOf = data.complementOf === undefined ? '' : scopeKey(data.complementOf);
   const vision = string(data.vision,4000);
   const priorities = array(data.priorities,5).map(value => string(value));
   const areaKeys = new Set();
@@ -116,9 +118,10 @@ export async function preparePlanningImport(ctx, raw) {
     return found.id;
   };
   const extraKinds = [...new Set(records.map(row => collectionByType[row.type]).filter(kind =>
-    ['checklists','checklistItems','reminders'].includes(kind)))];
+    ['checklists','checklistItems','reminders','destinos'].includes(kind)))];
   const known = await Promise.all(['goals','projects','tasks','orcamentos','rituais',...extraKinds].map(async kind => [kind,await ctx.planner.list(kind)]));
   const existing = new Map(known);
+  if (complementOf && !existing.get('rituais').some(row => row.kind === 'planejamento-importado' && row.packageKey === complementOf && row.year === year && !row.complementOf)) fail('O planejamento original precisa estar nesta conta.');
   const identity = {kind:'planejamento-importado',packageKey,year};
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw))),byte=>byte.toString(16).padStart(2,'0')).join('');
   const applied = existing.get('rituais').find(row => row.kind === identity.kind && row.packageKey === packageKey && row.year === year);
@@ -161,6 +164,8 @@ export async function preparePlanningImport(ctx, raw) {
     const signature = row.type + ':' + normalize(name) + ':' + (row.type === 'tarefa' ? project : row.type === 'orçamento' ? row.month : row.type === 'agenda' ? row.date : row.type === 'itemChecklist' ? row.list : row.type === 'projeto' ? row.area ?? '' : row.type);
     if (duplicates.has(signature)) fail('O pacote repete um registro com o mesmo título e contexto.');
     duplicates.add(signature);
+    if (row.type === 'destino' && existing.get(kind).some(current =>
+      [current.name,current.city].some(value => normalize(value ?? '') === normalize(name)))) continue;
     if (kind && existing.get(kind).some(current => current.importPackage === packageKey && current.importKey === row.key && current.importYear === year ||
       normalize(current.name ?? '') === normalize(name) && kind !== 'checklistItems' &&
       (kind !== 'projects' || !current.importArea || !row.area || current.importArea === row.area) &&
@@ -172,7 +177,11 @@ export async function preparePlanningImport(ctx, raw) {
       if (!Number.isInteger(offset) || offset < 0 || offset > 365 || deadline) fail('Confira o prazo condicionado ao acontecimento.');
       return {deadline:'',deadlineKind:'condicional',deadlineTrigger:'external:' + ref(row.event,'acontecimento'),deadlineOffset:offset};
     };
-    if (row.type === 'meta') {
+    if (row.type === 'destino') {
+      const matches = existing.get('goals').filter(goal => goal.importPackage === complementOf &&
+        goal.importArea === row.area && normalize(goal.name ?? '').replace(/^\d+\\?\.\s*/, '') === normalize(name));
+      Object.assign(fields,{city:name,state:'desejado',...(matches.length === 1 ? {goal:'metas:' + matches[0].id} : {})});
+    } else if (row.type === 'meta') {
       const mode = row.mode ?? 'manual';
       const target = row.target ?? 100;
       const horizon = row.period ?? 'anual';
@@ -349,7 +358,7 @@ export async function preparePlanningImport(ctx, raw) {
   }
   const id = crypto.randomUUID();
   const operation = crypto.randomUUID();
-  changes.push({kind:'rituais',id,identity,before:null,fields:{id,...identity,importOperation:operation,importHash:hash,vision,priorities,
+  changes.push({kind:'rituais',id,identity,before:null,fields:{id,...identity,...(complementOf ? {complementOf} : {}),importOperation:operation,importHash:hash,vision,priorities,
     reservedArea:reservedArea?.name ?? '',reservedAreaSummary:reservedArea?.summary ?? '',reservedNotes:reservedArea?.notes ?? [],areaNotes:developed.map(parts=>parts.join(' · ')),january:noteList('january'),rules:noteList('rules'),metrics:noteList('metrics'),
     review,routineNotes,months,sourceNotes,recordAreas:Object.fromEntries(preview.flatMap(item =>
       item.area ? [[item.key,{area:item.area,name:item.name,type:item.type}]] : []))}});

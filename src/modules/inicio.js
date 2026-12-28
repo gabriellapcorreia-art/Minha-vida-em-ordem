@@ -97,6 +97,7 @@ export async function home(ctx) {
         await ctx.saved('Prioridades guardadas.');
       }) : null;
     const manual = new Set(lists.filter(row => row.kind === 'manual' && !row.archived && checklistLists.some(list => list.id === row.list && !list.archived)).map(row => row.id));
+    const checklistDue = lists.filter(row => manual.has(row.id) && row.due === today);
     const checklist = marks.filter(row => row.date === today && row.done && manual.has(row.item)).length;
     const textualList = (rows, empty, text) => list(rows, empty, row => {
       const node = entry();
@@ -172,6 +173,14 @@ export async function home(ctx) {
     if (checklistLink) {
       checklistLink.prepend(icon('checklists'));
       checklistLink.append(el('small',checklist ? countText(checklist,'item marcado','itens marcados') : 'Veja seus próximos itens'));
+    }
+    if (checklistLink && checklistDue.length) {
+      const caption = el('header',null,'home-day-caption');
+      caption.append(el('h3','Checklist de hoje'),shortcut('Abrir checklists','checklists'));
+      day.append(caption,list(checklistDue.slice(0,5),'',row => {
+        const complete = marks.some(mark => mark.date === today && mark.item === row.id && mark.done);
+        return el('li',row.name + (complete ? ' · Concluído' : ' · Pendente'));
+      },'home-priority-list'));
     }
     if (running('metas')) details.append(card('Progresso',el('p',goals.filter(row => row.state === 'ativa').length + ' metas ativas · ' +
       goals.filter(row => row.state === 'concluida').length + ' concluídas'),shortcut('Ver metas','metas')));

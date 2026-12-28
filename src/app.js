@@ -1,3 +1,4 @@
+import { planningContext } from './planner/planning-context.js';
 import { testAccessEnabled, testAccessPanel } from './test-access.js';
 import { icon } from './icons.js';
 import { appNavigation } from './navigation.js';
@@ -342,7 +343,8 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       if (!stillHere()) return;
       const openSettings = new Set([...body.querySelectorAll(':is(.settings-group,.settings-area-actions)[open] > summary')]
         .map(summary => summary.textContent));
-      body.replaceChildren(...[result].flat());
+      const annual = planningContext(route, ctx);
+      body.replaceChildren(...[result].flat(), ...(annual ? [annual] : []));
       for (const group of body.querySelectorAll('details:is(.settings-group,.settings-area-actions)')) {
         if (openSettings.has(group.firstElementChild.textContent)) group.open = true;
       }

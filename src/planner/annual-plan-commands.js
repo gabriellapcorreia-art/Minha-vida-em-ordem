@@ -22,7 +22,7 @@ export async function prepareAnnualPlanCommand(ctx,action,plan) {
   const rituals = await ctx.planner.list('rituais');
   plan.reads ??= [];
   if (action.type === 'annual-plan-read') {
-    const packages = rituals.filter(row=>row.kind === 'planejamento-importado' && row.year === action.year);
+    const packages = rituals.filter(row=>row.kind === 'planejamento-importado' && row.year === action.year && !row.complementOf);
     if (!packages.length) plan.reads.push('Nenhum planejamento de ' + action.year + ' foi importado nesta conta.');
     for (const row of packages.slice(0,5)) {
       const lines = [row.vision, row.priorities?.length && 'Prioridades centrais: ' + row.priorities.join(' · '),

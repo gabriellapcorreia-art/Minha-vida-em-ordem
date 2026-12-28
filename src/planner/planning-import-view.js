@@ -5,7 +5,7 @@ import { el, form, run } from '../ui.js';
 import { applyPlanningImport, preparePlanningImport } from './planning-import.js';
 
 const kindLabels = {agenda:'Compromisso',habito:'Hábito',projeto:'Projeto',meta:'Meta',tarefa:'Tarefa',
-  orçamento:'Orçamento',acontecimento:'Acontecimento',avaliacao:'Avaliação',prioridade:'Prioridade',checklist:'Checklist',itemChecklist:'Item de checklist',lembrete:'Lembrete'};
+  orçamento:'Orçamento',acontecimento:'Acontecimento',avaliacao:'Avaliação',prioridade:'Prioridade',checklist:'Checklist',itemChecklist:'Item de checklist',lembrete:'Lembrete',destino:'Destino desejado'};
 
 const planningLabels = {ativo:'Ativo',programado:'Programado',condicional:'Condicional',pausado:'Pausado',
   manutencao:'Manutenção',sem_programacao:'Sem programação'};

@@ -327,3 +327,25 @@ test('preserva notas individuais fora dos indicadores e limita a fase programada
   assert.equal(habitScheduled(action.fields,'2027-01-12',ctx.zone),true);
   assert.equal(habitScheduled(action.fields,'2027-01-13',ctx.zone),false);
 });
+
+test('complemento exige a origem nesta conta e acrescenta só destinos novos como desejos',async()=>{
+  const ctx = fixture();
+  const supplement = {...input,key:'complemento-ficticio',complementOf:input.key,
+    records:[
+      {key:'porto',type:'destino',name:'Destino fictício existente',area:'area-1'},
+      {key:'ilha',type:'destino',name:'Destino fictício novo',area:'area-1'},
+    ]};
+  await assert.rejects(preparePlanningImport(ctx,json(supplement)),/original precisa/);
+  await applyPlanningImport(ctx,await preparePlanningImport(ctx,json(input)),true);
+  await ctx.planner.save('destinos',{name:'Destino fictício existente',city:'Destino fictício existente',state:'reservado'});
+  const preview = await preparePlanningImport(ctx,json(supplement));
+  assert.equal(preview.preview.length,1);
+  await applyPlanningImport(ctx,preview,true);
+  const rows = await ctx.planner.list('destinos');
+  assert.equal(rows.length,2);
+  assert.equal(rows.find(row=>row.importKey === 'ilha').state,'desejado');
+  assert.equal(rows.find(row=>row.importKey === 'ilha').date,undefined);
+  assert.equal((await preparePlanningImport(ctx,json(supplement))).alreadyApplied,true);
+  ctx.changeOwner('ficticia-b');
+  assert.deepEqual(await ctx.planner.list('destinos'),[]);
+});
