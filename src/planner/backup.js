@@ -79,6 +79,35 @@ function ritualObject(kind,row,key,value) {
       typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day));
 }
 
+function planningBackupMetadata(kind,row,key,value) {
+  const plain = item => item && Object.getPrototypeOf(item) === Object.prototype;
+  const identifier = text => typeof text === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(text);
+  if (kind === 'experience' && key === 'agendaColors') {
+    return plain(value) && Object.entries(value).every(([name,color]) =>
+      name.trim() && name.length <= 80 && !['__proto__','constructor','prototype'].includes(name) &&
+      typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color));
+  }
+  if (kind !== 'rituais' || row.kind !== 'planejamento-importado') return false;
+  if (key === 'months') {
+    const seen = new Set();
+    return Array.isArray(value) && value.length <= 12 && value.every(entry => {
+      if (!plain(entry) || Object.keys(entry).length !== 2 || typeof entry.month !== 'string' ||
+          !/^(0[1-9]|1[0-2])$/.test(entry.month) || seen.has(entry.month) ||
+          !Array.isArray(entry.notes) || entry.notes.length > 100 ||
+          !entry.notes.every(note => typeof note === 'string' && note.trim() && note.length <= 500)) return false;
+      seen.add(entry.month);
+      return true;
+    });
+  }
+  if (key === 'recordAreas') {
+    return plain(value) && Object.keys(value).length <= 600 && Object.entries(value).every(([record,entry]) =>
+      identifier(record) && plain(entry) && Object.keys(entry).length === 3 && identifier(entry.area) &&
+      typeof entry.name === 'string' && entry.name.trim() && entry.name.length <= 150 &&
+      ['meta','projeto','tarefa','agenda','habito','orçamento','acontecimento','avaliacao','prioridade','checklist','itemChecklist','lembrete'].includes(entry.type));
+  }
+  return false;
+}
+
 function sanitize(kind, row) {
   if (!row || Object.getPrototypeOf(row) !== Object.prototype) throw new UserError('Registro de backup inválido.');
   if (!['checklistMarks', 'reminderMarks'].includes(kind) && !idPattern.test(row.id ?? '')) {
@@ -86,9 +115,13 @@ function sanitize(kind, row) {
   }
   if (['checklistMarks', 'reminderMarks'].includes(kind) && !naturalKey(kind, row)) throw new UserError('Marcação inválida no backup.');
   for (const [key, value] of Object.entries(row)) {
+    if ((kind === 'experience' && key === 'agendaColors' ||
+        kind === 'rituais' && row.kind === 'planejamento-importado' && ['months','recordAreas'].includes(key)) &&
+        !planningBackupMetadata(kind,row,key,value)) throw new UserError('Formato interno do backup inválido.');
     if (['__proto__', 'prototype', 'constructor'].includes(key) ||
         value && typeof value === 'object' && (!Array.isArray(value) || value.some(item => item != null && typeof item === 'object')) &&
-        !studyObject(kind,key,value) && !lifeAuditSnapshot(kind,row,key,value) && !ritualObject(kind,row,key,value)) {
+        !studyObject(kind,key,value) && !lifeAuditSnapshot(kind,row,key,value) && !ritualObject(kind,row,key,value) &&
+        !planningBackupMetadata(kind,row,key,value)) {
       throw new UserError('Formato interno do backup inválido.');
     }
     if (value && (templates[kind]?.[1]?.[key]?.type === 'url' || kind === 'books' && key === 'link')) safeLink(value);

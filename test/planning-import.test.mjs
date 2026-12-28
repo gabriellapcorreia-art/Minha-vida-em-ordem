@@ -229,7 +229,7 @@ test('planejamento preserva notas mensais, checklists e lembretes com aprovaçã
   ctx.enabledModules = ['checklists','lembretes'];
   const packageData = {
     ...input, months: { '03':['Rever as leituras fictícias.'] }, records: [
-      { key:'lista',type:'checklist',name:'Lista fictícia' },
+      { key:'lista',type:'checklist',name:'Lista fictícia',area:'area-0' },
       { key:'item',type:'itemChecklist',name:'Separar fichas fictícias',list:'lista',deadline:'2027-03-02' },
       { key:'lembrete',type:'lembrete',name:'Revisão fictícia',date:'2027-03-03',time:'18:00',frequency:'mensal',end:'2027-06-03' },
     ],
@@ -244,6 +244,12 @@ test('planejamento preserva notas mensais, checklists e lembretes com aprovaçã
   assert.equal(item.list,checklist.id);
   assert.equal(item.due,'2027-03-02');
   assert.equal(reminder.end,'2027-06-03');
+  await ctx.planner.save('experience',{agendaColors:{Trabalho:'#623858'}});
+  const backup = await ctx.planner.exportBackup();
+  assert.ok(await ctx.planner.inspectBackup(json(backup)));
+  const imported = backup.records.rituais.find(row => row.kind === 'planejamento-importado');
+  imported.months[0].notes = [{ invalid:true }];
+  await assert.rejects(ctx.planner.inspectBackup(json(backup)),/Formato interno/);
   assert.equal((await preparePlanningImport(ctx,json(packageData))).alreadyApplied,true);
   ctx.changeOwner('ficticia-b');
   assert.deepEqual(await ctx.planner.list('checklistItems'),[]);
