@@ -163,7 +163,20 @@ export async function home(ctx) {
       if (pending.length) {
         const caption = el('header',null,'home-day-caption');
         caption.append(el('h3','Hábitos de hoje'),shortcut('Ver rituais','habitos'));
-        day.append(caption,list(pending,'',row => el('li',row.nome),'home-priority-list'));
+        day.append(caption,list(pending,'',row => {
+          const item = el('li',row.nome);
+          if (today === realDay) {
+            const complete = el('button','Concluir','quiet');
+            complete.type = 'button';
+            complete.setAttribute('aria-label','Concluir ' + row.nome);
+            complete.onclick = () => run(complete,async () => {
+              await db.record(row.id,realDay,'concluido');
+              await ctx.saved('Hábito concluído.');
+            });
+            item.append(complete);
+          }
+          return item;
+        },'home-priority-list'));
       }
     }
     if (running('fitness')) {

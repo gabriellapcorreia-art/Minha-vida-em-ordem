@@ -35,6 +35,7 @@ export async function planningImportView(ctx) {
       plan.preview.projectTitles ? countText(plan.preview.projectTitles,'título de projeto a corrigir','títulos de projetos a corrigir') : '',
       plan.preview.linkedSteps ? countText(plan.preview.linkedSteps,'tarefa vinculada à fase e ao módulo','tarefas vinculadas à fase e ao módulo') : '',
       plan.preview.newSteps ? countText(plan.preview.newSteps,'etapa de janeiro','etapas de janeiro') : '',
+      plan.preview.skincare ? 'Skincare da manhã e da noite separados, histórico original preservado' : '',
       plan.preview.studyItems ? countText(plan.preview.studyItems,'disciplina da OAB','disciplinas da OAB') : '',
       plan.preview.series ? countText(plan.preview.series,'série de janeiro','séries de janeiro') : '',
       plan.preview.cadences ? countText(plan.preview.cadences,'frequência preservada sem ativação','frequências preservadas sem ativação') : '',
