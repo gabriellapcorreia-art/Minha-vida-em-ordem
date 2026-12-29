@@ -1,3 +1,4 @@
+import { goalProgress, goalStates } from './rules.js';
 import { chooseRoutine, routineVersions } from './routine-versions.js';
 import { januaryTasks } from './january-integration.js';
 import { plannedFitness } from './agenda-fitness.js';
@@ -15,6 +16,8 @@ export function annualPlanCommand(text) {
   const query = normalize(text).replace(/[?.!]+$/,'');
   const day = /^(?:o que (?:esta programado|tenho) (?:para|em)|programacao de) (\d{2})\/(\d{2})\/(\d{4})$/.exec(query);
   if (day) return {type:'annual-plan-read',day:day[3] + '-' + day[2] + '-' + day[1]};
+  const goal = /^(?:progresso da meta|como esta a meta|acompanhe a meta)[: ]+(.+)$/.exec(query);
+  if (goal) return {type:'annual-plan-read',goalQuery:goal[1]};
   const lookup = /^(?:localize|encontre|mostre) (?:o )?projeto[: ]+(.+)$/.exec(query);
   if (lookup) return {type:'annual-plan-read',projectQuery:lookup[1]};
   const annual = /^(?:(?:consulte|resuma|como esta|me mostre) (?:o |meu )?)?planejamento( operacional)?(?: de)? (\d{4})$/.exec(query);
@@ -33,6 +36,29 @@ export async function prepareAnnualPlanCommand(ctx,action,plan) {
   const rituals = await ctx.planner.list('rituais');
   plan.reads ??= [];
   if (action.type === 'annual-plan-read') {
+    if (action.goalQuery) {
+      if (!ctx.enabledModules.includes('metas')) throw new UserError('Ative Metas para consultar o progresso.');
+      const enabled = route => ctx.enabledModules.includes(route);
+      const [goals,logs,tasks,habits,records,workouts] = await Promise.all([
+        ctx.planner.list('goals'),ctx.planner.list('progress'),enabled('projetos') ? ctx.planner.list('tasks') : [],
+        enabled('habitos') ? ctx.store.list('habitos') : [],enabled('habitos') ? ctx.store.list('habitos_registros') : [],
+        enabled('fitness') ? ctx.planner.list('treinos') : undefined,
+      ]);
+      const matches = goals.filter(row=>!row.planningReference && row.state !== 'arquivada' &&
+        normalize(row.name ?? '').includes(action.goalQuery));
+      if (!matches.length) { plan.reads.push('Nenhuma meta encontrada com esse nome.'); return; }
+      for (const row of matches.slice(0,5)) {
+        const hiddenSource = (row.planningTaskIds?.length || row.mode === 'projetos') && !enabled('projetos') ||
+          row.mode === 'habitos' && !enabled('habitos');
+        const progress = hiddenSource ? null : goalProgress(row,{logs,tasks,habits,records,workouts,today:ctx.today});
+        const measure = progress?.value != null && progress.target > 0 ? progress.value + ' de ' +
+          progress.target + (progress.unit ? ' ' + progress.unit : '') : 'Indicador indisponível';
+        plan.reads.push(row.name + ' · ' + goalStates[row.state] + ' · ' + measure +
+          (row.planningCondition ? ' · ' + row.planningCondition : ''));
+      }
+      if (matches.length > 5) plan.reads.push('Use um nome mais específico para refinar a busca.');
+      return;
+    }
     if (action.projectQuery) {
       if (!ctx.enabledModules.includes('projetos')) throw new UserError('Ative Projetos para consultar a carteira.');
       const [projects,tasks] = await Promise.all([ctx.planner.list('projects'),ctx.planner.list('tasks')]);
@@ -83,7 +109,7 @@ export async function prepareAnnualPlanCommand(ctx,action,plan) {
         ...measured.map(([label,total,finished])=>total + ' ' + label + (day > ctx.today ? ' previstos.' : ' · ' + finished + ' com conclusão e ' + (total - finished) + ' sem conclusão registrada.')),
         'Rotina ' + routineVersions[routine.version].toLowerCase() + '. Hábitos: ' + countState('nao_concluido') +
           ' não realizados, ' + countState('nao_registrado') + ' sem registro, ' + countState('ainda_nao_iniciado') +
-          ' ainda não iniciados e ' + countState('aguardando_condicao') + ' aguardando condição.');
+          ' ainda não iniciados e ' + countState('aguardando_condicao') + ' aguardando condição e ' + countState('sem_programacao') + ' sem programação definida.');
       return;
     }
     if (action.operational) {

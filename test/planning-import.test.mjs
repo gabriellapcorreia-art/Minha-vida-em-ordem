@@ -501,3 +501,34 @@ test('skincare preserva a origem e usa o mesmo hábito novo no checklist e nas v
   assert.ok(patch.changes.some(row=>row.fields.reference===morning.id));
   assert.deepEqual(patch.changes.find(row=>row.id===rules[1].id).fields.settings.activities['habit:'+night.id],['habitual','completa']);
 });
+
+test('indicadores vinculam somente a etapa equivalente e respeitam observações existentes',async()=>{
+  const {prepareSourceIndicators} = await import('../src/planner/goal-source-repair.js');
+  const {goalProgress} = await import('../src/planner/rules.js');
+  const base={importPackage:'planejamento-mestre-2027',importYear:2027,state:'ativa',mode:'manual'};
+  const goal={...base,id:crypto.randomUUID(),importKey:'meta-jan-981'};
+  const conditional={...base,id:crypto.randomUUID(),importKey:'meta-jan-987'};
+  const task={id:crypto.randomUUID(),importPackage:'execucao-janeiro-2027-v4',importYear:2027,importKey:'consultar-consorcio',state:'aberta'};
+  const rituals=[{kind:'planejamento-importado',packageKey:base.importPackage,year:2027}];
+  const plan=await prepareSourceIndicators({planner:{list:async kind=>({goals:[goal,conditional],tasks:[task],progress:[]})[kind]}},rituals,[]);
+  assert.deepEqual(plan.preview,{goalIndicators:1,conditionalGoals:1});
+  const goalLinked={...goal,...plan.changes.find(row=>row.id===goal.id).fields};
+  assert.equal(goalProgress(goalLinked,{tasks:[task],today:'2027-01-04'}).value,0);
+  const done={...task,state:'concluida',completedDay:'2027-01-05'};
+  assert.equal(goalProgress(goalLinked,{tasks:[done,done],today:'2027-01-05'}).value,1);
+  assert.equal(goalProgress(goalLinked,{tasks:[done],today:'2027-01-04'}).value,0);
+  assert.equal(plan.changes.find(row=>row.id===conditional.id).fields.state,'pausada');
+});
+
+test('estado diário separa previsão, falta explícita, início e condição',async()=>{
+  const {habitDayState} = await import('../src/planner/habit-schedule.js');
+  const rule={from:'2027-01-04',startsLater:true,mode:'diaria',interval:1};
+  const habit={id:'ficticio',ativo:true,programacao:[rule]};
+  const ctx={day:'2027-01-04',today:'2027-01-03',zone:'America/Sao_Paulo'};
+  assert.equal(habitDayState(habit,ctx),'previsto');
+  assert.equal(habitDayState(habit,{...ctx,day:'2027-01-01'}),'ainda_nao_iniciado');
+  assert.equal(habitDayState(habit,{...ctx,today:ctx.day,status:'nao_concluido'}),'nao_concluido');
+  assert.equal(habitDayState(habit,{...ctx,today:ctx.day,excluded:['habit:ficticio']}),'dispensado');
+  assert.equal(habitDayState({...habit,programacao:[{...rule,waitingEvent:'evento'}]},ctx),'aguardando_condicao');
+  assert.equal(habitDayState({...habit,ativo:false,programacao:[]},ctx),'sem_programacao');
+});
