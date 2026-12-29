@@ -253,8 +253,7 @@ export async function home(ctx) {
     if (actions.childElementCount) dashboard.append(actions);
     if (favorites.length && grid.childElementCount) dashboard.append(grid);
     if (details.childElementCount || !favorites.length && grid.childElementCount) dashboard.append(extras);
-    extras.append(more);
-    if (!extras.parentNode) dashboard.append(extras);
+    dashboard.append(more);
     return dashboard;
   }
   return grid.childElementCount ? grid : el('p', 'Nenhum módulo adicional disponível.', 'muted');
