@@ -434,3 +434,30 @@ test('revisão cria somente previsões sem conflito e vincula a rotina ao espaç
   assert.equal((await ctx.planner.list('treinos')).length,1);
   assert.deepEqual(await ctx.planner.list('familia'),[]);
 });
+
+test('programação incremental preserva cadências sem ativar hábitos e insere somente séries ausentes',async()=>{
+  const {prepareScheduleRepair} = await import('../src/planner/planning-schedule-repair.js');
+  const {ruleDates} = await import('../src/planner/agenda-rules.js');
+  const rituals = [{kind:'planejamento-importado',packageKey:'integracao-operacional-2027-consolidada'}];
+  const existing = {id:crypto.randomUUID(),name:'Expediente'};
+  const habit = {id:crypto.randomUUID(),nome:'Revisar à noite semanalmente',categoria:'Planejamento',periodo:'livre',ativo:false,programacao:[]};
+  const conditional = {...habit,id:crypto.randomUUID(),nome:'Caminhar semanalmente quando possível'};
+  const ctx = {zone:'America/Sao_Paulo',planner:{canCommitMixed:true,list:async()=>[existing]},
+    store:{list:async kind=>kind === 'habitos' ? [habit,conditional] : []}};
+  const plan = await prepareScheduleRepair(ctx,rituals);
+  assert.deepEqual(plan.preview,{series:2,cadences:1,periods:1});
+  assert.equal(plan.legacy[0].before.ativo,false);
+  assert.deepEqual(plan.legacy[0].fields,{programacao:[],frequencia:'semanal',periodo:'noite'});
+  const study = plan.changes.find(row=>row.fields.planningRepairKey === 'study');
+  assert.deepEqual(ruleDates(study.fields,'2027-01-01','2027-01-31'),['2027-01-04','2027-01-05','2027-01-06','2027-01-07','2027-01-08']);
+});
+
+test('Agenda oculta prefixo técnico preservando a descrição e as categorias personalizadas',async()=>{
+  const {agendaPresentation} = await import('../src/planner/agenda-presentation.js');
+  const item = {titulo:'Bloco de trabalho empresarial',categoria:'Planejamento',
+    descricao:'Planejamento anual · exemplo-ficticio · Uma descrição útil'};
+  assert.equal(agendaPresentation(item).categoria,'Empreendedorismo');
+  assert.equal(agendaPresentation(item).descricao,'Uma descrição útil');
+  assert.equal(agendaPresentation({...item,categoria:'Minha categoria'}).categoria,'Minha categoria');
+  assert.equal(agendaPresentation({...item,descricao:'Minha nota'}).descricao,'Minha nota');
+});

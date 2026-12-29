@@ -21,7 +21,7 @@ export async function prepareScheduleRepair(ctx,rituals) {
   ]);
   const changes = [];
   const legacy = [];
-  const preview = {series:0,cadences:0};
+  const preview = {series:0,cadences:0,periods:0};
   const occupied = await projectedAgenda(rules,agenda,'2027-01-01','2027-01-31');
   for (const item of january) {
     if (rules.some(rule=>rule.planningRepairKey === item.key || normalize(rule.name ?? '') === normalize(item.name))) continue;
@@ -37,11 +37,16 @@ export async function prepareScheduleRepair(ctx,rituals) {
     preview.series++;
   }
   for (const row of habits) {
-    if (row.ativo !== false || row.categoria !== 'Planejamento' || row.frequencia || row.programacao?.length) continue;
-    const frequency = cadenceForHabit(row.nome);
-    if (!frequency) continue;
-    legacy.push({table:'habitos',id:row.id,before:row,fields:{frequencia:frequency,programacao:[]}});
-    preview.cadences++;
+    if (row.ativo !== false || row.categoria !== 'Planejamento' || row.programacao?.length) continue;
+    const frequency = !row.frequencia && cadenceForHabit(row.nome);
+    const title = normalize(row.nome);
+    const periods = ['manha','tarde','noite'].filter(period=>new RegExp('\\b' + period + '\\b').test(title));
+    const period = row.periodo === 'livre' && periods.length === 1 ? periods[0] : '';
+    if (!frequency && !period) continue;
+    const fields = {programacao:[],...(frequency && {frequencia:frequency}),...(period && {periodo:period})};
+    legacy.push({table:'habitos',id:row.id,before:row,fields});
+    if (frequency) preview.cadences++;
+    if (period) preview.periods++;
   }
   if (!changes.length && !legacy.length) return null;
   const identity = {kind:revision};

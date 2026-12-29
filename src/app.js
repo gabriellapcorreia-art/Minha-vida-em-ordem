@@ -215,6 +215,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     byId('navigation').hidden = setupRequired;
     if (!setupRequired && ['inicio','agenda','habitos','checklists'].includes(route)) {
       const picker = el('details');
+      picker.dataset.sharedDate = 'true';
       picker.append(el('summary',date === today ? 'Consultar outra data' : 'Consultando ' + date.split('-').reverse().join('/')));
       const label = el('label','Data do planejamento');
       const input = el('input');
@@ -329,7 +330,15 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       goalYear:goalYear ?? selectedDate?.slice(0,4), goalYearChanged:year => { goalYear = year; return render(); },
       availableModules: [...available.keys()],
       store:activeStore, planner, profile, zone, today, date, highlight, enabledModules:[...routes.keys()],
-      selectAgendaDate: day => { if (stillHere()) selectedDate = day; },
+      selectAgendaDate: day => {
+        if (!stillHere() || day === (selectedDate ?? today)) return;
+        selectedDate = day;
+        const picker = heading.querySelector('[data-shared-date]');
+        if (picker) {
+          picker.querySelector('input').value = day;
+          picker.querySelector('summary').textContent = day === today ? 'Consultar outra data' : 'Consultando ' + day.split('-').reverse().join('/');
+        }
+      },
       toggleFavorite: key => {
         const favorites = new Set(personal.favorites ?? []);
         if (favorites.has(key)) favorites.delete(key);
