@@ -461,3 +461,43 @@ test('Agenda oculta prefixo técnico preservando a descrição e as categorias p
   assert.equal(agendaPresentation({...item,categoria:'Minha categoria'}).categoria,'Minha categoria');
   assert.equal(agendaPresentation({...item,descricao:'Minha nota'}).descricao,'Minha nota');
 });
+
+test('janeiro reutiliza tarefas existentes, respeita janelas e não inventa prazo',async()=>{
+  const {prepareJanuaryIntegration,januaryTasks} = await import('../src/planner/january-integration.js');
+  const key = 'integracao-operacional-2027-consolidada';
+  const projects = [{id:crypto.randomUUID(),importPackage:'planejamento-mestre-2027',importYear:2027,importKey:'projeto-11'}];
+  const existing = {id:crypto.randomUUID(),project:projects[0].id,importPackage:key,importYear:2027,importKey:'tarefa-operacional-1'};
+  const ctx = {planner:{list:async kind=>({projects,tasks:[existing]})[kind] ?? []}};
+  const rituais = [{kind:'planejamento-importado',packageKey:key,complementOf:'planejamento-mestre-2027'}];
+  const plan = await prepareJanuaryIntegration(ctx,rituais);
+  assert.equal(plan.preview.linkedSteps,1);
+  assert.equal(plan.preview.studyItems,4);
+  const changed=plan.changes.find(row=>row.id===existing.id);
+  assert.equal(changed.before,existing);
+  assert.equal(changed.fields.deadline,undefined);
+  assert.equal(januaryTasks([changed.fields],'estudos','2027-01-04').length,1);
+  assert.equal(januaryTasks([changed.fields],'estudos','2027-01-31').length,0);
+  const conditional=plan.changes.find(row=>row.fields.planningCondition)?.fields;
+  assert.ok(conditional);
+  assert.equal(januaryTasks([conditional],null,'2027-01-15').length,0);
+});
+
+test('skincare preserva a origem e usa o mesmo hábito novo no checklist e nas versões',async()=>{
+  const {prepareSkincareRepair} = await import('../src/planner/skincare-repair.js');
+  const habit={id:crypto.randomUUID(),nome:'Skincare manhã com protetor e noite',categoria:'Planejamento',ativo:true,
+    programacao:[{from:'2027-01-01',mode:'diaria',interval:1,days:[],startsLater:true}]};
+  const checklistItem={id:crypto.randomUUID(),kind:'habit',reference:habit.id,list:crypto.randomUUID()};
+  const rules=[{kind:'planejamento-importado',packageKey:'integracao-operacional-2027-consolidada'},
+    {kind:'rotina-adaptavel',id:crypto.randomUUID(),settings:{activities:{['habit:'+habit.id]:['habitual','completa']}}}];
+  const ctx={today:'2026-12-29',enabledModules:['habitos'],store:{list:async()=>[habit]},
+    planner:{canCommitMixed:true,list:async kind=>kind==='checklistItems'?[checklistItem]:[]}};
+  const patch=await prepareSkincareRepair(ctx,rules);
+  assert.equal(patch.legacy[0].id,habit.id);
+  assert.deepEqual(patch.legacy[0].fields.programacao,habit.programacao);
+  const [morning,night]=patch.legacy.slice(1);
+  assert.deepEqual([morning.fields.periodo,night.fields.periodo],['manha','noite']);
+  assert.equal(morning.fields.programacao[0].from,'2027-01-01');
+  assert.equal(patch.changes.find(row=>row.id===checklistItem.id).fields.archived,true);
+  assert.ok(patch.changes.some(row=>row.fields.reference===morning.id));
+  assert.deepEqual(patch.changes.find(row=>row.id===rules[1].id).fields.settings.activities['habit:'+night.id],['habitual','completa']);
+});
