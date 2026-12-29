@@ -249,7 +249,7 @@ export async function home(ctx) {
     if (today > realDay) dashboard.prepend(el('p','Planejamento de uma data futura','muted'));
     if (day.childElementCount > 1) dashboard.append(day);
     if (metrics.childElementCount) dashboard.append(metrics);
-    more.append(quickEntry);
+    dashboard.append(quickEntry);
     if (actions.childElementCount) dashboard.append(actions);
     if (favorites.length && grid.childElementCount) dashboard.append(grid);
     if (details.childElementCount || !favorites.length && grid.childElementCount) dashboard.append(extras);
