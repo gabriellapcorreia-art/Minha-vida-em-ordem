@@ -1,3 +1,4 @@
+import { januaryActionsView } from './planner/january-actions-view.js';
 import { planningContext } from './planner/planning-context.js';
 import { testAccessEnabled, testAccessPanel } from './test-access.js';
 import { icon } from './icons.js';
@@ -385,12 +386,12 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
         applyProfile();
         return render(message, highlight, focusHeading);
       }
-      const result = await createView(ctx);
+      const [result,january] = await Promise.all([createView(ctx),januaryActionsView(route,ctx).catch(()=>null)]);
       if (!stillHere()) return;
       const openSettings = new Set([...body.querySelectorAll(':is(.settings-group,.settings-area-actions)[open] > summary')]
         .map(summary => summary.textContent));
       const annual = planningContext(route, ctx);
-      body.replaceChildren(...[result].flat(), ...(annual ? [annual] : []));
+      body.replaceChildren(...(january ? [january] : []),...[result].flat(), ...(annual ? [annual] : []));
       for (const group of body.querySelectorAll('details:is(.settings-group,.settings-area-actions)')) {
         if (openSettings.has(group.firstElementChild.textContent)) group.open = true;
       }

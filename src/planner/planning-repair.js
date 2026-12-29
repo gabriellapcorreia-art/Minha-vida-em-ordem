@@ -1,3 +1,4 @@
+import { prepareJanuaryIntegration } from './january-integration.js';
 import { prepareScheduleRepair } from './planning-schedule-repair.js';
 import { normalize } from '../domain.js';
 import { UserError } from '../errors.js';
@@ -84,9 +85,10 @@ export async function preparePlanningRepair(ctx) {
     }
   }
   const schedule = await prepareScheduleRepair(ctx,rituals);
-  if (!changes.length && !schedule) return null;
-  return {owner:ctx.userId,id:crypto.randomUUID(),changes:[...changes,...schedule?.changes ?? []],
-    preview:{...preview,...schedule?.preview},legacy:schedule?.legacy ?? [],checks:schedule?.checks ?? [],agenda:schedule?.agenda};
+  const january = await prepareJanuaryIntegration(ctx,rituals);
+  if (!changes.length && !schedule && !january) return null;
+  return {owner:ctx.userId,id:crypto.randomUUID(),changes:[...changes,...schedule?.changes ?? [],...january?.changes ?? []],
+    preview:{...preview,...schedule?.preview,...january?.preview},legacy:schedule?.legacy ?? [],checks:[...schedule?.checks ?? [],...january?.checks ?? []],agenda:schedule?.agenda};
 }
 
 export async function applyPlanningRepair(ctx,plan) {

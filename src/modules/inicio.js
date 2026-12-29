@@ -1,3 +1,4 @@
+import { januaryTasks } from '../planner/january-integration.js';
 import { plannedFitness } from '../planner/agenda-fitness.js';
 import { agendaPresentation } from '../planner/agenda-presentation.js';
 import { habitScheduled } from '../planner/habit-schedule.js';
@@ -90,7 +91,7 @@ export async function home(ctx) {
     const suggested = tasks.filter(row => row.deadline && row.deadline <= today &&
       !['concluida','cancelada','arquivada'].includes(row.state))
       .sort((a, b) => Number(b.priority === 'alta') - Number(a.priority === 'alta') || a.deadline.localeCompare(b.deadline)).slice(0,3);
-    const priorities = now?.priorityTasks ? dailyPicks : suggested;
+    const priorities = now?.priorityTasks ? dailyPicks : [...new Set([...suggested,...januaryTasks(openTasks,null,today)])].slice(0,3);
     const pickPriority = choices.size ? editForm('Escolher prioridades de hoje',
       [1,2,3].map(index => select('Prioridade ' + index,'priority' + index,choices,'Sem prioridade')).join(''),
       'Guardar prioridades',Object.fromEntries([1,2,3].map((index,offset) => ['priority' + index,now?.priorityTasks?.[offset]])),
