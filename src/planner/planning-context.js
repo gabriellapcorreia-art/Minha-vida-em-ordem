@@ -40,6 +40,19 @@ export function planningContext(route, ctx) {
           if (route === 'evolucao') {
             for (const review of plan.review ?? []) section.append(el('p','Revisão ' + review));
           }
+          if (route === 'metas') {
+            for (const month of plan.months ?? []) {
+              if (!month.notes?.length) continue;
+              const details = el('details');
+              const label = new Intl.DateTimeFormat('pt-BR',{month:'long',timeZone:'UTC'})
+                .format(new Date(plan.year + '-' + month.month + '-01T12:00Z'));
+              details.append(el('summary',label[0].toUpperCase() + label.slice(1)));
+              const notes = el('ul');
+              for (const note of month.notes) notes.append(el('li',note.replace(/^(?:[-*]|\d+\\?\.)\s+/,'').replace(/\\([.$*_[\]()])/g,'$1')));
+              details.append(notes);
+              section.append(details);
+            }
+          }
           if (['metas','projetos'].includes(route)) {
             for (const priority of plan.priorities ?? []) section.append(el('p',priority.replace(/^\d+\\?\.\s*/,'')));
           }

@@ -135,7 +135,7 @@ export async function goals(ctx) {
   yearLabel.append(yearPicker);
   const visible = goals.filter(row=>yearOf(row) === year && !row.planningReference)
     .sort((a,b) => (a.horizon === 'mensal') - (b.horizon === 'mensal'));
-  const portfolio = card('Minhas metas', list(visible, 'Nenhuma meta cadastrada.', row => {
+  const renderGoal = row => {
     const node = entry(row.importPackage ? planningTitle(row.name) || row.name : row.name);
     node.id = 'goal-detail-' + row.id;
     node.tabIndex = -1;
@@ -203,7 +203,29 @@ export async function goals(ctx) {
     }
     node.append(...celebrateCompleted(ctx,'goals',row));
     return node;
-  },'entries goal-portfolio'));
+  };
+  const portfolio = card('Minhas metas');
+  const areas = new Map(rituals.flatMap(plan=>(plan.areaNotes ?? []).map(note=>{
+    const [key,label] = note.split(' · ');
+    return [key,label?.replace(/^[-–—]+\s*/,'')];
+  })).filter(([,label])=>label));
+  const group = new Map();
+  for (const row of visible) {
+    const label = areas.get(row.importArea) ?? (row.importPackage ? 'Metas gerais do planejamento' : '');
+    const key = row.horizon === 'mensal' ? (label ? label + ' · metas mensais' : 'Metas mensais') : label;
+    if (!group.has(key)) group.set(key,[]);
+    group.get(key).push(row);
+  }
+  for (const [label,rows] of group) {
+    const entries = list(rows,'',renderGoal,'entries goal-portfolio');
+    if (!label) portfolio.append(entries);
+    else {
+      const section = el('details',null,'project-list-row');
+      section.append(el('summary',label + ' · ' + rows.length),entries);
+      portfolio.append(section);
+    }
+  }
+  if (!group.size) portfolio.append(el('p','Nenhuma meta cadastrada neste ano.','muted'));
   const [journey,mural] = goalOverview(ctx,visible,covers,{logs,tasks,records,habits,workouts,today},year);
   const links = el('div',null,'lot-two-links');
   links.setAttribute('role','group');
@@ -265,6 +287,8 @@ function goalOverview(ctx,goals,covers,source,year) {
       const target = document.getElementById(detail.hash.slice(1));
       if (!target) return;
       event.preventDefault();
+      const section = target.closest('details');
+      if (section) section.open = true;
       target.scrollIntoView({block:'start'});
       target.focus({preventScroll:true});
     };

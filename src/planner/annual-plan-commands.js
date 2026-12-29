@@ -12,6 +12,8 @@ export function annualPlanCommand(text) {
   const query = normalize(text).replace(/[?.!]+$/,'');
   const day = /^(?:o que (?:esta programado|tenho) (?:para|em)|programacao de) (\d{2})\/(\d{2})\/(\d{4})$/.exec(query);
   if (day) return {type:'annual-plan-read',day:day[3] + '-' + day[2] + '-' + day[1]};
+  const lookup = /^(?:localize|encontre|mostre) (?:o )?projeto[: ]+(.+)$/.exec(query);
+  if (lookup) return {type:'annual-plan-read',projectQuery:lookup[1]};
   const annual = /^(?:(?:consulte|resuma|como esta|me mostre) (?:o |meu )?)?planejamento( operacional)?(?: de)? (\d{4})$/.exec(query);
   if (annual) return {type:'annual-plan-read',year:Number(annual[2]),...(annual[1] ? {operational:true} : {})};
   const priorities = /^(?:quais sao minhas|minhas|mostre minhas) prioridades (?:de )?(hoje|amanha)$/.exec(query);
@@ -28,6 +30,20 @@ export async function prepareAnnualPlanCommand(ctx,action,plan) {
   const rituals = await ctx.planner.list('rituais');
   plan.reads ??= [];
   if (action.type === 'annual-plan-read') {
+    if (action.projectQuery) {
+      if (!ctx.enabledModules.includes('projetos')) throw new UserError('Ative Projetos para consultar a carteira.');
+      const [projects,tasks] = await Promise.all([ctx.planner.list('projects'),ctx.planner.list('tasks')]);
+      const matches = projects.filter(row=>row.planningRole !== 'reference' && row.state !== 'arquivado' &&
+        normalize(row.name ?? '').includes(action.projectQuery));
+      if (!matches.length) { plan.reads.push('Nenhum projeto encontrado com esse nome.'); return; }
+      for (const row of matches.slice(0,5)) {
+        const pending = tasks.filter(task=>task.project === row.id && ['aberta','em_andamento'].includes(task.state));
+        plan.reads.push(row.name + ' · ' + pending.length + ' em aberto' +
+          (row.nextAction ? ' · Próximo passo: ' + row.nextAction : pending[0] ? ' · Próxima tarefa: ' + pending[0].name : ''));
+      }
+      if (matches.length > 5) plan.reads.push('Use um nome mais específico para refinar a busca.');
+      return;
+    }
     if (action.day) {
       const day = action.day;
       if (!validDate(day)) throw new UserError('Informe uma data válida.');
