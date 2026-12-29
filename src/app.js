@@ -86,6 +86,8 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
   let profile = defaults;
   let profileFailed = false;
   let selectedDate;
+  let previewDate;
+  let goalYear;
   let planner;
   let monitor;
 
@@ -114,6 +116,8 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     profile = defaults;
     profileFailed = false;
     selectedDate = undefined;
+    previewDate = undefined;
+    goalYear = undefined;
     account.hidden = true;
     workspace.hidden = true;
     document.body.classList.remove('reference-active','first-onboarding');
@@ -147,7 +151,8 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     const route = requested === 'menu' || routes.has(requested) ? requested : 'inicio';
     const { label, render: createView } = route === 'menu' ? {label:'Meu universo',render:appNav.page} : routes.get(route);
     const zone = profile.fuso_horario;
-    const today = dayInZone(new Date(), zone);
+    const realDate = dayInZone(new Date(), zone);
+    const today = previewDate ?? realDate;
     const heading = el('header', null, 'hero');
     const displayName = personal.nickname || profile.nome_exibicao;
     const captions = {agenda:'Minha agenda',metas:'Metas e sonhos',evolucao:'Minha evolução',financeiro:'Minha vida financeira',saude:'Minha saúde',conquistas:'Pote das Conquistas',
@@ -209,6 +214,35 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     document.body.classList.toggle('reference-active',reference);
     document.body.classList.toggle('first-onboarding',setupRequired);
     byId('navigation').hidden = setupRequired;
+    if (!setupRequired && (route === 'inicio' || previewDate)) {
+      const preview = el('details');
+      preview.append(el('summary',previewDate ? 'Prévia de ' + previewDate.split('-').reverse().join('/') : 'Consultar uma data de 2027'));
+      const label = el('label','Data da prévia');
+      const date = el('input');
+      date.type = 'date';
+      date.value = previewDate ?? '2027-01-01';
+      label.append(date);
+      const consult = el('button','Consultar data');
+      consult.onclick = () => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date.value)) return;
+        previewDate = date.value;
+        selectedDate = date.value;
+        return render();
+      };
+      preview.append(label,consult);
+      if (previewDate) {
+        preview.open = true;
+        preview.append(el('p','Consulta sem gravações. As atividades futuras ainda não contam como faltas.'));
+        const exit = el('button','Voltar à data real');
+        exit.onclick = () => {
+          previewDate = undefined;
+          selectedDate = undefined;
+          return render();
+        };
+        preview.append(exit);
+      }
+      heading.append(preview);
+    }
     const sameRoute = view.dataset.route === route;
     if (!sameRoute) sessionSettings.open = !reference;
     view.dataset.route = route;
@@ -295,10 +329,17 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       catalog.set(key, title);
       await configureModule(key, { enabled: true });
     };
+    const readOnly = (source,allowed) => new Proxy(source,{get(target,key) {
+      const value = Reflect.get(target,key);
+      if (typeof value !== 'function' || allowed.includes(key)) return value;
+      return () => { throw new UserError('Saia da prévia para alterar registros.'); };
+    }});
     const ctx = {
       userId, pushKey, personal, settingsSection:hash === 'personalizar/identidade' ? 'identidade' : undefined, signOut: () => byId('logout').click(), conversation, openAchievementEditor: hash === 'conquistas/nova' && !highlight, moduleCatalog: catalog, moduleLabels: labels, saveExperience, configureModule: planner && configureModule, addArea,
+      goalYear:goalYear ?? previewDate?.slice(0,4), goalYearChanged:year => { goalYear = year; return render(); },
       availableModules: [...available.keys()],
-      store: activeStore, planner, profile, zone, today, date: selectedDate && selectedDate <= today ? selectedDate : today, highlight, enabledModules: [...routes.keys()],
+      previewDate, store: previewDate ? readOnly(activeStore,['list']) : activeStore,
+      planner:previewDate ? readOnly(planner,['list','signedAttachment']) : planner, profile, zone, today, date: selectedDate && selectedDate <= today ? selectedDate : today, highlight, enabledModules: [...routes.keys()],
       toggleFavorite: key => {
         const favorites = new Set(personal.favorites ?? []);
         if (favorites.has(key)) favorites.delete(key);
@@ -315,6 +356,12 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       setAgendaColor: (category,color) => {
         if (!personal.configured || !/^#[\da-f]{6}$/i.test(color) || !category || category.length > 80) throw new UserError('Confira a categoria e a cor.');
         return saveExperience({...personal,agendaColors:{...personal.agendaColors,[category]:color}});
+      },
+      planningRepairSaved: async () => {
+        const [stored] = await activePlanner.list('experience');
+        assertCurrent();
+        if (stored) personal = {...personal,...stored};
+        if (stillHere()) await render('Correção aplicada.',undefined,true);
       },
       clearNotice: () => { if (stillHere()) say(); },
       saved: (notice, id) => stillHere() && render(notice, id, true),
@@ -345,6 +392,15 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
         .map(summary => summary.textContent));
       const annual = planningContext(route, ctx);
       body.replaceChildren(...[result].flat(), ...(annual ? [annual] : []));
+      if (previewDate) {
+        for (const control of body.querySelectorAll('button,input,select,textarea,[contenteditable]')) {
+          if (!control.dataset.previewControl) control.disabled = true;
+        }
+        for (const form of body.querySelectorAll('form')) form.addEventListener('submit',event => {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        },true);
+      }
       for (const group of body.querySelectorAll('details:is(.settings-group,.settings-area-actions)')) {
         if (openSettings.has(group.firstElementChild.textContent)) group.open = true;
       }

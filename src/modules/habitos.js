@@ -69,6 +69,14 @@ export async function habits(ctx) {
       await saved('Checklist atualizado.');
     }), el('p', [statusLabels[status], row.horario?.slice(0, 5), row.categoria].filter(Boolean).join(' · '), 'muted'),
     );
+    if (status === 'nao_programado' && !registered.has(row.id)) {
+      node.querySelector('input[type=checkbox]').disabled = true;
+      const next = row.programacao?.find(rule=>rule.from > date && !rule.waitingEvent);
+      if (next) node.append(el('p','Programado a partir de ' + brDay(next.from),'muted'));
+      if (row.programacao?.some(rule=>rule.waitingEvent)) node.append(el('p','Aguardando o acontecimento vinculado.','muted'));
+      node.append(edit('Editar hábito',editor(row)));
+      return node;
+    }
     const actions = el('div',null,'habit-actions');
     actions.append(edit('Mudar situação do dia',editorStatus),edit('Editar hábito',editor(row)));
     node.append(edit('Ações do hábito',actions));

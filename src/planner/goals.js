@@ -1,3 +1,4 @@
+import { planningTitle } from './planning-repair.js';
 import { linkedEvaluation } from './evaluation-results-view.js';
 import { externalKind } from './external-events.js';
 import { celebrateCompleted } from './achievement-commands.js';
@@ -83,6 +84,7 @@ export async function goals(ctx) {
       state: data.state, horizon: data.horizon, parentGoal: data.parentGoal, habits: row?.habits ?? [], createdDay: row?.createdDay ?? today,
     };
     fields.dreamBoard = Boolean(data.dreamBoard);
+    if (row?.importPackage) fields.dreamSelected = fields.dreamBoard;
     if (data.dreamPhoto !== undefined) {
       if (!data.dreamFile?.size && data.dreamPhoto && data.dreamPhoto !== row?.dreamPhoto && !covers.has(data.dreamPhoto)) throw new UserError('A foto escolhida está indisponível.');
       fields.dreamPhoto = data.dreamPhoto || null;
@@ -117,8 +119,24 @@ export async function goals(ctx) {
     await saved('Meta salva.');
   }
   const create = actionCard('Nova meta','Adicionar meta',editor(fields(), 'Criar meta', { horizon: 'livre' }, (data, form) => save(data, undefined, form)));
-  const portfolio = card('Minhas metas', list(goals, 'Nenhuma meta cadastrada.', row => {
-    const node = entry(row.name);
+  const yearOf = row => String(row.importYear ?? (row.deadline || row.createdDay || today).slice(0,4));
+  const years = [...new Set([today.slice(0,4),...goals.map(yearOf)])].sort();
+  const year = years.includes(ctx.goalYear) ? ctx.goalYear : today.slice(0,4);
+  const yearLabel = el('label','Ano das metas');
+  const yearPicker = el('select');
+  yearPicker.dataset.previewControl = 'true';
+  for (const value of years) {
+    const option = el('option',value);
+    option.value = value;
+    yearPicker.append(option);
+  }
+  yearPicker.value = year;
+  yearPicker.onchange = () => ctx.goalYearChanged?.(yearPicker.value);
+  yearLabel.append(yearPicker);
+  const visible = goals.filter(row=>yearOf(row) === year && !row.planningReference)
+    .sort((a,b) => (a.horizon === 'mensal') - (b.horizon === 'mensal'));
+  const portfolio = card('Minhas metas', list(visible, 'Nenhuma meta cadastrada.', row => {
+    const node = entry(row.importPackage ? planningTitle(row.name) || row.name : row.name);
     node.id = 'goal-detail-' + row.id;
     node.tabIndex = -1;
     const { value, target, unit } = goalProgress(row, { logs, tasks, records, habits, workouts, today });
@@ -186,7 +204,7 @@ export async function goals(ctx) {
     node.append(...celebrateCompleted(ctx,'goals',row));
     return node;
   },'entries goal-portfolio'));
-  const [journey,mural] = goalOverview(ctx,goals,covers,{logs,tasks,records,habits,workouts,today});
+  const [journey,mural] = goalOverview(ctx,visible,covers,{logs,tasks,records,habits,workouts,today},year);
   const links = el('div',null,'lot-two-links');
   links.setAttribute('role','group');
   links.setAttribute('aria-label','Seções de metas e sonhos');
@@ -205,19 +223,18 @@ export async function goals(ctx) {
     };
     links.append(button);
   }
-  return [journey,links,mural,create,portfolio];
+  return [yearLabel,journey,links,mural,create,portfolio];
 }
 
 
 export function goalYearSummary(rows,year,today) {
-  const scoped = rows.filter(row => row.state !== 'arquivada' && (row.deadline || row.createdDay || '').slice(0,4) === year);
+  const scoped = rows.filter(row => row.state !== 'arquivada' && String(row.importYear ?? (row.deadline || row.createdDay || '').slice(0,4)) === year);
   const completed = scoped.filter(row => row.state === 'concluida' &&
     row.completedDay >= year + '-01-01' && row.completedDay <= today && row.completedDay <= year + '-12-31').length;
   return {total:scoped.length,completed,active:scoped.filter(row => row.state === 'ativa').length};
 }
 
-function goalOverview(ctx,goals,covers,source) {
-  const year = ctx.today.slice(0,4);
+function goalOverview(ctx,goals,covers,source,year) {
   const {total,completed,active} = goalYearSummary(goals,year,ctx.today);
   const meter = el('progress');
   meter.max = total || 1;
@@ -234,7 +251,7 @@ function goalOverview(ctx,goals,covers,source) {
   journey.append(info);
   journey.classList.add('goal-journey','goal-journey-editorial');
   const board = el('div',null,'dream-board');
-  for (const row of goals.filter(item => item.dreamBoard && item.state !== 'arquivada')) {
+  for (const row of goals.filter(item => item.dreamBoard && item.state !== 'arquivada' && (!item.importPackage || item.dreamPhoto || item.dreamSelected))) {
     const tile = el('article',null,'dream-tile');
     const cover = privateCover(ctx,covers.get(row.dreamPhoto),'Foto de referência para ' + row.name);
     const artwork = el('div',null,'dream-art');

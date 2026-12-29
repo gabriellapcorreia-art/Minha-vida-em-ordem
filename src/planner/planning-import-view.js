@@ -1,3 +1,4 @@
+import { applyPlanningRepair, preparePlanningRepair } from './planning-repair.js';
 import { countText } from '../domain.js';
 import { localDay } from '../life/highlights.js';
 import { UserError } from '../errors.js';
@@ -16,6 +17,30 @@ export async function planningImportView(ctx) {
   const output = el('div',null,'planning-import-preview');
   output.setAttribute('aria-live','polite');
   const packages = (await ctx.planner.list('rituais')).filter(row=>row.kind === 'planejamento-importado');
+  const repair = el('button','Conferir correção do Planejamento 2027','quiet');
+  repair.type = 'button';
+  repair.onclick = () => run(repair,async () => {
+    const validating = ++selection;
+    const plan = await preparePlanningRepair(ctx);
+    if (validating !== selection) return;
+    output.replaceChildren();
+    if (!plan) {
+      output.append(el('p','Nenhuma correção incremental disponível nesta conta.'));
+      return;
+    }
+    output.append(el('h3','Prévia da correção'),el('p',[
+      countText(plan.preview.titles,'título a corrigir','títulos a corrigir'),
+      countText(plan.preview.references,'referência técnica a arquivar','referências técnicas a arquivar'),
+      plan.preview.water ? 'Meta de água: 2 litros por dia' : '',
+    ].filter(Boolean).join(' · ')),el('p','A correção poderá ser desfeita no histórico de atividades da Aurora.'));
+    const confirm = el('button','Confirmar correção');
+    confirm.onclick = () => run(confirm,async () => {
+      if (validating !== selection) return;
+      await applyPlanningRepair(ctx,plan);
+      await ctx.planningRepairSaved();
+    });
+    output.append(confirm);
+  });
   let selection = 0;
   const formNode = form('<label>Arquivo do seu planejamento<input name="file" type="file" required accept=".json,application/json"><small>Formato aceito: JSON</small></label>',
     'Conferir planejamento',async data => {
@@ -89,7 +114,7 @@ export async function planningImportView(ctx) {
     if (row.importOperation) details.append(confirm);
     return details;
   });
-  panel.append(el('p','Confira o que será criado antes de aplicar.'),formNode,output,...saved);
+  panel.append(el('p','Confira o que será criado antes de aplicar.'),repair,formNode,output,...saved);
   return panel;
 }
 

@@ -1,3 +1,7 @@
+import { dayInZone } from '../domain.js';
+import { validDate } from '../life/operations.js';
+import { projectedAgenda } from './agenda-rules.js';
+import { habitScheduled } from './habit-schedule.js';
 import { nextDay, normalize } from '../domain.js';
 import { UserError } from '../errors.js';
 import { ritualDay, stageRitualDay, stagedRitualDay } from './ritual-day.js';
@@ -6,6 +10,8 @@ const closed = new Set(['concluida','cancelada','arquivada']);
 
 export function annualPlanCommand(text) {
   const query = normalize(text).replace(/[?.!]+$/,'');
+  const day = /^(?:o que (?:esta programado|tenho) (?:para|em)|programacao de) (\d{2})\/(\d{2})\/(\d{4})$/.exec(query);
+  if (day) return {type:'annual-plan-read',day:day[3] + '-' + day[2] + '-' + day[1]};
   const annual = /^(?:(?:consulte|resuma|como esta|me mostre) (?:o |meu )?)?planejamento( operacional)?(?: de)? (\d{4})$/.exec(query);
   if (annual) return {type:'annual-plan-read',year:Number(annual[2]),...(annual[1] ? {operational:true} : {})};
   const priorities = /^(?:quais sao minhas|minhas|mostre minhas) prioridades (?:de )?(hoje|amanha)$/.exec(query);
@@ -22,6 +28,38 @@ export async function prepareAnnualPlanCommand(ctx,action,plan) {
   const rituals = await ctx.planner.list('rituais');
   plan.reads ??= [];
   if (action.type === 'annual-plan-read') {
+    if (action.day) {
+      const day = action.day;
+      if (!validDate(day)) throw new UserError('Informe uma data válida.');
+      const enabled = route => ctx.enabledModules.includes(route);
+      const [agenda,rules,habits,marks,tasks,items,lists,checks] = await Promise.all([
+        enabled('agenda') ? ctx.store.list('agenda') : [],
+        enabled('agenda') ? ctx.planner.list('agendaRules') : [],
+        enabled('habitos') ? ctx.store.list('habitos') : [],
+        enabled('habitos') && day <= ctx.today ? ctx.store.list('habitos_registros') : [],
+        enabled('projetos') ? ctx.planner.list('tasks') : [],
+        enabled('checklists') ? ctx.planner.list('checklistItems') : [],
+        enabled('checklists') ? ctx.planner.list('checklists') : [],
+        enabled('checklists') && day <= ctx.today ? ctx.planner.list('checklistMarks') : [],
+      ]);
+      const events = (await projectedAgenda(rules,agenda,day,day)).filter(row=>!row.arquivado && row.status !== 'cancelado' &&
+        dayInZone(new Date(row.inicio),ctx.zone) === day);
+      const scheduled = habits.filter(row=>habitScheduled(row,day,ctx.zone));
+      const done = new Set(marks.filter(row=>row.data === day && row.status === 'concluido').map(row=>row.habito_id));
+      const selected = new Set(ritualDay(rituals,day)?.priorityTasks ?? []);
+      const priorities = tasks.filter(row=>selected.has(row.id) || row.deadline === day);
+      const checklist = items.filter(row=>row.kind === 'manual' && row.due === day && !row.archived &&
+        lists.some(list=>list.id === row.list && !list.archived));
+      const measured = [
+        ['compromissos',events.length,events.filter(row=>row.status === 'concluido').length],
+        ['hábitos',scheduled.length,scheduled.filter(row=>done.has(row.id)).length],
+        ['tarefas com prazo ou prioridade',priorities.length,priorities.filter(row=>row.state === 'concluida').length],
+        ['itens avulsos de checklist com prazo',checklist.length,checklist.filter(row=>checks.some(mark=>mark.item === row.id && mark.date === day && mark.done)).length],
+      ];
+      plan.reads.push('Programação para ' + day.split('-').reverse().join('/') + '.',
+        ...measured.map(([label,total,finished])=>total + ' ' + label + (day > ctx.today ? ' previstos.' : ' · ' + finished + ' com conclusão e ' + (total - finished) + ' sem conclusão registrada.')));
+      return;
+    }
     if (action.operational) {
       const batches = rituals.filter(row=>row.kind === 'planejamento-importado' && row.year === action.year && row.complementOf);
       if (!batches.length) {

@@ -686,7 +686,7 @@ export function lifeView(group) {
           }),...(expenses.length ? [] : [el('p','Sem saídas realizadas neste mês.','muted')]));
 
 
-        const funds = datasets.reservas.filter(row => !row.archived && financeScope(row) === scope && row.total > 0);
+        const funds = datasets.reservas.filter(row => !row.archived && financeScope(row) === scope && row.total > 0 && !row.importPackage);
         reserveSummary.replaceChildren(...(funds.length ? funds.map(row => {
           const amount = row.current ?? 0;
           const progress = el('progress');
@@ -915,6 +915,8 @@ export function lifeView(group) {
         button.type = 'button';
         button.onclick = () => {
           const panel = kind === 'intestino' ? result[1] : sections.get(kind);
+          const disclosure = panel.closest('details');
+          if (disclosure) disclosure.open = true;
           if (action && group === 'saude') panel.querySelector('[data-health-category="' + action + '"]').click();
           if (action && group === 'financeiro') {
             const details = panel.querySelector(':scope > details');
@@ -941,6 +943,10 @@ export function lifeView(group) {
     if (group === 'saude') {
       const history = el('h2','Meu histórico de saúde','health-history-heading');
       result.push(history);
+    }
+    if (group === 'financeiro' && sections.has('reservas')) {
+      const reserves = sections.get('reservas');
+      sections.set('reservas',edit('Reservas, fundos e planejamento futuro',reserves));
     }
     return [...result,...sections.values()];
   };

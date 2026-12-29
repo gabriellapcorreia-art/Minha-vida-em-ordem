@@ -117,13 +117,17 @@ export async function checklists(ctx) {
     const node = entry();
     if (row.kind === 'habit') {
       const habit = habits.find(item => item.id === row.reference && item.ativo !== false);
-      node.append(habit && habitScheduled(habit, date, zone) ? habitControl(habit) : el('p', habit ? 'Hábito fora da programação.' : 'Hábito indisponível.', 'muted'));
+      node.append(habit && habitScheduled(habit, date, zone) ? habitControl(habit) : el('p', habit ? habit.nome + ' · Fora da programação deste dia.' : 'Hábito indisponível.', 'muted'));
     } else if (row.kind === 'event') {
       const event = events.find(item => item.id === row.reference);
       const original = agenda.find(item => item.id === row.reference);
       node.append(event ? markEvent(event) : el('p', (original?.titulo ?? 'Compromisso') + ' · Fora da data selecionada', 'muted'));
     } else {
       const completed = marks.some(mark => mark.item === row.id && mark.date === date && mark.done);
+      if (!completed && row.due && row.due > date) {
+        node.append(el('p',row.name + ' · Previsto para ' + brDay(row.due)));
+        return node;
+      }
       if (versionStatus('manual:' + row.id,completed ? 'concluido' : '') === 'dispensado') {
         node.append(waived(row.name));
         return node;

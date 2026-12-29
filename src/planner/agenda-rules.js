@@ -150,6 +150,11 @@ export async function projectedAgenda(rules, existing, from, through = civil(ord
 
 export async function materializeAgenda(ctx, { from = ctx.today, through = civil(ordinal(from) + 30), snapshot = false } = {}) {
   const enabled = ctx.enabledModules.includes('agenda');
+  if (ctx.previewDate) {
+    if (!snapshot || !enabled) return snapshot ? {rules:[],items:[]} : undefined;
+    const [rules,items] = await Promise.all([ctx.planner.list('agendaRules'),ctx.store.list('agenda')]);
+    return {rules,items:await projectedAgenda(rules,items,from,through)};
+  }
   if (!ctx.planner?.canCommitMixed || !enabled) {
     if (snapshot) return { rules: [], items: enabled ? await ctx.store.list('agenda') : [] };
     return;

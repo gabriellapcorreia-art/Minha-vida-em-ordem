@@ -381,3 +381,37 @@ test('complemento operacional atualiza hábito da origem, vincula meta, cria tar
   assert.equal(plan.changes.find(row=>row.kind === 'reservas').fields.current,undefined);
   assert.ok(plan.changes.find(row=>row.kind === 'agendaRules'));
 });
+
+test('revisão arquiva referências de importação e preserva preferências existentes com reversão',async()=>{
+  const {preparePlanningRepair,applyPlanningRepair} = await import('../src/planner/planning-repair.js');
+  const ctx = fixture();
+  await ctx.planner.save('rituais',{kind:'planejamento-importado',packageKey:'planejamento-mestre-2027',year:2027});
+  const original = {importPackage:'planejamento-mestre-2027',importYear:2027,state:'ativa'};
+  await ctx.planner.save('goals',{...original,importKey:'anual-12-1',name:'Fonte: documento fictício'});
+  await ctx.planner.save('goals',{...original,importKey:'anual-12-2',name:'1\\. **Meta fictícia**'});
+  await ctx.planner.save('goals',{name:'Fonte: meta manual',state:'ativa'});
+  await ctx.planner.save('experience',{nickname:'Perfil fictício'});
+  const patch = await preparePlanningRepair(ctx);
+  assert.deepEqual(patch.preview,{titles:1,references:1,water:true});
+  await applyPlanningRepair(ctx,patch);
+  assert.equal((await ctx.planner.list('goals'))[0].state,'arquivada');
+  assert.equal((await ctx.planner.list('goals'))[1].name,'Meta fictícia');
+  assert.equal((await ctx.planner.list('goals'))[2].state,'ativa');
+  assert.equal((await ctx.planner.list('experience'))[0].waterGoal,2000);
+  assert.equal(await preparePlanningRepair(ctx),null);
+  await ctx.planner.undoAurora(patch.id);
+  assert.equal((await ctx.planner.list('goals'))[0].state,'ativa');
+  assert.equal((await ctx.planner.list('experience'))[0].waterGoal,undefined);
+});
+
+test('Agenda futura projeta a série sem materializar ou alterar registros',async()=>{
+  const {materializeAgenda} = await import('../src/planner/agenda-rules.js');
+  const options = {today:'2027-01-03',previewDate:'2027-01-03',enabledModules:['agenda'],
+    store:{list:async()=>[]}, planner:{list:async()=>[{
+      id:crypto.randomUUID(),name:'Série fictícia',start:'2027-01-03',validFrom:'2027-01-03',time:'17:00',frequency:'semanal',
+      weekdays:[0],interval:1,duration:null,zone:'America/Sao_Paulo',
+    }],materializeAgenda:()=>assert.fail('Prévia não pode materializar a Agenda.')}};
+  const {items} = await materializeAgenda(options,{through:options.today,snapshot:true});
+  assert.equal(items.length,1);
+  assert.equal(items[0].titulo,'Série fictícia');
+});
