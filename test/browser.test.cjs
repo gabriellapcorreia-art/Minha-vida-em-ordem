@@ -92,6 +92,10 @@ test('fluxo autenticado do protótipo em Chromium', async t => {
   await allDay.getByText('Cancelado', { exact: false }).filter({ visible: true }).first().waitFor();
 
   await navigate('habitos', 'Novo hábito');
+  if (await page.getByText(/^Consultando /).isVisible()) {
+    await page.getByText(/^Consultando /).click();
+    await page.getByRole('button',{name:'Voltar para hoje',exact:true}).click();
+  }
   await page.getByText('Ver calendário de constância',{exact:true}).click();
   const constancy = page.getByRole('heading',{name:'Calendário de constância',exact:true}).locator('..');
   await constancy.waitFor();

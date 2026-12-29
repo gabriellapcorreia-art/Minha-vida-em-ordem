@@ -711,12 +711,13 @@ export function lifeView(group) {
           },'entries finance-due-list'),
           ...(due.length > 5 ? [el('small','Mostrando as 5 primeiras de ' + due.length + ' pendências.')] : []));
       }
-      update(ctx.today.slice(0, 7));
+      const planningMonth = (ctx.date ?? ctx.today).slice(0,7);
+      update(planningMonth);
       const flow = card('Para onde vai meu dinheiro?',distribution,
         edit('Previsão mensal',preview),edit('Movimentações pendentes',pending),
         edit('Mudar mês ou esfera',editor(line('Mês da previsão', 'month', 'month', 'required') +
           select('Esfera da previsão','scope',{pessoal:'Pessoal',empresarial:'Empresarial'}), 'Consultar previsão',
-          { month: ctx.today.slice(0, 7),scope:'pessoal' }, data => update(data.month,data.scope))));
+          { month:planningMonth,scope:'pessoal' }, data => update(data.month,data.scope))));
       flow.classList.add('finance-editorial-flow');
       financeVisibility = panels => {
         for (const panel of panels) {
