@@ -29,7 +29,7 @@ export async function habits(ctx) {
     const waiting = row?.programacao?.some(entry => entry.waitingEvent);
     return values(form(name + category + line('Horário', 'horario', 'time') +
     '<label>Período<select name="periodo"><option value="manha">Manhã</option><option value="tarde">Tarde</option><option value="noite">Noite</option><option value="livre">Livre</option></select></label>' +
-    (waiting ? '<p>A frequência será aplicada quando o acontecimento vinculado for confirmado em Evolução.</p>' : scheduleFields) + (schedules && !row ? line('Mês de início (opcional)','startMonth','month','min= + today.slice(0,7) + ') : '') + (row ? '<label class="check"><input type="checkbox" name="ativo"> Ativo</label>' : ''),
+    (waiting ? '<p>A frequência será aplicada quando o acontecimento vinculado for confirmado em Evolução.</p>' : scheduleFields) + (schedules && !row ? line('Mês de início (opcional)','startMonth','month','min="' + today.slice(0,7) + '"') : '') + (row ? '<label class="check"><input type="checkbox" name="ativo"> Ativo</label>' : ''),
   row ? 'Salvar hábito' : 'Criar hábito', async data => {
     const payload = { nome: required(data.nome), categoria: optional(data.categoria) ?? 'Pessoal',
       horario: data.horario || null, periodo: data.periodo };
@@ -41,6 +41,9 @@ export async function habits(ctx) {
       const effective = startsLater ? rule?.from ?? data.startMonth + '-01' : today;
       payload.programacao = newHabitSchedule(row?.programacao,data,effective,
         row?.created_at ? dayInZone(new Date(row.created_at),zone) : today,{startsLater});
+      if (rule?.until && startsLater && payload.programacao.at(-1)?.from === rule.from) {
+        payload.programacao = payload.programacao.map(entry=>entry.from === rule.from ? {...entry,until:rule.until} : entry);
+      }
       payload.fase = data.fase;
     }
     if (row) await db.update('habitos', row.id, { ...payload, ativo: Boolean(data.ativo) });
@@ -151,7 +154,7 @@ export async function habits(ctx) {
   });
   return [overview,calls,
     card('Novo hábito',habitCreator),calendar,edit('Ver histórico diário',card('Histórico diário',history)),
-    edit('Hábitos inativos',archived)];
+    edit('Hábitos inativos · ' + (rows.length - active.length),archived)];
 }
 
 

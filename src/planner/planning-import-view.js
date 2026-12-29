@@ -31,6 +31,8 @@ export async function planningImportView(ctx) {
     output.append(el('h3','Prévia da correção'),el('p',[
       countText(plan.preview.titles,'título a corrigir','títulos a corrigir'),
       countText(plan.preview.references,'referência técnica a arquivar','referências técnicas a arquivar'),
+      plan.preview.fitness ? countText(plan.preview.fitness,'treino previsto','treinos previstos') : '',
+      plan.preview.family ? 'Rotina escolar vinculada ao espaço familiar' : '',
       plan.preview.water ? 'Meta de água: 2 litros por dia' : '',
     ].filter(Boolean).join(' · ')),el('p','A correção poderá ser desfeita no histórico de atividades da Aurora.'));
     const confirm = el('button','Confirmar correção');

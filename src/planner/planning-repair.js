@@ -34,6 +34,27 @@ export async function preparePlanningRepair(ctx) {
     changes.push({kind:'experience',id:prefs.id,before:prefs,fields:{waterGoal:2000}});
     preview.water = true;
   }
+  const operational = rituals.some(row=>row.kind === 'planejamento-importado' && row.complementOf === source &&
+    row.packageKey === 'integracao-operacional-2027-consolidada');
+  if (operational) {
+    const [workouts,children,family] = await Promise.all(['treinos','dependentes','familia'].map(kind=>ctx.planner.list(kind)));
+    const add = (kind,fields) => {
+      const id = crypto.randomUUID();
+      changes.push({kind,id,before:null,fields:{...fields,importPackage:version,importYear:2027}});
+    };
+    for (const date of ['2027-01-04','2027-01-06','2027-01-11','2027-01-13']) {
+      if (workouts.some(row=>row.date === date && !row.archived)) continue;
+      add('treinos',{name:'Academia · adaptação de janeiro',modality:'Musculação',date,status:'previsto',
+        note:'Janela de referência das 8h às 9h, condicionada à saúde e recuperação. Sem confirmação de presença.'});
+      preview.fitness = (preview.fitness ?? 0) + 1;
+    }
+    const child = children.find(row=>row.importPackage === 'integracao-operacional-2027-consolidada' && row.importKey === 'espaco-filha');
+    if (child && !family.some(row=>row.child === 'dependentes:' + child.id && row.type === 'escolar' && !row.archived)) {
+      add('familia',{name:'Rotina escolar · turno da tarde',type:'escolar',child:'dependentes:' + child.id,status:'previsto',
+        note:'Turno indicado no planejamento. Dias, horário e calendário escolar sem confirmação.'});
+      preview.family = 1;
+    }
+  }
   if (!changes.length) return null;
   const identity = {kind:version};
   changes.push({kind:'rituais',id:crypto.randomUUID(),identity,before:null,fields:identity});

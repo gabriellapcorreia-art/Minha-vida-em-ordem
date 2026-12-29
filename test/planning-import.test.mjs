@@ -415,3 +415,22 @@ test('Agenda futura projeta a série sem materializar ou alterar registros',asyn
   assert.equal(items.length,1);
   assert.equal(items[0].titulo,'Série fictícia');
 });
+
+test('revisão cria somente previsões sem conflito e vincula a rotina ao espaço existente',async()=>{
+  const {preparePlanningRepair,applyPlanningRepair} = await import('../src/planner/planning-repair.js');
+  const ctx = fixture();
+  const packageKey = 'integracao-operacional-2027-consolidada';
+  await ctx.planner.save('rituais',{kind:'planejamento-importado',packageKey:'planejamento-mestre-2027',year:2027});
+  await ctx.planner.save('rituais',{kind:'planejamento-importado',packageKey,complementOf:'planejamento-mestre-2027',year:2027});
+  const child = await ctx.planner.save('dependentes',{name:'Dependente fictício',importPackage:packageKey,importKey:'espaco-filha'});
+  await ctx.planner.save('treinos',{name:'Treino fictício existente',status:'realizado',date:'2027-01-04'});
+  const patch = await preparePlanningRepair(ctx);
+  assert.equal(patch.preview.fitness,3);
+  assert.equal(patch.preview.family,1);
+  assert.ok(patch.changes.filter(item=>item.kind === 'treinos').every(item=>item.fields.status === 'previsto'));
+  await applyPlanningRepair(ctx,patch);
+  assert.equal((await ctx.planner.list('familia'))[0].child,'dependentes:' + child.id);
+  await ctx.planner.undoAurora(patch.id);
+  assert.equal((await ctx.planner.list('treinos')).length,1);
+  assert.deepEqual(await ctx.planner.list('familia'),[]);
+});

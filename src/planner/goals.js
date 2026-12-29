@@ -121,7 +121,7 @@ export async function goals(ctx) {
   const create = actionCard('Nova meta','Adicionar meta',editor(fields(), 'Criar meta', { horizon: 'livre' }, (data, form) => save(data, undefined, form)));
   const yearOf = row => String(row.importYear ?? (row.deadline || row.createdDay || today).slice(0,4));
   const years = [...new Set([today.slice(0,4),...goals.map(yearOf)])].sort();
-  const year = years.includes(ctx.goalYear) ? ctx.goalYear : today.slice(0,4);
+  const year = years.includes(ctx.goalYear) ? ctx.goalYear : goals.some(row=>row.importYear === 2027) && today < '2027-01-01' ? '2027' : today.slice(0,4);
   const yearLabel = el('label','Ano das metas');
   const yearPicker = el('select');
   yearPicker.dataset.previewControl = 'true';

@@ -339,7 +339,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       goalYear:goalYear ?? previewDate?.slice(0,4), goalYearChanged:year => { goalYear = year; return render(); },
       availableModules: [...available.keys()],
       previewDate, store: previewDate ? readOnly(activeStore,['list']) : activeStore,
-      planner:previewDate ? readOnly(planner,['list','signedAttachment']) : planner, profile, zone, today, date: selectedDate && selectedDate <= today ? selectedDate : today, highlight, enabledModules: [...routes.keys()],
+      planner:previewDate && planner ? readOnly(planner,['list','signedAttachment']) : planner, profile, zone, today, date: selectedDate && selectedDate <= today ? selectedDate : today, highlight, enabledModules: [...routes.keys()],
       toggleFavorite: key => {
         const favorites = new Set(personal.favorites ?? []);
         if (favorites.has(key)) favorites.delete(key);
