@@ -133,7 +133,7 @@ export async function home(ctx) {
     const day = el('section',null,'home-day');
     day.append(el('h2','Meu dia','home-section-title'));
     if (running('agenda')) {
-      const todayAgenda = list(todayEvents.slice(0,5),'Sem compromisso registrado para hoje.',row => {
+      const todayAgenda = list(todayEvents.slice(0,3),'Sem compromisso registrado para hoje.',row => {
         const li = el('li',null,'agenda-preview-row');
         li.style.setProperty('--category-color',categoryColor(row.categoria,ctx.personal?.agendaColors));
         const time = el('time',row.dia_inteiro ? 'Dia inteiro' : localDateTime(row.inicio,zone).slice(11));
@@ -148,6 +148,7 @@ export async function home(ctx) {
       const caption = el('header',null,'home-day-caption');
       caption.append(el('h3','Agenda'),shortcut('Ver agenda','agenda'));
       agenda.append(caption,todayAgenda);
+      if (todayEvents.length > 3) agenda.append(shortcut('Ver mais ' + (todayEvents.length - 3) + ' na Agenda','agenda'));
       day.append(agenda);
     }
     if (running('habitos')) {
@@ -193,7 +194,7 @@ export async function home(ctx) {
         return el('li',row.name + (complete ? ' · Concluído' : ' · Pendente'));
       },'home-priority-list'));
     }
-    if (running('metas')) details.append(card('Progresso',el('p',goals.filter(row => row.state === 'ativa').length + ' metas ativas · ' +
+    if (running('metas')) details.append(card('Metas',el('p',goals.filter(row => row.state === 'ativa').length + ' metas ativas · ' +
       goals.filter(row => row.state === 'concluida').length + ' concluídas'),shortcut('Ver metas','metas')));
     if (running('lembretes')) details.append(card('Lembretes do dia',el('p',activeReminders.length ? activeReminders.length + ' lembretes para hoje' : 'Sem lembretes pendentes'),shortcut('Abrir lembretes','lembretes')));
     const celebrations = wins.filter(row => !row.arquivado && row.data_conquista === today);
@@ -245,13 +246,15 @@ export async function home(ctx) {
     if (checklistLink) actions.append(checklistLink);
     if (personalShortcut) actions.append(personalShortcut);
     dashboard.append(thought,assist);
+    if (today > realDay) dashboard.prepend(el('p','Planejamento de uma data futura','muted'));
     if (day.childElementCount > 1) dashboard.append(day);
     if (metrics.childElementCount) dashboard.append(metrics);
-    dashboard.append(quickEntry);
+    more.append(quickEntry);
     if (actions.childElementCount) dashboard.append(actions);
     if (favorites.length && grid.childElementCount) dashboard.append(grid);
     if (details.childElementCount || !favorites.length && grid.childElementCount) dashboard.append(extras);
-    dashboard.append(more);
+    extras.append(more);
+    if (!extras.parentNode) dashboard.append(extras);
     return dashboard;
   }
   return grid.childElementCount ? grid : el('p', 'Nenhum módulo adicional disponível.', 'muted');

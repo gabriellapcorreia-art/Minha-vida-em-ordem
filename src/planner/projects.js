@@ -5,7 +5,9 @@ import { periodStart } from './evolution.js';
 import { celebrateCompleted } from './achievement-commands.js';
 import { deadlineDescription, deadlineFields, deadlineOptions, validateDeadlineTrigger } from './deadline-options.js';
 import { localDay } from '../life/highlights.js';
-import { actionCard, periodSwitch } from '../ui.js';
+import { normalize } from '../domain.js';
+import { planningTitle } from './planning-repair.js';
+import { actionCard } from '../ui.js';
 import { UserError } from '../errors.js';
 import { saveSyncedTask, taskTime } from './task-agenda.js';
 export { syncTaskEvent } from './task-agenda.js';
@@ -13,6 +15,8 @@ import { projectStates, taskStates, priorities, dependencies, number } from './r
 import { card, list, el, line, area, select, multiSelect, options, editor, editForm, entry, required, text, fromStore } from './fields.js';
 
 const importStates = {condicional:'Condição registrada no planejamento',manutencao:'Manutenção no planejamento',sem_programacao:'Sem programação no planejamento'};
+const views = new WeakMap();
+const nameOf = row => row.importPackage ? planningTitle(row.name) || row.name : row.name;
 const money = value => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const amount = value => value === '' ? null : number(value);
 
@@ -25,17 +29,19 @@ export async function projects(ctx) {
   ]);
   const events = rituals.filter(row => row.kind === externalKind);
   const strategy = rituals.find(row => row.kind === 'estrategia-projetos');
-  const limit = strategy?.limit ?? 3;
-  const strategic = projects.filter(row => row.strategic && row.state === 'em_andamento');
+  const limit = Math.min(strategy?.limit ?? 3,3);
+  const portfolio = projects.filter(row=>row.planningRole !== 'reference');
+  const reference = projects.filter(row=>row.planningRole === 'reference');
+  const strategic = portfolio.filter(row => row.strategic && row.state === 'em_andamento');
   const focus = strategic.find(row => row.id === strategy?.focus);
   const strategyForm = editForm('Preferências dos projetos estratégicos',
-    line('Limite de projetos simultâneos','limit','number','min="1" max="30" required') +
+    line('Limite de projetos simultâneos','limit','number','min="1" max="3" required') +
     select('Projeto prioritário','focus',options(strategic),'Sem projeto prioritário'),
     'Salvar preferência estratégica',{limit,focus:strategy?.focus},async data => {
       if (data.focus && !strategic.some(row => row.id === data.focus)) throw new UserError('Escolha um projeto estratégico em execução.');
       const id = strategy?.id ?? crypto.randomUUID();
       await planner.commitAurora(crypto.randomUUID(),[{kind:'rituais',id,identity:{kind:'estrategia-projetos'},before:strategy ?? null,
-        fields:{id,kind:'estrategia-projetos',limit:number(data.limit,{min:1,max:30,integer:true}),focus:data.focus}}]);
+        fields:{id,kind:'estrategia-projetos',limit:number(data.limit,{min:1,max:3,integer:true}),focus:data.focus}}]);
       await saved('Preferência estratégica salva.');
     });
   const projectFields = (row = {}) => line('Nome do projeto', 'name', 'text', 'required maxlength="150"') + area('Descrição', 'description') +
@@ -46,6 +52,11 @@ export async function projects(ctx) {
   async function saveProject(data, row) {
     const fields = {...data,...deadlineFields(data),strategic:Boolean(data.strategic),name:required(data.name),owner:text(data.owner),budget:amount(data.budget)};
     const validate = (project,list) => {
+      if (project.strategic && project.state === 'em_andamento' && !(row?.strategic && row.state === 'em_andamento') &&
+          list('projects').filter(item=>item.id !== project.id && item.strategic && item.state === 'em_andamento' && item.planningRole !== 'reference').length >=
+            Math.min(list('rituais').find(item=>item.kind === 'estrategia-projetos')?.limit ?? 3,3)) {
+        throw new UserError('Você já atingiu o limite de projetos estratégicos em andamento.');
+      }
       validateDeadlineTrigger(project,list('tasks'),project.id,list('rituais').filter(row => row.kind === externalKind));
       if (project.state === 'concluido' && list('tasks').some(task => task.project === project.id &&
           ['aberta','em_andamento'].includes(task.state))) throw new UserError('Conclua ou reorganize as tarefas abertas primeiro.');
@@ -56,7 +67,7 @@ export async function projects(ctx) {
     await saved('Projeto salvo.');
   }
   function renderProject(project) {
-    const node = entry(project.name);
+    const node = el('div',null,'project-detail');
     if (importStates[project.importPlanningStatus]) node.append(el('small',importStates[project.importPlanningStatus],'muted'));
     const activeTasks = tasks.filter(task => task.project === project.id);
     const planned = activeTasks.filter(task => !['arquivada', 'cancelada'].includes(task.state));
@@ -137,28 +148,93 @@ export async function projects(ctx) {
     return node;
   }
   const overview = card('Meu espaço de execução',
-    el('p',projects.filter(row => row.state === 'em_andamento').length + ' em andamento · ' +
-      projects.filter(row => row.state === 'ideia').length + ' no banco de ideias'),
+    el('p',portfolio.filter(row => row.state === 'em_andamento').length + ' em andamento · ' +
+      portfolio.filter(row => row.state === 'ideia').length + ' no banco de ideias'),
     el('small',strategic.length + ' de ' + limit + ' espaços estratégicos em uso'),
     ...(focus ? [el('p','Projeto prioritário: ' + focus.name)] : []),
     ...(strategic.length > limit ? [el('p','O limite estratégico escolhido foi ultrapassado.')] : []));
   overview.classList.add('project-editorial');
   strategyForm.classList.add('project-strategy');
-  const phases = Object.entries(projectStates).sort(([keyA],[keyB]) => Number(keyB === 'em_andamento') - Number(keyA === 'em_andamento')).map(([key,label]) => {
-    const matching = projects.filter(row => row.state === key);
-    return {key,count:matching.length,panel:card(label,list(matching,'Nenhum projeto nesta etapa.',renderProject))};
-  });
-  const empty = el('p','Adicione o primeiro projeto para acompanhar suas ideias e próximos passos.','muted');
-  empty.hidden = projects.length > 0;
-  function show(state) {
-    for (const {key,count,panel} of phases) panel.hidden = state === 'todos' ? !count : key !== state;
-    empty.hidden = state !== 'todos' || projects.length > 0;
+  const areaNames = new Map(rituals.flatMap(plan=> (plan.areaNotes ?? []).map(note=>{
+    const [id,label] = note.split(' · ');
+    return [id,label?.replace(/^[-–—]+\s*/,'')];
+  })).filter(([,label])=>label));
+  const areas = new Map([...new Set(portfolio.map(row=>row.importArea).filter(Boolean))]
+    .map(key=>[key,areaNames.get(key) ?? 'Área do planejamento']).sort((a,b)=>a[1].localeCompare(b[1],'pt-BR')));
+  const state = views.get(planner) ?? {query:'',area:'',phase:'',page:20,open:new Set()};
+  views.set(planner,state);
+  const controls = el('div',null,'project-catalog-filters');
+  const search = el('input');
+  search.type = 'search';
+  search.value = state.query;
+  const searchLabel = el('label','Buscar projetos');
+  searchLabel.append(search);
+  function filter(label, choices, value) {
+    const wrapper = el('label',label);
+    const input = el('select');
+    for (const [key,name] of choices) {
+      const option = el('option',name);
+      option.value = key;
+      input.append(option);
+    }
+    input.value = value;
+    wrapper.append(input);
+    controls.append(wrapper);
+    return input;
   }
-  const filters = periodSwitch([['todos','Todas'],...Object.entries(projectStates)],'Etapas de projetos','todos',show);
-  filters.group.classList.add('project-phase-filters');
-  show('todos');
+  controls.append(searchLabel);
+  const areaPicker = filter('Área',[['','Todas'],...areas],state.area);
+  const phasePicker = filter('Situação',[['','Todas'],...Object.entries(projectStates)],state.phase);
+  const results = el('div',null,'project-catalog');
+  const status = el('p',null,'muted');
+  status.setAttribute('role','status');
+  function compact(project) {
+    const disclosure = el('details',null,'project-list-row');
+    const summary = el('summary');
+    const title = el('h3',nameOf(project));
+    const labels = [projectStates[project.state],areaNames.get(project.importArea),project.deadline && localDay(project.deadline)].filter(Boolean);
+    summary.append(title,el('small',labels.join(' · ')));
+    disclosure.append(summary);
+    function openDetails() {
+      if (disclosure.open) {
+        state.open.add(project.id);
+        if (!disclosure.querySelector('.project-detail')) disclosure.append(renderProject(project));
+      } else state.open.delete(project.id);
+    }
+    disclosure.open = state.open.has(project.id);
+    if (disclosure.open) openDetails();
+    disclosure.ontoggle = openDetails;
+    return disclosure;
+  }
+  function draw() {
+    const query = normalize(state.query);
+    const rows = portfolio.filter(row=>(!state.area || row.importArea === state.area) &&
+      (!state.phase || row.state === state.phase) &&
+      (!query || normalize([nameOf(row),row.nextAction ?? '',areaNames.get(row.importArea) ?? ''].join(' ')).includes(query)));
+    const ordered = [...rows].sort((a,b)=>Number(b.id === focus?.id) - Number(a.id === focus?.id) ||
+      Number(b.strategic && b.state === 'em_andamento') - Number(a.strategic && a.state === 'em_andamento') ||
+      Number(b.state === 'em_andamento') - Number(a.state === 'em_andamento') || nameOf(a).localeCompare(nameOf(b),'pt-BR'));
+    status.textContent = ordered.length + (ordered.length === 1 ? ' projeto' : ' projetos');
+    results.replaceChildren(...ordered.slice(0,state.page).map(compact));
+    if (!ordered.length) results.append(el('p','Nenhum projeto com estes filtros.','muted'));
+    if (ordered.length > state.page) {
+      const more = el('button','Mostrar mais projetos','quiet');
+      more.onclick = () => { state.page += 20; draw(); };
+      results.append(more);
+    }
+  }
+  search.oninput = areaPicker.onchange = phasePicker.onchange = () => {
+    Object.assign(state,{query:search.value,area:areaPicker.value,phase:phasePicker.value,page:20});
+    draw();
+  };
+  draw();
+  const ideas = el('button','Banco de ideias','quiet');
+  ideas.onclick = () => { phasePicker.value = 'ideia'; phasePicker.onchange(); };
+  overview.append(ideas);
   const creation = actionCard('Novo projeto','Adicionar projeto',editor(projectFields(),'Criar projeto',{priority:'normal'},data => saveProject(data)));
   creation.querySelector('summary').prepend(icon('adicionar'));
-  return [overview,creation,
-    card('Etapas de projetos',filters.group,empty),...phases.map(({panel}) => panel),strategyForm];
+  const referencePanel = el('details',null,'project-list-row');
+  referencePanel.append(el('summary','Diretrizes do planejamento'),
+    ...reference.map(row=>el('p',nameOf(row))));
+  return [overview,card('Projetos',controls,status,results),creation,strategyForm,...(reference.length ? [referencePanel] : [])];
 }

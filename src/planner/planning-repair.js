@@ -60,6 +60,29 @@ export async function preparePlanningRepair(ctx) {
     const identity = {kind:version};
     changes.push({kind:'rituais',id:crypto.randomUUID(),identity,before:null,fields:identity});
   }
+  const structureVersion = 'organizacao-operacional-2027-v3';
+  if (!rituals.some(row=>row.kind === structureVersion)) {
+    const [projects,tasks] = await Promise.all([ctx.planner.list('projects'),ctx.planner.list('tasks')]);
+    const concepts = new Set(['coragem','compromisso comigo','desenvolvimento intelectual']);
+    for (const row of projects) {
+      if (row.importPackage !== source || row.importYear !== 2027 || !row.importKey) continue;
+      const name = planningTitle(row.name);
+      const linked = tasks.some(task=>task.project === row.id) ||
+        goals.some(goal=>goal.project === row.id || goal.projects?.includes(row.id)) ||
+        rituals.some(item=>item.project === row.id);
+      const move = concepts.has(normalize(name)) && !linked && !row.nextAction && !row.strategic &&
+        !row.planningRole && ['ideia','planejado'].includes(row.state);
+      if (!move && (!name || name === row.name)) continue;
+      changes.push({kind:'projects',id:row.id,before:row,fields:{
+        ...(name && name !== row.name ? {name} : {}),...(move ? {planningRole:'reference'} : {}),
+      }});
+      if (move) preview.concepts = (preview.concepts ?? 0) + 1;
+      if (name !== row.name) preview.projectTitles = (preview.projectTitles ?? 0) + 1;
+    }
+    if (preview.concepts || preview.projectTitles) {
+      changes.push({kind:'rituais',id:crypto.randomUUID(),identity:{kind:structureVersion},before:null,fields:{kind:structureVersion}});
+    }
+  }
   const schedule = await prepareScheduleRepair(ctx,rituals);
   if (!changes.length && !schedule) return null;
   return {owner:ctx.userId,id:crypto.randomUUID(),changes:[...changes,...schedule?.changes ?? []],

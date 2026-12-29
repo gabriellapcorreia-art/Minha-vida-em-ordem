@@ -31,6 +31,8 @@ export async function planningImportView(ctx) {
     output.append(el('h3','Prévia da correção'),el('p',[
       countText(plan.preview.titles,'título a corrigir','títulos a corrigir'),
       countText(plan.preview.references,'referência técnica a arquivar','referências técnicas a arquivar'),
+      plan.preview.concepts ? countText(plan.preview.concepts,'conceito na seção de diretrizes','conceitos na seção de diretrizes') : '',
+      plan.preview.projectTitles ? countText(plan.preview.projectTitles,'título de projeto a corrigir','títulos de projetos a corrigir') : '',
       plan.preview.series ? countText(plan.preview.series,'série de janeiro','séries de janeiro') : '',
       plan.preview.cadences ? countText(plan.preview.cadences,'frequência preservada sem ativação','frequências preservadas sem ativação') : '',
       plan.preview.periods ? countText(plan.preview.periods,'período organizado','períodos organizados') : '',

@@ -2056,3 +2056,18 @@ form :is(input[type=date], input[type=time], input[type=datetime-local], input[t
 }
 #view[data-route=personalizar] .settings-panel > .settings-group > summary::after,
 #view[data-route=backup] > .stack > .settings-group > summary::after { flex: none; margin-inline-start: auto; }
+
+
+.project-catalog-filters {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: .65rem;
+}
+.project-catalog-filters label:first-child { grid-column: 1 / -1; }
+.project-catalog-filters input, .project-catalog-filters select { width: 100%; min-width: 0; }
+.project-catalog { display: grid; gap: 0; }
+.project-list-row { border-block-end: 1px solid var(--line, #d9c4ce); }
+.project-list-row > summary { padding-block: .6rem; cursor: pointer; }
+.project-list-row > summary h3 { display: inline; font-size: 1rem; font-family: inherit; }
+.project-list-row > summary small { display: block; margin-block-start: .15rem; }
+.project-detail { padding-block-end: .8rem; }

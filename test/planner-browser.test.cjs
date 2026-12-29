@@ -97,8 +97,8 @@ test('planejador completo funciona em tela estreita e isola duas contas fictíci
   await field('Nome do projeto').fill('Projeto Feira');
   await field('Orçamento (R$)').fill('350');
   await click('Criar projeto');
-  const project = box('Projeto Feira');
-  await heading('Projeto Feira').waitFor();
+  const project = page.locator('.project-list-row').filter({has:heading('Projeto Feira')});
+  await project.locator('summary').first().click();
   await project.getByText('Nova tarefa', { exact: true }).click();
   await field('Nome da tarefa', project).fill('Reservar espaço');
   await field('Prazo da tarefa', project).fill('2027-04-02');

@@ -157,6 +157,7 @@ export function agendaOverview(items,today,zone,assistant = 'Aurora',rules = [],
       const content = el('div',null,'agenda-event-content');
       content.append(el('h4',row.titulo,'agenda-event-title'),...(row.categoria ? [el('small',row.categoria,'agenda-category')] : []));
       if (row.local) content.append(el('small',row.local));
+      if (row.categoria === 'Estudos' && /horário flexível/i.test(row.descricao ?? '')) content.append(el('small','Janela flexível'));
       if (row.status === 'previsto') content.append(el('small','Previsto'));
       if (row.status === 'cancelado' || row.status === 'concluido') {
         content.append(el('small',row.status === 'cancelado' ? 'Cancelado' : 'Concluído'));
