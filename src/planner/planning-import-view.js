@@ -44,6 +44,26 @@ export async function planningImportView(ctx) {
       plan.preview.family ? 'Rotina escolar vinculada ao espaço familiar' : '',
       plan.preview.water ? 'Meta de água: 2 litros por dia' : '',
     ].filter(Boolean).join(' · ')),el('p','A correção poderá ser desfeita no histórico de atividades da Aurora.'));
+    const details = el('details');
+    const items = el('ul');
+    const labels = {projects:'Projeto',goals:'Meta',tasks:'Tarefa',courses:'Curso',subjects:'Disciplina',topics:'Assunto',
+      checklistItems:'Checklist',treinos:'Treino',familia:'Família',agendaRules:'Série da Agenda',habitos:'Hábito'};
+    for (const change of [...plan.changes,...plan.legacy]) {
+      const label = labels[change.kind ?? change.table];
+      const before = change.before?.name ?? change.before?.nome;
+      const after = change.fields.name ?? change.fields.nome ?? before;
+      if (!label || !after) continue;
+      const action = change.fields.planningRole === 'reference' ? 'Mover para diretrizes' :
+        change.fields.archived || change.fields.state === 'arquivada' || change.fields.ativo === false ? 'Preservar no histórico' :
+        change.before ? 'Atualizar' : 'Adicionar';
+      items.append(el('li',[action + ' · ' + label, before && before !== after ? before + ' → ' + after : after,
+        change.fields.planningWindowStart ? localDay(change.fields.planningWindowStart) + ' a ' + localDay(change.fields.planningWindowEnd) : '']
+        .filter(Boolean).join(' · ')));
+    }
+    if (items.childElementCount) {
+      details.append(el('summary','Ver registros da correção'),items);
+      output.append(details);
+    }
     const confirm = el('button','Confirmar correção');
     confirm.onclick = () => run(confirm,async () => {
       if (validating !== selection) return;

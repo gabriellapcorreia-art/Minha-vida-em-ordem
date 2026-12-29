@@ -24,7 +24,7 @@ function tasksInPhase(tasks,date) {
 }
 
 export function januaryTasks(tasks,route,date) {
-  return tasksInPhase(tasks,date).filter(row=>!route || row.operationalRoute === route);
+  return tasksInPhase(tasks,date).filter(row=>route ? row.operationalRoute === route : !row.planningCondition);
 }
 
 export async function prepareJanuaryIntegration(ctx,rituals) {
@@ -54,7 +54,7 @@ export async function prepareJanuaryIntegration(ctx,rituals) {
     const project = origin(projectKey);
     if (!project || data.get('tasks').some(row=>row.project === project.id &&
       (row.importKey === key || normalize(row.name ?? '') === normalize(name)))) continue;
-    add('tasks',{name,project:project.id,importKey:key,state:'aberta',priority:'normal',...window(route,phase)});
+    add('tasks',{name,project:project.id,importKey:key,state:'aberta',priority:'normal',...(key === 'avaliar-estudos' ? {planningCondition:'Após o resultado oficial'} : {}),...window(route,phase)});
     preview.newSteps++;
   }
   const exam = origin(11);

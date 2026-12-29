@@ -146,7 +146,8 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     const version = ++renderVersion;
     const stillHere = () => store === activeStore && renderVersion === version;
     const hash = location.hash.slice(1);
-    const requested = setupRequired ? 'personalizar' : hash === 'antonella' ? 'filhos' : hash === 'conquistas/nova' ? 'conquistas' : hash === 'personalizar/identidade' ? 'personalizar' : hash;
+    const projectLink = /^projetos\/([a-f0-9-]{36})$/i.exec(hash);
+    const requested = setupRequired ? 'personalizar' : projectLink ? 'projetos' : hash === 'antonella' ? 'filhos' : hash === 'conquistas/nova' ? 'conquistas' : hash === 'personalizar/identidade' ? 'personalizar' : hash;
     const route = requested === 'menu' || routes.has(requested) ? requested : 'inicio';
     const { label, render: createView } = route === 'menu' ? {label:'Meu universo',render:appNav.page} : routes.get(route);
     const zone = profile.fuso_horario;
@@ -328,6 +329,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     };
     const ctx = {
       userId, pushKey, personal, settingsSection:hash === 'personalizar/identidade' ? 'identidade' : undefined, signOut: () => byId('logout').click(), conversation, openAchievementEditor: hash === 'conquistas/nova' && !highlight, moduleCatalog: catalog, moduleLabels: labels, saveExperience, configureModule: planner && configureModule, addArea,
+      openProject:projectLink?.[1],
       goalYear:goalYear ?? selectedDate?.slice(0,4), goalYearChanged:year => { goalYear = year; return render(); },
       availableModules: [...available.keys()],
       store:activeStore, planner, profile, zone, today, date, highlight, enabledModules:[...routes.keys()],

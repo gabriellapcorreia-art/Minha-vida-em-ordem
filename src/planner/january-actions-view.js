@@ -13,8 +13,9 @@ export async function januaryActionsView(route,ctx) {
   for (const row of tasks) {
     const item = el('li');
     const link = el('a',row.name);
-    link.href = '#projetos';
+    link.href = '#projetos/' + row.project;
     item.append(link,el('small',' · ' + localDay(row.planningWindowStart) + ' a ' + localDay(row.planningWindowEnd) +
+      (row.planningCondition ? ' · ' + row.planningCondition : '') +
       (row.state === 'concluida' ? ' · Concluída' : row.state === 'cancelada' ? ' · Cancelada' : ' · Planejada')));
     list.append(item);
   }

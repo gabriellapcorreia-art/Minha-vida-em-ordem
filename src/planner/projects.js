@@ -86,6 +86,7 @@ export async function projects(ctx) {
     else if (next) node.append(el('p','Próxima tarefa: ' + next.name + (next.deadline ? ' · ' + localDay(next.deadline) : ''),'project-next'));
     const cost = planned.reduce((sum, task) => sum + (task.cost ?? 0), 0);
     node.append(el('p', [priorities[project.priority], project.owner, deadlineDescription(project,tasks,events), project.description].filter(Boolean).join(' · ')),
+      ...(project.planningWindowStart ? [el('p',localDay(project.planningWindowStart) + ' a ' + localDay(project.planningWindowEnd))] : []),
       el('p', done + '/' + planned.length + ' tarefas concluídas · ' +
         money(cost) + (project.budget == null ? ' previsto' : ' de ' + money(project.budget))),
       editForm('Editar projeto', projectFields(project), 'Salvar projeto', project, data => saveProject(data, project)));
@@ -112,7 +113,7 @@ export async function projects(ctx) {
     node.append(list(activeTasks, 'Nenhuma tarefa neste projeto.', task => {
       const li = entry(task.name);
       const linked = activeTasks.filter(item => dependencies(task).includes(item.id)).map(item => item.name);
-      li.append(el('p', [taskStates[task.state], priorities[task.priority], task.owner, localDay(task.deadline), task.description,
+      li.append(el('p', [taskStates[task.state], priorities[task.priority], task.owner, localDay(task.deadline), task.description,task.planningWindowStart && localDay(task.planningWindowStart) + ' a ' + localDay(task.planningWindowEnd), task.planningCondition,
         linked.length && 'Depende de ' + linked.join(', ')].filter(Boolean).join(' · ')),
       editForm('Editar tarefa', taskFields(task), 'Salvar tarefa',
         { ...task, agendaTime: taskTime(task, agenda.find(row => row.id === task.id), zone), dependencies: dependencies(task) },
@@ -163,6 +164,10 @@ export async function projects(ctx) {
     .map(key=>[key,areaNames.get(key) ?? 'Área do planejamento']).sort((a,b)=>a[1].localeCompare(b[1],'pt-BR')));
   const state = views.get(planner) ?? {query:'',area:'',phase:'',page:20,open:new Set()};
   views.set(planner,state);
+  if (ctx.openProject && portfolio.some(row=>row.id === ctx.openProject)) {
+    state.open.add(ctx.openProject);
+    Object.assign(state,{query:'',area:'',phase:'',page:20});
+  }
   const controls = el('div',null,'project-catalog-filters');
   const search = el('input');
   search.type = 'search';
@@ -211,7 +216,7 @@ export async function projects(ctx) {
     const rows = portfolio.filter(row=>(!state.area || row.importArea === state.area) &&
       (!state.phase || row.state === state.phase) &&
       (!query || normalize([nameOf(row),row.nextAction ?? '',areaNames.get(row.importArea) ?? ''].join(' ')).includes(query)));
-    const ordered = [...rows].sort((a,b)=>Number(b.id === focus?.id) - Number(a.id === focus?.id) ||
+    const ordered = [...rows].sort((a,b)=>Number(b.id === ctx.openProject) - Number(a.id === ctx.openProject) || Number(b.id === focus?.id) - Number(a.id === focus?.id) ||
       Number(b.strategic && b.state === 'em_andamento') - Number(a.strategic && a.state === 'em_andamento') ||
       Number(b.state === 'em_andamento') - Number(a.state === 'em_andamento') || nameOf(a).localeCompare(nameOf(b),'pt-BR'));
     status.textContent = ordered.length + (ordered.length === 1 ? ' projeto' : ' projetos');
