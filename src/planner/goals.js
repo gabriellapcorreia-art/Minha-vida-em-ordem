@@ -218,14 +218,30 @@ export async function goals(ctx) {
   }
   const openGoal = new Map();
   for (const [label,rows] of group) {
-    const entries = () => list(rows,'',renderGoal,'entries goal-portfolio');
+    const entries = () => list(rows,'',row => {
+      if (!row.importPackage) return renderGoal(row);
+      const item = el('li');
+      const details = el('details');
+      details.dataset.goal = row.id;
+      details.append(el('summary',planningTitle(row.name) || row.name));
+      const load = () => { if (details.childElementCount === 1) details.append(renderGoal(row)); };
+      details.addEventListener('toggle',() => { if (details.open) load(); });
+      item.append(details);
+      return item;
+    },'entries goal-portfolio');
     if (!label) portfolio.append(entries());
     else {
       const section = el('details',null,'project-list-row');
       section.append(el('summary',label + ' · ' + rows.length));
       const load = () => { if (section.childElementCount === 1) section.append(entries()); };
       section.addEventListener('toggle',() => { if (section.open) load(); });
-      for (const row of rows) openGoal.set(row.id,() => { load(); section.open = true; });
+      for (const row of rows) openGoal.set(row.id,() => {
+        load();
+        section.open = true;
+        const details = [...section.querySelectorAll('[data-goal]')].find(item=>item.dataset.goal === row.id);
+        if (details && details.childElementCount === 1) details.append(renderGoal(row));
+        if (details) details.open = true;
+      });
       portfolio.append(section);
     }
   }
