@@ -216,17 +216,21 @@ export async function goals(ctx) {
     if (!group.has(key)) group.set(key,[]);
     group.get(key).push(row);
   }
+  const openGoal = new Map();
   for (const [label,rows] of group) {
-    const entries = list(rows,'',renderGoal,'entries goal-portfolio');
-    if (!label) portfolio.append(entries);
+    const entries = () => list(rows,'',renderGoal,'entries goal-portfolio');
+    if (!label) portfolio.append(entries());
     else {
       const section = el('details',null,'project-list-row');
-      section.append(el('summary',label + ' · ' + rows.length),entries);
+      section.append(el('summary',label + ' · ' + rows.length));
+      const load = () => { if (section.childElementCount === 1) section.append(entries()); };
+      section.addEventListener('toggle',() => { if (section.open) load(); });
+      for (const row of rows) openGoal.set(row.id,() => { load(); section.open = true; });
       portfolio.append(section);
     }
   }
   if (!group.size) portfolio.append(el('p','Nenhuma meta cadastrada neste ano.','muted'));
-  const [journey,mural] = goalOverview(ctx,visible,covers,{logs,tasks,records,habits,workouts,today},year);
+  const [journey,mural] = goalOverview(ctx,visible,covers,{logs,tasks,records,habits,workouts,today},year,openGoal);
   const links = el('div',null,'lot-two-links');
   links.setAttribute('role','group');
   links.setAttribute('aria-label','Seções de metas e sonhos');
@@ -256,7 +260,7 @@ export function goalYearSummary(rows,year,today) {
   return {total:scoped.length,completed,active:scoped.filter(row => row.state === 'ativa').length};
 }
 
-function goalOverview(ctx,goals,covers,source,year) {
+function goalOverview(ctx,goals,covers,source,year,openGoal) {
   const {total,completed,active} = goalYearSummary(goals,year,ctx.today);
   const meter = el('progress');
   meter.max = total || 1;
@@ -284,6 +288,7 @@ function goalOverview(ctx,goals,covers,source,year) {
     const detail = el('a',row.name,'dream-title');
     detail.href = '#goal-detail-' + row.id;
     detail.onclick = event => {
+      openGoal.get(row.id)?.();
       const target = document.getElementById(detail.hash.slice(1));
       if (!target) return;
       event.preventDefault();
