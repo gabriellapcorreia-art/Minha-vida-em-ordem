@@ -76,7 +76,12 @@ export function routineVersionsView(ctx, rows, activities, progress) {
     reference.onchange = draw;
     draw();
   }
-  return card('Versão da rotina',el('p','Ativa: ' + routineVersions[current.version] + (progress.total ? ' · ' + progress.checked + ' de ' + progress.total + ' marcados' : ''),'muted'),versionForm,
+  const guide = el('details');
+  guide.append(el('summary','O que muda em cada versão'),
+    el('p','Mínima · concentra os cuidados essenciais definidos no planejamento.'),
+    el('p','Habitual · segue a rotina de referência e os compromissos do dia.'),
+    el('p','Completa · inclui as atividades opcionais já configuradas.'));
+  return card('Versão da rotina',el('p','Ativa: ' + routineVersions[current.version] + (progress.total ? ' · ' + progress.checked + ' de ' + progress.total + ' marcados' : ''),'muted'),versionForm,guide,
     editForm('Preferências para cada tipo de dia',preferences,'Salvar preferências da rotina',
       {...Object.fromEntries(Object.keys(dayTypes).map(key => [key,settings.defaults[key] ?? 'completa'])),
         holidays:settings.holidays.join('\n')},async data => {

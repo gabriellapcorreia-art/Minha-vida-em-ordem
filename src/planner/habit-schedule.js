@@ -49,3 +49,23 @@ export function cadenceForHabit(name = '') {
   ].filter(([,pattern])=>pattern.test(text));
   return known.length === 1 ? known[0][0] : null;
 }
+
+export const habitDayLabels = {
+  concluido:'Concluído', nao_concluido:'Não realizado', nao_registrado:'Sem registro',
+  previsto:'Previsto', ainda_nao_iniciado:'Ainda não iniciado', aguardando_condicao:'Aguardando condição',
+  sem_programacao:'Sem programação definida', nao_programado:'Não programado', dispensado:'Dispensado nesta versão',
+  inativo:'Inativo',
+};
+
+export function habitDayState(habit,{day,today,zone,status,excluded = []}) {
+  if (['concluido','nao_concluido','nao_programado'].includes(status)) return status;
+  if (habit.ativo === false) return habit.programacao?.length ? 'inativo' : 'sem_programacao';
+  if (habitScheduled(habit,day,zone)) {
+    if (excluded.includes('habit:' + habit.id)) return 'dispensado';
+    return day > today ? 'previsto' : 'nao_registrado';
+  }
+  const rules = habit.programacao ?? [];
+  if (rules.some(rule=>rule.waitingEvent) && !rules.some(rule=>!rule.waitingEvent && rule.from <= day)) return 'aguardando_condicao';
+  if (rules.some(rule=>!rule.waitingEvent && rule.from > day) && !rules.some(rule=>!rule.waitingEvent && rule.from <= day)) return 'ainda_nao_iniciado';
+  return 'nao_programado';
+}

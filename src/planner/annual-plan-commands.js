@@ -1,7 +1,10 @@
+import { chooseRoutine, routineVersions } from './routine-versions.js';
+import { januaryTasks } from './january-integration.js';
+import { plannedFitness } from './agenda-fitness.js';
 import { dayInZone } from '../domain.js';
 import { validDate } from '../life/operations.js';
 import { projectedAgenda } from './agenda-rules.js';
-import { habitScheduled } from './habit-schedule.js';
+import { habitDayState } from './habit-schedule.js';
 import { nextDay, normalize } from '../domain.js';
 import { UserError } from '../errors.js';
 import { ritualDay, stageRitualDay, stagedRitualDay } from './ritual-day.js';
@@ -48,7 +51,7 @@ export async function prepareAnnualPlanCommand(ctx,action,plan) {
       const day = action.day;
       if (!validDate(day)) throw new UserError('Informe uma data válida.');
       const enabled = route => ctx.enabledModules.includes(route);
-      const [agenda,rules,habits,marks,tasks,items,lists,checks] = await Promise.all([
+      const [agenda,rules,habits,marks,tasks,items,lists,checks,fitness] = await Promise.all([
         enabled('agenda') ? ctx.store.list('agenda') : [],
         enabled('agenda') ? ctx.planner.list('agendaRules') : [],
         enabled('habitos') ? ctx.store.list('habitos') : [],
@@ -56,24 +59,31 @@ export async function prepareAnnualPlanCommand(ctx,action,plan) {
         enabled('projetos') ? ctx.planner.list('tasks') : [],
         enabled('checklists') ? ctx.planner.list('checklistItems') : [],
         enabled('checklists') ? ctx.planner.list('checklists') : [],
-        enabled('checklists') && day <= ctx.today ? ctx.planner.list('checklistMarks') : [],
+        enabled('checklists') && day <= ctx.today ? ctx.planner.list('checklistMarks') : [],plannedFitness(ctx),
       ]);
-      const events = (await projectedAgenda(rules,agenda,day,day)).filter(row=>!row.arquivado && row.status !== 'cancelado' &&
+      const events = [...await projectedAgenda(rules,agenda,day,day),...fitness].filter(row=>!row.arquivado && row.status !== 'cancelado' &&
         dayInZone(new Date(row.inicio),ctx.zone) === day);
-      const scheduled = habits.filter(row=>habitScheduled(row,day,ctx.zone));
-      const done = new Set(marks.filter(row=>row.data === day && row.status === 'concluido').map(row=>row.habito_id));
+      const routine = chooseRoutine(rituals,day,ctx.today);
+      const statuses = new Map(marks.filter(row=>row.data === day).map(row=>[row.habito_id,row.status]));
+      const habitStates = habits.map(row=>habitDayState(row,{day,today:ctx.today,zone:ctx.zone,status:statuses.get(row.id),excluded:routine.excluded}));
+      const scheduled = habitStates.filter(state=>['concluido','nao_concluido','nao_registrado','previsto'].includes(state));
+      const countState = state => habitStates.filter(value=>value === state).length;
       const selected = new Set(ritualDay(rituals,day)?.priorityTasks ?? []);
-      const priorities = tasks.filter(row=>selected.has(row.id) || row.deadline === day);
+      const window = new Set(januaryTasks(tasks,null,day).map(row=>row.id));
+      const priorities = tasks.filter(row=>!['arquivada','cancelada'].includes(row.state) && (selected.has(row.id) || row.deadline === day || window.has(row.id)));
       const checklist = items.filter(row=>row.kind === 'manual' && row.due === day && !row.archived &&
         lists.some(list=>list.id === row.list && !list.archived));
       const measured = [
         ['compromissos',events.length,events.filter(row=>row.status === 'concluido').length],
-        ['hábitos',scheduled.length,scheduled.filter(row=>done.has(row.id)).length],
-        ['tarefas com prazo ou prioridade',priorities.length,priorities.filter(row=>row.state === 'concluida').length],
+        ['hábitos',scheduled.length,countState('concluido')],
+        ['tarefas na fase, com prazo ou prioridade',priorities.length,priorities.filter(row=>row.state === 'concluida').length],
         ['itens avulsos de checklist com prazo',checklist.length,checklist.filter(row=>checks.some(mark=>mark.item === row.id && mark.date === day && mark.done)).length],
       ];
       plan.reads.push('Programação para ' + day.split('-').reverse().join('/') + '.',
-        ...measured.map(([label,total,finished])=>total + ' ' + label + (day > ctx.today ? ' previstos.' : ' · ' + finished + ' com conclusão e ' + (total - finished) + ' sem conclusão registrada.')));
+        ...measured.map(([label,total,finished])=>total + ' ' + label + (day > ctx.today ? ' previstos.' : ' · ' + finished + ' com conclusão e ' + (total - finished) + ' sem conclusão registrada.')),
+        'Rotina ' + routineVersions[routine.version].toLowerCase() + '. Hábitos: ' + countState('nao_concluido') +
+          ' não realizados, ' + countState('nao_registrado') + ' sem registro, ' + countState('ainda_nao_iniciado') +
+          ' ainda não iniciados e ' + countState('aguardando_condicao') + ' aguardando condição.');
       return;
     }
     if (action.operational) {

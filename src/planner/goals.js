@@ -144,6 +144,9 @@ export async function goals(ctx) {
       el('p', row.description));
     const deadline = deadlineDescription(row,tasks,events);
     if (deadline) node.append(el('p',deadline));
+    if (row.planningCondition) node.append(el('p',row.planningCondition,'muted'));
+    const linkedTasks = tasks.filter(task=>row.planningTaskIds?.includes(task.id));
+    if (linkedTasks.length) node.append(el('p','Acompanhamento pela tarefa: ' + linkedTasks.map(task=>task.name).join(', ')));
     const evaluation = ctx.enabledModules.includes('evolucao') && linkedEvaluation(rituals,'goal',row.id);
     if (evaluation) node.append(evaluation);
     if (row.horizon && row.horizon !== 'livre') node.append(el('p', horizons[row.horizon]));
@@ -172,7 +175,7 @@ export async function goals(ctx) {
         await saved('Vínculo atualizado.');
       }));
     }
-    if (['manual', 'numerico'].includes(row.mode)) {
+    if (!row.planningTaskIds?.length && ['manual', 'numerico'].includes(row.mode)) {
       node.append(editForm('Registrar progresso', line('Valor do progresso', 'value', 'number', 'required min="0" step="any"') +
         area('Observação', 'note'), 'Registrar', {}, async data => {
         await planner.save('progress', { goal: row.id, date: today, value: number(data.value, { max: row.mode === 'manual' ? 100 : Infinity }), note: text(data.note) });

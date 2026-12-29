@@ -1,6 +1,7 @@
+import { chooseRoutine } from '../planner/routine-versions.js';
 import { dailyProgress, waterTile } from './daily-widgets.js';
 import { habitSummary, periodStart } from '../planner/evolution.js';
-import { habitScheduled, newHabitSchedule } from '../planner/habit-schedule.js';
+import { habitScheduled, newHabitSchedule, habitDayState, habitDayLabels } from '../planner/habit-schedule.js';
 import { dayInZone } from '../domain.js';
 import { UserError } from '../errors.js';
 import { statusLabels } from '../domain.js';
@@ -11,8 +12,8 @@ const openPeriods = new WeakMap();
 
 export async function habits(ctx) {
   const { store: db, today, zone, saved, date, dateChanged } = ctx;
-  const [rows, registrations, water] = await Promise.all([db.list('habitos'), db.list('habitos_registros'),
-    ctx.planner && ctx.enabledModules.includes('fitness') ? ctx.planner.list('hidratacao') : null]);
+  const [rows, registrations, water, rituals] = await Promise.all([db.list('habitos'), db.list('habitos_registros'),
+    ctx.planner && ctx.enabledModules.includes('fitness') ? ctx.planner.list('hidratacao') : null,ctx.planner?.list('rituais') ?? []]);
   const statuses = registrations.filter(row => row.data === date);
   const active = sorted(rows.filter(row => row.ativo !== false), 'nome');
   const periods = { manha: 'Manhã', tarde: 'Tarde', noite: 'Noite', livre: 'Livre' };
@@ -57,8 +58,10 @@ export async function habits(ctx) {
   }), { dia: date });
   const registered = new Map(statuses.map(row => [row.habito_id, row.status]));
   const names = new Map(rows.map(row => [row.id, row.nome]));
+  const routine = chooseRoutine(rituals,date,today);
   const renderHabit = row => {
     const status = registered.get(row.id) ?? (habitScheduled(row, date, zone) ? 'nao_registrado' : 'nao_programado');
+    const state = habitDayState(row,{day:date,today,zone,status:registered.get(row.id),excluded:routine.excluded});
     const node = entry();
     const editorStatus = values(form('<label>Situação diária<select name="status">' + statusOptions + '</select></label>',
       'Salvar situação', async data => {
@@ -69,9 +72,9 @@ export async function habits(ctx) {
     node.append(checkbox(row.nome, status === 'concluido', async checked => {
       await db.record(row.id, date, checked ? 'concluido' : 'nao_concluido');
       await saved('Checklist atualizado.');
-    }), el('p', [statusLabels[status], row.horario?.slice(0, 5), row.categoria].filter(Boolean).join(' · '), 'muted'),
+    }), el('p', [habitDayLabels[state], row.horario?.slice(0, 5), row.categoria].filter(Boolean).join(' · '), 'muted'),
     );
-    if (date > today || status === 'nao_programado' && !registered.has(row.id)) {
+    if (date > today || state === 'dispensado' || status === 'nao_programado' && !registered.has(row.id)) {
       node.querySelector('input[type=checkbox]').disabled = true;
       const next = row.programacao?.find(rule=>rule.from > date && !rule.waitingEvent);
       if (next) node.append(el('p','Programado a partir de ' + brDay(next.from),'muted'));
@@ -97,7 +100,7 @@ export async function habits(ctx) {
     node.append(edit('Reativar ou editar hábito', editor(row)));
     return node;
   });
-  const counts = habitSummary(rows,registrations,date,date,zone);
+  const counts = habitSummary(rows,registrations,date,date,zone,{rows:rituals,today});
   const total = counts.concluido + counts.nao_concluido + counts.nao_registrado;
   const calls = el('div',null,'ritual-actions');
   if (!active.length) {

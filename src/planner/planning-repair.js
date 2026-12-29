@@ -1,3 +1,4 @@
+import { prepareSourceIndicators } from './goal-source-repair.js';
 import { prepareSkincareRepair } from './skincare-repair.js';
 import { prepareJanuaryIntegration } from './january-integration.js';
 import { prepareScheduleRepair } from './planning-schedule-repair.js';
@@ -88,9 +89,16 @@ export async function preparePlanningRepair(ctx) {
   const schedule = await prepareScheduleRepair(ctx,rituals);
   const january = await prepareJanuaryIntegration(ctx,rituals);
   const skincare = await prepareSkincareRepair(ctx,rituals);
-  if (!changes.length && !schedule && !january && !skincare) return null;
-  return {owner:ctx.userId,id:crypto.randomUUID(),changes:[...changes,...schedule?.changes ?? [],...january?.changes ?? [],...skincare?.changes ?? []],
-    preview:{...preview,...schedule?.preview,...january?.preview,...(skincare && {skincare:true})},legacy:[...schedule?.legacy?.filter(row=>!skincare?.legacy.some(step=>step.id === row.id)) ?? [],...skincare?.legacy ?? []],checks:[...schedule?.checks ?? [],...january?.checks ?? [],...skincare?.checks ?? []],agenda:schedule?.agenda};
+  const indicators = await prepareSourceIndicators(ctx,rituals,january?.changes ?? []);
+  const indicatorChanges = [];
+  for (const row of indicators?.changes ?? []) {
+    const existing = changes.find(item=>item.id === row.id && item.kind === row.kind);
+    if (existing) Object.assign(existing.fields,row.fields);
+    else indicatorChanges.push(row);
+  }
+  if (!changes.length && !schedule && !january && !skincare && !indicatorChanges.length) return null;
+  return {owner:ctx.userId,id:crypto.randomUUID(),changes:[...changes,...schedule?.changes ?? [],...january?.changes ?? [],...skincare?.changes ?? [],...indicatorChanges],
+    preview:{...preview,...schedule?.preview,...january?.preview,...indicators?.preview,...(skincare && {skincare:true})},legacy:[...schedule?.legacy?.filter(row=>!skincare?.legacy.some(step=>step.id === row.id)) ?? [],...skincare?.legacy ?? []],checks:[...schedule?.checks ?? [],...january?.checks ?? [],...skincare?.checks ?? [],...indicators?.checks ?? []],agenda:schedule?.agenda};
 }
 
 export async function applyPlanningRepair(ctx,plan) {

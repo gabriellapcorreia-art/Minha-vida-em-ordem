@@ -5,7 +5,7 @@ import { chooseRoutine, routineState, routineVersionsView } from './routine-vers
 import { routineToday } from '../life/recurrence.js';
 import { completeCare } from '../life/care-replan.js';
 import { materializeAgenda } from './agenda-rules.js';
-import { habitScheduled } from './habit-schedule.js';
+import { habitScheduled, habitDayState, habitDayLabels } from './habit-schedule.js';
 import { validateActiveChecklistItem } from './checklist-items.js';
 import { saveSyncedTask } from './task-agenda.js';
 import { dayInZone, localDateTime } from '../domain.js';
@@ -124,7 +124,7 @@ export async function checklists(ctx) {
     const node = entry();
     if (row.kind === 'habit') {
       const habit = habits.find(item => item.id === row.reference && item.ativo !== false);
-      node.append(habit && habitScheduled(habit, date, zone) ? habitControl(habit) : el('p', habit ? habit.nome + ' · Fora da programação deste dia.' : 'Hábito indisponível.', 'muted'));
+      node.append(habit && habitScheduled(habit, date, zone) ? habitControl(habit) : el('p', habit ? habit.nome + ' · ' + habitDayLabels[habitDayState(habit,{day:date,today,zone,excluded:selection.excluded})] : 'Hábito indisponível.', 'muted'));
     } else if (row.kind === 'event') {
       const event = events.find(item => item.id === row.reference);
       const original = agenda.find(item => item.id === row.reference);

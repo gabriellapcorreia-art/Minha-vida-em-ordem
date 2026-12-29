@@ -28,6 +28,12 @@ export function safeLink(text) {
 }
 
 export function goalProgress(goal, { logs, tasks, records, habits, workouts, today }) {
+  if (goal.planningTaskIds?.length) {
+    const ids = new Set(goal.planningTaskIds);
+    const value = new Set(tasks.filter(task=>ids.has(task.id) && task.state === 'concluida' &&
+      (!task.completedDay || task.completedDay <= today)).map(task=>task.id)).size;
+    return {value,target:ids.size,unit:'tarefas vinculadas'};
+  }
   if (goal.mode === 'treinos') {
     const unit = 'dias de treino';
     if (!workouts) return { value:null, target:goal.target, unit };

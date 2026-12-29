@@ -33,6 +33,8 @@ export async function planningImportView(ctx) {
       countText(plan.preview.references,'referência técnica a arquivar','referências técnicas a arquivar'),
       plan.preview.concepts ? countText(plan.preview.concepts,'conceito na seção de diretrizes','conceitos na seção de diretrizes') : '',
       plan.preview.projectTitles ? countText(plan.preview.projectTitles,'título de projeto a corrigir','títulos de projetos a corrigir') : '',
+      plan.preview.goalIndicators ? countText(plan.preview.goalIndicators,'meta com indicador vinculado','metas com indicadores vinculados') : '',
+      plan.preview.conditionalGoals ? countText(plan.preview.conditionalGoals,'meta aguardando condição','metas aguardando condição') : '',
       plan.preview.linkedSteps ? countText(plan.preview.linkedSteps,'tarefa vinculada à fase e ao módulo','tarefas vinculadas à fase e ao módulo') : '',
       plan.preview.newSteps ? countText(plan.preview.newSteps,'etapa de janeiro','etapas de janeiro') : '',
       plan.preview.skincare ? 'Skincare da manhã e da noite separados, histórico original preservado' : '',
