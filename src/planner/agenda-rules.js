@@ -148,9 +148,9 @@ export async function projectedAgenda(rules, existing, from, through = civil(ord
   return [...current.values()];
 }
 
-export async function materializeAgenda(ctx, { from = ctx.today, through = civil(ordinal(from) + 30), snapshot = false } = {}) {
+export async function materializeAgenda(ctx, { from = ctx.today, through = civil(ordinal(from) + 30), snapshot = false, projectOnly = false } = {}) {
   const enabled = ctx.enabledModules.includes('agenda');
-  if (ctx.previewDate) {
+  if (projectOnly || ctx.previewDate) {
     if (!snapshot || !enabled) return snapshot ? {rules:[],items:[]} : undefined;
     const [rules,items] = await Promise.all([ctx.planner.list('agendaRules'),ctx.store.list('agenda')]);
     return {rules,items:await projectedAgenda(rules,items,from,through)};

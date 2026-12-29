@@ -1,3 +1,4 @@
+import { prepareScheduleRepair } from './planning-schedule-repair.js';
 import { normalize } from '../domain.js';
 import { UserError } from '../errors.js';
 
@@ -13,10 +14,10 @@ export async function preparePlanningRepair(ctx) {
   if (!ctx.userId) throw new UserError('Entre na conta do planejamento.');
   const [rituals,goals,experience] = await Promise.all(['rituais','goals','experience'].map(kind=>ctx.planner.list(kind)));
   if (!rituals.some(row=>row.kind === 'planejamento-importado' && row.packageKey === source && row.year === 2027)) return null;
-  if (rituals.some(row=>row.kind === version)) return null;
+  const previous = rituals.some(row=>row.kind === version);
   const changes = [];
   const preview = {titles:0,references:0,water:false};
-  for (const row of goals) {
+  for (const row of previous ? [] : goals) {
     if (row.importPackage !== source || row.importYear !== 2027) continue;
     const name = planningTitle(row.name);
     if (!name) continue;
@@ -30,13 +31,13 @@ export async function preparePlanningRepair(ctx) {
     }
   }
   const prefs = experience[0];
-  if (prefs && prefs.waterGoal == null) {
+  if (!previous && prefs && prefs.waterGoal == null) {
     changes.push({kind:'experience',id:prefs.id,before:prefs,fields:{waterGoal:2000}});
     preview.water = true;
   }
   const operational = rituals.some(row=>row.kind === 'planejamento-importado' && row.complementOf === source &&
     row.packageKey === 'integracao-operacional-2027-consolidada');
-  if (operational) {
+  if (operational && !previous) {
     const [workouts,children,family] = await Promise.all(['treinos','dependentes','familia'].map(kind=>ctx.planner.list(kind)));
     const add = (kind,fields) => {
       const id = crypto.randomUUID();
@@ -55,13 +56,20 @@ export async function preparePlanningRepair(ctx) {
       preview.family = 1;
     }
   }
-  if (!changes.length) return null;
-  const identity = {kind:version};
-  changes.push({kind:'rituais',id:crypto.randomUUID(),identity,before:null,fields:identity});
-  return {owner:ctx.userId,id:crypto.randomUUID(),changes,preview};
+  if (changes.length) {
+    const identity = {kind:version};
+    changes.push({kind:'rituais',id:crypto.randomUUID(),identity,before:null,fields:identity});
+  }
+  const schedule = await prepareScheduleRepair(ctx,rituals);
+  if (!changes.length && !schedule) return null;
+  return {owner:ctx.userId,id:crypto.randomUUID(),changes:[...changes,...schedule?.changes ?? []],
+    preview:{...preview,...schedule?.preview},legacy:schedule?.legacy ?? [],checks:schedule?.checks ?? [],agenda:schedule?.agenda};
 }
 
 export async function applyPlanningRepair(ctx,plan) {
   if (ctx.userId !== plan.owner) throw new UserError('Confirme na conta que gerou a prévia.');
-  return ctx.planner.commitAurora(plan.id,plan.changes,[],[],undefined,plan.owner);
+  if (plan.agenda && JSON.stringify(await ctx.store.list('agenda')) !== JSON.stringify(plan.agenda)) {
+    throw new UserError('A Agenda mudou após a prévia. Confira a correção novamente.');
+  }
+  return ctx.planner.commitAurora(plan.id,plan.changes,plan.legacy,plan.checks,undefined,plan.owner);
 }

@@ -1,3 +1,5 @@
+import { plannedFitness } from '../planner/agenda-fitness.js';
+import { agendaPresentation } from '../planner/agenda-presentation.js';
 import { habitScheduled } from '../planner/habit-schedule.js';
 import { ritualDay } from '../planner/ritual-day.js';
 import { chooseRoutine, routineState } from '../planner/routine-versions.js';
@@ -15,7 +17,7 @@ import { countText, dayInZone, localDateTime } from '../domain.js';
 import { el, card, list } from '../ui.js';
 
 export async function home(ctx) {
-  const { store: db, today, zone, planner } = ctx;
+  const { store:db, today:realDay, date:today = realDay, zone, planner } = ctx;
   const read = (module, table) => ctx.enabledModules.includes(module) ? db.list(table) : [];
   const collections = planner && Promise.all([
     planner.list('tasks'), planner.list('goals'), planner.list('hidratacao'), read('conquistas','conquistas'),
@@ -25,11 +27,11 @@ export async function home(ctx) {
     ctx.enabledModules.includes('saude') && ctx.profile?.preferencias?.bowelShortcut == null
       ? planner.list('experience') : [],
   ]);
-  const [{items:events},habits,purchases,records,planning] = await Promise.all([
-    materializeAgenda(ctx,{snapshot:true}), read('habitos','habitos'), read('compras','compras'),
-    read('habitos','habitos_registros'), collections,
+  const [{items:events},habits,purchases,records,planning,fitness] = await Promise.all([
+    materializeAgenda(ctx,{from:today,snapshot:true,projectOnly:today > realDay}), read('habitos','habitos'), read('compras','compras'),
+    read('habitos','habitos_registros'), collections,plannedFitness(ctx),
   ]);
-  const todayEvents = events.filter(row => dayInZone(new Date(row.inicio), zone) === today && row.status !== 'cancelado' && !row.arquivado).sort((left,right) => Date.parse(left.inicio) - Date.parse(right.inicio));
+  const todayEvents = [...events,...fitness].map(agendaPresentation).filter(row => dayInZone(new Date(row.inicio), zone) === today && row.status !== 'cancelado' && !row.arquivado).sort((left,right) => Date.parse(left.inicio) - Date.parse(right.inicio));
   const completed = new Set(records.filter(row => row.data === today && row.status === 'concluido').map(row => row.habito_id));
   const summaries = [
     ['Agenda', countText(todayEvents.length,'compromisso com início hoje','compromissos com início hoje'), 'agenda'],
@@ -163,7 +165,7 @@ export async function home(ctx) {
       }
     }
     if (running('fitness')) {
-      const water = waterProgress(ctx,hydration);
+      const water = waterProgress(ctx,hydration,today);
       metric('Água',running('habitos') ? 'habitos' : 'fitness','agua',water.label,waterGlass(water.amount,water.goal));
     }
     if (running('projetos')) {

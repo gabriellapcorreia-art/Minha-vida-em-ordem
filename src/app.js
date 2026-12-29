@@ -86,7 +86,6 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
   let profile = defaults;
   let profileFailed = false;
   let selectedDate;
-  let previewDate;
   let goalYear;
   let planner;
   let monitor;
@@ -116,7 +115,6 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     profile = defaults;
     profileFailed = false;
     selectedDate = undefined;
-    previewDate = undefined;
     goalYear = undefined;
     account.hidden = true;
     workspace.hidden = true;
@@ -151,8 +149,8 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     const route = requested === 'menu' || routes.has(requested) ? requested : 'inicio';
     const { label, render: createView } = route === 'menu' ? {label:'Meu universo',render:appNav.page} : routes.get(route);
     const zone = profile.fuso_horario;
-    const realDate = dayInZone(new Date(), zone);
-    const today = previewDate ?? realDate;
+    const today = dayInZone(new Date(), zone);
+    const date = selectedDate ?? today;
     const heading = el('header', null, 'hero');
     const displayName = personal.nickname || profile.nome_exibicao;
     const captions = {agenda:'Minha agenda',metas:'Metas e sonhos',evolucao:'Minha evolução',financeiro:'Minha vida financeira',saude:'Minha saúde',conquistas:'Pote das Conquistas',
@@ -172,8 +170,8 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     if (!accountTrigger.textContent) accountTrigger.append(icon('perfil'));
     if (route === 'inicio') {
       heading.classList.add('home-heading');
-      const day = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: previewDate ? 'UTC' : zone })
-        .format(previewDate ? new Date(previewDate + 'T12:00Z') : new Date());
+      const day = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: 'UTC' })
+        .format(new Date(date + 'T12:00Z'));
       const hour = Number(new Intl.DateTimeFormat('pt-BR',{timeZone:zone,hour:'numeric',hourCycle:'h23'}).format(new Date()));
       const greeting = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
       if (displayName) title.textContent = greeting + ', ' + displayName + '!';
@@ -215,32 +213,30 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     document.body.classList.toggle('reference-active',reference);
     document.body.classList.toggle('first-onboarding',setupRequired);
     byId('navigation').hidden = setupRequired;
-    if (!setupRequired && (route === 'inicio' || previewDate)) {
-      const preview = el('details');
-      preview.append(el('summary',previewDate ? 'Prévia de ' + previewDate.split('-').reverse().join('/') : 'Consultar uma data de 2027'));
-      const label = el('label','Data da prévia');
-      const date = el('input');
-      date.type = 'date';
-      date.value = previewDate ?? '2027-01-01';
-      label.append(date);
+    if (!setupRequired && ['inicio','agenda','habitos','checklists'].includes(route)) {
+      const picker = el('details');
+      picker.append(el('summary',date === today ? 'Consultar outra data' : 'Consultando ' + date.split('-').reverse().join('/')));
+      const label = el('label','Data do planejamento');
+      const input = el('input');
+      input.type = 'date';
+      input.value = date;
+      label.append(input);
       const consult = el('button','Consultar data');
       consult.onclick = () => {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(date.value)) return;
-        previewDate = date.value;
-        selectedDate = date.value;
+        if (!input.value || !input.checkValidity()) return;
+        selectedDate = input.value;
         return render();
       };
-      preview.append(label,consult);
-      if (previewDate) {
-        preview.append(el('p','Consulta sem gravações. As atividades futuras ainda não contam como faltas.'));
-        const exit = el('button','Voltar à data real');
-        exit.onclick = () => {
-          previewDate = undefined;
+      picker.append(label,consult);
+      if (date !== today) {
+        const reset = el('button','Voltar para hoje','quiet');
+        reset.onclick = () => {
           selectedDate = undefined;
           return render();
         };
-        heading.append(preview,exit);
-      } else heading.append(preview);
+        picker.append(reset);
+      }
+      heading.append(picker);
     }
     const sameRoute = view.dataset.route === route;
     if (!sameRoute) sessionSettings.open = !reference;
@@ -328,17 +324,12 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       catalog.set(key, title);
       await configureModule(key, { enabled: true });
     };
-    const readOnly = (source,allowed) => new Proxy(source,{get(target,key) {
-      const value = Reflect.get(target,key);
-      if (typeof value !== 'function' || allowed.includes(key)) return value;
-      return () => { throw new UserError('Saia da prévia para alterar registros.'); };
-    }});
     const ctx = {
       userId, pushKey, personal, settingsSection:hash === 'personalizar/identidade' ? 'identidade' : undefined, signOut: () => byId('logout').click(), conversation, openAchievementEditor: hash === 'conquistas/nova' && !highlight, moduleCatalog: catalog, moduleLabels: labels, saveExperience, configureModule: planner && configureModule, addArea,
-      goalYear:goalYear ?? previewDate?.slice(0,4), goalYearChanged:year => { goalYear = year; return render(); },
+      goalYear:goalYear ?? selectedDate?.slice(0,4), goalYearChanged:year => { goalYear = year; return render(); },
       availableModules: [...available.keys()],
-      previewDate, store: previewDate ? readOnly(activeStore,['list','workspaceDocumentUrl']) : activeStore,
-      planner:previewDate && planner ? readOnly(planner,['list','signedAttachment']) : planner, profile, zone, today, date: selectedDate && selectedDate <= today ? selectedDate : today, highlight, enabledModules: [...routes.keys()],
+      store:activeStore, planner, profile, zone, today, date, highlight, enabledModules:[...routes.keys()],
+      selectAgendaDate: day => { if (stillHere()) selectedDate = day; },
       toggleFavorite: key => {
         const favorites = new Set(personal.favorites ?? []);
         if (favorites.has(key)) favorites.delete(key);
@@ -391,15 +382,6 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
         .map(summary => summary.textContent));
       const annual = planningContext(route, ctx);
       body.replaceChildren(...[result].flat(), ...(annual ? [annual] : []));
-      if (previewDate) {
-        for (const control of body.querySelectorAll('button,input,select,textarea,[contenteditable]')) {
-          if (!control.dataset.previewControl) control.disabled = true;
-        }
-        for (const form of body.querySelectorAll('form')) form.addEventListener('submit',event => {
-          event.preventDefault();
-          event.stopImmediatePropagation();
-        },true);
-      }
       for (const group of body.querySelectorAll('details:is(.settings-group,.settings-area-actions)')) {
         if (openSettings.has(group.firstElementChild.textContent)) group.open = true;
       }

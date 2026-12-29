@@ -35,3 +35,17 @@ export function newHabitSchedule(previous, input, effective, origin = effective,
   if (last && last.mode === next.mode && last.interval === next.interval && !last.until && JSON.stringify(last.days) === JSON.stringify(next.days)) return prior;
   return [...prior.filter(rule => rule.from < effective), next];
 }
+
+export function cadenceForHabit(name = '') {
+  const text = name.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+  if (/\b(?:se|conforme|quando|opcional|ou)\b/.test(text)) return null;
+  const known = [
+    ['diaria',/\b(?:diariamente|diari[ao]s?|todos os dias)\b/],
+    ['semanal',/\bsemanal(?:mente)?\b/],
+    ['quinzenal',/\bquinzenal(?:mente)?\b/],
+    ['mensal',/\bmensal(?:mente)?\b/],
+    ['trimestral',/\btrimestral(?:mente)?\b/],
+    ['anual',/\banual(?:mente)?\b/],
+  ].filter(([,pattern])=>pattern.test(text));
+  return known.length === 1 ? known[0][0] : null;
+}

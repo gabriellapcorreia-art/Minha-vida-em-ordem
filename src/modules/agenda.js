@@ -1,3 +1,5 @@
+import { plannedFitness } from '../planner/agenda-fitness.js';
+import { agendaPresentation } from '../planner/agenda-presentation.js';
 import { agendaOverview } from './agenda-overview.js';
 import { agendaRule, agendaRulePatch, materializeAgenda, recentAgendaRules, validateAgendaRuleCreation, adoptFiniteSeries } from '../planner/agenda-rules.js';
 import { seriesUpdates } from '../planner/agenda-series.js';
@@ -9,12 +11,20 @@ import { title, category, line, area, optional, dateTime, entry } from './fields
 const selections = new WeakMap();
 
 export async function agenda(ctx) {
-  const { store: db, today, zone, saved } = ctx;
-  const [{items,rules},tasks] = await Promise.all([
-    materializeAgenda(ctx,{snapshot:true}), ctx.planner ? ctx.planner.list('tasks') : [],
+  const { store: db, today, date = today, zone, saved } = ctx;
+  const [{items,rules},tasks,fitness] = await Promise.all([
+    materializeAgenda(ctx,{from:date,snapshot:true,projectOnly:date > today}), ctx.planner ? ctx.planner.list('tasks') : [],plannedFitness(ctx),
   ]);
   const taskIds = new Set(tasks.map(row => row.id));
   if (!selections.has(db)) selections.set(db,{});
+  const selection = selections.get(db);
+  if (selection.selected !== date) Object.assign(selection,{anchor:date,selected:date,showAll:false});
+  const ensureOccurrence = async row => {
+    if (!row.serie_id) return;
+    const day = localDateTime(row.inicio,zone).slice(0,10);
+    await materializeAgenda(ctx,{from:day,through:day});
+  };
+
   const fields = title + category +
     '<label class="check"><input type="checkbox" name="dia_inteiro"> Dia inteiro</label>' +
     line('Início', 'inicio', 'date', 'required') + line('Hora de início', 'hora_inicio', 'time') +
@@ -38,7 +48,13 @@ export async function agenda(ctx) {
           titulo: required(data.titulo), categoria: optional(data.categoria) ?? 'Pessoal', inicio, fim,
           dia_inteiro: allDay, local: optional(data.local), descricao: optional(data.descricao),
         };
-        if (row) await db.update('agenda', row.id, { ...payload, status: data.status || row.status, ...(row.serie_id && { serie_excecao: true }) });
+        if (row) {
+          if (data.status === 'concluido' && row.status !== 'concluido' && data.inicio > today) {
+            throw new UserError('Aguarde a data do compromisso para concluí-lo.');
+          }
+          await ensureOccurrence(row);
+          await db.update('agenda', row.id, { ...payload, status: data.status || row.status, ...(row.serie_id && { serie_excecao: true }) });
+        }
         else if (data.recorrencia) {
           const count = Number(data.quantas);
           const interval = Number(data.serie_intervalo || 1);
@@ -50,9 +66,12 @@ export async function agenda(ctx) {
         if (!row) create.close();
         await saved('Compromisso salvo.');
       });
-    const [inicio, hora_inicio] = row ? localDateTime(row.inicio, zone).split('T') : [today, '09:00'];
+    const [inicio, hora_inicio] = row ? localDateTime(row.inicio, zone).split('T') : [date, '09:00'];
     const [fim, hora_fim] = localDateTime(row?.fim, zone).split('T');
-    values(node, { categoria: 'Pessoal', ...row, inicio, hora_inicio, fim, hora_fim });
+    values(node, { categoria: 'Pessoal', ...agendaPresentation(row ?? {}), inicio, hora_inicio, fim, hora_fim });
+    if (row && inicio > today && row.status !== 'concluido') {
+      node.elements.status.querySelector('option[value=concluido]').disabled = true;
+    }
     const syncTime = () => {
       const allDay = node.elements.dia_inteiro.checked;
       for (const key of ['hora_inicio', 'hora_fim']) {
@@ -67,11 +86,12 @@ export async function agenda(ctx) {
     return node;
   };
   const archive = row => form('', row.arquivado ? 'Reativar compromisso' : 'Arquivar compromisso', async () => {
+    await ensureOccurrence(row);
     await ctx.planner.commitAurora(crypto.randomUUID(), [], [{ table: 'agenda', id: row.id, before: row,
       fields: { arquivado: !row.arquivado, ...(row.serie_id && { serie_excecao: true }) } }]);
     await saved('Compromisso atualizado.');
   });
-  const ordered = [...items].sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio));
+  const ordered = [...items,...fitness].sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio));
   const createForm = editor();
   const create = el('dialog',null,'agenda-create');
   create.setAttribute('aria-labelledby','agenda-create-title');
@@ -87,14 +107,22 @@ export async function agenda(ctx) {
     createForm.elements.titulo.focus();
   };
   const recordsById = new Map(ordered.map(row => [row.id,row]));
-  const details = id => {
-    const row = recordsById.get(id);
+  const details = (id, projected) => {
+    const row = recordsById.get(id) ?? projected;
     if (!row || row.arquivado) return null;
+    if (row.recordSource === 'fitness') {
+      const details = el('div');
+      const link = el('a','Abrir em Fitness');
+      link.href = '#fitness';
+      details.append(el('p',row.descricao),link);
+      return details;
+    }
       const node = el('div',null,'agenda-event-actions');
       const taskLink = el('a', 'Editar tarefa em Projetos');
       taskLink.href = '#projetos';
       if (row.fim) node.append(el('p', 'Até ' + dateTime(row.fim, zone, row.dia_inteiro)));
-      if (row.descricao) node.append(el('p', row.descricao));
+      const note = agendaPresentation(row).descricao;
+      if (note) node.append(el('p', note));
       node.append(taskIds.has(row.id) ? taskLink : edit('Editar compromisso', editor(row)));
       if (capable && !taskIds.has(row.id)) {
         node.append(edit('Arquivamento', archive(row)));
@@ -125,7 +153,7 @@ export async function agenda(ctx) {
       return node;
   };
   return [
-    agendaOverview(ordered,today,zone,ctx.personal?.assistant,rules,{selection:selections.get(db),colors:ctx.personal?.agendaColors,
+    agendaOverview(ordered,today,zone,ctx.personal?.assistant,rules,{selection, onSelect:ctx.selectAgendaDate,colors:ctx.personal?.agendaColors,
       save:ctx.personal?.configured ? ctx.setAgendaColor : null,create:openCreate,details}),
     create,
     ...(rules.length ? [card('Séries da Agenda', list(recentAgendaRules(rules), 'Nenhuma série.', rule => {

@@ -1,3 +1,4 @@
+import { plannedFitness } from './agenda-fitness.js';
 import { dailyProgress, waterTile } from '../modules/daily-widgets.js';
 import { edit } from '../ui.js';
 import { chooseRoutine, routineState, routineVersionsView } from './routine-versions.js';
@@ -14,15 +15,15 @@ import { eventOnDay, periods } from './rules.js';
 
 export async function checklists(ctx) {
   const { planner, store, date, today, zone, saved, dateChanged } = ctx;
-  const [lists, custom, marks, habits, records, {items:agenda}, tasks, projects, rituals, care, water] = await Promise.all([
+  const [lists, custom, marks, habits, records, {items:agenda}, tasks, projects, rituals, care, water, fitness] = await Promise.all([
     planner.list('checklists'), planner.list('checklistItems'), planner.list('checklistMarks'),
-    fromStore(ctx, 'habitos', 'habitos'), fromStore(ctx, 'habitos_registros', 'habitos'), materializeAgenda(ctx,{snapshot:true}), planner.list('tasks'), planner.list('projects'),
+    fromStore(ctx, 'habitos', 'habitos'), fromStore(ctx, 'habitos_registros', 'habitos'), materializeAgenda(ctx,{from:date,snapshot:true,projectOnly:date > today}), planner.list('tasks'), planner.list('projects'),
     planner.list('rituais'), ctx.enabledModules.includes('beleza') ? planner.list('cuidados') : [],
-    ctx.enabledModules.includes('fitness') ? planner.list('hidratacao') : null,
+    ctx.enabledModules.includes('fitness') ? planner.list('hidratacao') : null,plannedFitness(ctx),
   ]);
   const selection = chooseRoutine(rituals,date,today);
   const localDay = value => dayInZone(new Date(value), zone);
-  const events = agenda.filter(event => !event.arquivado && eventOnDay(event, date, localDay));
+  const events = [...agenda,...fitness].filter(event => !event.arquivado && eventOnDay(event, date, localDay));
   async function markCare(row,done) {
     if (!done) throw new UserError('Desfaça pelo histórico de operações para reverter também os vínculos.');
     const plan = {changes:[],legacy:[],steps:[]};
@@ -33,12 +34,18 @@ export async function checklists(ctx) {
   const dailyCare = routineToday(care,date);
   const directCare = dailyCare.filter(row => !events.some(event => event.id === row.id));
   const careHabits = new Set(dailyCare.map(row => row.habit));
-  const markHabit = habit => checkbox(habit.nome, records.some(row => row.habito_id === habit.id && row.data === date && row.status === 'concluido'), async done => {
+  const markHabit = habit => date > today ? el('p',habit.nome + ' · Previsto') : checkbox(habit.nome, records.some(row => row.habito_id === habit.id && row.data === date && row.status === 'concluido'), async done => {
     await store.record(habit.id, date, done ? 'concluido' : 'nao_concluido');
     await saved('Hábito atualizado.');
   });
   function markEvent(event) {
     const label = event.titulo + (event.dia_inteiro ? ' · Dia inteiro' : ' · ' + localDateTime(event.inicio, zone).slice(11));
+    if (event.recordSource === 'fitness') {
+      const link = el('a',label + ' · Previsto');
+      link.href = '#fitness';
+      return link;
+    }
+    if (date > today) return el('p', label + ' · Previsto');
     if (event.status === 'cancelado') return el('p', label + ' · Cancelado', 'muted');
     return checkbox(label, event.status === 'concluido', async done => {
       const linkedCare = care.find(row => row.id === event.id && row.scheduled);
@@ -80,11 +87,10 @@ export async function checklists(ctx) {
     const period = hour == null ? 'livre' : hour < 12 ? 'manha' : hour < 18 ? 'tarde' : 'noite';
     const completed = row.date === date && row.status === 'realizado';
     const state = versionStatus('care:' + (row.origin ?? row.seriesRoot ?? row.id),completed ? 'concluido' : '');
-    grouped.get(period).push(state === 'dispensado' ? waived(row.name) :
+    grouped.get(period).push(state === 'dispensado' ? waived(row.name) : date > today ? el('p',row.name + ' · Previsto') :
       checkbox(row.name + ' · Autocuidado',completed,done => markCare(row,done)));
   }
-  const dateForm = editor(line('Data da rotina', 'day', 'date', 'required max="' + today + '"'), 'Ver rotina', { day: date }, data => {
-    if (data.day > today) throw new UserError('Escolha hoje ou uma data anterior.');
+  const dateForm = editor(line('Data da rotina', 'day', 'date', 'required'), 'Ver rotina', { day: date }, data => {
     return dateChanged(data.day);
   });
   const routine = el('div',null,'grid ritual-periods');
@@ -102,7 +108,8 @@ export async function checklists(ctx) {
   }
   const checkboxes = [...routine.querySelectorAll('input[type=checkbox]')];
   const checked = checkboxes.filter(control => control.checked).length;
-  const daily = card('Rotina de ' + brDay(date),el('p',checkboxes.length
+  const plannedCount = [...grouped.values()].reduce((sum,items)=>sum + items.length,0);
+  const daily = card('Rotina de ' + brDay(date),el('p',date > today ? plannedCount + ' atividades no planejamento do dia' : checkboxes.length
     ? checked + ' de ' + checkboxes.length + ' itens marcados' : 'Sem itens programados neste dia.'),
     ...(checkboxes.length ? [dailyProgress(checked,checkboxes.length,'Progresso da rotina selecionada')] : []));
   daily.classList.add('ritual-feature');
@@ -132,6 +139,7 @@ export async function checklists(ctx) {
         node.append(waived(row.name));
         return node;
       }
+      if (date > today) { node.append(el('p',row.name + ' · Previsto')); return node; }
       node.append(checkbox(row.name, completed, async done => {
         await planner.mark(row.id, date, done);
         await saved('Checklist atualizado.');

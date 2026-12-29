@@ -50,13 +50,11 @@ export async function habits(ctx) {
     else await db.add('habitos', payload);
     await saved('Hábito salvo.');
     }), { categoria: 'Pessoal', periodo: 'manha', fase: 'implementacao', ...row, ativo: row?.ativo !== false,
-      frequency: rule?.mode ?? 'diaria', interval: rule?.interval ?? '', ...Object.fromEntries((rule?.days ?? []).map(day => ['dia_' + day, true])) });
+      frequency: rule?.mode ?? row?.frequencia ?? 'diaria', interval: rule?.interval ?? '', ...Object.fromEntries((rule?.days ?? []).map(day => ['dia_' + day, true])) });
   };
   const picker = values(form(line('Data do checklist', 'dia', 'date', 'required'), 'Ver dia', data => {
-    if (data.dia > today) throw new UserError('Escolha hoje ou uma data anterior.');
     return dateChanged(data.dia);
   }), { dia: date });
-  picker.elements.dia.max = today;
   const registered = new Map(statuses.map(row => [row.habito_id, row.status]));
   const names = new Map(rows.map(row => [row.id, row.nome]));
   const renderHabit = row => {
@@ -64,6 +62,7 @@ export async function habits(ctx) {
     const node = entry();
     const editorStatus = values(form('<label>Situação diária<select name="status">' + statusOptions + '</select></label>',
       'Salvar situação', async data => {
+        if (date > today) throw new UserError('A data do registro ainda não chegou.');
         await db.record(row.id, date, data.status);
         await saved('Checklist atualizado.');
       }), { status });
@@ -72,7 +71,7 @@ export async function habits(ctx) {
       await saved('Checklist atualizado.');
     }), el('p', [statusLabels[status], row.horario?.slice(0, 5), row.categoria].filter(Boolean).join(' · '), 'muted'),
     );
-    if (status === 'nao_programado' && !registered.has(row.id)) {
+    if (date > today || status === 'nao_programado' && !registered.has(row.id)) {
       node.querySelector('input[type=checkbox]').disabled = true;
       const next = row.programacao?.find(rule=>rule.from > date && !rule.waitingEvent);
       if (next) node.append(el('p','Programado a partir de ' + brDay(next.from),'muted'));
@@ -93,6 +92,8 @@ export async function habits(ctx) {
   });
   const archived = list(rows.filter(row => row.ativo === false), 'Nenhum hábito inativo.', row => {
     const node = entry(row.nome);
+    const cadence = {diaria:'Diária',semanal:'Semanal',quinzenal:'Quinzenal',mensal:'Mensal',trimestral:'Trimestral',anual:'Anual'}[row.frequencia];
+    if (cadence) node.append(el('p',cadence + ' · Início ainda não programado','muted'));
     node.append(edit('Reativar ou editar hábito', editor(row)));
     return node;
   });

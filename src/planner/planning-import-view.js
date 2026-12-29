@@ -31,6 +31,8 @@ export async function planningImportView(ctx) {
     output.append(el('h3','Prévia da correção'),el('p',[
       countText(plan.preview.titles,'título a corrigir','títulos a corrigir'),
       countText(plan.preview.references,'referência técnica a arquivar','referências técnicas a arquivar'),
+      plan.preview.series ? countText(plan.preview.series,'série de janeiro','séries de janeiro') : '',
+      plan.preview.cadences ? countText(plan.preview.cadences,'frequência preservada sem ativação','frequências preservadas sem ativação') : '',
       plan.preview.fitness ? countText(plan.preview.fitness,'treino previsto','treinos previstos') : '',
       plan.preview.family ? 'Rotina escolar vinculada ao espaço familiar' : '',
       plan.preview.water ? 'Meta de água: 2 litros por dia' : '',

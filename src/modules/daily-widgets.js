@@ -3,8 +3,8 @@ import { card, edit, el } from '../ui.js';
 import { editor, line } from '../planner/fields.js';
 import { executeCommand } from './aurora.js';
 
-export function waterProgress(ctx,hydration) {
-  const amount = hydration.filter(row => row.date === ctx.today && !row.archived).reduce((sum,row) => sum + row.volume,0);
+export function waterProgress(ctx,hydration,day = ctx.today) {
+  const amount = hydration.filter(row => row.date === day && !row.archived).reduce((sum,row) => sum + row.volume,0);
   const goal = ctx.personal?.waterGoal;
   const number = new Intl.NumberFormat('pt-BR',{useGrouping:'always'});
   const volume = value => number.format(value);
