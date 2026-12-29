@@ -172,7 +172,8 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
     if (!accountTrigger.textContent) accountTrigger.append(icon('perfil'));
     if (route === 'inicio') {
       heading.classList.add('home-heading');
-      const day = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: zone }).format(new Date());
+      const day = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: previewDate ? 'UTC' : zone })
+        .format(previewDate ? new Date(previewDate + 'T12:00Z') : new Date());
       const hour = Number(new Intl.DateTimeFormat('pt-BR',{timeZone:zone,hour:'numeric',hourCycle:'h23'}).format(new Date()));
       const greeting = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
       if (displayName) title.textContent = greeting + ', ' + displayName + '!';
@@ -231,7 +232,6 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       };
       preview.append(label,consult);
       if (previewDate) {
-        preview.open = true;
         preview.append(el('p','Consulta sem gravações. As atividades futuras ainda não contam como faltas.'));
         const exit = el('button','Voltar à data real');
         exit.onclick = () => {
@@ -239,9 +239,8 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
           selectedDate = undefined;
           return render();
         };
-        preview.append(exit);
-      }
-      heading.append(preview);
+        heading.append(preview,exit);
+      } else heading.append(preview);
     }
     const sameRoute = view.dataset.route === route;
     if (!sameRoute) sessionSettings.open = !reference;
@@ -338,7 +337,7 @@ export function mount(db, options = productDefaults, { plannerStorage, plannerRe
       userId, pushKey, personal, settingsSection:hash === 'personalizar/identidade' ? 'identidade' : undefined, signOut: () => byId('logout').click(), conversation, openAchievementEditor: hash === 'conquistas/nova' && !highlight, moduleCatalog: catalog, moduleLabels: labels, saveExperience, configureModule: planner && configureModule, addArea,
       goalYear:goalYear ?? previewDate?.slice(0,4), goalYearChanged:year => { goalYear = year; return render(); },
       availableModules: [...available.keys()],
-      previewDate, store: previewDate ? readOnly(activeStore,['list']) : activeStore,
+      previewDate, store: previewDate ? readOnly(activeStore,['list','workspaceDocumentUrl']) : activeStore,
       planner:previewDate && planner ? readOnly(planner,['list','signedAttachment']) : planner, profile, zone, today, date: selectedDate && selectedDate <= today ? selectedDate : today, highlight, enabledModules: [...routes.keys()],
       toggleFavorite: key => {
         const favorites = new Set(personal.favorites ?? []);
